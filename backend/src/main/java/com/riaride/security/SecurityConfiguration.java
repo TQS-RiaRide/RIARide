@@ -42,7 +42,11 @@ class SecurityConfiguration {
                 // The API documentation (RIA-107) is public: it lists the endpoints and their
                 // roles, never data. Calling an endpoint from Swagger UI still needs a token.
                 .requestMatchers(
-                    "/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**")
+                    "/v3/api-docs",
+                    "/v3/api-docs/**",
+                    "/v3/api-docs.yaml",
+                    "/swagger-ui.html",
+                    "/swagger-ui/**")
                 .permitAll()
                 // Guest sign-up (RIA-51): the guest has no account, and so no token, yet.
                 .requestMatchers(HttpMethod.POST, "/api/v1/guests")
