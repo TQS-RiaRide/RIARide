@@ -6,7 +6,7 @@ import com.riaride.fleet.internal.domain.HubKind;
 import java.util.UUID;
 
 // hotel is the hotel's name, or null for a tourist spot hub. freeSlots is capacity minus the bikes
-// docked there.
+// docked there, and 0 when a lowered capacity (RIA-96) leaves more bikes docked than it allows.
 record HubResponse(
     UUID id,
     String name,
@@ -45,6 +45,6 @@ record HubResponse(
         hub.getLongitude(),
         hub.getCapacity(),
         docked,
-        hub.getCapacity() - docked);
+        Math.max(0, hub.getCapacity() - docked));
   }
 }
