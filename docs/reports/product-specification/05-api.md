@@ -1,6 +1,6 @@
 # 5. API for developers
 
-The API is versioned under `/api/v1` and organized around resources (stays, guests, passes, hubs, vehicles, reservations, trips, tickets, routes, KPIs). Its OpenAPI document is served by the backend at `/v3/api-docs`, and Swagger UI at `/swagger-ui.html` (locally, `http://localhost:8080/swagger-ui.html`); both are public, and calling an endpoint from Swagger UI needs a Keycloak access token (Authorize). `OpenApiDocumentationIT` fails when an endpoint is missing from the document. Errors use RFC 9457 Problem Details, and a 400 names each invalid field in `invalid-params`.
+The API is versioned under `/api/v1` and organized around resources (stays, guests, passes, hubs, vehicles, reservations, trips, tickets, routes, KPIs). Its OpenAPI document is served by the backend at `/v3/api-docs` (YAML at `/v3/api-docs.yaml`), and Swagger UI at `/swagger-ui.html` (locally, `http://localhost:8080/swagger-ui.html`); both are public, and calling an endpoint from Swagger UI needs a Keycloak access token (Authorize), except guest sign-up. `API_DOCS_ENABLED=false` turns both off. `OpenApiDocumentationIT` fails when an endpoint is missing from the document. Errors use RFC 9457 Problem Details, and a 400 names each invalid field in `invalid-params`.
 
 Implemented so far, on `dev`:
 
