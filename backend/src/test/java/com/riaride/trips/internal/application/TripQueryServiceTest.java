@@ -52,7 +52,7 @@ class TripQueryServiceTest {
   void shouldListTheGuestsTripsNewestFirst() {
     var trips = List.of(trip(), trip());
     when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.of(GUEST));
-    when(this.trips.findTop100ByGuestIdOrderByRequestedAtDesc(GUEST)).thenReturn(trips);
+    when(this.trips.findTop100ByGuestIdOrderByRequestedAtDescIdDesc(GUEST)).thenReturn(trips);
 
     assertThat(service.listForGuest(KEYCLOAK_ID)).isEqualTo(trips);
   }

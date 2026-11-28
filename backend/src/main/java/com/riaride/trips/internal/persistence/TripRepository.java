@@ -36,9 +36,10 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
 
   Optional<Trip> findByIdAndGuestId(UUID id, UUID guestId);
 
-  // A guest's trips, newest first (RIA-107); ix_trip_guest_id serves it. Capped, as a stay
-  // never comes near it.
-  List<Trip> findTop100ByGuestIdOrderByRequestedAtDesc(UUID guestId);
+  // A guest's trips, newest first (RIA-107); ix_trip_guest_id serves it. The id breaks a tie
+  // between trips requested at the same instant, so the order is the same on every call. Capped
+  // at 100, as a stay never comes near it (Product Specification, section 5).
+  List<Trip> findTop100ByGuestIdOrderByRequestedAtDescIdDesc(UUID guestId);
 
   // The guest's trip as a projection, read before the trip is locked (EndTripService, RIA-55).
   @Query(

@@ -35,7 +35,7 @@ public class TripQueryService {
   public List<Trip> listForGuest(String keycloakId) {
     return guests
         .findGuestId(keycloakId)
-        .map(trips::findTop100ByGuestIdOrderByRequestedAtDesc)
+        .map(trips::findTop100ByGuestIdOrderByRequestedAtDescIdDesc)
         .orElse(List.of());
   }
 }
