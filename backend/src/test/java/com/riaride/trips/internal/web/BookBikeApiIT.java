@@ -131,12 +131,14 @@ class BookBikeApiIT {
     return guestId;
   }
 
-  // A paid stay pass, not active until the first trip (BR4).
+  // A paid stay pass, not active until the first trip (BR4). The stay ends at the end of its
+  // check-out day in Vila Ria (RIA-87): 2 December, so midnight of 3 December, Lisbon time.
   private void givenPass(UUID guestId) {
     jdbc.update(
         """
-        insert into pass (id, guest_id, pass_type, status, price_cents, deposit_cents, deposit_status)
-        values (?, ?, 'STAY', 'INACTIVE', 4000, 5000, 'HELD')
+        insert into pass (id, guest_id, pass_type, status, price_cents, deposit_cents,
+            deposit_status, stay_ends_at)
+        values (?, ?, 'STAY', 'INACTIVE', 4000, 5000, 'HELD', timestamptz '2026-12-03T00:00:00Z')
         """,
         UUID.randomUUID(),
         guestId);
