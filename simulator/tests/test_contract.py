@@ -49,6 +49,28 @@ def test_commands_built_like_the_platform_match_the_schema(schemas, hub_id):
     validate(schemas["command"], json.loads(command("LOCK", hub_id=hub_id)))
 
 
+# RFC 3339 and the schema's date-time format allow any number of fractional digits, and the
+# platform's Java clock gives up to nine (nanoseconds on Linux). A command sent with them must be
+# parsed, not dropped as invalid, or no trip can start (found in an exploratory session, RIA-142).
+@pytest.mark.parametrize(
+    "emitted_at",
+    [
+        "2026-11-20T10:00:00.155937966Z",
+        "2026-11-20T10:00:00.1559379+00:00",
+        "2026-11-20T10:00:00.155937Z",
+        "2026-11-20T10:00:00.1Z",
+    ],
+)
+def test_command_with_any_fraction_of_a_second_is_parsed(schemas, emitted_at):
+    import json
+
+    payload = json.loads(command("UNLOCK", emitted_at=emitted_at))
+
+    validate(schemas["command"], payload)
+    parsed = messages.parse_command(payload)
+    assert parsed.emitted_at == datetime.fromisoformat(emitted_at)
+
+
 def test_schema_rejects_telemetry_with_battery_above_100(schemas):
     from jsonschema import ValidationError
 
