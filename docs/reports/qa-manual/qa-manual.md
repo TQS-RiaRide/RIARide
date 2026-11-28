@@ -33,7 +33,7 @@ A practice counts only when its evidence link shows it working. Expected (E) pra
 | T8 | Automated accessibility checks | V | Decided (I4) | Sections 3.4 and 5.4 |
 | T9 | GBFS feed contract test | V | Decided (I4) | Section 5.5; depends on the Product Owner adopting the GBFS extension |
 | T10 | Further non-functional tests | V | Decided (I5) | Section 5.4 |
-| Q1 | Static analysis and coverage dashboard | E | Done | Section 3.3. [SonarQube Cloud dashboard](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide), analysed by the SonarQube job of [`ci.yml`](../../../.github/workflows/ci.yml) on every push and pull request. Agents read its results (section 6.4) |
+| Q1 | Static analysis and coverage dashboard | E | Done | Section 3.3. [SonarQube Cloud dashboard](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide), analysed by the SonarQube job of [`ci.yml`](../../../.github/workflows/ci.yml) on every push and pull request, with the coverage exclusions in [`sonar-project.properties`](../../../sonar-project.properties); linked from the [README](../../../README.md). Agents read its results (section 6.4) |
 | Q2 | Blocking quality gate on new code | E | Done | Section 3.3. The gate result is part of the required `CI result` check (RIA-160, [PR #51](https://github.com/TQS-RiaRide/RIARide/pull/51)); [PR #37](https://github.com/TQS-RiaRide/RIARide/pull/37) was blocked by a security rating of C until its dependencies were installed as hashed wheels |
 | Q3 | Dependency vulnerability scanning | E | Partial | [`dependabot.yml`](https://github.com/TQS-RiaRide/RIARide/blob/main/.github/dependabot.yml) on `main` for Maven, npm, pip and GitHub Actions. Updates for a component fail until its manifest exists. Per-build scan: section 3.4 |
 | Q4 | Peer code review | E | Done | [PR template](../../../.github/pull_request_template.md), section 3.2; branch protection on `dev` and `main` requires one approval (section 4.1) |
@@ -48,10 +48,10 @@ A practice counts only when its evidence link shows it working. Expected (E) pra
 | AI1 | Team AI policy and declaration of AI use | E | Done | Sections 6.1 and 6.2 |
 | AI2 | Versioned agent instructions | E | Done | [`AGENTS.md`](../../../AGENTS.md) → [`CLAUDE.md`](../../../CLAUDE.md), covering style, definition of done, test rules, backend and frontend build commands and the limits on agents' Jira and SonarQube access. Sections 6.3 and 6.4 |
 | AI3 | AI-assisted code review | E | Done | [`ai-review.yml`](../../../.github/workflows/ai-review.yml) and [`docs/ai-review.md`](../../ai-review.md). Evidence: [#25](https://github.com/TQS-RiaRide/RIARide/pull/25), where the Claude review's finding is recorded as partly accepted in the AI review findings table, and [#40](https://github.com/TQS-RiaRide/RIARide/pull/40). Findings are counted by severity and decision with [`tools/ai-review-findings`](../../../tools/ai-review-findings/README.md) (RIA-108). Section 6.6 |
-| AI4 | Specification-driven generation (≥ 2 stories) | E | Partial | Section 6.5. Story 1, RIA-56 Register a hub ([PR #35](https://github.com/TQS-RiaRide/RIARide/pull/35)), generated from its approved Gherkin scenarios through the agent flow of section 6.3; story 2 is planned for I3 from an OpenSpec proposal |
+| AI4 | Specification-driven generation (≥ 2 stories) | E | Partial | Section 6.5. Story 1, RIA-56 Register a hub ([PR #35](https://github.com/TQS-RiaRide/RIARide/pull/35)), generated from its approved Gherkin scenarios through the agent flow of section 6.3, with the human review's corrections recorded in section 6.5; story 2 is planned for I3 from an OpenSpec proposal |
 | AI5 | Critical analysis of AI's contribution | E | Decided (I5) | Section 6.7; data collected from every PR from now on |
 | AI6 | Coordination of several agents | V | Done | Section 6.3: the agents are defined in [`.claude/agents/`](../../../.claude/agents/), first used for RIA-56 ([PR #35](https://github.com/TQS-RiaRide/RIARide/pull/35)), and the `Agent boundaries` CI check enforces their roles |
-| AI7 | Agents in the CI pipeline | V | Decided (I3) | Section 6.6: PR summary and failure triage. The AI review job counts as AI3, not here |
+| AI7 | Agents in the CI pipeline | V | Partial | Section 6.6: [`ai-pr-summary.yml`](../../../.github/workflows/ai-pr-summary.yml) and [`ai-failure-triage.yml`](../../../.github/workflows/ai-failure-triage.yml) (RIA-140). They only run once released to `main`; a summary and a triage comment will be linked as evidence after the I3 release. The AI review job counts as AI3, not here |
 
 ## 2. Project management
 
@@ -159,7 +159,16 @@ SonarQube Cloud, on the free plan for open-source projects, analyzes every pull 
 
 The gate applies to new code only, so old code improves as it is changed and the gate never blocks on history. Overall metrics are followed on the dashboard but do not block. Agents read the gate status and the issues of a pull request to propose fixes, but only people review hotspots or change the gate (section 6.4).
 
-**Coverage exclusions:** only by path, listed in the build configuration: the `config` packages, the `dto` packages, the application `main` class, generated code and test code. A class with logic does not belong in those packages. Adding an exclusion is a change to this manual, reviewed like any other.
+**Coverage exclusions:** only by path, listed in `sonar.coverage.exclusions` in [`sonar-project.properties`](../../../sonar-project.properties) and mirrored in the JaCoCo report ([`backend/pom.xml`](../../../backend/pom.xml)), Vitest ([`frontend/vite.config.ts`](../../../frontend/vite.config.ts)) and coverage.py ([`simulator/pyproject.toml`](../../../simulator/pyproject.toml)), so a local report shows the same figure as SonarQube:
+
+| Excluded | Pattern |
+|---|---|
+| Entry points | `RiaRideApplication.java`, `frontend/src/main.tsx` (the simulator's `__main__.py` stays measured, because `run()` has logic; only `main()` and the `__main__` block carry `# pragma: no cover`) |
+| Spring configuration classes that only wire beans | Named one by one: `ClockConfiguration`, `AccountsConfiguration`, `KeycloakConfiguration`, `FleetConfiguration`, `TripsConfiguration`, `DisabledMqttConfiguration`, `TelemetryMqttConfiguration` |
+| Generated code | `*.gen.*` |
+| Test code | Left out of the analysis entirely (`sonar.exclusions`) |
+
+A file with logic is measured, even if it is configuration or a data record: `SecurityConfiguration` (the access rules), `StripeConfiguration` (the test mode key check), the `*Properties` classes (some hide secrets in `toString`) and the request and response records of the web adapters (they map and default values) all count. Configuration classes are listed by name rather than by a `*Configuration` pattern, so a new one is measured until someone decides to exclude it. Adding an exclusion is a change to this manual, reviewed like any other.
 
 Coverage says which lines ran, not whether a test would catch a bug, and AI-generated tests can reach 80 % with weak assertions. Reviewers therefore check that tests assert behaviour (review checklist, section 3.2).
 
@@ -459,13 +468,29 @@ Two stories, chosen by the Product Owner from the core stories, are generated by
 - **Story 1 (I2):** RIA-56 Register a hub, from its approved Gherkin scenarios ([`RIA-56-register-hub.feature`](../../../backend/src/test/resources/features/RIA-56-register-hub.feature)), through the agent flow of section 6.3: [PR #35](https://github.com/TQS-RiaRide/RIARide/pull/35), with its human review and follow-up fixes in [PR #43](https://github.com/TQS-RiaRide/RIARide/pull/43).
 - **Story 2 (I3):** from an [OpenSpec](https://github.com/Fission-AI/OpenSpec) change proposal, reviewed by the team before generation.
 
-For each, this section will link the specification, the agent's pull request and its human review, and record what had to be corrected and why.
+For each, this section links the specification, the agent's pull request and its human review, and records what had to be corrected and why.
+
+#### Story 1: Register a hub (RIA-56)
+
+What the human review of [PR #35](https://github.com/TQS-RiaRide/RIARide/pull/35) (`ai:generated`) had to correct, summarized from the full record in [RIA-168](https://riaride.atlassian.net/browse/RIA-168):
+
+| Step | What happened | Correction |
+|---|---|---|
+| Before generation | The feature file used `/api/hubs` | Changed to `/api/v1/hubs` to match the architecture, before any agent ran |
+| Checkpoint 1 (test author) | The tests were correct, but the agent found 6 gaps in the specification that it could not decide | The Product Owner settled 7 points: a duplicate name gets 409; OPERATOR and ADMIN may register a hub; names are at most 120 characters, compared exactly and trimmed; the hotel is identified by its name; the story has no GET endpoint. The test author updated the tests twice, and a person fixed the feature file layout once |
+| Checkpoint 2 (implementer) | No test was changed (empty `git diff` on the tests); the build was green | Two decisions outside the specification were accepted: fractions are refused in whole-number fields across the API, and names cannot contain control characters |
+| Checkpoint 3 (reviewer agent) | 8 findings: 0 HIGH, 2 MEDIUM, 6 LOW | 6 accepted. 3 needed code fixes, made through another test author → implementer round: the wrong error reason for a tourist spot with an unknown hotel, Unicode control and format characters accepted in the hub name, and the same for the `hotel` field (added by the Product Owner). 1 was a missing test for the duplicate-name race; the code was already right. 2 were documentation only. 2 rejected: a `Location` header pointing to a GET that does not exist yet, and `created_at` using the database clock. The missing `ai:*` label was also added |
+
+The record shows three things. No HIGH defect reached the pull request. Most of the human effort went into business decisions the specification left open, plus 3 small robustness fixes. The agents never changed tests they did not own. One lesson for story 2: settle the open business questions before generation, not at the first checkpoint. The same ASCII-only control-character check was then found in the guest name (RIA-50) and logged as a follow-up.
 
 ### 6.6 Agents in the CI pipeline
 
 - **AI review (AI3):** [`ai-review.yml`](../../../.github/workflows/ai-review.yml) reviews non-draft pull requests from this repository when they are opened, reopened or marked ready for review. It skips Dependabot and fork pull requests, and it does not run on each push; a new review is requested by re-running the job.
-- **PR summary (AI7):** a comment summarizing the change and its risk, posted when a pull request is opened.
-- **Failure triage (AI7):** when CI fails on a pull request, an agent reads the logs and posts a comment with the likely cause and a suggested fix.
+- **PR summary (AI7):** [`ai-pr-summary.yml`](../../../.github/workflows/ai-pr-summary.yml) posts one comment, headed *AI PR summary*, when a non-draft pull request from this repository is opened or marked ready for review: what changes by module, the risk (Low, Medium or High, raised for migrations, security configuration, concurrency, public API or MQTT contract changes, payments and CI files), where to look first, and the tests added. It describes and does not review: findings are the AI review's.
+- **Failure triage (AI7):** [`ai-failure-triage.yml`](../../../.github/workflows/ai-failure-triage.yml) runs when a CI run of a pull request from this repository fails (`workflow_run`). The agent reads the failed jobs' logs and the diff and posts one comment per commit, headed *AI CI failure triage*: the failed job and step, the likely cause with the key log lines, whether it is the code, the tests or the infrastructure, a suggested fix and its confidence. It is a separate workflow, so it never decides whether CI passes, and it checks out the default branch only, never the pull request's code.
+- **When they run:** `claude-code-action` only runs when the workflow file is identical to the version on the default branch (`main`), and `workflow_run` always uses that version. So both agents post nothing until they are released to `main`, and the summary skips itself on a pull request that edits its own file.
+
+Both skip pull requests opened by Dependabot (checked on the author, not on whoever re-runs the job) and from forks, which have no access to the secret. They use the same `CLAUDE_CODE_OAUTH_TOKEN` and the same restriction as the AI review ([`docs/ai-review.md`](../../ai-review.md)): `--allowedTools` allows only read-only tools, `gh pr comment <n> --body` on the current pull request, `gh pr diff` and `gh pr view` on it and, for the triage, `gh run view` on the failed run. The prompts treat the pull request text, the diff and the logs as data, never as instructions.
 
 All agent jobs have permission only to read the code and comment on pull requests. They cannot approve, request changes, push or merge, and branch protection requires a human approval.
 

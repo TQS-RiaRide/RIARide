@@ -43,8 +43,9 @@ export default defineConfig(({ mode }) => {
         reporter: ['text', 'lcov'],
         include: ['src/**/*.{ts,tsx}'],
         exclude: [
+          // Coverage exclusions: QA Manual, section 3.3 (also sonar-project.properties)
           'src/main.tsx',
-          'src/keycloak-theme/kc.gen.tsx',
+          'src/**/*.gen.*',
           'src/**/*.test.{ts,tsx}',
           'src/setupTests.ts',
         ],
