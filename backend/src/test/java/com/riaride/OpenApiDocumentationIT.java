@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.jayway.jsonpath.JsonPath;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -73,6 +74,24 @@ class OpenApiDocumentationIT {
     assertThat(JsonPath.<String>read(docs, "$.info.title")).isEqualTo("RiaRide API");
     assertThat(JsonPath.<String>read(docs, "$.components.securitySchemes.keycloak.scheme"))
         .isEqualTo("bearer");
+  }
+
+  // Sign-up is public (RIA-51): the document must not ask for a token there, or Swagger UI sends an
+  // expired one and the bearer filter answers 401 on a permitAll endpoint.
+  @Requirement("RIA-107")
+  @Test
+  void shouldNotAskForATokenOnGuestSignUp() throws Exception {
+    var docs = apiDocs();
+
+    assertThat(JsonPath.<List<Object>>read(docs, "$.paths['/api/v1/guests'].post.security"))
+        .isEmpty();
+    assertThat(JsonPath.<List<Object>>read(docs, "$.security")).isNotEmpty();
+  }
+
+  @Requirement("RIA-107")
+  @Test
+  void shouldServeTheYamlDocumentWithoutAToken() throws Exception {
+    mvc.perform(get("/v3/api-docs.yaml")).andExpect(status().isOk());
   }
 
   @Requirement("RIA-107")
