@@ -330,6 +330,29 @@ class PurchasePassApiIT {
     assertThat(rows("payment")).isZero();
   }
 
+  // A wrong, revoked or expired Stripe key is the platform's fault, not the guest's card: the guest
+  // is told to try again later, not to use another card (RIA-191).
+  @Requirement("RIA-52")
+  @Test
+  void shouldAnswerServiceUnavailableWhenStripeRefusesTheBackendsKey() throws Exception {
+    stripe.stubFor(
+        post("/v1/customers")
+            .willReturn(
+                aResponse()
+                    .withStatus(401)
+                    .withHeader("Content-Type", "application/json")
+                    .withBody(
+                        "{\"error\": {\"type\": \"invalid_request_error\", \"message\": \"Invalid API Key provided: sk_test_****\"}}")));
+
+    buy(GUEST_TOKEN, body("STAY"), "purchase-1")
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value("Payment unavailable"));
+
+    assertThat(rows("pass")).isZero();
+    assertThat(rows("payment")).isZero();
+  }
+
   @Requirement("RIA-52")
   @Test
   void shouldNeverChargeTwiceForTheSameIdempotencyKey() throws Exception {
