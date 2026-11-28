@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { Link, Navigate } from 'react-router';
 import { PATHS } from '../../app/paths';
 import { Button, Icon } from '../../components/ui/ui';
-import { PERSONAS } from '../auth/demoAuth';
 import { useAuth } from '../auth/useAuth';
 import Wordmark from '../shell/Wordmark';
 import './public.css';
@@ -12,8 +11,9 @@ import './public.css';
 export default function SignInPage() {
   const { t } = useTranslation('landing');
   const { t: tAuth } = useTranslation('auth');
-  const { state, login, signInAs } = useAuth();
-  const demo = signInAs !== undefined;
+  const { state, login, logout, personas, signInAs } = useAuth();
+  const stuck = state.status === 'error' && state.authenticated;
+  const demo = signInAs !== undefined && personas !== undefined;
 
   useEffect(() => {
     if (!demo && state.status === 'anonymous') login();
@@ -34,7 +34,7 @@ export default function SignInPage() {
           <>
             <p className="auth-lead">{t('demo.lead')}</p>
             <ul className="persona-list">
-              {PERSONAS.map((persona) => (
+              {personas.map((persona) => (
                 <li key={persona.id}>
                   <button type="button" className="persona sq" onClick={() => signInAs(persona.id)}>
                     <span className="persona-main">
@@ -49,9 +49,15 @@ export default function SignInPage() {
           </>
         ) : (
           <>
-            <p className="auth-lead">{t('redirecting')}</p>
-            <Button variant="primary" size="lg" onClick={login}>
-              {tAuth('logIn')}
+            {stuck ? (
+              <p role="alert" className="form-error">
+                {tAuth('error')}
+              </p>
+            ) : (
+              <p className="auth-lead">{t('redirecting')}</p>
+            )}
+            <Button variant="primary" size="lg" onClick={stuck ? logout : login}>
+              {tAuth(stuck ? 'logOut' : 'logIn')}
             </Button>
           </>
         )}

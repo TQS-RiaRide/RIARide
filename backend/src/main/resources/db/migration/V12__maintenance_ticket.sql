@@ -1,5 +1,6 @@
 -- maintenance module: tickets for faulty bikes, each with an SLA deadline (RIA-92).
--- V11: V9 (passes, RIA-87) and V10 (trips, RIA-55) are taken by other stories.
+-- V12 to V14: this story is stacked on #81 (RIA-87), which adds V11, so the versions keep the
+-- merge order and Flyway never meets an older migration after a newer one (V9 is unused).
 -- technician_id, resolved_at, trip_id, pass_id and fault_message_id (architecture, data model)
 -- arrive with the stories that use them (RIA-93, RIA-94, RIA-97).
 
