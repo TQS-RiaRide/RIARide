@@ -8,7 +8,7 @@ Feature: Book a bike in advance
     And a guest "Rita Almeida" with an active stay at "Marés Centro" is logged in
     And the guest has a valid "stay" pass
 
-  @BR11
+  @TEST_RIA-183 @BR11
   Scenario: Booking an available bike reserves it
     When the guest books bike "EB-701"
     Then the response status is 201

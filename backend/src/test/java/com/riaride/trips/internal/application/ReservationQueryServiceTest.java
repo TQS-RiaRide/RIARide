@@ -1,6 +1,9 @@
 package com.riaride.trips.internal.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -9,7 +12,6 @@ import com.riaride.FixedClockConfiguration;
 import com.riaride.accounts.GuestDirectory;
 import com.riaride.fleet.ReservedVehicle;
 import com.riaride.passes.PassUsage;
-import com.riaride.passes.UsablePass;
 import com.riaride.trips.internal.domain.Reservation;
 import com.riaride.trips.internal.persistence.ReservationRepository;
 import java.time.Duration;
@@ -21,7 +23,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-// Unit test (Surefire): a guest reads only the bookings of their own usable pass (RIA-90).
+// Unit test (Surefire): a guest reads only the bookings of their own passes (RIA-90), whatever the
+// pass's status, so a booking can still be followed to USED or EXPIRED once the pass has expired,
+// the stay has ended or the guest holds a newer pass.
 @ExtendWith(MockitoExtension.class)
 class ReservationQueryServiceTest {
 
@@ -57,10 +61,24 @@ class ReservationQueryServiceTest {
   void shouldFindABookingOfTheGuestsPass() {
     var booking = bookingOf(PASS);
     when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.of(GUEST));
-    when(passes.findUsablePass(GUEST)).thenReturn(Optional.of(new UsablePass(PASS)));
     when(reservations.findById(booking.getId())).thenReturn(Optional.of(booking));
+    when(passes.belongsTo(PASS, GUEST)).thenReturn(true);
 
     assertThat(service.findForGuest(KEYCLOAK_ID, booking.getId())).containsSame(booking);
+  }
+
+  // The pass can no longer take a trip, but the booking is still the guest's to read.
+  @Requirement("RIA-90")
+  @Test
+  void shouldFindABookingOfAPassThatIsNoLongerUsable() {
+    var booking = bookingOf(PASS);
+    booking.expire();
+    when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.of(GUEST));
+    when(reservations.findById(booking.getId())).thenReturn(Optional.of(booking));
+    when(passes.belongsTo(PASS, GUEST)).thenReturn(true);
+
+    assertThat(service.findForGuest(KEYCLOAK_ID, booking.getId())).containsSame(booking);
+    verify(passes, never()).findUsablePass(any());
   }
 
   @Requirement("RIA-90")
@@ -68,10 +86,21 @@ class ReservationQueryServiceTest {
   void shouldNotFindAnotherPassesBooking() {
     var booking = bookingOf(OTHER_PASS);
     when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.of(GUEST));
-    when(passes.findUsablePass(GUEST)).thenReturn(Optional.of(new UsablePass(PASS)));
     when(reservations.findById(booking.getId())).thenReturn(Optional.of(booking));
+    when(passes.belongsTo(OTHER_PASS, GUEST)).thenReturn(false);
 
     assertThat(service.findForGuest(KEYCLOAK_ID, booking.getId())).isEmpty();
+  }
+
+  @Requirement("RIA-90")
+  @Test
+  void shouldNotFindABookingThatDoesNotExist() {
+    var unknown = UUID.randomUUID();
+    when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.of(GUEST));
+    when(reservations.findById(unknown)).thenReturn(Optional.empty());
+
+    assertThat(service.findForGuest(KEYCLOAK_ID, unknown)).isEmpty();
+    verifyNoInteractions(passes);
   }
 
   @Requirement("RIA-90")

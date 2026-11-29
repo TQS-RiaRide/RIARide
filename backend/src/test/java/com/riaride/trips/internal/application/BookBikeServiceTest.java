@@ -23,6 +23,7 @@ import com.riaride.trips.internal.domain.ReservationStatus;
 import com.riaride.trips.internal.domain.TripStatus;
 import com.riaride.trips.internal.persistence.ReservationRepository;
 import com.riaride.trips.internal.persistence.TripRepository;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -30,6 +31,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -202,8 +204,42 @@ class BookBikeServiceTest {
     givenNoTripInProgressAndNoBooking();
     when(vehicles.reserve("EB-701")).thenReturn(EB_701);
     when(reservations.saveAndFlush(any(Reservation.class)))
-        .thenThrow(new DataIntegrityViolationException("uq_reservation_active_per_pass"));
+        .thenThrow(violationOf("uq_reservation_active_per_pass"));
 
     assertThatThrownBy(() -> book("EB-701")).isInstanceOf(ReservationAlreadyHeldException.class);
+  }
+
+  // Any other constraint is not a booking the guest holds: it is passed on, so the problem handler
+  // answers 500 and logs the constraint, instead of a 409 that would send the guest looking for a
+  // booking they do not have.
+  @Requirement("RIA-90")
+  @Test
+  void shouldPassOnAViolationOfAnotherConstraint() {
+    givenNoTripInProgressAndNoBooking();
+    when(vehicles.reserve("EB-701")).thenReturn(EB_701);
+    var otherConstraint = violationOf("fk_reservation_pass");
+    when(reservations.saveAndFlush(any(Reservation.class))).thenThrow(otherConstraint);
+
+    assertThatThrownBy(() -> book("EB-701")).isSameAs(otherConstraint);
+  }
+
+  @Requirement("RIA-90")
+  @Test
+  void shouldPassOnAViolationWithNoConstraintName() {
+    givenNoTripInProgressAndNoBooking();
+    when(vehicles.reserve("EB-701")).thenReturn(EB_701);
+    var unnamed = new DataIntegrityViolationException("could not execute statement");
+    when(reservations.saveAndFlush(any(Reservation.class))).thenThrow(unnamed);
+
+    assertThatThrownBy(() -> book("EB-701")).isSameAs(unnamed);
+  }
+
+  // As Spring wraps it: Hibernate's ConstraintViolationException, with the constraint's name, is
+  // the cause.
+  private static DataIntegrityViolationException violationOf(String constraint) {
+    return new DataIntegrityViolationException(
+        "could not execute statement",
+        new ConstraintViolationException(
+            "could not execute statement", new SQLException("duplicate key"), constraint));
   }
 }

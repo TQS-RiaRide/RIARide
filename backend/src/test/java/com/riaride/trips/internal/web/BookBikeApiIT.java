@@ -12,6 +12,8 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.FixedClockConfiguration;
 import com.riaride.TestcontainersConfiguration;
 import com.riaride.telemetry.VehicleCommands;
+import com.riaride.telemetry.VehicleUnlocked;
+import com.riaride.trips.internal.application.ReservationExpiryJob;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -59,6 +62,10 @@ class BookBikeApiIT {
   @Autowired private MockMvc mvc;
 
   @Autowired private JdbcTemplate jdbc;
+
+  @Autowired private ApplicationEventPublisher events;
+
+  @Autowired private ReservationExpiryJob expiryJob;
 
   @MockitoBean private JwtDecoder jwtDecoder;
 
@@ -225,6 +232,40 @@ class BookBikeApiIT {
         .andExpect(status().isNotFound())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
         .andExpect(jsonPath("$.title").value("Booking not found"));
+  }
+
+  // The guest follows the booking to USED: telemetry confirms the unlock of the trip started on it,
+  // as the MQTT adapter publishes it. Once the pass can no longer take a trip (here closed, as the
+  // end of a trip or EndedPassClosingJob would), the booking is still the guest's to read.
+  @Requirement("RIA-90")
+  @Test
+  void shouldReadABookingThatATripUsedEvenOnceItsPassIsClosed() throws Exception {
+    var location = book(RITA, "EB-701").andReturn().getResponse().getHeader(HttpHeaders.LOCATION);
+    startTrip(RITA, "EB-701").andExpect(status().isAccepted());
+    events.publishEvent(
+        new VehicleUnlocked(
+            "EB-701", UUID.randomUUID().toString(), FixedClockConfiguration.NOW.plusSeconds(5)));
+
+    read(RITA, location).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("USED"));
+
+    jdbc.update("update pass set status = 'CLOSED'");
+    read(RITA, location).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("USED"));
+    read(TOMAS, location).andExpect(status().isNotFound());
+  }
+
+  // The guest follows an unused booking to EXPIRED, once ReservationExpiryJob has run (BR11).
+  @Requirement("RIA-90")
+  @Test
+  void shouldReadABookingThatExpiredUnused() throws Exception {
+    var location = book(RITA, "EB-701").andReturn().getResponse().getHeader(HttpHeaders.LOCATION);
+    jdbc.update("update reservation set expires_at = ?::timestamptz", "2026-11-30T10:00:00Z");
+
+    assertThat(expiryJob.expireOverdue()).isEqualTo(1);
+
+    read(RITA, location)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("EXPIRED"));
+    assertThat(bikeStatus("EB-701")).isEqualTo("AVAILABLE");
   }
 
   // A trip started on the booked bike uses the booking instead of reserving the bike again.
