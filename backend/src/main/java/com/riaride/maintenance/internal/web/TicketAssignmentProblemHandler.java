@@ -84,13 +84,11 @@ class TicketAssignmentProblemHandler {
     return problem(HttpStatus.CONFLICT, "Assignment refused", exception.getMessage());
   }
 
-  // The message holds the HTTP status or says Keycloak was unreachable; the cause's class tells
-  // a timeout from a refused connection. Neither is returned, and response bodies are never logged.
+  // The message holds only the HTTP status, or the class names of a failure to reach Keycloak
+  // (a timeout or a refused connection); it is logged, never returned.
   @ExceptionHandler(TechnicianDirectoryUnavailableException.class)
   ProblemDetail identityProviderUnavailable(TechnicianDirectoryUnavailableException exception) {
-    var cause =
-        exception.getCause() == null ? "none" : exception.getCause().getClass().getSimpleName();
-    log.error("Technician check failed: {} (cause: {})", exception.getMessage(), cause);
+    log.error("Technician check failed: {}", exception.getMessage());
     return problem(
         HttpStatus.SERVICE_UNAVAILABLE,
         "Service Unavailable",

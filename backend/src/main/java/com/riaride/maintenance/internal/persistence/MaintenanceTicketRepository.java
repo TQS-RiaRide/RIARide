@@ -19,8 +19,19 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
   @Query("select t from MaintenanceTicket t where t.id = :id")
   Optional<MaintenanceTicket> findByIdForUpdate(@Param("id") UUID id);
 
-  // A technician's tickets with this status, earliest deadline first and then by id, so equal
-  // deadlines keep the same order on every call (RIA-93). For OPEN, V18's partial index serves it.
+  // A technician's open tickets, earliest deadline first and then by id, so equal deadlines keep
+  // the same order on every call (RIA-93). OPEN is written as a literal, so PostgreSQL can match
+  // V18's partial index (where status = 'OPEN') even with a generic plan, which a bound status
+  // alone would not let it prove. Only open tickets are ever listed: for any other status the
+  // answer is empty. The name and the status parameter are kept for the callers and tests.
+  @Query(
+      """
+      select t from MaintenanceTicket t
+      where t.technicianId = :technicianId
+        and t.status = com.riaride.maintenance.internal.domain.TicketStatus.OPEN
+        and t.status = :status
+      order by t.slaDueAt asc, t.id asc
+      """)
   List<MaintenanceTicket> findByTechnicianIdAndStatusOrderBySlaDueAtAscIdAsc(
-      String technicianId, TicketStatus status);
+      @Param("technicianId") String technicianId, @Param("status") TicketStatus status);
 }

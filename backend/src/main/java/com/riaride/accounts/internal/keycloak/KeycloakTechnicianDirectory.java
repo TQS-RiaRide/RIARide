@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
@@ -57,12 +58,20 @@ class KeycloakTechnicianDirectory implements TechnicianDirectory {
       }
       return effectiveRealmRoles(token, userId).contains(TECHNICIAN_ROLE);
     } catch (RestClientResponseException failure) {
-      // Only the status is kept: response bodies never reach the message or the logs.
+      // The exception is public API and goes to the logs, so the Keycloak failure is not its
+      // cause: that message can hold the response body. Only the status is kept.
       throw new TechnicianDirectoryUnavailableException(
-          "The Keycloak Admin API answered HTTP " + failure.getStatusCode().value(), failure);
+          "The Keycloak Admin API answered HTTP " + failure.getStatusCode().value(), null);
     } catch (RestClientException failure) {
+      // Its message can hold the request URI, with the user id: only the class names are kept,
+      // which tell a timeout from a refused connection.
       throw new TechnicianDirectoryUnavailableException(
-          "The Keycloak Admin API could not be reached", failure);
+          "The Keycloak Admin API could not be reached ("
+              + failure.getClass().getSimpleName()
+              + ", "
+              + NestedExceptionUtils.getMostSpecificCause(failure).getClass().getSimpleName()
+              + ")",
+          null);
     }
   }
 
