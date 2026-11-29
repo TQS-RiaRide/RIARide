@@ -47,6 +47,16 @@ spring:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/riaride}
 
+# The API documentation (RIA-107): the OpenAPI document and Swagger UI describe only this
+# application's endpoints, not Actuator's. API_DOCS_ENABLED=false turns both off.
+springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:true}
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:true}
+  packages-to-scan: com.riaride
+  show-actuator: false
+
 riaride:
   keycloak:
     # Service client for the Admin API, used by guest sign-up (ADR 0010).
@@ -86,9 +96,9 @@ riaride:
     # the first run is one interval after startup.
     ended-pass-check-interval: 1m
     overtime:
-      # BR7: overtime starts after 3 h, per started 15-minute block, at 2.00 EUR per block and with
-      # no grace period (Product Owner decisions, RIA-88).
-      max-trip-duration: 3h
+      # BR7: overtime is charged per started 15-minute block, at 2.00 EUR per block and with no
+      # grace period (Product Owner decisions, RIA-88). It starts after the maximum trip duration,
+      # a rule of use the backoffice sets (RIA-96, table usage_rule; 3 h until changed).
       grace: 0m
       price-per-block-cents: 200
       # A charge that failed for now is retried after 1 min, then 2, 4 and 8 min, then left to the
