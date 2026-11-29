@@ -38,6 +38,12 @@ class PassUsageService implements PassUsage {
   }
 
   @Override
+  @Transactional(readOnly = true)
+  public boolean belongsTo(UUID passId, UUID guestId) {
+    return passes.existsByIdAndGuestId(passId, guestId);
+  }
+
+  @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public boolean canStartTrip(UUID passId, Instant at) {
     return passes.findByIdForUpdate(passId).filter(pass -> pass.isUsableAt(at)).isPresent();
