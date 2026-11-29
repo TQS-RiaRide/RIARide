@@ -2,6 +2,7 @@ package com.riaride;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
@@ -18,6 +19,7 @@ class ScheduledJobsTest {
   // Without an initial delay Spring runs a periodic job as soon as the context starts, so it would
   // act on the data of other tests even with a long interval in the test configuration (RIA-54).
   @Test
+  @Requirement("RIA-54")
   void shouldDelayTheFirstRunOfEveryPeriodicJob() {
     var jobs = scheduledMethods();
 
