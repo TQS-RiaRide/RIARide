@@ -22,8 +22,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-// Integration test (Failsafe): the maintenance_ticket table (Flyway V11) and its constraints on
-// PostgreSQL in Testcontainers.
+// Integration test (Failsafe): the maintenance_ticket table and its constraints on PostgreSQL in
+// Testcontainers. A ticket read back keeps its bike, fault, status and SLA deadline (RIA-92), and is
+// not saved again as a new row.
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import(TestcontainersConfiguration.class)
@@ -58,6 +59,8 @@ class MaintenanceTicketRepositoryIT {
     assertThat(tickets.findById(opened.getId()))
         .get()
         .satisfies(ticket -> {
+          assertThat(ticket).isNotSameAs(opened);
+          assertThat(ticket.isNew()).isFalse();
           assertThat(ticket.getVehicleId()).isEqualTo(vehicleId);
           assertThat(ticket.getSource()).isEqualTo(TicketSource.OPERATOR);
           assertThat(ticket.getStatus()).isEqualTo(TicketStatus.OPEN);
