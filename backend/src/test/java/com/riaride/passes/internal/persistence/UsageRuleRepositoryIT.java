@@ -16,7 +16,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-// Integration test (Failsafe): the usage_rule table (Flyway V14) on PostgreSQL in Testcontainers.
+// Integration test (Failsafe): the usage_rule table on PostgreSQL in Testcontainers.
 // The rule in force at a moment is the latest that applies from then or earlier, so a trip keeps
 // the rule it started under (RIA-96). Each test runs in a transaction that is rolled back.
 @DataJpaTest
