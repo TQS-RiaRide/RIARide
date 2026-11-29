@@ -3,7 +3,6 @@ package com.riaride.maintenance.internal.application;
 import com.riaride.fleet.VehicleCondition;
 import com.riaride.fleet.VehicleMaintenance;
 import com.riaride.maintenance.internal.domain.MaintenanceTicket;
-import com.riaride.maintenance.internal.domain.TicketStatus;
 import com.riaride.maintenance.internal.persistence.MaintenanceTicketRepository;
 import java.util.List;
 import java.util.function.Function;
@@ -33,9 +32,7 @@ public class TicketViews {
   // The caller's own open tickets: the id is the token's subject, so no one reads another's list.
   @Transactional(readOnly = true)
   public List<TicketView> openTicketsAssignedTo(String technicianId) {
-    return withVehicles(
-        tickets.findByTechnicianIdAndStatusOrderBySlaDueAtAscIdAsc(
-            technicianId, TicketStatus.OPEN));
+    return withVehicles(tickets.findOpenByTechnicianId(technicianId));
   }
 
   private List<TicketView> withVehicles(List<MaintenanceTicket> found) {

@@ -6,12 +6,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
-import org.springframework.core.NestedExceptionUtils;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestClientResponseException;
 
 // Checks a technician against the Keycloak Admin API (RIA-93), with the backend's service client,
 // whose view-users role is enough to read users and their roles. Two calls: the user, where a 404
@@ -57,21 +55,10 @@ class KeycloakTechnicianDirectory implements TechnicianDirectory {
         return false;
       }
       return effectiveRealmRoles(token, userId).contains(TECHNICIAN_ROLE);
-    } catch (RestClientResponseException failure) {
-      // The exception is public API and goes to the logs, so the Keycloak failure is not its
-      // cause: that message can hold the response body. Only the status is kept.
-      throw new TechnicianDirectoryUnavailableException(
-          "The Keycloak Admin API answered HTTP " + failure.getStatusCode().value(), null);
     } catch (RestClientException failure) {
-      // Its message can hold the request URI, with the user id: only the class names are kept,
-      // which tell a timeout from a refused connection.
+      // No cause: the public exception must not carry the Keycloak response (L4).
       throw new TechnicianDirectoryUnavailableException(
-          "The Keycloak Admin API could not be reached ("
-              + failure.getClass().getSimpleName()
-              + ", "
-              + NestedExceptionUtils.getMostSpecificCause(failure).getClass().getSimpleName()
-              + ")",
-          null);
+          KeycloakAdminClients.describe(failure), null);
     }
   }
 
