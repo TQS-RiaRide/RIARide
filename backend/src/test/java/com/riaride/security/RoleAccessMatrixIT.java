@@ -143,6 +143,12 @@ class RoleAccessMatrixIT {
               "/api/v1/trips/{id}/end",
               "/api/v1/trips/" + ANY_ID + "/end",
               Set.of(Role.GUEST)),
+          new Endpoint("POST", "/api/v1/reservations", "/api/v1/reservations", Set.of(Role.GUEST)),
+          new Endpoint(
+              "GET",
+              "/api/v1/reservations/{id}",
+              "/api/v1/reservations/" + ANY_ID,
+              Set.of(Role.GUEST)),
           new Endpoint(
               "POST", "/api/v1/tickets", "/api/v1/tickets", Set.of(Role.OPERATOR, Role.ADMIN)));
 
@@ -170,9 +176,11 @@ class RoleAccessMatrixIT {
               "/api/v1/vehicles/not-a-uuid/status",
               Set.of(Role.OPERATOR, Role.ADMIN)),
           new Endpoint(
-              "POST",
-              "/api/v1/trips/{id}/end",
-              "/api/v1/trips/not-a-uuid/end",
+              "POST", "/api/v1/trips/{id}/end", "/api/v1/trips/not-a-uuid/end", Set.of(Role.GUEST)),
+          new Endpoint(
+              "GET",
+              "/api/v1/reservations/{id}",
+              "/api/v1/reservations/not-a-uuid",
               Set.of(Role.GUEST)));
 
   // Open to everyone, with or without a token.
