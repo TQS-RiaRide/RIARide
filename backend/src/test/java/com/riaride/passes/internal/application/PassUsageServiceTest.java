@@ -15,6 +15,7 @@ import com.riaride.passes.internal.persistence.PassRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -201,5 +202,54 @@ class PassUsageServiceTest {
     when(passes.findById(unknown)).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> service.limitsOf(unknown)).isInstanceOf(IllegalStateException.class);
+  }
+
+  // BR8 and BR9 (RIA-89): the stay pass ended at the end of the stay, while its trip was still in
+  // progress. The trip ends 20 minutes later and closes it.
+  @Requirement("RIA-89")
+  @Test
+  void shouldCloseThePassWhenItsTripEndsAfterTheEndOfThePass() {
+    var pass = paidPass();
+    pass.activate(NOW);
+    when(passes.findByIdForUpdate(pass.getId())).thenReturn(Optional.of(pass));
+
+    var closed = service.closeIfEnded(pass.getId(), STAY_ENDS.plusSeconds(20 * 60));
+
+    assertThat(closed).isTrue();
+    assertThat(pass.getStatus()).isEqualTo(PassStatus.CLOSED);
+  }
+
+  // The passes EndedPassClosingJob looks at (RIA-89): active ones whose end has come, and paid ones
+  // never used whose stay has ended.
+  @Requirement("RIA-89")
+  @Test
+  void shouldFindThePassesThatHaveEnded() {
+    var ended = UUID.randomUUID();
+    when(passes.findIdsOfEndedPasses(NOW)).thenReturn(List.of(ended));
+
+    assertThat(service.findEndedPasses(NOW)).containsExactly(ended);
+  }
+
+  @Requirement("RIA-89")
+  @Test
+  void shouldLeaveThePassActiveWhenItsTripEndsBeforeTheEndOfThePass() {
+    var pass = paidPass();
+    pass.activate(NOW);
+    when(passes.findByIdForUpdate(pass.getId())).thenReturn(Optional.of(pass));
+
+    var closed = service.closeIfEnded(pass.getId(), STAY_ENDS.minusSeconds(60));
+
+    assertThat(closed).isFalse();
+    assertThat(pass.getStatus()).isEqualTo(PassStatus.ACTIVE);
+  }
+
+  @Requirement("RIA-89")
+  @Test
+  void shouldRefuseToCloseAnUnknownPass() {
+    var unknown = UUID.randomUUID();
+    when(passes.findByIdForUpdate(unknown)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.closeIfEnded(unknown, NOW))
+        .isInstanceOf(IllegalStateException.class);
   }
 }
