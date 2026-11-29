@@ -28,7 +28,7 @@ Payments use Stripe test mode behind the `PaymentGateway` port (ADR 0008). The b
 
 To skip unit tests use `-DskipUnitTests=true`, not `-DskipTests`: the pom binds Surefire's `skipTests` to `skipUnitTests`, so `-DskipTests` does not skip them.
 
-The backend reads `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` and `KEYCLOAK_ISSUER_URI`, and for vehicle telemetry `MQTT_ENABLED`, `MQTT_URL` (default `tcp://localhost:1883`), `MQTT_CLIENT_ID`, `MQTT_USERNAME` and `MQTT_PASSWORD`; the defaults point at the local stack. The MQTT session is kept per client id, so run one backend instance per `MQTT_CLIENT_ID`. Integration tests never use these: they start their own containers, and turn MQTT off unless they start Mosquitto.
+The backend reads `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` and `KEYCLOAK_ISSUER_URI`, and for vehicle telemetry `MQTT_ENABLED`, `MQTT_URL` (default `tcp://localhost:1883`), `MQTT_CLIENT_ID`, `MQTT_USERNAME` and `MQTT_PASSWORD`, and `API_DOCS_ENABLED` (default `true`; `false` turns off the public OpenAPI document and Swagger UI); the defaults point at the local stack. The MQTT session is kept per client id, so run one backend instance per `MQTT_CLIENT_ID`. Integration tests never use these: they start their own containers, and turn MQTT off unless they start Mosquitto.
 
 ### Local stack (PostgreSQL, Keycloak and Mosquitto)
 
@@ -52,13 +52,25 @@ Run from `frontend/`, with Node.js 22.22.2 or later in the 22 line, or 24.15.0 o
 |---|---|
 | Install dependencies | `npm ci` |
 | Dev server (`/api/v1` forwarded to `http://localhost:8080`; `VITE_BACKEND_URL` overrides it) | `npm run dev` (at `http://localhost:5173`) |
+| Dev server with sample data and synthetic roles, no backend or Keycloak | `npm run dev:demo` |
 | Lint (typescript-eslint strict, react-hooks) | `npm run lint` |
 | Format / check formatting (Prettier) | `npm run format` / `npm run format:check` |
 | Unit tests (Vitest, React Testing Library) | `npm test` |
 | Tests with LCOV coverage (`coverage/`, read by SonarQube) | `npm run test:coverage` |
 | Single test file or test | `npx vitest run src/features/health/api.test.ts -t "unreachable"` |
 | Type check and production build (`dist/`) | `npm run build` |
+| Keycloak login theme jar (`dist_keycloak/`; the app's components on Keycloak's pages; needs Maven and a JDK) | `npm run build:keycloak-theme` |
 | Docker image | `docker build -t riaride-frontend .` |
+
+### End-to-end tests
+
+Run from `e2e/` against the Compose stack started with the `app` profile, after `infra/keycloak/create-dev-users.sh`, with `DEV_USER_PASSWORD` from `infra/.env` in the environment. Details in [`e2e/README.md`](e2e/README.md).
+
+| Task | Command |
+|---|---|
+| Install | `npm ci` then `npx playwright install chromium` |
+| Run (Playwright and axe) | `npm test` |
+| On demand in CI | Add the label `e2e` to the pull request, or `gh workflow run e2e.yml --ref <branch>` once the workflow is on `main` |
 
 ### Simulator commands
 

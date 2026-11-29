@@ -1,6 +1,7 @@
 package com.riaride.accounts.internal.web;
 
 import com.riaride.accounts.internal.application.SignUpGuestService;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,6 +21,9 @@ class GuestController {
     this.signUpGuest = signUpGuest;
   }
 
+  // No security requirement in the OpenAPI document (RIA-107), overriding the global bearer token:
+  // otherwise Swagger UI sends an expired token here and the bearer filter answers 401.
+  @SecurityRequirements
   @PostMapping
   ResponseEntity<GuestResponse> signUp(@Valid @RequestBody SignUpGuestRequest request) {
     var guest = signUpGuest.signUp(request.toCommand());
