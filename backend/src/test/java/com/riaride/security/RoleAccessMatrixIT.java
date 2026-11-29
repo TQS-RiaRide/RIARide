@@ -144,7 +144,18 @@ class RoleAccessMatrixIT {
               "/api/v1/trips/" + ANY_ID + "/end",
               Set.of(Role.GUEST)),
           new Endpoint(
-              "POST", "/api/v1/tickets", "/api/v1/tickets", Set.of(Role.OPERATOR, Role.ADMIN)));
+              "POST", "/api/v1/tickets", "/api/v1/tickets", Set.of(Role.OPERATOR, Role.ADMIN)),
+          // Assigning a ticket to a technician, and a technician's own tickets (RIA-93).
+          new Endpoint(
+              "PUT",
+              "/api/v1/tickets/{id}/technician",
+              "/api/v1/tickets/" + ANY_ID + "/technician",
+              Set.of(Role.OPERATOR, Role.ADMIN)),
+          new Endpoint(
+              "GET",
+              "/api/v1/tickets/assigned-to-me",
+              "/api/v1/tickets/assigned-to-me",
+              Set.of(Role.TECHNICIAN)));
 
   // Forbidden roles get 403 even when the path or query is malformed, before it is converted.
   private static final List<Endpoint> MALFORMED_REQUESTS =
@@ -170,10 +181,12 @@ class RoleAccessMatrixIT {
               "/api/v1/vehicles/not-a-uuid/status",
               Set.of(Role.OPERATOR, Role.ADMIN)),
           new Endpoint(
-              "POST",
-              "/api/v1/trips/{id}/end",
-              "/api/v1/trips/not-a-uuid/end",
-              Set.of(Role.GUEST)));
+              "POST", "/api/v1/trips/{id}/end", "/api/v1/trips/not-a-uuid/end", Set.of(Role.GUEST)),
+          new Endpoint(
+              "PUT",
+              "/api/v1/tickets/{id}/technician",
+              "/api/v1/tickets/not-a-uuid/technician",
+              Set.of(Role.OPERATOR, Role.ADMIN)));
 
   // Open to everyone, with or without a token.
   private static final List<Endpoint> PUBLIC_ENDPOINTS =
