@@ -51,6 +51,17 @@
 			<groupId>org.springframework.modulith</groupId>
 			<artifactId>spring-modulith-starter-core</artifactId>
 		</dependency>
+		<!-- Event publication registry (architecture, section 5): keeps an overtime charge until it succeeds. -->
+		<dependency>
+			<groupId>org.springframework.modulith</groupId>
+			<artifactId>spring-modulith-starter-jdbc</artifactId>
+		</dependency>
+		<!-- OvertimeRetryJob deletes publications whose last attempt failed (RIA-88); the starter
+		     brings this module at runtime only. -->
+		<dependency>
+			<groupId>org.springframework.modulith</groupId>
+			<artifactId>spring-modulith-events-core</artifactId>
+		</dependency>
 		<!-- OAuth2 resource server: validates Keycloak JWTs against the realm's JWKS. -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -293,6 +304,20 @@
 						<goals>
 							<goal>report</goal>
 						</goals>
+						<configuration>
+							<!-- Coverage exclusions (QA Manual, section 3.3). Keep in sync
+							     with sonar.coverage.exclusions in sonar-project.properties. -->
+							<excludes>
+								<exclude>com/riaride/RiaRideApplication*.class</exclude>
+								<exclude>com/riaride/ClockConfiguration*.class</exclude>
+								<exclude>com/riaride/accounts/internal/application/AccountsConfiguration*.class</exclude>
+								<exclude>com/riaride/accounts/internal/keycloak/KeycloakConfiguration*.class</exclude>
+								<exclude>com/riaride/fleet/internal/application/FleetConfiguration*.class</exclude>
+								<exclude>com/riaride/trips/internal/application/TripsConfiguration*.class</exclude>
+								<exclude>com/riaride/telemetry/internal/mqtt/DisabledMqttConfiguration*.class</exclude>
+								<exclude>com/riaride/telemetry/internal/mqtt/TelemetryMqttConfiguration*.class</exclude>
+							</excludes>
+						</configuration>
 					</execution>
 				</executions>
 			</plugin>
