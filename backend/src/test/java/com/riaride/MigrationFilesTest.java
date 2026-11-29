@@ -15,7 +15,6 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.springframework.modulith.core.ApplicationModule;
 import org.springframework.modulith.core.ApplicationModules;
 
 // Unit test (Surefire): the Flyway migrations follow the naming rule of the architecture document
@@ -64,7 +63,7 @@ class MigrationFilesTest {
     }
     modules =
         ApplicationModules.of(RiaRideApplication.class).stream()
-            .map(ApplicationModule::getName)
+            .map(module -> module.getIdentifier().toString())
             .collect(Collectors.toSet());
   }
 
