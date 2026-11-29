@@ -9,7 +9,7 @@ Feature: Set the rules of use
     And the guest has a valid "stay" pass
     And the guest's pass was bought with a card saved for off-session charges
 
-  @BR7
+  @TEST_RIA-187 @BR7
   Scenario: A trip over a maximum duration changed to 2 hours is charged overtime
     Given the hotel manager of "Marés Centro" has set the maximum trip duration to 2 hours
     And the payment sandbox accepts off-session charges
