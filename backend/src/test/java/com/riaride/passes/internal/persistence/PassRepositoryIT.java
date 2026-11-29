@@ -30,7 +30,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-// Integration test (Failsafe): the pass and pass_price tables (Flyway V4 and V9), their
+// Integration test (Failsafe): the pass and pass_price tables, their
 // constraints,
 // the end of the stay and the activation and expiry times of the first trip (RIA-87), and the pass
 // row lock on PostgreSQL in Testcontainers.

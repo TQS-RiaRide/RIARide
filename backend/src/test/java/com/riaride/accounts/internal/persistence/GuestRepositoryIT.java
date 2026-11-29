@@ -17,7 +17,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-// Integration test (Failsafe): the guest table (Flyway V2) and its constraints on PostgreSQL in
+// Integration test (Failsafe): the guest table and its constraints on PostgreSQL in
 // Testcontainers. The constraints stop two concurrent sign-ups from both getting an account.
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)

@@ -23,8 +23,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 // Integration test (Failsafe): the maintenance_ticket table and its constraints on PostgreSQL in
-// Testcontainers. A ticket read back keeps its bike, fault, status and SLA deadline (RIA-92), and is
-// not saved again as a new row.
+// Testcontainers. A ticket read back keeps its bike, fault, status and SLA deadline (RIA-92),
+// and is not saved again as a new row.
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import(TestcontainersConfiguration.class)

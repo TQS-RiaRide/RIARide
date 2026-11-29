@@ -25,7 +25,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
-// Integration test (Failsafe): the vehicle table (Flyway V5), its constraints and its optimistic
+// Integration test (Failsafe): the vehicle table, its constraints and its optimistic
 // lock on PostgreSQL in
 // Testcontainers.
 @DataJpaTest

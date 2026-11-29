@@ -22,7 +22,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-// Integration test (Failsafe): the hub table (Flyway V3), its constraints and its row lock on
+// Integration test (Failsafe): the hub table, its constraints and its row lock on
 // PostgreSQL in Testcontainers.
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)

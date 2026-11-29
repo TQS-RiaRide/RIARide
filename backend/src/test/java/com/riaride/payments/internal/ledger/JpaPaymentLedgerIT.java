@@ -19,7 +19,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-// Integration test (Failsafe): the payment ledger on the payment table (Flyway V4) in PostgreSQL in
+// Integration test (Failsafe): the payment ledger on the payment table in PostgreSQL in
 // Testcontainers. The unique idempotency key is the last guard against charging twice
 // (architecture, "No duplicate charge").
 @DataJpaTest
