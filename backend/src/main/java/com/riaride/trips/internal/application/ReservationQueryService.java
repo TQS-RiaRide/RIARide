@@ -10,8 +10,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 // Reads a guest's own booking, so the client can follow it from ACTIVE to USED or EXPIRED
-// (RIA-90). A reservation belongs to a pass, so it is the guest's when it belongs to the guest's
-// usable pass: a booking only exists while that pass can still take a trip.
+// (RIA-90). A reservation belongs to a pass, so it is the guest's when that pass is, whatever the
+// pass's status: the booking can still be read once the pass has expired or closed, or the guest
+// holds a newer pass.
 @Service
 public class ReservationQueryService {
 
@@ -26,15 +27,14 @@ public class ReservationQueryService {
     this.reservations = reservations;
   }
 
-  // Empty when the reservation does not exist or belongs to another pass.
+  // Empty when the reservation does not exist or its pass is another guest's.
   @Transactional(readOnly = true)
   public Optional<Reservation> findForGuest(String keycloakId, UUID reservationId) {
     return guests
         .findGuestId(keycloakId)
-        .flatMap(passes::findUsablePass)
-        .flatMap(pass ->
+        .flatMap(guestId ->
             reservations
                 .findById(reservationId)
-                .filter(reservation -> reservation.getPassId().equals(pass.passId())));
+                .filter(reservation -> passes.belongsTo(reservation.getPassId(), guestId)));
   }
 }

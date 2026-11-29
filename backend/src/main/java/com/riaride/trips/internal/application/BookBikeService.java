@@ -8,6 +8,7 @@ import com.riaride.trips.internal.domain.ReservationStatus;
 import com.riaride.trips.internal.domain.TripStatus;
 import com.riaride.trips.internal.persistence.ReservationRepository;
 import com.riaride.trips.internal.persistence.TripRepository;
+import com.riaride.trips.internal.persistence.ViolatedConstraint;
 import java.time.Clock;
 import java.time.Instant;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -24,9 +25,12 @@ import org.springframework.transaction.annotation.Transactional;
 // book another. A hold that already ended is expired here first, and its bike released, even if
 // ReservationExpiryJob has not run yet. Two bookings of the same bike are settled by the vehicle
 // row lock in fleet; two bookings for the same pass at once by the unique index
-// uq_reservation_active_per_pass, whose violation is the same refusal as the check.
+// uq_reservation_active_per_pass, whose violation is the same refusal as the check. Any other
+// constraint violation is unexpected and passed on.
 @Service
 public class BookBikeService {
+
+  private static final String RESERVATION_ACTIVE_PER_PASS = "uq_reservation_active_per_pass";
 
   private final GuestDirectory guests;
   private final PassUsage passes;
@@ -73,11 +77,22 @@ public class BookBikeService {
     try {
       return reservations.saveAndFlush(
           Reservation.hold(pass.passId(), bike, now, properties.reservationHold()));
-    } catch (DataIntegrityViolationException concurrentBooking) {
-      // Only uq_reservation_active_per_pass can refuse this insert: the bike's row is locked, so
-      // another guest cannot reserve it meanwhile. The transaction rolls back, bike included.
-      throw new ReservationAlreadyHeldException();
+    } catch (DataIntegrityViolationException refused) {
+      // A concurrent booking for the same pass is the same refusal as the check above. The bike's
+      // row is locked, so another guest cannot reserve it meanwhile. Any other constraint is
+      // passed on: TripProblemHandler logs it and answers 500, rather than telling the guest they
+      // hold a booking they do not have. Either way the transaction rolls back, bike included.
+      if (isReservationActivePerPass(refused)) {
+        throw new ReservationAlreadyHeldException();
+      }
+      throw refused;
     }
+  }
+
+  private static boolean isReservationActivePerPass(DataIntegrityViolationException refused) {
+    return ViolatedConstraint.of(refused)
+        .filter(RESERVATION_ACTIVE_PER_PASS::equalsIgnoreCase)
+        .isPresent();
   }
 
   // An expired hold ends before a new bike is reserved: flushed first, so the pass's partial unique
