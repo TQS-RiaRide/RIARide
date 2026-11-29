@@ -93,6 +93,9 @@ riaride:
       retry-first-delay: 1m
       retry-max-attempts: 5
       retry-check-interval: 1m
+  maintenance:
+    # How long a maintenance ticket has to be resolved, counted from its opening (RIA-92).
+    sla: 24h
 
 management:
   endpoints:
