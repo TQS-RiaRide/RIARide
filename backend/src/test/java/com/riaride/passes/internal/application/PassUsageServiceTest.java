@@ -252,4 +252,25 @@ class PassUsageServiceTest {
     assertThatThrownBy(() -> service.closeIfEnded(unknown, NOW))
         .isInstanceOf(IllegalStateException.class);
   }
+
+  // RIA-90: a guest's booking stays theirs to read whatever the pass's status, so ownership is
+  // asked of any pass, open or closed.
+  @Requirement("RIA-90")
+  @Test
+  void shouldTellThatAPassBelongsToItsGuest() {
+    var passId = UUID.randomUUID();
+    when(passes.existsByIdAndGuestId(passId, GUEST)).thenReturn(true);
+
+    assertThat(service.belongsTo(passId, GUEST)).isTrue();
+  }
+
+  @Requirement("RIA-90")
+  @Test
+  void shouldTellThatAPassDoesNotBelongToAnotherGuest() {
+    var passId = UUID.randomUUID();
+    var otherGuest = UUID.randomUUID();
+    when(passes.existsByIdAndGuestId(passId, otherGuest)).thenReturn(false);
+
+    assertThat(service.belongsTo(passId, otherGuest)).isFalse();
+  }
 }
