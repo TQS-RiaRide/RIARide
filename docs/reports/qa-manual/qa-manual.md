@@ -166,7 +166,7 @@ The gate applies to new code only, so old code improves as it is changed and the
 | Entry points | `RiaRideApplication.java`, `frontend/src/main.tsx` (the simulator's `__main__.py` stays measured, because `run()` has logic; only `main()` and the `__main__` block carry `# pragma: no cover`) |
 | Spring configuration classes that only wire beans | Named one by one: `ClockConfiguration`, `AccountsConfiguration`, `KeycloakConfiguration`, `FleetConfiguration`, `TripsConfiguration`, `DisabledMqttConfiguration`, `TelemetryMqttConfiguration` |
 | Generated code | `*.gen.*` |
-| Test code | Left out of the analysis entirely (`sonar.exclusions`) |
+| Test code, including the Playwright suite in `e2e/` | Left out of the analysis entirely (`sonar.exclusions`) |
 
 A file with logic is measured, even if it is configuration or a data record: `SecurityConfiguration` (the access rules), `StripeConfiguration` (the test mode key check), the `*Properties` classes (some hide secrets in `toString`) and the request and response records of the web adapters (they map and default values) all count. Configuration classes are listed by name rather than by a `*Configuration` pattern, so a new one is measured until someone decides to exclude it. Adding an exclusion is a change to this manual, reviewed like any other.
 
