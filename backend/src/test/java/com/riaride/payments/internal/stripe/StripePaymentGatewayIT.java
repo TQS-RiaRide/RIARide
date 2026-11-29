@@ -213,6 +213,24 @@ class StripePaymentGatewayIT {
         .isInstanceOf(TransientPaymentException.class);
   }
 
+  // Stripe refuses the backend's own key (wrong, revoked or expired): the card was never tried,
+  // and the charge can succeed once the key is fixed (RIA-191).
+  @Requirement("RIA-52")
+  @Test
+  void shouldReportRefusedApiKeyAsTransientFailure() {
+    stripe.stubFor(
+        post(CUSTOMERS)
+            .willReturn(
+                aResponse()
+                    .withStatus(401)
+                    .withHeader("Content-Type", "application/json")
+                    .withBody(
+                        "{\"error\": {\"type\": \"invalid_request_error\", \"message\": \"Invalid API Key provided: sk_test_****\"}}")));
+
+    assertThatThrownBy(() -> gateway.purchase(purchase()))
+        .isInstanceOf(TransientPaymentException.class);
+  }
+
   @Requirement("RIA-52")
   @Test
   void shouldReportRateLimitAsTransientFailure() {
