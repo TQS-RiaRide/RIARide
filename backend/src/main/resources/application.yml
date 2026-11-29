@@ -82,7 +82,8 @@ riaride:
     # How often ReservationExpiryJob looks for holds that ended unused (BR11); the first look is one
     # interval after startup.
     reservation-expiry-check-interval: 30s
-    # How often EndedPassClosingJob closes the passes that ended with no trip in progress (RIA-89).
+    # How often EndedPassClosingJob closes the passes that ended with no trip in progress (RIA-89);
+    # the first run is one interval after startup.
     ended-pass-check-interval: 1m
     overtime:
       # BR7: overtime starts after 3 h, per started 15-minute block, at 2.00 EUR per block and with
@@ -94,6 +95,8 @@ riaride:
       # deposit (RIA-114).
       retry-first-delay: 1m
       retry-max-attempts: 5
+      # How often OvertimeRetryJob looks for charges that are due; the first look is one interval
+      # after startup.
       retry-check-interval: 1m
 
 management:

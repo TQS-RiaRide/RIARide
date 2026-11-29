@@ -41,7 +41,9 @@ public class EndedPassClosingJob {
   }
 
   // Returns how many passes it closed.
-  @Scheduled(fixedDelayString = "${riaride.trips.ended-pass-check-interval}")
+  @Scheduled(
+      initialDelayString = "${riaride.trips.ended-pass-check-interval}",
+      fixedDelayString = "${riaride.trips.ended-pass-check-interval}")
   public int closeEndedPasses() {
     var now = clock.instant();
     var closed = 0;
