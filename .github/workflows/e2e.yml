@@ -58,6 +58,8 @@ jobs:
           cache: npm
           cache-dependency-path: e2e/package-lock.json
 
+      # No dependency needs an install script, so none runs; the browser comes from the Playwright
+      # version locked in package-lock.json, never from a package npx would fetch.
       - name: Install Playwright and Chromium
         working-directory: e2e
         # No dependency needs an install script, and the Playwright CLI is the locked one in
