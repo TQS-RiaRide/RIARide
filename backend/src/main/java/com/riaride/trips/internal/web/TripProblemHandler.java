@@ -6,10 +6,11 @@ import com.riaride.fleet.VehicleNotBookableException;
 import com.riaride.fleet.VehicleNotFoundException;
 import com.riaride.trips.internal.application.NoActiveStayException;
 import com.riaride.trips.internal.application.NoUsablePassException;
+import com.riaride.trips.internal.application.ReservationAlreadyHeldException;
 import com.riaride.trips.internal.application.ReservationHeldForAnotherBikeException;
 import com.riaride.trips.internal.application.TripAlreadyInProgressException;
 import com.riaride.trips.internal.application.TripNotInProgressException;
-import org.hibernate.exception.ConstraintViolationException;
+import com.riaride.trips.internal.persistence.ViolatedConstraint;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.Ordered;
@@ -20,12 +21,12 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-// Maps the refusals of starting a trip (RIA-54) and of ending it (RIA-55) to RFC 9457 problem
-// details. When two starts run at the same time, a unique index refuses the second one; it gets
-// the same answer as the check that refuses it in the usual case. A full hub lists the nearest
-// hubs with a free slot in the nearbyHubs extension member (BR10). Details never repeat the SQL
-// message, which holds ids and values.
-@RestControllerAdvice(assignableTypes = TripController.class)
+// Maps the refusals of starting a trip (RIA-54), ending it (RIA-55) and booking a bike (RIA-90)
+// to RFC 9457 problem details. When two starts run at the same time, a unique index refuses the
+// second one; it gets the same answer as the check that refuses it in the usual case. A full hub
+// lists the nearest hubs with a free slot in the nearbyHubs extension member (BR10). Details never
+// repeat the SQL message, which holds ids and values.
+@RestControllerAdvice(assignableTypes = {TripController.class, ReservationController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 class TripProblemHandler {
 
@@ -84,17 +85,28 @@ class TripProblemHandler {
     return problem(HttpStatus.NOT_FOUND, "Hub not found", exception.getMessage());
   }
 
+  @ExceptionHandler(ReservationAlreadyHeldException.class)
+  ProblemDetail reservationAlreadyHeld(ReservationAlreadyHeldException exception) {
+    return problem(HttpStatus.CONFLICT, "Booking already held", exception.getMessage());
+  }
+
+  @ExceptionHandler(ReservationNotFoundException.class)
+  ProblemDetail reservationNotFound(ReservationNotFoundException exception) {
+    return problem(HttpStatus.NOT_FOUND, "Booking not found", exception.getMessage());
+  }
+
   @ExceptionHandler(TripNotFoundException.class)
   ProblemDetail tripNotFound(TripNotFoundException exception) {
     return problem(HttpStatus.NOT_FOUND, "Trip not found", exception.getMessage());
   }
 
-  // A concurrent start passed the checks and was refused by a unique index. Any other constraint
-  // is unexpected: a 500, so it is not mistaken for a conflict the guest can resolve.
+  // A concurrent start passed the checks and was refused by a unique index. Any other constraint,
+  // from a start or a booking (BookBikeService passes it on), is unexpected: a 500, so it is not
+  // mistaken for a conflict the guest can resolve.
   @ExceptionHandler(DataIntegrityViolationException.class)
   ProblemDetail dataIntegrityViolation(DataIntegrityViolationException exception) {
-    var constraint = violatedConstraint(exception);
-    log.warn("Trip start rejected by database constraint {}", constraint);
+    var constraint = ViolatedConstraint.of(exception).orElse(null);
+    log.warn("Trip start or booking rejected by database constraint {}", constraint);
     if (TRIP_ACTIVE_PER_PASS.equalsIgnoreCase(constraint)
         || RESERVATION_ACTIVE_PER_PASS.equalsIgnoreCase(constraint)) {
       return tripAlreadyInProgress(new TripAlreadyInProgressException());
@@ -105,16 +117,7 @@ class TripProblemHandler {
     return problem(
         HttpStatus.INTERNAL_SERVER_ERROR,
         "Internal Server Error",
-        "The trip could not be started right now. Try again later.");
-  }
-
-  private static String violatedConstraint(Throwable exception) {
-    for (var cause = exception; cause != null; cause = cause.getCause()) {
-      if (cause instanceof ConstraintViolationException violation) {
-        return violation.getConstraintName();
-      }
-    }
-    return null;
+        "The trip or booking could not be saved right now. Try again later.");
   }
 
   private static ProblemDetail problem(HttpStatus status, String title, String detail) {

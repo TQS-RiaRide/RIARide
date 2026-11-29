@@ -143,6 +143,12 @@ class RoleAccessMatrixIT {
               "/api/v1/trips/{id}/end",
               "/api/v1/trips/" + ANY_ID + "/end",
               Set.of(Role.GUEST)),
+          new Endpoint("POST", "/api/v1/reservations", "/api/v1/reservations", Set.of(Role.GUEST)),
+          new Endpoint(
+              "GET",
+              "/api/v1/reservations/{id}",
+              "/api/v1/reservations/" + ANY_ID,
+              Set.of(Role.GUEST)),
           new Endpoint(
               "POST", "/api/v1/tickets", "/api/v1/tickets", Set.of(Role.OPERATOR, Role.ADMIN)),
           // Assigning a ticket to a technician, and a technician's own tickets (RIA-93).
@@ -186,7 +192,12 @@ class RoleAccessMatrixIT {
               "PUT",
               "/api/v1/tickets/{id}/technician",
               "/api/v1/tickets/not-a-uuid/technician",
-              Set.of(Role.OPERATOR, Role.ADMIN)));
+              Set.of(Role.OPERATOR, Role.ADMIN)),
+          new Endpoint(
+              "GET",
+              "/api/v1/reservations/{id}",
+              "/api/v1/reservations/not-a-uuid",
+              Set.of(Role.GUEST)));
 
   // Open to everyone, with or without a token.
   private static final List<Endpoint> PUBLIC_ENDPOINTS =
