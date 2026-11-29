@@ -12,7 +12,9 @@ import com.riaride.trips.internal.domain.Trip;
 import com.riaride.trips.internal.domain.TripStatus;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -341,5 +343,28 @@ class TripRepositoryIT {
     assertThat(trips.existsByReservationIdAndStatus(reservation.getId(), TripStatus.STARTING))
         .isTrue();
     assertThat(reservations.findByIdForUpdate(reservation.getId())).isPresent();
+  }
+
+  // Two trips requested at the same instant keep the same order on every call: the id breaks the
+  // tie (RIA-107). PostgreSQL orders uuids byte by byte, as their lowercase text sorts.
+  @Requirement("RIA-107")
+  @Test
+  void shouldListTheGuestsTripsNewestFirstInAStableOrder() {
+    var reservation = reservation(passId, bike201, "EB-201", NOW);
+    var failed = Trip.requestStart(reservation, guestId, NOW);
+    failed.failIfUnlockOverdue(NOW.plus(UNLOCK_TIMEOUT), UNLOCK_TIMEOUT);
+    trips.saveAndFlush(failed);
+    var retry = startingTrip(reservation, NOW);
+    var older = Trip.requestStart(reservation, guestId, NOW.minusSeconds(60));
+    older.failIfUnlockOverdue(NOW, UNLOCK_TIMEOUT);
+    trips.saveAndFlush(older);
+    var sameInstant =
+        Stream.of(failed.getId(), retry.getId())
+            .sorted(Comparator.comparing(UUID::toString).reversed())
+            .toList();
+
+    assertThat(trips.findTop100ByGuestIdOrderByRequestedAtDescIdDesc(guestId))
+        .extracting(Trip::getId)
+        .containsExactly(sameInstant.get(0), sameInstant.get(1), older.getId());
   }
 }

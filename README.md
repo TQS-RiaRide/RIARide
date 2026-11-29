@@ -29,4 +29,5 @@
 
 - [Backlog (Jira)](<https://riaride.atlassian.net/jira/software/projects/RIA/boards/1>)
 - [CI pipeline (GitHub Actions)](https://github.com/TQS-RiaRide/RIARide/actions/workflows/ci.yml)
+- [API documentation](docs/reports/product-specification/05-api.md): endpoints, roles and stories; Swagger UI at `/swagger-ui.html` and the OpenAPI document at `/v3/api-docs` on a running backend
 - [Quality and coverage dashboard (SonarQube Cloud)](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide)
