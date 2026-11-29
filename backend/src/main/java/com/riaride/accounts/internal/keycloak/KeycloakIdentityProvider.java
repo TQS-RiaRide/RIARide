@@ -18,7 +18,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -122,21 +121,9 @@ class KeycloakIdentityProvider implements IdentityProvider {
   }
 
   private String accessToken() {
-    var form = new LinkedMultiValueMap<String, String>();
-    form.add("grant_type", "client_credentials");
-    form.add("client_id", properties.clientId());
-    form.add("client_secret", properties.clientSecret());
-    var response =
-        rest.post()
-            .uri("/realms/{realm}/protocol/openid-connect/token", properties.realm())
-            .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-            .body(form)
-            .retrieve()
-            .body(new ParameterizedTypeReference<Map<String, Object>>() {});
-    if (response == null || !(response.get("access_token") instanceof String token)) {
-      throw new IdentityProviderUnavailableException("Keycloak returned no access token", null);
-    }
-    return token;
+    return KeycloakAdminTokens.request(rest, properties)
+        .orElseThrow(() ->
+            new IdentityProviderUnavailableException("Keycloak returned no access token", null));
   }
 
   private Optional<Map<String, Object>> findUserByEmail(String token, String email) {

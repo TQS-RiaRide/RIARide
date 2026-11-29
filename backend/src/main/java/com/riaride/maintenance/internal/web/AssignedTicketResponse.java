@@ -1,0 +1,36 @@
+package com.riaride.maintenance.internal.web;
+
+import com.riaride.maintenance.internal.application.TicketView;
+import java.time.Instant;
+import java.util.UUID;
+
+// A ticket with the current state of its bike, as RIA-92's TicketResponse, plus the technician it
+// is assigned to and since when (RIA-93). Both are null for a ticket assigned to nobody.
+record AssignedTicketResponse(
+    UUID id,
+    String vehicleCode,
+    String status,
+    String description,
+    Instant openedAt,
+    Instant slaDueAt,
+    String vehicleStatus,
+    boolean maintenancePending,
+    String technicianId,
+    Instant assignedAt) {
+
+  static AssignedTicketResponse from(TicketView view) {
+    var ticket = view.ticket();
+    var vehicle = view.vehicle();
+    return new AssignedTicketResponse(
+        ticket.getId(),
+        vehicle.code(),
+        ticket.getStatus().name(),
+        ticket.getDescription(),
+        ticket.getOpenedAt(),
+        ticket.getSlaDueAt(),
+        vehicle.status(),
+        vehicle.maintenancePending(),
+        ticket.getTechnicianId(),
+        ticket.getAssignedAt());
+  }
+}
