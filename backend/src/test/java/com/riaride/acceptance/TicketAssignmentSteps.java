@@ -133,9 +133,11 @@ public class TicketAssignmentSteps {
     technician(they);
   }
 
-  // The backend's service client for the Keycloak Admin API is disabled, so Keycloak refuses to
-  // give it a token and the technician cannot be checked. Users still log in through other
-  // clients, and tokens are still validated against the realm's keys.
+  // Keycloak stays up: the step disables the backend's service client for the Keycloak Admin API,
+  // so Keycloak refuses its token request with an HTTP error and the technician cannot be checked.
+  // Users still log in through other clients, and tokens are still validated against the realm's
+  // keys. A Keycloak that cannot be reached at all (connection refused) is covered by
+  // KeycloakTechnicianDirectoryIT.shouldReportUnavailableWhenKeycloakCannotBeReached.
   @Given("the identity provider cannot be reached")
   public void theIdentityProviderCannotBeReached() {
     identityProviderDisabled = true;

@@ -127,6 +127,32 @@ class KeycloakTechnicianDirectoryIT {
     assertThat(directory.isTechnician(diogo)).isTrue();
   }
 
+  // Nothing is cached: a role removed by an admin counts at the next check.
+  @Requirement("RIA-93")
+  @Test
+  void shouldNoLongerRecogniseATechnicianWhoseRoleWasRemoved() {
+    var bruno = user("Bruno", true, TECHNICIAN);
+    assertThat(directory.isTechnician(bruno)).isTrue();
+
+    TestKeycloak.realm().users().get(bruno).roles().realmLevel().remove(List.of(role(TECHNICIAN)));
+
+    assertThat(directory.isTechnician(bruno)).isFalse();
+  }
+
+  @Requirement("RIA-93")
+  @Test
+  void shouldNoLongerRecogniseATechnicianWhoseAccountWasDisabled() {
+    var bruno = user("Bruno", true, TECHNICIAN);
+    assertThat(directory.isTechnician(bruno)).isTrue();
+
+    var account = TestKeycloak.realm().users().get(bruno);
+    var representation = account.toRepresentation();
+    representation.setEnabled(false);
+    account.update(representation);
+
+    assertThat(directory.isTechnician(bruno)).isFalse();
+  }
+
   @Requirement("RIA-93")
   @Test
   void shouldNotRecogniseAnOperatorWithoutTheTechnicianRole() {

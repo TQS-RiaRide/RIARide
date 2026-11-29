@@ -121,6 +121,36 @@ class KeycloakTechnicianDirectoryTest {
     keycloak.verify();
   }
 
+  // Only the exact platform role counts (Role.fromRealmRoles): neither a role whose name contains
+  // it nor the same name in lowercase.
+  @Requirement("RIA-93")
+  @Test
+  void shouldNotRecogniseRolesThatOnlyLookLikeTheTechnicianRole() {
+    givenToken();
+    givenUser(true);
+    givenEffectiveRealmRoles("[{\"name\": \"SENIOR_TECHNICIAN\"}, {\"name\": \"technician\"}]");
+
+    assertThat(directory.isTechnician(BRUNO)).isFalse();
+    keycloak.verify();
+  }
+
+  // Nothing is cached between checks: each one asks for its own token and reads the user and
+  // their roles again, so a role removed in Keycloak counts at once.
+  @Requirement("RIA-93")
+  @Test
+  void shouldAskKeycloakAgainOnEveryCheck() {
+    givenToken();
+    givenUser(true);
+    givenEffectiveRealmRoles("[{\"name\": \"TECHNICIAN\"}]");
+    givenToken();
+    givenUser(true);
+    givenEffectiveRealmRoles("[{\"name\": \"OPERATOR\"}]");
+
+    assertThat(directory.isTechnician(BRUNO)).isTrue();
+    assertThat(directory.isTechnician(BRUNO)).isFalse();
+    keycloak.verify();
+  }
+
   @Requirement("RIA-93")
   @Test
   void shouldNotRecogniseAUserWithNoRealmRoles() {

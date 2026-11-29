@@ -1,6 +1,7 @@
 package com.riaride.maintenance.internal.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.TestRows;
@@ -19,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 // Integration test (Failsafe): a ticket's technician and assignment time (RIA-93) on PostgreSQL in
@@ -146,5 +148,49 @@ class MaintenanceTicketAssignmentRepositoryIT {
 
     assertThat(tickets.findByTechnicianIdAndStatusOrderBySlaDueAtAscIdAsc(CARLA, TicketStatus.OPEN))
         .isEmpty();
+  }
+
+  // ck_maintenance_ticket_assignment (V18): a ticket is assigned to someone at some time, or to
+  // nobody, even if the domain is bypassed.
+  @Requirement("RIA-93")
+  @Test
+  void shouldRejectATechnicianWithoutAnAssignmentTimeInTheDatabase() {
+    assertThatThrownBy(() -> insertTicketAssignedTo(BRUNO, null))
+        .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  @Requirement("RIA-93")
+  @Test
+  void shouldRejectAnAssignmentTimeWithoutATechnicianInTheDatabase() {
+    assertThatThrownBy(() -> insertTicketAssignedTo(null, ASSIGNED_AT))
+        .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  private void insertTicketAssignedTo(String technicianId, Instant assignedAt) {
+    jdbc.update(
+        """
+        insert into maintenance_ticket
+            (id, vehicle_id, source, status, description, opened_at, sla_due_at, technician_id,
+             assigned_at)
+        values (?, ?, 'OPERATOR', 'OPEN', 'Flat tyre', ?, ?, ?, ?)
+        """,
+        UUID.randomUUID(),
+        vehicleId,
+        Timestamp.from(OPENED_AT),
+        Timestamp.from(OPENED_AT.plus(Duration.ofHours(24))),
+        technicianId,
+        assignedAt == null ? null : Timestamp.from(assignedAt));
+  }
+
+  // Removing the technician of an assigned ticket but keeping the time is refused too.
+  @Requirement("RIA-93")
+  @Test
+  void shouldRejectClearingTheTechnicianButNotTheTimeInTheDatabase() {
+    var ticket = ticket(Duration.ofHours(24), BRUNO);
+
+    assertThatThrownBy(() ->
+            jdbc.update(
+                "update maintenance_ticket set technician_id = null where id = ?", ticket.getId()))
+        .isInstanceOf(DataIntegrityViolationException.class);
   }
 }
