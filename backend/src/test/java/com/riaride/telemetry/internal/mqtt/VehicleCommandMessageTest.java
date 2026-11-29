@@ -99,4 +99,18 @@ class VehicleCommandMessageTest {
 
     assertThat(MqttContracts.commandViolations(payload)).isNotEmpty();
   }
+
+  // The JDK clock on Linux has nanoseconds, and Instant.toString() writes all nine digits. The
+  // command keeps milliseconds, so a receiver that parses only up to microseconds still accepts it
+  // (found in an exploratory session, RIA-142: the simulator dropped every UNLOCK).
+  @Requirement("RIA-54")
+  @Test
+  void shouldSendTheEmissionTimeWithMillisecondPrecision() {
+    var withNanoseconds = Instant.parse("2026-11-30T10:00:00.155937966Z");
+
+    var payload =
+        JSON.readTree(VehicleCommandMessage.unlock("EB-201", withNanoseconds).payload(JSON));
+
+    assertThat(payload.get("emittedAt").asString()).isEqualTo("2026-11-30T10:00:00.155Z");
+  }
 }

@@ -21,11 +21,10 @@ FAULT_DESCRIPTIONS = {
 
 # The forms the schema's "uuid" and "date-time" formats allow (RFC 4122, RFC 3339). uuid.UUID
 # and datetime.fromisoformat alone accept more: braces, urn:uuid:, no dashes, a date with no
-# time, a time with no offset.
+# time, a time with no offset. RFC 3339 sets no limit on the fraction of a second, and the
+# platform's Java clock gives up to nine digits; fromisoformat keeps the first six (RIA-190).
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", re.IGNORECASE)
-_DATE_TIME = re.compile(
-    r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})", re.ASCII
-)
+_DATE_TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})", re.ASCII)
 
 
 class InvalidCommandError(ValueError):
