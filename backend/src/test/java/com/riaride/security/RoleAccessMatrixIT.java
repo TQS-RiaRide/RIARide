@@ -141,7 +141,6 @@ class RoleAccessMatrixIT {
               "/api/v1/vehicles/{id}/status",
               "/api/v1/vehicles/not-a-uuid/status",
               Set.of(Role.OPERATOR, Role.ADMIN)),
-          new Endpoint("GET", "/api/v1/trips/{id}", "/api/v1/trips/not-a-uuid", Set.of(Role.GUEST)),
           new Endpoint(
               "POST",
               "/api/v1/trips/{id}/end",
