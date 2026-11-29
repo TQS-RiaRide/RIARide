@@ -112,7 +112,7 @@ class MaintenanceTicketAssignmentRepositoryIT {
     ticket(Duration.ofHours(21), null);
     entityManager.clear();
 
-    var open = tickets.findByTechnicianIdAndStatusOrderBySlaDueAtAscIdAsc(BRUNO, TicketStatus.OPEN);
+    var open = tickets.findOpenByTechnicianId(BRUNO);
 
     assertThat(open)
         .extracting(MaintenanceTicket::getId)
@@ -135,7 +135,7 @@ class MaintenanceTicketAssignmentRepositoryIT {
             UUID.class,
             BRUNO);
 
-    var open = tickets.findByTechnicianIdAndStatusOrderBySlaDueAtAscIdAsc(BRUNO, TicketStatus.OPEN);
+    var open = tickets.findOpenByTechnicianId(BRUNO);
 
     assertThat(saved).hasSize(3);
     assertThat(open).extracting(MaintenanceTicket::getId).containsExactlyElementsOf(byId);
@@ -146,8 +146,7 @@ class MaintenanceTicketAssignmentRepositoryIT {
   void shouldReadNoTicketsForATechnicianWithNone() {
     ticket(Duration.ofHours(24), BRUNO);
 
-    assertThat(tickets.findByTechnicianIdAndStatusOrderBySlaDueAtAscIdAsc(CARLA, TicketStatus.OPEN))
-        .isEmpty();
+    assertThat(tickets.findOpenByTechnicianId(CARLA)).isEmpty();
   }
 
   // ck_maintenance_ticket_assignment (V18): a ticket is assigned to someone at some time, or to
