@@ -24,7 +24,7 @@ The system SHALL let a user with the operator or admin role assign an open maint
 - **AND** the ticket is assigned to that user
 
 ### Requirement: Open ticket can be reassigned
-The system SHALL let an operator or admin assign an open ticket that is already assigned to another technician. The new technician SHALL replace the previous one, with the time of the new assignment.
+The system SHALL let an operator or admin assign an open ticket that is already assigned to another technician. The new technician SHALL replace the previous one, with the time of the new assignment. Assigning the technician the ticket already has SHALL change nothing: the ticket keeps the time of that assignment.
 
 #### Scenario: Operator reassigns a ticket to another technician
 - **GIVEN** an open ticket assigned to technician "Bruno Costa"
@@ -37,14 +37,21 @@ The system SHALL let an operator or admin assign an open ticket that is already 
 - **GIVEN** an open ticket assigned to technician "Bruno Costa"
 - **WHEN** an operator assigns the ticket to "Bruno Costa" again
 - **THEN** the response status is 200
-- **AND** the ticket is assigned to "Bruno Costa", with the time of this request
+- **AND** the ticket is assigned to "Bruno Costa", still with the time of the first assignment
 
 ### Requirement: Only technicians receive tickets
-The system SHALL assign a ticket only to an existing user of the platform who has the technician role. A user id that names no user, or a user without the technician role, SHALL be refused with status 422, a problem detail that names the `technicianId` field, and no change to the ticket.
+The system SHALL assign a ticket only to an existing, enabled user of the platform who has the technician role, given directly or through a group or a composite role. A user id that names no user, a disabled user, or a user without the technician role, SHALL be refused with status 422, a problem detail that names the `technicianId` field, and no change to the ticket.
 
 #### Scenario: Assigning to a user who is not a technician
 - **GIVEN** an open ticket assigned to nobody
 - **AND** a user with the operator role and no technician role
+- **WHEN** an operator assigns the ticket to that user
+- **THEN** the response is a problem detail with status 422 that names the field `technicianId`
+- **AND** the ticket is still assigned to nobody
+
+#### Scenario: Assigning to a technician whose account is disabled
+- **GIVEN** an open ticket assigned to nobody
+- **AND** a user with the technician role whose account is disabled
 - **WHEN** an operator assigns the ticket to that user
 - **THEN** the response is a problem detail with status 422 that names the field `technicianId`
 - **AND** the ticket is still assigned to nobody
@@ -65,7 +72,7 @@ The system SHALL refuse to assign a ticket that is not open, with status 409 and
 - **AND** the ticket's technician does not change
 
 ### Requirement: Assignment request is checked
-The system SHALL answer 404 with a problem detail when the ticket does not exist, and 400 with a problem detail that names the field when the technician's user id is missing or is not a user id. A problem detail SHALL NOT repeat the submitted values.
+The system SHALL answer 400 with a problem detail when the body is not JSON, and 400 with a problem detail that names the field when the technician's user id is missing or is not a canonical lowercase UUID (a Keycloak user id). It SHALL answer 404 with a problem detail when the ticket does not exist. A problem detail SHALL NOT repeat the submitted values.
 
 #### Scenario: Ticket does not exist
 - **WHEN** an operator assigns a ticket id that names no ticket to a technician
@@ -76,6 +83,27 @@ The system SHALL answer 404 with a problem detail when the ticket does not exist
 - **WHEN** an operator sends an assignment with no technician id, or with one that is not a user id
 - **THEN** the response is a problem detail with status 400 that names the field `technicianId`
 - **AND** the ticket does not change
+
+#### Scenario: Technician id at the limits of the user id format
+- **GIVEN** an open ticket
+- **WHEN** an operator sends an assignment with a technician id in uppercase, one character short (35 characters) or one character long (37 characters)
+- **THEN** each answer is a problem detail with status 400 that names the field `technicianId`
+- **AND** the identity provider is not called
+
+#### Scenario: Body that is not JSON
+- **GIVEN** an open ticket
+- **WHEN** an operator sends an assignment whose body is not JSON
+- **THEN** the response is a problem detail with status 400
+- **AND** the ticket does not change
+
+### Requirement: Assignment checks run in a fixed order
+The system SHALL check an assignment in this order and answer with the first failure: the caller's role (401, 403), the request (400), the ticket's existence (404), the technician (422, 503), and the ticket still being open (409). The request and the ticket SHALL be checked before the identity provider is called.
+
+#### Scenario: An unknown ticket is reported before the technician is checked
+- **GIVEN** a user with the operator role and no technician role
+- **WHEN** an operator assigns a ticket id that names no ticket to that user
+- **THEN** the response is a problem detail with status 404
+- **AND** the identity provider is not called
 
 ### Requirement: Assignment needs the operator or admin role
 The system SHALL refuse an assignment from an unauthenticated caller with status 401, and from a user with only the guest, technician or hotel manager role with status 403, before the request body is read, and leave the ticket unchanged.
@@ -101,7 +129,7 @@ The system SHALL answer 503 with a problem detail, and leave the ticket unchange
 - **AND** the ticket is still assigned to nobody
 
 ### Requirement: Technician lists their assigned tickets
-The system SHALL let a user with the technician role list the open tickets assigned to them, earliest SLA deadline first. Each item SHALL give the ticket id, the bike's code, the status, the description, the opening time and the SLA deadline. Tickets assigned to other technicians, or to nobody, SHALL NOT be listed.
+The system SHALL let a user with the technician role list the open tickets assigned to them, earliest SLA deadline first, and by ticket id when two deadlines are equal, so the order is the same on every call. Each item SHALL give the ticket id, the bike's code, the status, the description, the opening time and the SLA deadline. Tickets assigned to other technicians, or to nobody, SHALL NOT be listed.
 
 #### Scenario: Assigned ticket appears in the technician's list
 - **GIVEN** an open ticket for bike "EB-501" that is assigned to nobody

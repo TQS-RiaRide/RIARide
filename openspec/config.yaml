@@ -1,5 +1,15 @@
 schema: spec-driven
 
+context: |
+  RiaRide, the TQS course project: a Spring Boot 4 / Java 21 modular monolith (Spring Modulith),
+  a React + Vite + TypeScript frontend, PostgreSQL with Flyway, Keycloak OIDC, MQTT telemetry.
+  All artifacts are written in English.
+  Errors are RFC 9457 problem details that never repeat the submitted values.
+  Modules talk only through their public packages; ports and adapters only at external integrations.
+  Business rules are developed test first: the failing test is committed before the implementation,
+  and the implementer never edits the test author's tests (QA Manual 6.3).
+  Tests are linked to Jira stories only (@RIA-n, @Requirement("RIA-n")), never to tasks, bugs or epics.
+
 # Project context (optional)
 # Add only constraints that should guide OpenSpec artifacts and workflows.
 # Include constraints an agent cannot infer by reading the code.

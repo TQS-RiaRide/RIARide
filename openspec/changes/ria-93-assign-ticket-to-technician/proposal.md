@@ -21,6 +21,8 @@ Product Owner decisions (28 November 2026), taken before generation, as QA Manua
 | How a technician is identified | A Keycloak user with the `TECHNICIAN` realm role, checked through the Keycloak Admin API |
 | Whether the technician's list is part of this story | Yes: the acceptance criterion checks it, and RIA-94 needs it |
 | Reassignment and status | An open ticket can be assigned and reassigned; its status stays `OPEN`. New statuses are RIA-94 |
+| A disabled Keycloak user with the technician role (29 November 2026, after the team's review) | Refused, like a user who is not a technician (422): they could never sign in to see the ticket |
+| Assigning a ticket to the technician it already has (29 November 2026) | Nothing changes: the ticket keeps the time of that assignment, so the time to repair is not reset |
 
 ## Capabilities
 
@@ -39,4 +41,4 @@ None. Opening a ticket (RIA-92) is not changed, and it has no spec in `openspec/
 - **Data:** the `maintenance_ticket` table gains the assigned technician and the time of the assignment (a Flyway migration).
 - **Keycloak:** the backend's service account already has `view-users`, which is enough to read a user's realm roles. No realm change.
 - **Out of scope:** closing a ticket and its statuses (RIA-94), the operator's list of all tickets and the fleet dashboard (RIA-120), the SLA alert (RIA-95), managing technician accounts (story 1.4), and the frontend screen (RIA-189 already has a stopgap ticket list).
-- **Test still to come with RIA-94:** "a closed ticket cannot be reassigned" needs a closed ticket, which does not exist until RIA-94 adds the status. This change specifies the rule; its test is added with RIA-94.
+- **Test still to come with RIA-94:** "a closed ticket cannot be reassigned" needs a closed ticket, which does not exist until RIA-94 adds the status. This change specifies the rule; its scenario is tagged `@wip` until RIA-94 adds the status and its test.
