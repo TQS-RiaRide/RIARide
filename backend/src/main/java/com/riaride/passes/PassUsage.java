@@ -12,6 +12,10 @@ public interface PassUsage {
   // and not past its end.
   Optional<UsablePass> findUsablePass(UUID guestId);
 
+  // RIA-90: whether the pass is the guest's, whatever its status, so a guest can still read their
+  // own booking once the pass has expired or closed.
+  boolean belongsTo(UUID passId, UUID guestId);
+
   // Whether the pass can still take a trip that starts at the given time: telemetry confirmed the
   // unlock, but the pass may have changed meanwhile. Locks the pass until the caller's transaction
   // ends, so it cannot change before activateOnFirstTrip. Joins the caller's transaction.
