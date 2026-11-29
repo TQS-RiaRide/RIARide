@@ -24,6 +24,7 @@ import com.jayway.jsonpath.JsonPath;
 import com.riaride.FixedClockConfiguration;
 import com.riaride.TestcontainersConfiguration;
 import com.riaride.payments.PaymentLedger;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -109,6 +110,9 @@ class PurchasePassApiIT {
     jdbc.update("delete from pass");
     jdbc.update("delete from guest");
     jdbc.update("delete from stay");
+    // Put the Flyway V4 seed back: the container is shared with the other integration tests.
+    jdbc.update(
+        "update pass_price set price_cents = 4000, deposit_cents = 5000 where pass_type = 'STAY'");
   }
 
   private static Jwt jwt(String token, String subject, String role) {
@@ -246,6 +250,12 @@ class PurchasePassApiIT {
         .containsEntry("deposit_cents", 5000)
         .containsEntry("deposit_status", "HELD")
         .containsEntry("activated_at", null);
+    // RIA-87: check-out on 2 December, so the pass can last until midnight in Vila Ria.
+    assertThat(
+            jdbc.queryForObject(
+                    "select stay_ends_at from pass where id = ?::uuid", Timestamp.class, id)
+                .toInstant())
+        .isEqualTo(Instant.parse("2026-12-03T00:00:00Z"));
     var payment =
         jdbc.queryForMap(
             "select kind, amount_cents, status, provider_ref, idempotency_key, customer_ref, payment_method_ref from payment where pass_id = ?::uuid",
