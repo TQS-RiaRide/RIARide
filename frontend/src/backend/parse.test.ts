@@ -201,10 +201,30 @@ describe('parseTicket', () => {
     ).toBe(true);
   });
 
-  it('rejects an unexpected vehicle status', () => {
-    expect(() => parseTicket({ ...TICKET, vehicleStatus: 'AVAILABLE' })).toThrow(
-      InvalidResponseError,
-    );
+  // A closed ticket (RIA-94) answers with its bike back in service, so any lifecycle state is read.
+  it('reads a closed ticket with its resolution time and its bike available again', () => {
+    const closed = parseTicket({
+      ...TICKET,
+      status: 'CLOSED',
+      vehicleStatus: 'AVAILABLE',
+      technicianId: 't-bruno',
+      assignedAt: '2026-11-30T08:30:00Z',
+      resolvedAt: '2026-11-30T10:00:00Z',
+    });
+
+    expect(closed).toMatchObject({
+      status: 'CLOSED',
+      vehicleStatus: 'AVAILABLE',
+      resolvedAt: '2026-11-30T10:00:00Z',
+    });
+  });
+
+  it('leaves out the resolution time of an open ticket', () => {
+    expect(parseTicket({ ...TICKET, resolvedAt: null })).not.toHaveProperty('resolvedAt');
+  });
+
+  it('rejects an unknown vehicle status', () => {
+    expect(() => parseTicket({ ...TICKET, vehicleStatus: 'FLYING' })).toThrow(InvalidResponseError);
   });
 });
 

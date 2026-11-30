@@ -542,3 +542,45 @@ describe('live backend: ticket assignment (RIA-93)', () => {
     await expect(backend.assignTicket('t-1', BRUNO)).rejects.toMatchObject({ status: 422 });
   });
 });
+
+describe('live backend: closing a ticket (RIA-94)', () => {
+  const TICKET = {
+    id: 't-1',
+    vehicleCode: 'EB-9',
+    status: 'OPEN',
+    description: 'Flat tyre.',
+    openedAt: '2026-11-25T10:00:00Z',
+    slaDueAt: '2026-11-26T10:00:00Z',
+    vehicleStatus: 'MAINTENANCE',
+    maintenancePending: false,
+  };
+  const CLOSED = {
+    ...TICKET,
+    status: 'CLOSED',
+    vehicleStatus: 'AVAILABLE',
+    technicianId: '3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b',
+    assignedAt: '2026-11-25T11:00:00Z',
+    resolvedAt: '2026-11-25T13:00:00Z',
+  };
+
+  it('closes the ticket with a POST and no body, and drops it from the open tickets', async () => {
+    route('POST', '/api/v1/tickets', json(TICKET, 201));
+    route('POST', '/api/v1/tickets/t-1/close', json(CLOSED));
+    await backend.openTicket({ vehicleCode: 'EB-9', description: 'Flat tyre.' });
+
+    expect(await backend.closeTicket('t-1')).toEqual(CLOSED);
+
+    expect(requestTo('POST', '/api/v1/tickets/t-1/close').body).toBeUndefined();
+    expect(await backend.tickets()).toEqual([]);
+  });
+
+  it('reports a refused close as a problem', async () => {
+    route(
+      'POST',
+      '/api/v1/tickets/t-1/close',
+      problem(403, { status: 403, title: 'Close refused' }),
+    );
+
+    await expect(backend.closeTicket('t-1')).rejects.toMatchObject({ status: 403 });
+  });
+});
