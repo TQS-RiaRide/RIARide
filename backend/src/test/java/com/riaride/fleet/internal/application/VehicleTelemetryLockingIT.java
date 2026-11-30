@@ -75,7 +75,9 @@ class VehicleTelemetryLockingIT {
             FixedClockConfiguration.NOW,
             70,
             null,
-            "LOCKED");
+            "LOCKED",
+            40.6405,
+            -8.6538);
 
     var storeReading =
         CompletableFuture.runAsync(() ->
