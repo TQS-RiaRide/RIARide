@@ -118,7 +118,14 @@
     "endedAt": "Entregue em {{hub}} às {{time}}.",
     "aHub": "um hub",
     "end": "Terminar viagem",
-    "endedToast": "Viagem terminada em {{hub}}."
+    "endedToast": "Viagem terminada em {{hub}}.",
+    "overtimeCharge": {
+      "CHARGED_one": "Tempo extra cobrado: {{amount}} por {{count}} bloco de 15 minutos.",
+      "CHARGED_other": "Tempo extra cobrado: {{amount}} por {{count}} blocos de 15 minutos.",
+      "PENDING_one": "O tempo extra de {{amount}} por {{count}} bloco de 15 minutos está a ser cobrado.",
+      "PENDING_other": "O tempo extra de {{amount}} por {{count}} blocos de 15 minutos está a ser cobrado.",
+      "UNPAID": "Não foi possível cobrar ao seu cartão o tempo extra de {{amount}}."
+    }
   },
   "end": {
     "title": "Terminar viagem",
