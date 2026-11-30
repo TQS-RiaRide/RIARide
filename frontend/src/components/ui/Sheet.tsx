@@ -31,7 +31,13 @@ export default function Sheet({
   useBackToClose(open, () => onOpenChange(false));
 
   return (
-    <Drawer.Root open={open} onOpenChange={onOpenChange} direction={wide ? 'right' : 'bottom'}>
+    <Drawer.Root
+      open={open}
+      onOpenChange={onOpenChange}
+      direction={wide ? 'right' : 'bottom'}
+      // vaul leaves focus behind the sheet unless asked; keyboard users must land inside it.
+      autoFocus
+    >
       <Drawer.Portal>
         <Drawer.Overlay className="sheet-overlay" />
         <Drawer.Content
