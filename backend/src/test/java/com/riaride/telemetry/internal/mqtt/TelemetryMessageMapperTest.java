@@ -134,7 +134,7 @@ class TelemetryMessageMapperTest {
   // the platform, a stricter rule than the schema's for hubId.
   static Stream<String> readingsTheFleetCannotStore() {
     return Stream.of(
-        DOCKED_READING.replace(", \"position\": {\"lat\": 40.6405, \"lon\": -8.6538}", ""),
+        DOCKED_READING.replace("\"position\"", "\"place\""),
         DOCKED_READING.replace(
             "\"position\": {\"lat\": 40.6405, \"lon\": -8.6538}", "\"position\": null"),
         DOCKED_READING.replace("\"lat\": 40.6405", "\"lat\": 90.0001"),
