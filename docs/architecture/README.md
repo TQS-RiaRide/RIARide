@@ -129,7 +129,7 @@ Only the module's top-level package (its API, events and DTOs) is public. Event 
 
 **Communication rule.** A module calls another module's public API for queries and for commands whose result it needs now. A module publishes an event for side effects elsewhere, handled by an `@ApplicationModuleListener` after commit. Spring Modulith stores each publication in PostgreSQL until its listener succeeds, so a crash does not lose a refund or an overtime charge.
 
-*Exception:* `fleet` handles `VehicleTelemetryReceived` with a synchronous `@EventListener` in the MQTT adapter's transaction. The broker's QoS 1 delivery is the durable queue here: the message is acknowledged only after the reading is stored, so an after-commit listener would add nothing but a window in which an acknowledged reading is lost.
+*Exception:* `fleet` handles `VehicleTelemetryReceived` with a synchronous `@EventListener` in the telemetry port's transaction. The broker's QoS 1 delivery is the durable queue here: the message is acknowledged only after the reading is stored, so an after-commit listener would add nothing but a window in which an acknowledged reading is lost.
 
 | Event | Published by | Handled by | Effect |
 |---|---|---|---|
