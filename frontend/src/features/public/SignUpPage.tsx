@@ -128,8 +128,14 @@ export default function SignUpPage() {
     }
   };
 
-  const set = (field: Field) => (event: { target: { value: string } }) =>
+  // Editing a field takes back what was said about it; the next submit checks it again.
+  const set = (field: Field) => (event: { target: { value: string } }) => {
     setValues((current) => ({ ...current, [field]: event.target.value }));
+    setInvalid((current) => current.filter((f) => f !== field));
+    setFieldErrors((current) =>
+      Object.fromEntries(Object.entries(current).filter(([name]) => name !== field)),
+    );
+  };
   const describedBy = (field: Field, hint?: string) =>
     [
       hint,
