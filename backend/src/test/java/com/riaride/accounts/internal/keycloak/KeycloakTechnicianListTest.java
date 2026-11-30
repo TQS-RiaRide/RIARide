@@ -13,6 +13,9 @@ import com.riaride.accounts.Technician;
 import com.riaride.accounts.TechnicianDirectoryUnavailableException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -24,6 +27,7 @@ import org.springframework.web.client.RestClient;
 // group, with the Keycloak Admin API: the role's users, then the members of each group that has
 // the role. A user in both appears once; the list is ordered by name. Any failure, including a
 // service client without view-realm (403), means the identity provider is unavailable (503).
+@ExtendWith(OutputCaptureExtension.class)
 class KeycloakTechnicianListTest {
 
   private static final String BASE = "http://keycloak.test";
@@ -194,5 +198,24 @@ class KeycloakTechnicianListTest {
         .isInstanceOf(TechnicianDirectoryUnavailableException.class)
         .hasMessageNotContaining("invalid_client")
         .hasNoCause();
+  }
+
+  // Keycloak returns at most a page (500 users, 100 groups): a full page may have been cut, which
+  // the operator could not otherwise see, so it is logged.
+  @Requirement("RIA-93")
+  @Test
+  void shouldWarnWhenTheListOfTheRolesUsersMayBeCut(CapturedOutput output) {
+    givenToken();
+    var users = new StringBuilder("[");
+    for (var i = 0; i < 500; i++) {
+      if (i > 0) users.append(',');
+      var id = "00000000-0000-4000-8000-%012d".formatted(i);
+      users.append(user(id, "tech" + i, "Tech", String.valueOf(i), true));
+    }
+    given(ROLE_USERS, users.append(']').toString());
+    given(ROLE_GROUPS, "[]");
+
+    assertThat(directory.technicians()).hasSize(500);
+    assertThat(output.getAll()).contains("WARN").contains("500");
   }
 }
