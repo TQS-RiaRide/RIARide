@@ -26,7 +26,25 @@
     "emptyTitle": "Sem pedidos em aberto",
     "emptyBody": "Todas as bicicletas estão em serviço.",
     "overdue": "{{time}} em atraso",
-    "left": "faltam {{time}}"
+    "left": "faltam {{time}}",
+    "mineTitle": "Os meus tickets abertos",
+    "mineEmptyTitle": "Não tem tickets atribuídos",
+    "mineEmptyBody": "Os tickets que um operador lhe atribuir aparecem aqui, o prazo mais próximo primeiro."
   },
-  "pending": "A bicicleta está numa viagem: passa a manutenção quando a viagem terminar."
+  "pending": "A bicicleta está numa viagem: passa a manutenção quando a viagem terminar.",
+  "assign": {
+    "label": "Técnico para {{code}}",
+    "unassigned": "Sem técnico",
+    "assigned": "{{code}} atribuído a {{name}}.",
+    "listUnavailable": "Não é possível listar os técnicos agora, por isso os tickets não podem ser atribuídos.",
+    "errors": {
+      "notTechnician": "Essa pessoa já não é técnica. Escolha outra.",
+      "notOpen": "Este ticket está fechado, por isso não pode ser atribuído.",
+      "notFound": "Este ticket já não existe.",
+      "unavailable": "Não foi possível atribuir o ticket agora. Tente novamente daqui a pouco.",
+      "sessionExpired": "A sua sessão terminou. Inicie sessão de novo para atribuir o ticket.",
+      "forbidden": "A sua conta não pode atribuir tickets.",
+      "unexpected": "Não foi possível atribuir o ticket. Tente novamente."
+    }
+  }
 }
