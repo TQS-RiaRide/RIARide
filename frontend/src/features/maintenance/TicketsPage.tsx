@@ -80,7 +80,6 @@ export default function TicketsPage() {
   const mine = useMyTickets(ownTicketsOnly);
   const technicians = useTechnicians(canOpen);
   const assign = useAssignTicket();
-  const [assigned, setAssigned] = useState<Record<string, string>>({});
   const [pendingTicketId, setPendingTicketId] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<AssignOutcome | null>(null);
   const codeRef = useRef<HTMLInputElement>(null);
@@ -93,7 +92,6 @@ export default function TicketsPage() {
       { ticketId: ticket.id, technicianId },
       {
         onSuccess: () => {
-          setAssigned((current) => ({ ...current, [ticket.id]: technicianId }));
           setOutcome({ kind: 'assigned', code: ticket.vehicleCode, name });
         },
         onError: (error) => setOutcome({ kind: 'refused', reason: assignErrorOf(error) }),
@@ -107,7 +105,6 @@ export default function TicketsPage() {
         technicians: technicians.data,
         unavailable: technicians.isError,
         pendingTicketId,
-        assigned,
         onAssign,
       }
     : undefined;

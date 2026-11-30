@@ -6,6 +6,7 @@ import type {
   PassType,
   RegisterHubRequest,
   RegisterStayRequest,
+  Ticket,
   Trip,
   VehicleStatus,
 } from './types';
@@ -135,7 +136,13 @@ export function useAssignTicket() {
   return useMutation({
     mutationFn: ({ ticketId, technicianId }: { ticketId: string; technicianId: string }) =>
       backend.assignTicket(ticketId, technicianId),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.tickets }),
+    // The ticket as the platform stored it shows at once; the refetch then brings any other change.
+    onSuccess: (ticket) => {
+      client.setQueryData<Ticket[]>(keys.tickets, (current) =>
+        current?.map((t) => (t.id === ticket.id ? ticket : t)),
+      );
+      void client.invalidateQueries({ queryKey: keys.tickets });
+    },
   });
 }
 
