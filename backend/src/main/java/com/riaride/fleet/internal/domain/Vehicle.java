@@ -1,6 +1,7 @@
 package com.riaride.fleet.internal.domain;
 
 import com.riaride.fleet.FaultHandling;
+import com.riaride.fleet.ServiceReturn;
 import com.riaride.fleet.VehicleNotBookableException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -136,7 +137,8 @@ public class Vehicle implements Persistable<UUID> {
   // An operator activates (maintenance -> available), deactivates (available -> maintenance) or
   // retires (available or maintenance -> retired) the vehicle (RIA-91). Reserved and in use are
   // reached by booking and riding, so the operator never sets them, and the other transitions of
-  // the lifecycle belong to bookings, trips and faults. Asking for the current status changes
+  // the lifecycle belong to bookings, trips and faults. A technician returns a bike to service by
+  // closing its ticket instead (returnToService, RIA-94). Asking for the current status changes
   // nothing. A retired vehicle leaves the network, so it no longer takes a slot at its hub and
   // guests no longer see it there.
   public void changeStatusAsOperator(VehicleStatus target) {
@@ -205,6 +207,22 @@ public class Vehicle implements Persistable<UUID> {
       case RETIRED ->
           throw new VehicleStatusChangeRefusedException(status, VehicleStatus.MAINTENANCE);
     };
+  }
+
+  // The bike's last open ticket was closed after the repair (RIA-94): a bike in maintenance becomes
+  // available at its hub, and a bike in use is no longer flagged, so its trip end makes it
+  // available. A bike already in service (an operator activated it, or a guest booked it since)
+  // and a retired bike stay as they are.
+  public ServiceReturn returnToService() {
+    if (status == VehicleStatus.MAINTENANCE) {
+      this.status = VehicleStatus.AVAILABLE;
+      return ServiceReturn.BACK_IN_SERVICE;
+    }
+    if (status == VehicleStatus.IN_USE && maintenancePending) {
+      this.maintenancePending = false;
+      return ServiceReturn.PENDING_CLEARED;
+    }
+    return ServiceReturn.UNCHANGED;
   }
 
   // A reading older than the last one is ignored: with QoS 1, a redelivered or late message must
