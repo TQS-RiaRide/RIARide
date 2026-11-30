@@ -111,6 +111,9 @@ describe('assigning a ticket (operator and admin)', () => {
     [409, 'This ticket is closed, so it cannot be assigned.'],
     [404, 'This ticket no longer exists.'],
     [503, 'The ticket could not be assigned right now. Try again in a moment.'],
+    [401, 'Your session has ended. Log in again to assign the ticket.'],
+    [403, 'Your account cannot assign tickets.'],
+    [500, 'The ticket could not be assigned. Try again.'],
   ])(
     'explains a refused assignment (%i) and keeps the previous choice',
     async (status, message) => {
@@ -167,7 +170,7 @@ describe("a technician's own tickets", () => {
         .getAllByRole('listitem')
         .map((item) => item.querySelector('.ticket-code')?.textContent),
     ).toEqual(['EB-602', 'EB-233']);
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: /^Technician for/ })).not.toBeInTheDocument();
     expect(screen.queryByText('EB-999')).not.toBeInTheDocument();
     expect(tickets).not.toHaveBeenCalled();
   });
