@@ -11,7 +11,7 @@ import type {
   Vehicle,
   VehicleStatus,
 } from './types';
-import { PASS_TYPES, VEHICLE_STATUSES } from './types';
+import { OVERTIME_STATUSES, PASS_TYPES, VEHICLE_STATUSES } from './types';
 
 // Bodies come from outside the app, so each one is checked before the UI uses it.
 
@@ -135,6 +135,27 @@ export function parseTrip(value: unknown): Trip {
     startedAt: optStr(r, 'startedAt'),
     endedAt: optStr(r, 'endedAt'),
     endHubId: optStr(r, 'endHubId'),
+    ...overtimeOf(r),
+  };
+}
+
+// RIA-88: absent until the trip is in use (the start) or ended (the charge).
+function overtimeOf(r: Json): Pick<Trip, 'overtimeStartsAt' | 'overtime'> {
+  const startsAt = optStr(r, 'overtimeStartsAt');
+  const overtime =
+    r.overtime === null || r.overtime === undefined
+      ? null
+      : (() => {
+          const o = object(r.overtime, 'trip');
+          return {
+            blocks: num(o, 'blocks', 'trip'),
+            amountCents: num(o, 'amountCents', 'trip'),
+            status: oneOf(o, 'status', OVERTIME_STATUSES, 'trip'),
+          };
+        })();
+  return {
+    ...(startsAt ? { overtimeStartsAt: startsAt } : {}),
+    ...(overtime ? { overtime } : {}),
   };
 }
 

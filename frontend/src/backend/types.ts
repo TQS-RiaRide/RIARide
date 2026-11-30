@@ -84,6 +84,20 @@ export interface Trip {
   startedAt: string | null;
   endedAt: string | null;
   endHubId: string | null;
+  /** When overtime starts (RIA-88): the earliest of the maximum duration, the pass expiry and the
+   * end of the stay. Absent until the trip is in use. */
+  overtimeStartsAt?: string;
+  /** An ended trip's overtime and how it was charged (RIA-88). Absent until the trip ends. */
+  overtime?: TripOvertime;
+}
+
+export const OVERTIME_STATUSES = ['NONE', 'PENDING', 'CHARGED', 'UNPAID'] as const;
+export type OvertimeStatus = (typeof OVERTIME_STATUSES)[number];
+
+export interface TripOvertime {
+  blocks: number;
+  amountCents: number;
+  status: OvertimeStatus;
 }
 
 export interface Ticket {
