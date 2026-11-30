@@ -315,6 +315,20 @@
 }
 
 /* Guest shell */
+
+/* A control reached with Tab scrolls clear of the sticky top bar and the tab bar fixed at the
+   bottom, instead of stopping behind them (WCAG 2.4.11; found in the RIA-142 session at 200 %). */
+html:has(.guest) {
+  scroll-padding-top: calc(var(--hit) + 2 * var(--space-3) + var(--safe-top) + var(--space-2));
+  scroll-padding-bottom: calc(52px + 3 * var(--space-2) + var(--safe-bottom));
+}
+
+@media (min-width: 1024px) {
+  html:has(.guest) {
+    scroll-padding-bottom: var(--space-2);
+  }
+}
+
 .guest {
   --guest-top-height: calc(var(--hit) + 2 * var(--space-3) + var(--safe-top));
 
