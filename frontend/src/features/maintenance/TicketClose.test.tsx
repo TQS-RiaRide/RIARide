@@ -56,7 +56,7 @@ function demoWith(overrides: Partial<Backend>): Backend {
 }
 
 async function closeButtonFor(code: string) {
-  return screen.findByRole('button', { name: `Close the ticket for ${code}` });
+  return screen.findByRole('button', { name: `Close ticket for ${code}` });
 }
 
 async function click(button: HTMLElement) {
@@ -180,6 +180,6 @@ describe('closing a ticket (operator and admin)', () => {
     await renderApp({ path: '/maintenance', user, backend });
 
     await screen.findByText('EB-602');
-    expect(screen.queryByRole('button', { name: /^Close the ticket for/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Close ticket for/ })).not.toBeInTheDocument();
   });
 });

@@ -49,7 +49,7 @@
     "notListed": "Atribuído a alguém fora da lista"
   },
   "close": {
-    "label": "Fechar o pedido de {{code}}",
+    "label": "Fechar pedido de {{code}}",
     "action": "Fechar pedido",
     "sending": "A fechar…",
     "closed": "Pedido de {{code}} fechado.",

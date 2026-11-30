@@ -49,7 +49,7 @@
     "notListed": "Assigned to someone not listed"
   },
   "close": {
-    "label": "Close the ticket for {{code}}",
+    "label": "Close ticket for {{code}}",
     "action": "Close ticket",
     "sending": "Closing…",
     "closed": "Ticket for {{code}} closed.",
