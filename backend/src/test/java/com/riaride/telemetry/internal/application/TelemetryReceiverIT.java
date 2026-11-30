@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -30,6 +31,7 @@ class TelemetryReceiverIT {
 
   @Autowired private TelemetryReceiver receiver;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private ApplicationContext context;
 
   // EB-861 last reported 80 % at NOW.
   @BeforeEach
@@ -74,5 +76,18 @@ class TelemetryReceiverIT {
             jdbc.queryForObject(
                 "select battery_pct from vehicle where code = ?", Integer.class, BIKE))
         .isEqualTo(64);
+  }
+
+  // With MQTT turned off (the test default) no MQTT adapter runs, yet the port is there for any
+  // other adapter to call. The subscriber is package-private, so it is looked up by name.
+  @Requirement("RIA-59")
+  @Test
+  void shouldOfferThePortWithoutStartingTheMqttAdapterWhenMqttIsTurnedOff()
+      throws ClassNotFoundException {
+    var mqttSubscriber =
+        Class.forName("com.riaride.telemetry.internal.mqtt.MqttTelemetrySubscriber");
+
+    assertThat(context.getBeanNamesForType(TelemetryReceiver.class)).hasSize(1);
+    assertThat(context.getBeanNamesForType(mqttSubscriber)).isEmpty();
   }
 }
