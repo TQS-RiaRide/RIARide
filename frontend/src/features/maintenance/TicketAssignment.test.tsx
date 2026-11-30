@@ -153,6 +153,49 @@ describe('assigning a ticket (operator and admin)', () => {
   });
 });
 
+describe('the picker follows the platform (review of #107)', () => {
+  // The assigned technician may no longer be listed: disabled, role removed, or the role given in
+  // a way Keycloak cannot list (a composite role or a subgroup).
+  it('shows that a ticket is assigned to someone the list does not show', async () => {
+    const backend = demoWith({
+      tickets: async () => [
+        ticket('t-1', 'EB-602', 3, { technicianId: 'gone-1', assignedAt: '2026-11-30T08:30:00Z' }),
+      ],
+      technicians: async () => [BRUNO, CARLA],
+    });
+    await renderApp({ path: '/maintenance', user: 'operator', backend });
+
+    const select = await technicianFor('EB-602');
+    await within(select).findByRole('option', { name: 'Bruno Costa' });
+    expect(select).toHaveValue('gone-1');
+    expect(
+      within(select).getByRole('option', { name: 'Assigned to someone not listed' }),
+    ).toBeDisabled();
+  });
+
+  // The ticket the platform returns is what the picker shows, not a copy kept by the page, so the
+  // list stays right when it refreshes with another operator's change.
+  it('shows the assignment the platform returns', async () => {
+    let stored = ticket('t-1', 'EB-602', 3);
+    const backend = demoWith({
+      tickets: async () => [stored],
+      technicians: async () => [BRUNO, CARLA],
+      assignTicket: async (_ticketId: string, technicianId: string) => {
+        stored = { ...stored, technicianId, assignedAt: new Date().toISOString() };
+        return stored;
+      },
+    });
+    await renderApp({ path: '/maintenance', user: 'operator', backend });
+
+    const select = await technicianFor('EB-602');
+    await within(select).findByRole('option', { name: 'Carla Dias' });
+    await choose(select, CARLA);
+
+    await screen.findByRole('status');
+    expect(select).toHaveValue(CARLA.id);
+  });
+});
+
 describe("a technician's own tickets", () => {
   it('lists the open tickets assigned to the technician, without the assignment control', async () => {
     const myTickets = vi.fn(async () => [
