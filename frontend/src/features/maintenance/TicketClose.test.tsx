@@ -172,6 +172,36 @@ describe('closing a ticket (technician)', () => {
       answer(closed(open));
     });
   });
+
+  // One close at a time: a second one would replace the first's answer, so the technician could
+  // miss that the first was refused.
+  it('closes one ticket at a time and says how the first close went', async () => {
+    let answer: (ticket: Ticket) => void = () => undefined;
+    const first = ticket('t-1', 'EB-602');
+    const closeTicket = vi.fn(
+      () =>
+        new Promise<Ticket>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const backend = demoWith({
+      myTickets: async () => [first, ticket('t-2', 'EB-233')],
+      closeTicket,
+    });
+    await renderApp({ path: '/maintenance', user: 'technician', backend });
+
+    await click(await closeButtonFor('EB-602'));
+    const other = await closeButtonFor('EB-233');
+    await click(other);
+
+    expect(other).toBeDisabled();
+    expect(closeTicket).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      answer(closed(first));
+    });
+    expect(await screen.findByRole('status')).toHaveTextContent('Ticket for EB-602 closed.');
+    expect(await closeButtonFor('EB-233')).toBeEnabled();
+  });
 });
 
 describe('closing a ticket (operator and admin)', () => {
