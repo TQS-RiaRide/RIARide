@@ -79,15 +79,19 @@ class TelemetryReceiverIT {
   }
 
   // With MQTT turned off (the test default) no MQTT adapter runs, yet the port is there for any
-  // other adapter to call. The subscriber is package-private, so it is looked up by name.
+  // other adapter to call: neither the telemetry subscriber nor the command publisher starts. Both
+  // are package-private, so they are looked up by name.
   @Requirement("RIA-59")
   @Test
   void shouldOfferThePortWithoutStartingTheMqttAdapterWhenMqttIsTurnedOff()
       throws ClassNotFoundException {
+    var mqttCommandPublisher =
+        Class.forName("com.riaride.telemetry.internal.mqtt.MqttVehicleCommandPublisher");
     var mqttSubscriber =
         Class.forName("com.riaride.telemetry.internal.mqtt.MqttTelemetrySubscriber");
 
     assertThat(context.getBeanNamesForType(TelemetryReceiver.class)).hasSize(1);
+    assertThat(context.getBeanNamesForType(mqttCommandPublisher)).isEmpty();
     assertThat(context.getBeanNamesForType(mqttSubscriber)).isEmpty();
   }
 }
