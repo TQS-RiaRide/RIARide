@@ -161,7 +161,12 @@ class RoleAccessMatrixIT {
               "GET",
               "/api/v1/tickets/assigned-to-me",
               "/api/v1/tickets/assigned-to-me",
-              Set.of(Role.TECHNICIAN)));
+              Set.of(Role.TECHNICIAN)),
+          new Endpoint(
+              "GET",
+              "/api/v1/technicians",
+              "/api/v1/technicians",
+              Set.of(Role.OPERATOR, Role.ADMIN)));
 
   // Forbidden roles get 403 even when the path or query is malformed, before it is converted.
   private static final List<Endpoint> MALFORMED_REQUESTS =

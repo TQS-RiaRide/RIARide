@@ -4,6 +4,8 @@ import {
   DEMO_KPIS,
   HOTELS,
   demoStays,
+  DEMO_TECHNICIAN_ID,
+  DEMO_TECHNICIANS,
   demoTickets,
   demoTrips,
   demoVehicles,
@@ -411,6 +413,35 @@ export function createDemoBackend({
         return ticket;
       });
     },
+
+    technicians: () => settle(() => [...DEMO_TECHNICIANS]),
+
+    assignTicket(ticketId, technicianId) {
+      return settle(() => {
+        const current = state.tickets.find((t) => t.id === ticketId);
+        if (!current) throw problem(404, 'Ticket not found', 'No ticket has this id.');
+        if (!DEMO_TECHNICIANS.some((t) => t.id === technicianId)) {
+          throw problem(422, 'Not a technician', 'This user cannot be given tickets.', [
+            'technicianId',
+          ]);
+        }
+        // The same technician keeps the time of the first assignment (RIA-93).
+        const assignedAt =
+          current.technicianId === technicianId && current.assignedAt
+            ? current.assignedAt
+            : new Date(now()).toISOString();
+        const assigned: Ticket = { ...current, technicianId, assignedAt };
+        state.tickets = state.tickets.map((t) => (t.id === ticketId ? assigned : t));
+        return assigned;
+      });
+    },
+
+    myTickets: () =>
+      settle(() =>
+        state.tickets
+          .filter((t) => t.technicianId === DEMO_TECHNICIAN_ID)
+          .sort((a, b) => a.slaDueAt.localeCompare(b.slaDueAt)),
+      ),
 
     stays: () => settle(() => [...state.stays]),
 

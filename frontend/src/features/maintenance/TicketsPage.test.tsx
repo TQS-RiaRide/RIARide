@@ -96,12 +96,23 @@ describe('TicketsPage', () => {
   it('says when there are no open tickets', async () => {
     await renderApp({
       path: '/maintenance',
-      user: 'technician',
+      user: 'operator',
       backend: demoWith({ tickets: async () => [] }),
     });
 
     expect(await screen.findByText('No open tickets')).toBeInTheDocument();
     expect(screen.getByText('Every bike is in service.')).toBeInTheDocument();
+  });
+
+  // A technician sees the tickets assigned to them (RIA-93) and cannot open one.
+  it('shows a technician no form to open a ticket', async () => {
+    await renderApp({
+      path: '/maintenance',
+      user: 'technician',
+      backend: demoWith({ myTickets: async () => [] }),
+    });
+
+    expect(await screen.findByText('No tickets assigned to you')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Open a ticket' })).not.toBeInTheDocument();
   });
 
@@ -172,7 +183,7 @@ describe('TicketsPage', () => {
       backend: demoWith({ mode: 'live' }),
     });
 
-    const panel = await ticketList();
+    const panel = await screen.findByRole('region', { name: 'My open tickets' });
     expect(within(panel).queryByRole('heading')).not.toBeInTheDocument();
     expect(
       screen.getByRole('heading', { level: 1, name: 'Maintenance tickets' }),

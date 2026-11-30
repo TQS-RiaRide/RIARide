@@ -112,3 +112,19 @@
 .counter {
   justify-self: end;
 }
+
+/* Assigning a ticket to a technician (RIA-93). */
+.ticket-assign {
+  max-width: 12rem;
+  font: inherit;
+}
+
+.ticket-assign-note,
+.ticket-assign-error,
+.ticket-assign-status {
+  margin: 0 0 0.75rem;
+}
+
+.ticket-assign-error {
+  color: var(--color-danger);
+}

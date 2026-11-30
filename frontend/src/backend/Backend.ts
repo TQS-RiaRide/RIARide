@@ -11,6 +11,7 @@ import type {
   RegisterStayRequest,
   SignUpRequest,
   Stay,
+  Technician,
   Ticket,
   Trip,
   Vehicle,
@@ -54,6 +55,12 @@ export interface Backend {
 
   tickets(): Promise<Ticket[]>;
   openTicket(request: OpenTicketRequest): Promise<Ticket>;
+  /** The technicians a ticket can be given to, ordered by name (RIA-93). */
+  technicians(): Promise<Technician[]>;
+  /** Gives an open ticket to a technician, or to another one (RIA-93). */
+  assignTicket(ticketId: string, technicianId: string): Promise<Ticket>;
+  /** The open tickets assigned to the logged-in technician, nearest deadline first (RIA-93). */
+  myTickets(): Promise<Ticket[]>;
 
   stays(): Promise<Stay[]>;
   registerStay(request: RegisterStayRequest): Promise<Stay>;
