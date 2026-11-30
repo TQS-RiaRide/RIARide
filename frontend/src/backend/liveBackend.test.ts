@@ -140,10 +140,36 @@ describe('live backend: passes', () => {
       paymentMethod: 'pm_card_visa',
     });
     expect(pass).toEqual(PASS);
-    expect(await backend.currentPass()).toEqual(PASS);
   });
 
-  it('has no current pass before buying one', async () => {
+  // RIA-117: the guest's pass comes from the API, so a pass bought in another browser, or
+  // activated by the first trip, shows as it is on the platform.
+  it('reads the current pass from the API, even one this browser never bought', async () => {
+    route('GET', '/api/v1/passes/current', json({ ...PASS, status: 'ACTIVE' }));
+
+    expect(await backend.currentPass()).toEqual({ ...PASS, status: 'ACTIVE' });
+    expect(requestTo('GET', '/api/v1/passes/current').headers).toMatchObject({
+      Authorization: 'Bearer guest-token',
+    });
+  });
+
+  it('has no current pass when the API has none for the guest', async () => {
+    route('GET', '/api/v1/passes/current', problem(404, { status: 404, title: 'No current pass' }));
+
+    expect(await backend.currentPass()).toBeNull();
+  });
+
+  it('reports any other failure to read the current pass', async () => {
+    route('GET', '/api/v1/passes/current', problem(503, { status: 503, title: 'Unavailable' }));
+
+    await expect(backend.currentPass()).rejects.toMatchObject({ status: 503 });
+  });
+
+  it('does not show a pass remembered by this browser when the API has none', async () => {
+    route('POST', '/api/v1/passes', json(PASS, 201));
+    await backend.buyPass('ONE_DAY', 'pm_card_visa', 'key-123');
+    route('GET', '/api/v1/passes/current', problem(404, { status: 404, title: 'No current pass' }));
+
     expect(await backend.currentPass()).toBeNull();
   });
 
@@ -224,54 +250,41 @@ describe('live backend: trips', () => {
 });
 
 describe('live backend: hubs and fleet', () => {
-  it('registers a hub and lists it with occupancy from its docked bikes', async () => {
+  // RIA-107: the hubs come from the API with the occupancy it reports, so a guest sees every hub
+  // when ending a trip, not only the ones this browser registered.
+  it('lists the hubs from the API with their occupancy, even ones this browser never saw', async () => {
+    route('GET', '/api/v1/hubs', json([{ ...HUB, dockedBikes: 2, freeSlots: 1 }]));
+
+    expect(await backend.hubs()).toEqual([{ ...HUB, dockedBikes: 2, freeSlots: 1 }]);
+  });
+
+  it('registers a hub with a POST', async () => {
     route('POST', '/api/v1/hubs', json(HUB, 201));
-    route(
-      'GET',
-      '/api/v1/hubs/h-farol/vehicles',
-      json([
-        { code: 'EB-1', type: 'E_BIKE', status: 'AVAILABLE', batteryPct: 90, bookable: true },
-        { code: 'EB-2', type: 'E_BIKE', status: 'MAINTENANCE', batteryPct: 40 },
-        { code: 'EB-3', type: 'E_BIKE', status: 'IN_USE', batteryPct: 70 },
-        { code: 'EB-4', type: 'E_BIKE', status: 'RETIRED', batteryPct: null },
-      ]),
-    );
 
-    await backend.registerHub({
-      name: HUB.name,
-      kind: HUB.kind,
-      hotel: null,
-      latitude: HUB.latitude,
-      longitude: HUB.longitude,
-      capacity: HUB.capacity,
-    });
-    const hubs = await backend.hubs();
-
-    expect(hubs).toEqual([{ ...HUB, dockedBikes: 2, freeSlots: 1 }]);
+    expect(
+      await backend.registerHub({
+        name: HUB.name,
+        kind: HUB.kind,
+        hotel: null,
+        latitude: HUB.latitude,
+        longitude: HUB.longitude,
+        capacity: HUB.capacity,
+      }),
+    ).toEqual(HUB);
   });
 
   it('never reports negative free slots', async () => {
-    registry.update((current) => ({ ...current, hubs: [{ ...HUB, capacity: 1 }] }));
-    const bike = { type: 'E_BIKE', status: 'AVAILABLE' };
-    route(
-      'GET',
-      '/api/v1/hubs/h-farol/vehicles',
-      json([
-        { ...bike, code: 'EB-1' },
-        { ...bike, code: 'EB-2' },
-      ]),
-    );
+    route('GET', '/api/v1/hubs', json([{ ...HUB, capacity: 1, dockedBikes: 3, freeSlots: -2 }]));
 
     const [hub] = await backend.hubs();
 
     expect(hub?.freeSlots).toBe(0);
   });
 
-  it('keeps a hub as remembered when its bikes cannot be read', async () => {
-    registry.update((current) => ({ ...current, hubs: [HUB] }));
-    route('GET', '/api/v1/hubs/h-farol/vehicles', json({ not: 'a list' }));
+  it('reports a failure to read the hubs', async () => {
+    route('GET', '/api/v1/hubs', problem(503, { status: 503, title: 'Unavailable' }));
 
-    expect(await backend.hubs()).toEqual([HUB]);
+    await expect(backend.hubs()).rejects.toMatchObject({ status: 503 });
   });
 
   it('rejects a hub vehicle list that is not an array', async () => {
@@ -283,10 +296,7 @@ describe('live backend: hubs and fleet', () => {
   });
 
   it('registers a vehicle and names it in the fleet with its known id', async () => {
-    registry.update((current) => ({
-      ...current,
-      hubs: [HUB, { ...HUB, id: 'h-broken', name: 'Broken' }],
-    }));
+    route('GET', '/api/v1/hubs', json([HUB, { ...HUB, id: 'h-broken', name: 'Broken' }]));
     route(
       'POST',
       '/api/v1/hubs/h-farol/vehicles',
