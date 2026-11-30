@@ -1,0 +1,58 @@
+# Exploratory testing
+
+Unscripted, chartered test sessions that complement the automated tests (QA Manual, section 5.6). Automated tests check what the team already expects; a session looks for what nobody wrote a test for: odd states, races, unclear errors, accessibility barriers and gaps between the business rules and the running system.
+
+## Rules
+
+- **Who and when:** from I3, each member runs one 60-minute session per iteration. At least one session per iteration uses the guest flow with the keyboard only (QA Manual, section 3.4).
+- **Charter first:** every session follows a written charter, agreed before the session. A charter states a mission in the form *Explore <target> with <resources> to discover <information>* ([template](charter-template.md)).
+- **Timebox:** 60 minutes of testing. Setup that runs long (building the stack, registering data) is noted in the debrief, not taken from the 60 minutes.
+- **Synthetic data only:** users from `infra/keycloak/create-dev-users.sh`, Stripe test mode, the fictional hotels and stays of the domain. No real personal data, card numbers or keys in charters, notes or screenshots.
+
+## Choosing charters
+
+At iteration planning the QA Engineer proposes one charter per member, and the team agrees on them. Charters go where risk is highest:
+
+1. stories finished this iteration, especially the ones with time or money in them (BR2, BR4, BR5, BR7, BR8, BR9);
+2. integrations behind adapters: the simulator over MQTT (BR12, BR13) and Stripe;
+3. concurrency and state machines: the bike lifecycle, bookings, trips (BR6, BR10, BR11);
+4. roles and access: what each Keycloak role can see and change;
+5. the web UI in both languages, with the keyboard only and with a screen reader;
+6. areas where earlier sessions or bugs found problems.
+
+A member does not explore their own story when another charter is available, so the session brings fresh eyes.
+
+## Running a session
+
+1. Copy [`charter-template.md`](charter-template.md) to `charters/i<n>-<member>-<topic>.md` and fill in the charter.
+2. Prepare the environment (Compose stack with `--profile app --profile sim`, or staging from I3) and the data the charter needs.
+3. Test for 60 minutes, taking notes as you go: what you tried, what you saw, what surprised you.
+4. Post the session sheet as a comment on the iteration's Jira task (RIA-142 for I3).
+5. Fill in the debrief in the charter file and link the Jira comment.
+
+## Findings
+
+- **Defect:** a Jira bug, linked to the iteration's task (*relates to*) and to the story it affects, with steps to reproduce, the build and the expected result. The fix comes with an automated test that fails before it.
+- **Gap in the automated tests:** a new test, in the fix's pull request or in its own task.
+- **Question about a business rule:** asked to the Product Owner in the Jira task; the answer is recorded there and, if it changes a rule, in the Gherkin scenarios at grooming.
+
+## Where things live
+
+| What | Where |
+|---|---|
+| Process | this file |
+| Charter template | [`charter-template.md`](charter-template.md) |
+| Charters and debriefs | [`charters/`](charters/), one file per session |
+| Session notes | comments on the iteration's Jira task: [RIA-142](https://riaride.atlassian.net/browse/RIA-142) for I3 |
+| Bugs | Jira bugs linked to that task |
+
+## Charters
+
+### I3
+
+| Member | Charter | Status |
+|---|---|---|
+| Inês | [Pass activation, expiry and overtime](charters/i3-ines-pass-expiry-and-overtime.md) | Done: RIA-190, RIA-191 |
+| Maria | [Trips under contention](charters/i3-maria-trips-under-contention.md) | Planned |
+| Martim | [Guest flow with the keyboard only](charters/i3-martim-keyboard-only-guest-flow.md) | Planned |
+| Tomás | [Roles and the bike lifecycle](charters/i3-tomas-roles-and-bike-lifecycle.md) | Planned |
