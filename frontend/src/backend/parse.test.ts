@@ -161,6 +161,32 @@ describe('parseTrip', () => {
   it('rejects a trip without a vehicle code', () => {
     expect(() => parseTrip({ ...TRIP, vehicleCode: 7 })).toThrow(InvalidResponseError);
   });
+
+  // RIA-88: when overtime starts, and how an ended trip's overtime was charged.
+  it('reads the overtime start and the overtime charge', () => {
+    const trip = parseTrip({
+      ...TRIP,
+      status: 'ENDED',
+      overtimeStartsAt: '2026-11-30T13:00:00Z',
+      overtime: { blocks: 2, amountCents: 400, status: 'CHARGED' },
+    });
+
+    expect(trip.overtimeStartsAt).toBe('2026-11-30T13:00:00Z');
+    expect(trip.overtime).toEqual({ blocks: 2, amountCents: 400, status: 'CHARGED' });
+  });
+
+  it('leaves out the overtime of a trip that has none yet', () => {
+    const trip = parseTrip({ ...TRIP, overtimeStartsAt: null, overtime: null });
+
+    expect(trip).not.toHaveProperty('overtimeStartsAt');
+    expect(trip).not.toHaveProperty('overtime');
+  });
+
+  it('rejects an overtime charge with an unknown status', () => {
+    expect(() =>
+      parseTrip({ ...TRIP, overtime: { blocks: 1, amountCents: 200, status: 'MAYBE' } }),
+    ).toThrow(InvalidResponseError);
+  });
 });
 
 describe('parseTicket', () => {

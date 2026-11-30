@@ -73,6 +73,82 @@ describe('TripPage', () => {
     ).toBeInTheDocument();
   });
 
+  // RIA-89, BR8: the pass ends 30 min into the ride, so overtime counts from then, not from 3 h.
+  it('counts overtime from when the backend says it starts', async () => {
+    const riding = ridingTrip(45 * 60_000);
+    const startedAt = Date.parse(riding.startedAt ?? '');
+    await renderApp({
+      path: '/guest/trips/trip-1',
+      user: 'guest',
+      backend: tripReturning({
+        ...riding,
+        overtimeStartsAt: new Date(startedAt + 30 * 60_000).toISOString(),
+      }),
+    });
+
+    expect(await screen.findByText('Overtime: 15m, charged every 15 minutes.')).toBeInTheDocument();
+  });
+
+  // RIA-96: the included time is the rule of use in force, here 2 h.
+  it('shows the time included until overtime starts', async () => {
+    const riding = ridingTrip(HOUR_MS);
+    const startedAt = Date.parse(riding.startedAt ?? '');
+    await renderApp({
+      path: '/guest/trips/trip-1',
+      user: 'guest',
+      backend: tripReturning({
+        ...riding,
+        overtimeStartsAt: new Date(startedAt + 2 * HOUR_MS).toISOString(),
+      }),
+    });
+
+    expect(await screen.findByText(/^(1h|59m) left of the 2\s?h included\.$/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['CHARGED', 'Overtime charged: €4.00 for 2 blocks of 15 minutes.'],
+    ['PENDING', 'Overtime of €4.00 for 2 blocks of 15 minutes is being charged.'],
+    ['UNPAID', 'The overtime of €4.00 could not be charged to your card.'],
+  ] as const)(
+    "tells the guest how an ended trip's overtime was charged (%s)",
+    async (status, text) => {
+      const riding = ridingTrip(4 * HOUR_MS);
+      const startedAt = Date.parse(riding.startedAt ?? '');
+      await renderApp({
+        path: '/guest/trips/trip-1',
+        user: 'guest',
+        backend: tripReturning({
+          ...riding,
+          status: 'ENDED',
+          endedAt: new Date(startedAt + 3 * HOUR_MS + 20 * 60_000).toISOString(),
+          overtimeStartsAt: new Date(startedAt + 3 * HOUR_MS).toISOString(),
+          overtime: { blocks: 2, amountCents: 400, status },
+        }),
+      });
+
+      expect(await screen.findByText(text)).toBeInTheDocument();
+    },
+  );
+
+  it('says nothing about a charge for an ended trip without overtime', async () => {
+    const riding = ridingTrip(2 * HOUR_MS);
+    const startedAt = Date.parse(riding.startedAt ?? '');
+    await renderApp({
+      path: '/guest/trips/trip-1',
+      user: 'guest',
+      backend: tripReturning({
+        ...riding,
+        status: 'ENDED',
+        endedAt: new Date(startedAt + HOUR_MS).toISOString(),
+        overtimeStartsAt: new Date(startedAt + 3 * HOUR_MS).toISOString(),
+        overtime: { blocks: 0, amountCents: 0, status: 'NONE' },
+      }),
+    });
+
+    expect(await screen.findByRole('heading', { level: 1, name: /Ended/ })).toBeInTheDocument();
+    expect(screen.queryByText(/charged/)).not.toBeInTheDocument();
+  });
+
   it('tells the guest a bike that did not confirm the unlock is still booked for them', async () => {
     const failed: Trip = { ...ridingTrip(0), status: 'FAILED', startedAt: null };
     await renderApp({ path: '/guest/trips/trip-1', user: 'guest', backend: tripReturning(failed) });
