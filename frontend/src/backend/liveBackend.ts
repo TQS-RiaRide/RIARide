@@ -1,5 +1,6 @@
 import type { Backend } from './Backend';
 import { requestJson, type TokenSource } from './http';
+import { isProblem } from './problem';
 import {
   list,
   parseHub,
@@ -65,8 +66,15 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
       return [...BASE_PASS_PRICES];
     },
 
+    // RIA-117: the pass as it is on the platform (bought anywhere, activated by the first trip);
+    // 404 means the guest holds none.
     async currentPass() {
-      return registry.read().pass;
+      try {
+        return parsePass(await call('/api/v1/passes/current'));
+      } catch (error) {
+        if (isProblem(error, 404)) return null;
+        throw error;
+      }
     },
 
     async buyPass(passType, paymentMethod, idempotencyKey) {
