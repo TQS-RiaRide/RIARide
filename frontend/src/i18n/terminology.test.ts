@@ -10,11 +10,14 @@ function texts(tree: object): string[] {
 // Found in the I3 keyboard-only session (RIA-142): the landing page told guests about an
 // "estação" and the guest pages about a "hub". Guests read one word; staff pages keep "hub".
 describe('Portuguese guest wording', () => {
-  it.each(['guest', 'landing'] as const)('calls a hub an "estação" in the %s texts', (namespace) => {
-    const withHub = texts(resources.pt[namespace])
-      .map((text) => text.replace(/\{\{[^}]+\}\}/g, ''))
-      .filter((text) => /\bhubs?\b/i.test(text));
+  it.each(['guest', 'landing'] as const)(
+    'calls a hub an "estação" in the %s texts',
+    (namespace) => {
+      const withHub = texts(resources.pt[namespace])
+        .map((text) => text.replace(/\{\{[^}]+\}\}/g, ''))
+        .filter((text) => /\bhubs?\b/i.test(text));
 
-    expect(withHub).toEqual([]);
-  });
+      expect(withHub).toEqual([]);
+    },
+  );
 });
