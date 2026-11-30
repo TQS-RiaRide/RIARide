@@ -165,4 +165,27 @@ class OvertimePolicyTest {
     assertThatThrownBy(() -> new OvertimePolicy(MAX_TRIP, Duration.ZERO, 0))
         .isInstanceOf(IllegalArgumentException.class);
   }
+
+  // When the guest starts paying overtime (BR7, BR8, BR9): the earliest of the three limits, after
+  // the grace period. The guest's trip screen counts from it (RIA-88).
+  @Requirement({"RIA-88", "RIA-89"})
+  @ParameterizedTest(name = "pass expiry {0}, stay end {1}: overtime starts at {2}")
+  @CsvSource({
+    "2026-12-03T00:00:00Z, 2026-12-03T00:00:00Z, 2026-11-30T13:00:00Z",
+    "2026-11-30T11:30:00Z, 2026-12-03T00:00:00Z, 2026-11-30T11:30:00Z",
+    "2026-12-03T00:00:00Z, 2026-11-30T12:00:00Z, 2026-11-30T12:00:00Z",
+    "2026-11-30T12:00:00Z, 2026-11-30T12:00:00Z, 2026-11-30T12:00:00Z"
+  })
+  void shouldStartOvertimeAtTheEarliestLimit(Instant passExpires, Instant stayEnds, Instant start) {
+    assertThat(POLICY.overtimeStartsAt(STARTED, passExpires, stayEnds)).isEqualTo(start);
+  }
+
+  @Requirement("RIA-88")
+  @Test
+  void shouldStartOvertimeAfterTheGracePeriod() {
+    var withGrace = new OvertimePolicy(MAX_TRIP, Duration.ofMinutes(5), 200);
+
+    assertThat(withGrace.overtimeStartsAt(STARTED, FAR, FAR))
+        .isEqualTo(Instant.parse("2026-11-30T13:05:00Z"));
+  }
 }

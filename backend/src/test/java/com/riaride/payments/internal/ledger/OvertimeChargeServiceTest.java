@@ -188,4 +188,33 @@ class OvertimeChargeServiceTest {
 
     verify(payments, never()).save(any());
   }
+
+  // What the guest sees for an ended trip's overtime (RIA-88): charged, refused for good or given
+  // up (both FAILED), or nothing recorded yet while the charge is being made or retried.
+  @Requirement("RIA-88")
+  @Test
+  void shouldReportAChargedOvertimeAsCharged() {
+    when(payments.findByIdempotencyKey(KEY))
+        .thenReturn(Optional.of(Payment.overtime(PASS, 400, "pi_overtime", KEY)));
+
+    assertThat(service.resultOf(KEY)).contains(OvertimeChargeResult.CHARGED);
+  }
+
+  @Requirement("RIA-88")
+  @Test
+  void shouldReportAnUnpaidOvertimeAsFailed() {
+    when(payments.findByIdempotencyKey(KEY))
+        .thenReturn(Optional.of(Payment.failedOvertime(PASS, 400, KEY)));
+
+    assertThat(service.resultOf(KEY)).contains(OvertimeChargeResult.FAILED);
+  }
+
+  @Requirement("RIA-88")
+  @Test
+  void shouldReportNoResultWhileNothingIsRecorded() {
+    when(payments.findByIdempotencyKey(KEY)).thenReturn(Optional.empty());
+
+    assertThat(service.resultOf(KEY)).isEmpty();
+    verifyNoInteractions(gateway);
+  }
 }

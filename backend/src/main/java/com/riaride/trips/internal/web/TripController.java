@@ -4,7 +4,9 @@ import com.riaride.trips.internal.application.EndTripCommand;
 import com.riaride.trips.internal.application.EndTripService;
 import com.riaride.trips.internal.application.StartTripCommand;
 import com.riaride.trips.internal.application.StartTripService;
+import com.riaride.trips.internal.application.TripOvertimeReader;
 import com.riaride.trips.internal.application.TripQueryService;
+import com.riaride.trips.internal.domain.Trip;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
@@ -30,11 +32,22 @@ class TripController {
   private final StartTripService startTrip;
   private final EndTripService endTrip;
   private final TripQueryService trips;
+  private final TripOvertimeReader overtime;
 
-  TripController(StartTripService startTrip, EndTripService endTrip, TripQueryService trips) {
+  TripController(
+      StartTripService startTrip,
+      EndTripService endTrip,
+      TripQueryService trips,
+      TripOvertimeReader overtime) {
     this.startTrip = startTrip;
     this.endTrip = endTrip;
     this.trips = trips;
+    this.overtime = overtime;
+  }
+
+  // Each trip with its overtime (RIA-88): when it starts, and how an ended trip's was charged.
+  private TripResponse responseOf(Trip trip) {
+    return TripResponse.from(trip, overtime.of(trip));
   }
 
   @PostMapping
@@ -49,7 +62,7 @@ class TripController {
             .path("/{id}")
             .buildAndExpand(trip.getId())
             .toUri();
-    return ResponseEntity.accepted().location(location).body(TripResponse.from(trip));
+    return ResponseEntity.accepted().location(location).body(responseOf(trip));
   }
 
   @PostMapping("/{id}/end")
@@ -60,14 +73,14 @@ class TripController {
       JwtAuthenticationToken authentication) {
     return endTrip
         .end(new EndTripCommand(authentication.getName(), id, request.hubId()))
-        .map(TripResponse::from)
+        .map(this::responseOf)
         .orElseThrow(TripNotFoundException::new);
   }
 
   @GetMapping
   @PreAuthorize("hasRole('GUEST')")
   List<TripResponse> list(JwtAuthenticationToken authentication) {
-    return trips.listForGuest(authentication.getName()).stream().map(TripResponse::from).toList();
+    return trips.listForGuest(authentication.getName()).stream().map(this::responseOf).toList();
   }
 
   @GetMapping("/{id}")
@@ -75,7 +88,7 @@ class TripController {
   TripResponse read(@PathVariable UUID id, JwtAuthenticationToken authentication) {
     return trips
         .findForGuest(authentication.getName(), id)
-        .map(TripResponse::from)
+        .map(this::responseOf)
         .orElseThrow(TripNotFoundException::new);
   }
 }

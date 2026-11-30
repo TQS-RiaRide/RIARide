@@ -1,5 +1,6 @@
 package com.riaride.payments;
 
+import java.util.Optional;
 import java.util.UUID;
 
 // Public API of the payments module for the trips module: charges a trip's overtime off-session,
@@ -16,4 +17,10 @@ public interface OvertimeCharges {
   // fallback (RIA-114) and the operator dashboard find it. A key already recorded is left as it
   // is.
   void recordUnpaid(UUID passId, Money amount, String idempotencyKey);
+
+  // How the charge with this key ended, for the guest's trip list (RIA-88): CHARGED, FAILED
+  // (refused
+  // for good or given up after the last attempt), or empty while nothing is recorded, because the
+  // charge is being made or retried.
+  Optional<OvertimeChargeResult> resultOf(String idempotencyKey);
 }

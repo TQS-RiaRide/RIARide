@@ -6,12 +6,19 @@ import { PATHS } from '../../app/paths';
 import { useHubs, useTrip } from '../../backend/queries';
 import type { Trip } from '../../backend/types';
 import { Button, EmptyState, Icon, Skeleton } from '../../components/ui/ui';
-import { formatClock, formatDuration, formatTime } from '../../lib/format';
+import { formatClock, formatDuration, formatMoney, formatTime } from '../../lib/format';
 import { useNow } from '../../lib/hooks';
 import EndTripSheet from './EndTripSheet';
 import './guest.css';
 
 export const INCLUDED_SECONDS = 3 * 3600; // BR7
+
+// The time included before overtime: up to when the backend says overtime starts (RIA-88), the
+// earliest of the rule of use, the pass expiry and the end of the stay; 3 h when it does not say.
+function includedSeconds(trip: Trip): number {
+  if (!trip.overtimeStartsAt || !trip.startedAt) return INCLUDED_SECONDS;
+  return Math.max(0, (Date.parse(trip.overtimeStartsAt) - Date.parse(trip.startedAt)) / 1000);
+}
 
 function elapsedSeconds(trip: Trip, now: number): number {
   const from = Date.parse(trip.startedAt ?? trip.requestedAt);
@@ -51,7 +58,8 @@ export default function TripPage() {
 
   const current = trip.data;
   const seconds = elapsedSeconds(current, now);
-  const overtime = Math.max(0, seconds - INCLUDED_SECONDS);
+  const included = includedSeconds(current);
+  const overtime = Math.max(0, seconds - included);
   const endHub = hubs.data?.find((h) => h.id === current.endHubId);
 
   return (
@@ -103,18 +111,29 @@ export default function TripPage() {
             <div className="trip-track" aria-hidden="true">
               <span
                 className="trip-track-fill"
-                style={{ transform: `scaleX(${Math.min(seconds / INCLUDED_SECONDS, 1)})` }}
+                style={{
+                  transform: `scaleX(${included > 0 ? Math.min(seconds / included, 1) : 1})`,
+                }}
               />
             </div>
             <p className="trip-note">
               {overtime > 0
                 ? t('trip.overtime', { time: formatDuration(overtime / 60, i18n.language) })
                 : t('trip.included', {
-                    time: formatDuration((INCLUDED_SECONDS - seconds) / 60, i18n.language),
-                    total: formatDuration(INCLUDED_SECONDS / 60, i18n.language),
+                    time: formatDuration((included - seconds) / 60, i18n.language),
+                    total: formatDuration(included / 60, i18n.language),
                   })}
             </p>
           </>
+        )}
+
+        {current.status === 'ENDED' && current.overtime && current.overtime.status !== 'NONE' && (
+          <p className="trip-overtime-charge">
+            {t(`trip.overtimeCharge.${current.overtime.status}`, {
+              amount: formatMoney(current.overtime.amountCents, 'EUR', i18n.language),
+              count: current.overtime.blocks,
+            })}
+          </p>
         )}
 
         {current.status === 'ENDED' && current.endedAt && (
