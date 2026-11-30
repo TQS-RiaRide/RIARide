@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Drawer } from 'vaul';
 import { useBackToClose, useMediaQuery } from '../../lib/hooks';
@@ -29,6 +29,14 @@ export default function Sheet({
   const { t } = useTranslation('ui');
   const wide = useMediaQuery('(min-width: 768px)');
   useBackToClose(open, () => onOpenChange(false));
+  // The sheets open from state, not from a Drawer.Trigger, so Radix has no control to give focus
+  // back to and leaves it on the body. Remember what had focus when the sheet opened instead.
+  const opener = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (open && document.activeElement instanceof HTMLElement) {
+      opener.current = document.activeElement;
+    }
+  }, [open]);
 
   return (
     <Drawer.Root
@@ -43,6 +51,14 @@ export default function Sheet({
         <Drawer.Content
           className={`sheet sq ${wide ? 'sheet-side' : 'sheet-bottom'}`}
           aria-describedby={undefined}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const target = opener.current;
+            // Focusing now would be undone while the sheet's focus guards are still in place.
+            window.setTimeout(() => {
+              if (target?.isConnected) target.focus();
+            }, 0);
+          }}
         >
           {!wide && <div className="sheet-grabber" aria-hidden="true" />}
           <header className="sheet-head">
