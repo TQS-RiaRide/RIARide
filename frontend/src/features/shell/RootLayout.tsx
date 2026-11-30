@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Outlet, useLocation, useMatches } from 'react-router';
+import { Outlet, useLocation, useMatches, useNavigationType } from 'react-router';
 import { useAuth } from '../auth/useAuth';
 import { APP_NAME, titleKeyOf } from './pageTitle';
 import Wordmark from './Wordmark';
@@ -25,7 +25,9 @@ function focusPageHeading(): () => void {
     if (frame < HEADING_WAIT_FRAMES) {
       handle = window.requestAnimationFrame(attempt);
     } else {
-      document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
+      const main = document.querySelector<HTMLElement>('main');
+      if (main && !main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
+      main?.focus({ preventScroll: true });
     }
   };
   attempt();
@@ -37,6 +39,7 @@ export default function RootLayout() {
   const { state } = useAuth();
   const { t } = useTranslation('auth');
   const { pathname } = useLocation();
+  const navigationType = useNavigationType();
   const matches = useMatches();
   const titleKey = titleKeyOf(matches);
   const pageTitle = titleKey ? t(titleKey as never) : undefined;
@@ -48,11 +51,16 @@ export default function RootLayout() {
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
-    // The first page keeps the browser's own focus; only a move within the app needs help.
+    // The first page keeps the browser's own focus, and so does a redirect while it loads (the
+    // start page to a workspace): only a move the user made within the app needs help.
     if (pathname === firstPath.current) return undefined;
+    if (navigationType === 'REPLACE') {
+      firstPath.current = pathname;
+      return undefined;
+    }
     firstPath.current = '';
     return focusPageHeading();
-  }, [pathname]);
+  }, [pathname, navigationType]);
 
   if (state.status === 'loading') {
     return (
