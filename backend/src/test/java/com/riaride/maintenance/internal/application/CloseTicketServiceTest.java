@@ -2,6 +2,8 @@ package com.riaride.maintenance.internal.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -30,7 +32,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 // Unit test (Surefire): the technician assigned to a ticket closes it after the repair (RIA-94).
 // The ticket is read with its row locked, closed at the time of the clock (truncated to the
 // microseconds timestamptz keeps), and its bike returns to service through the fleet module, unless
-// another open ticket of the bike still keeps it out. A refused close never touches the bike. The
+// another open ticket of the bike still keeps it out. The bike's row is locked first, so that the
+// decision is never made on a view another close or a new ticket is about to change. A refused
+// close never changes the bike. The
 // repository and the fleet module's VehicleMaintenance are the mocked boundaries.
 @ExtendWith(MockitoExtension.class)
 class CloseTicketServiceTest {
@@ -62,8 +66,29 @@ class CloseTicketServiceTest {
         MaintenanceTicket.openByOperator(
             VEHICLE, "Chain keeps slipping", OPENED_AT, Duration.ofHours(24));
     ticket.assignTo(BRUNO, ASSIGNED_AT);
+    when(tickets.findVehicleIdById(TICKET)).thenReturn(Optional.of(VEHICLE));
     when(tickets.findByIdForUpdate(TICKET)).thenReturn(Optional.of(ticket));
     return ticket;
+  }
+
+  // The bike's row is locked before the ticket's and before the other tickets are read, so that
+  // no other close or newly opened ticket of the bike changes between the check and the decision.
+  @Requirement("RIA-94")
+  @Test
+  void shouldLockTheBikeBeforeTheTicketAndBeforeReadingItsOtherTickets() {
+    var ticket = givenATicketAssignedToBruno();
+    when(tickets.existsByVehicleIdAndStatusAndIdNot(VEHICLE, TicketStatus.OPEN, ticket.getId()))
+        .thenReturn(false);
+
+    service.close(TICKET, BRUNO);
+
+    var order = inOrder(fleet, tickets);
+    order.verify(fleet).lock(VEHICLE);
+    order.verify(tickets).findByIdForUpdate(TICKET);
+    order
+        .verify(tickets)
+        .existsByVehicleIdAndStatusAndIdNot(VEHICLE, TicketStatus.OPEN, ticket.getId());
+    order.verify(fleet).returnToService(VEHICLE);
   }
 
   @Requirement("RIA-94")
@@ -104,7 +129,7 @@ class CloseTicketServiceTest {
     assertThatThrownBy(() -> service.close(TICKET, CARLA))
         .isInstanceOf(NotAssignedTechnicianException.class);
     assertThat(ticket.getStatus()).isEqualTo(TicketStatus.OPEN);
-    verifyNoInteractions(fleet);
+    verify(fleet, never()).returnToService(any());
   }
 
   @Requirement("RIA-94")
@@ -116,16 +141,28 @@ class CloseTicketServiceTest {
     assertThatThrownBy(() -> service.close(TICKET, BRUNO))
         .isInstanceOf(TicketNotOpenException.class);
     assertThat(ticket.getResolvedAt()).isEqualTo(ASSIGNED_AT.plus(Duration.ofHours(1)));
-    verifyNoInteractions(fleet);
+    verify(fleet, never()).returnToService(any());
   }
 
   @Requirement("RIA-94")
   @Test
   void shouldReportAnUnknownTicket() {
-    when(tickets.findByIdForUpdate(TICKET)).thenReturn(Optional.empty());
+    when(tickets.findVehicleIdById(TICKET)).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> service.close(TICKET, BRUNO))
         .isInstanceOf(TicketNotFoundException.class);
     verifyNoInteractions(fleet);
+  }
+
+  // The ticket may be removed while the bike's lock is awaited: still a 404, and the bike is kept.
+  @Requirement("RIA-94")
+  @Test
+  void shouldReportATicketRemovedWhileTheBikeWasLocked() {
+    when(tickets.findVehicleIdById(TICKET)).thenReturn(Optional.of(VEHICLE));
+    when(tickets.findByIdForUpdate(TICKET)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.close(TICKET, BRUNO))
+        .isInstanceOf(TicketNotFoundException.class);
+    verify(fleet, never()).returnToService(any());
   }
 }

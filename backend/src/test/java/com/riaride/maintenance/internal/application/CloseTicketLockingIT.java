@@ -44,6 +44,8 @@ class CloseTicketLockingIT {
 
   @Autowired private CloseTicketService closeTicket;
 
+  @Autowired private OpenTicketService openTicket;
+
   @Autowired private TransactionTemplate transactions;
 
   @Autowired private JdbcTemplate jdbc;
@@ -170,6 +172,64 @@ class CloseTicketLockingIT {
                 Timestamp.class,
                 ticketId))
         .isEqualTo(Timestamp.from(FIRST_RESOLVED_AT));
+  }
+
+  // Two technicians close the two open tickets of one bike at the same time. Each close must see
+  // the other once it has committed, so the last one returns the bike to service: neither may
+  // decide on a view where the other ticket is still open.
+  @Requirement("RIA-94")
+  @Test
+  void shouldReturnTheBikeToServiceWhenItsLastTwoTicketsAreClosedAtTheSameTime() throws Exception {
+    var otherTicket = ticketAssignedToBruno();
+
+    runAlongsideAClose(() -> closeTicket.close(otherTicket, BRUNO));
+
+    assertThat(statusOf(ticketId)).isEqualTo("CLOSED");
+    assertThat(statusOf(otherTicket)).isEqualTo("CLOSED");
+    assertThat(bikeStatus()).isEqualTo("AVAILABLE");
+  }
+
+  // An operator opens a new ticket for the bike while its last ticket is being closed. Whichever
+  // commits first, the bike ends with an open ticket, so it must stay out of service.
+  @Requirement("RIA-94")
+  @Test
+  void shouldKeepTheBikeInMaintenanceWhenATicketIsOpenedWhileItsLastOneIsClosed() throws Exception {
+    runAlongsideAClose(() -> openTicket.open("RIA94L-1", "Bell is loose"));
+
+    assertThat(statusOf(ticketId)).isEqualTo("CLOSED");
+    assertThat(bikeStatus()).isEqualTo("MAINTENANCE");
+  }
+
+  // Runs the other change in a transaction that stays open until the close of ticketId has
+  // finished or waits for a lock, then commits it: the close never sees a decision made on a row
+  // that is about to change, whatever the order.
+  private void runAlongsideAClose(Runnable other) throws Exception {
+    var changed = new CountDownLatch(1);
+    var closed = new CountDownLatch(1);
+    var concurrent =
+        CompletableFuture.runAsync(() ->
+            transactions.executeWithoutResult(status -> {
+              other.run();
+              changed.countDown();
+              await()
+                  .atMost(Duration.ofSeconds(5))
+                  .until(() -> closed.getCount() == 0 || aTransactionWaitsForALock());
+            }));
+    var close =
+        CompletableFuture.runAsync(() -> {
+          awaitLatch(changed);
+          try {
+            closeTicket.close(ticketId, BRUNO);
+          } finally {
+            closed.countDown();
+          }
+        });
+    CompletableFuture.allOf(concurrent, close).get(10, TimeUnit.SECONDS);
+  }
+
+  private String statusOf(UUID ticket) {
+    return jdbc.queryForObject(
+        "select status from maintenance_ticket where id = ?", String.class, ticket);
   }
 
   private String bikeStatus() {

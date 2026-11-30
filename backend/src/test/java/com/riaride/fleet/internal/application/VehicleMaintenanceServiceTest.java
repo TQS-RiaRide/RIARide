@@ -2,6 +2,7 @@ package com.riaride.fleet.internal.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
@@ -87,6 +88,29 @@ class VehicleMaintenanceServiceTest {
 
     assertThat(result).isEqualTo(ServiceReturn.BACK_IN_SERVICE);
     assertThat(bike.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
+  }
+
+  // RIA-94: the maintenance module holds the bike's row while it decides whether the bike returns
+  // to service.
+  @Requirement("RIA-94")
+  @Test
+  void shouldLockTheBikeById() {
+    var bike = Vehicle.register("EB-901", VehicleType.E_BIKE, HUB);
+    when(vehicles.findByIdForUpdate(bike.getId())).thenReturn(Optional.of(bike));
+
+    service.lock(bike.getId());
+
+    verify(vehicles).findByIdForUpdate(bike.getId());
+    assertThat(bike.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
+  }
+
+  @Requirement("RIA-94")
+  @Test
+  void shouldThrowNotFoundWhenLockingAnUnknownBike() {
+    var unknown = UUID.fromString("00000000-0000-0000-0000-0000000e0998");
+    when(vehicles.findByIdForUpdate(unknown)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.lock(unknown)).isInstanceOf(VehicleNotFoundException.class);
   }
 
   @Requirement("RIA-94")
