@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.fleet.internal.domain.BatteryLevel;
+import com.riaride.fleet.internal.domain.LockState;
 import com.riaride.fleet.internal.domain.Vehicle;
 import com.riaride.fleet.internal.domain.VehicleStatus;
 import com.riaride.fleet.internal.domain.VehicleType;
@@ -19,7 +20,8 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-// Unit test (Surefire): the fleet keeps each vehicle's latest battery from telemetry (RIA-59).
+// Unit test (Surefire): the fleet keeps each vehicle's latest battery (RIA-59), lock state,
+// position and reported hub (RIA-58) from telemetry.
 class VehicleTelemetryListenerTest {
 
   private static final Instant EMITTED_AT = Instant.parse("2026-11-30T10:00:05Z");
@@ -85,5 +87,53 @@ class VehicleTelemetryListenerTest {
     when(vehicles.findByCodeForUpdate("EB-999")).thenReturn(Optional.empty());
 
     assertThatCode(() -> listener.on(reading("EB-999", 18))).doesNotThrowAnyException();
+  }
+
+  @Requirement("RIA-58")
+  @Test
+  void shouldRecordTheWholeReadingOnTheVehicle() {
+    var hub = UUID.fromString("ded64655-0ca3-5c5c-9dd8-c641407a63c5");
+    var vehicle = Vehicle.register("EB-601", VehicleType.E_BIKE, hub);
+    when(vehicles.findByCodeForUpdate("EB-601")).thenReturn(Optional.of(vehicle));
+
+    listener.on(
+        new VehicleTelemetryReceived(
+            "EB-601",
+            "3f6c1d2e-7a4b-4c1d-9e2f-0a1b2c3d4e5f",
+            EMITTED_AT,
+            64,
+            hub.toString(),
+            "LOCKED",
+            40.64,
+            -8.65));
+
+    assertThat(vehicle.battery()).isEqualTo(BatteryLevel.of(64));
+    assertThat(vehicle.getLockState()).isEqualTo(LockState.LOCKED);
+    assertThat(vehicle.getReportedHubId()).isEqualTo(hub);
+    assertThat(vehicle.getLatitude()).isEqualTo(40.64);
+    assertThat(vehicle.getLongitude()).isEqualTo(-8.65);
+  }
+
+  // A QoS 1 redelivery, here with the id in upper case: the same message, so applied once.
+  @Requirement("RIA-58")
+  @Test
+  void shouldIgnoreARedeliveredMessage() {
+    var vehicle = Vehicle.register("EB-601", VehicleType.E_BIKE, UUID.randomUUID());
+    when(vehicles.findByCodeForUpdate("EB-601")).thenReturn(Optional.of(vehicle));
+    listener.on(reading("EB-601", 64));
+
+    listener.on(
+        new VehicleTelemetryReceived(
+            "EB-601",
+            "3F6C1D2E-7A4B-4C1D-9E2F-0A1B2C3D4E5F",
+            EMITTED_AT,
+            30,
+            null,
+            "UNLOCKED",
+            40.64,
+            -8.65));
+
+    assertThat(vehicle.battery()).isEqualTo(BatteryLevel.of(64));
+    assertThat(vehicle.getLockState()).isEqualTo(LockState.LOCKED);
   }
 }
