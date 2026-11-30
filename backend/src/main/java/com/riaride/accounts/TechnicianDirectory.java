@@ -15,8 +15,8 @@ public interface TechnicianDirectory {
   boolean isTechnician(String userId);
 
   // The enabled users with the TECHNICIAN realm role, given directly or through a group, ordered
-  // by name: the list an operator picks from. A role given only through a composite role is not
-  // listed, since Keycloak cannot list a composite role's users. Throws
-  // TechnicianDirectoryUnavailableException when the identity provider cannot answer.
+  // by name: the list an operator picks from. A role given only through a composite role, or
+  // through a group to the members of its subgroups, is not listed, since Keycloak lists neither.
+  // Throws TechnicianDirectoryUnavailableException when the identity provider cannot answer.
   List<Technician> technicians();
 }

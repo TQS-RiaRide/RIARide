@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
@@ -20,6 +22,8 @@ import org.springframework.web.client.RestClientException;
 // effective realm roles, which include those given through groups and composite roles. A new
 // token is requested for every check and nothing is cached, so a role change counts at once.
 class KeycloakTechnicianDirectory implements TechnicianDirectory {
+
+  private static final Logger log = LoggerFactory.getLogger(KeycloakTechnicianDirectory.class);
 
   static final String TECHNICIAN_ROLE = "TECHNICIAN";
 
@@ -70,7 +74,9 @@ class KeycloakTechnicianDirectory implements TechnicianDirectory {
     }
   }
 
-  // The role's users, then the members of each group with the role. Reading a role's users and
+  // The role's users, then the direct members of each group with the role. Keycloak lists neither
+  // a composite role's users nor the members of a subgroup of such a group, though both pass
+  // isTechnician; a full page may also have been cut, which is logged. Reading a role's users and
   // groups needs view-realm on the service client (infra/keycloak/riaride-realm.json); without it
   // Keycloak answers 403, reported as unavailable rather than as an empty list.
   @Override
@@ -110,7 +116,14 @@ class KeycloakTechnicianDirectory implements TechnicianDirectory {
             .headers(headers -> headers.setBearerAuth(token))
             .retrieve()
             .body(LIST_OF_OBJECTS);
-    return items == null ? List.of() : items;
+    if (items == null) {
+      return List.of();
+    }
+    var page = (int) variables[variables.length - 1];
+    if (items.size() >= page) {
+      log.warn("The list of technicians may be incomplete: a page of {} came back full", page);
+    }
+    return items;
   }
 
   // First and last name, either one alone, or else the username.
