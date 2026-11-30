@@ -30,7 +30,14 @@ class VehicleTelemetryListenerTest {
 
   private static VehicleTelemetryReceived reading(String code, int batteryPct) {
     return new VehicleTelemetryReceived(
-        code, "3f6c1d2e-7a4b-4c1d-9e2f-0a1b2c3d4e5f", EMITTED_AT, batteryPct, null, "LOCKED");
+        code,
+        "3f6c1d2e-7a4b-4c1d-9e2f-0a1b2c3d4e5f",
+        EMITTED_AT,
+        batteryPct,
+        null,
+        "LOCKED",
+        40.6405,
+        -8.6538);
   }
 
   @Requirement("RIA-59")
@@ -62,7 +69,9 @@ class VehicleTelemetryListenerTest {
             EMITTED_AT.plusSeconds(86_400),
             18,
             null,
-            "LOCKED");
+            "LOCKED",
+            40.6405,
+            -8.6538);
 
     listener.on(fromTheFuture);
 
