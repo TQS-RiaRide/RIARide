@@ -486,6 +486,34 @@ describe('demo backend: maintenance tickets', () => {
   });
 });
 
+describe('demo backend: ticket assignment (RIA-93)', () => {
+  it('lists the demo technicians', async () => {
+    const technicians = await backend.technicians();
+
+    expect(technicians.map((t) => t.name)).toContain('Sara Lopes');
+  });
+
+  it("assigns a ticket, which then shows in that technician's own tickets", async () => {
+    const sara = (await backend.technicians()).find((t) => t.name === 'Sara Lopes');
+    const [first] = await backend.tickets();
+    if (!sara || !first) throw new Error('No demo technician or ticket');
+
+    const assigned = await backend.assignTicket(first.id, sara.id);
+
+    expect(assigned).toMatchObject({ id: first.id, technicianId: sara.id });
+    expect((await backend.myTickets()).map((t) => t.id)).toContain(first.id);
+  });
+
+  it('refuses someone who is not a technician', async () => {
+    const [first] = await backend.tickets();
+    if (!first) throw new Error('No demo ticket');
+
+    const error = await problemOf(backend.assignTicket(first.id, 'not-a-technician'));
+
+    expect(error).toMatchObject({ status: 422 });
+  });
+});
+
 describe('demo backend: stays', () => {
   const praia = HOTELS[1];
 
