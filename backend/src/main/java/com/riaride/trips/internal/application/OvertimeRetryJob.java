@@ -66,7 +66,9 @@ public class OvertimeRetryJob {
         properties.retryMaxAttempts());
   }
 
-  @Scheduled(fixedDelayString = "${riaride.trips.overtime.retry-check-interval}")
+  @Scheduled(
+      initialDelayString = "${riaride.trips.overtime.retry-check-interval}",
+      fixedDelayString = "${riaride.trips.overtime.retry-check-interval}")
   public void retryFailedCharges() {
     giveUpExhaustedCharges();
     var now = clock.instant();
