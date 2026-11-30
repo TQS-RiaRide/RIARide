@@ -9,6 +9,7 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.FixedClockConfiguration;
 import com.riaride.TestcontainersConfiguration;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -75,6 +76,7 @@ class ListTripsApiIT {
 
   @AfterEach
   void cleanUp() {
+    jdbc.update("delete from payment");
     jdbc.update("delete from trip");
     jdbc.update("delete from reservation");
     jdbc.update("delete from vehicle");
@@ -190,5 +192,111 @@ class ListTripsApiIT {
     mvc.perform(get("/api/v1/trips").header(HttpHeaders.AUTHORIZATION, "Bearer " + TOMAS))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.length()").value(0));
+  }
+
+  // The overtime charge recorded for an ended trip, under the key the charge uses (RIA-88).
+  private void overtimePayment(UUID pass, UUID trip, String status) {
+    jdbc.update(
+        """
+        insert into payment (id, pass_id, kind, amount_cents, status, provider_ref, idempotency_key)
+        values (?, ?, 'OVERTIME', 400, ?, ?, ?)
+        """,
+        UUID.randomUUID(),
+        pass,
+        status,
+        "SUCCEEDED".equals(status) ? "pi_overtime" : null,
+        "trip-" + trip + ":overtime");
+  }
+
+  // A trip of 3 h 20 min, requested 4 h before now: started 5 s after the request.
+  private UUID tripOf3Hours20Minutes(UUID guest, UUID pass) {
+    var requested = NOW.minus(Duration.ofHours(4));
+    return trip(guest, pass, requested, requested.plusSeconds(5).plus(Duration.ofMinutes(200)));
+  }
+
+  // The guest's trip screen counts overtime from this time (RIA-88): here the maximum duration of
+  // 3 h, since the pass and the stay last longer.
+  @Requirement("RIA-88")
+  @Test
+  void shouldSayWhenOvertimeStartsForATripInUse() throws Exception {
+    var rita = guestWithPass(RITA_SUBJECT, "OVT88A01", "rita@example.test");
+    var requested = NOW.minus(Duration.ofHours(1));
+    trip(rita[0], rita[1], requested, null);
+
+    mvc.perform(get("/api/v1/trips").header(HttpHeaders.AUTHORIZATION, "Bearer " + RITA))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$[0].overtimeStartsAt")
+                .value(requested.plusSeconds(5).plus(Duration.ofHours(3)).toString()))
+        .andExpect(jsonPath("$[0].overtime").doesNotExist());
+  }
+
+  // BR8: the pass expires 30 min into the trip, before the maximum duration.
+  @Requirement("RIA-89")
+  @Test
+  void shouldStartOvertimeWhenThePassExpiresDuringTheTrip() throws Exception {
+    var rita = guestWithPass(RITA_SUBJECT, "OVT89A01", "rita@example.test");
+    var requested = NOW.minus(Duration.ofHours(1));
+    var expires = requested.plusSeconds(5).plus(Duration.ofMinutes(30));
+    jdbc.update("update pass set expires_at = ? where id = ?", Timestamp.from(expires), rita[1]);
+    var trip = trip(rita[0], rita[1], requested, null);
+
+    mvc.perform(get("/api/v1/trips/" + trip).header(HttpHeaders.AUTHORIZATION, "Bearer " + RITA))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.overtimeStartsAt").value(expires.toString()));
+  }
+
+  @Requirement("RIA-88")
+  @Test
+  void shouldShowAChargedOvertime() throws Exception {
+    var rita = guestWithPass(RITA_SUBJECT, "OVT88B01", "rita@example.test");
+    var trip = tripOf3Hours20Minutes(rita[0], rita[1]);
+    overtimePayment(rita[1], trip, "SUCCEEDED");
+
+    mvc.perform(get("/api/v1/trips/" + trip).header(HttpHeaders.AUTHORIZATION, "Bearer " + RITA))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.overtime.blocks").value(2))
+        .andExpect(jsonPath("$.overtime.amountCents").value(400))
+        .andExpect(jsonPath("$.overtime.status").value("CHARGED"));
+  }
+
+  @Requirement("RIA-88")
+  @Test
+  void shouldShowAnOvertimeLeftUnpaid() throws Exception {
+    var rita = guestWithPass(RITA_SUBJECT, "OVT88C01", "rita@example.test");
+    var trip = tripOf3Hours20Minutes(rita[0], rita[1]);
+    overtimePayment(rita[1], trip, "FAILED");
+
+    mvc.perform(get("/api/v1/trips").header(HttpHeaders.AUTHORIZATION, "Bearer " + RITA))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].overtime.amountCents").value(400))
+        .andExpect(jsonPath("$[0].overtime.status").value("UNPAID"));
+  }
+
+  // The charge is made after the trip ends, and retried while the payment provider is down.
+  @Requirement("RIA-88")
+  @Test
+  void shouldShowAnOvertimeStillBeingCharged() throws Exception {
+    var rita = guestWithPass(RITA_SUBJECT, "OVT88D01", "rita@example.test");
+    var trip = tripOf3Hours20Minutes(rita[0], rita[1]);
+
+    mvc.perform(get("/api/v1/trips/" + trip).header(HttpHeaders.AUTHORIZATION, "Bearer " + RITA))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.overtime.blocks").value(2))
+        .andExpect(jsonPath("$.overtime.status").value("PENDING"));
+  }
+
+  @Requirement("RIA-88")
+  @Test
+  void shouldShowNoOvertimeForATripWithinTheLimits() throws Exception {
+    var rita = guestWithPass(RITA_SUBJECT, "OVT88E01", "rita@example.test");
+    var requested = NOW.minus(Duration.ofHours(2));
+    var trip = trip(rita[0], rita[1], requested, requested.plus(Duration.ofHours(1)));
+
+    mvc.perform(get("/api/v1/trips/" + trip).header(HttpHeaders.AUTHORIZATION, "Bearer " + RITA))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.overtime.blocks").value(0))
+        .andExpect(jsonPath("$.overtime.amountCents").value(0))
+        .andExpect(jsonPath("$.overtime.status").value("NONE"));
   }
 }
