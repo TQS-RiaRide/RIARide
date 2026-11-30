@@ -6,6 +6,7 @@ import com.riaride.payments.OvertimeChargeResult;
 import com.riaride.payments.OvertimeCharges;
 import com.riaride.payments.PaymentGateway;
 import com.riaride.payments.PermanentPaymentException;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -65,6 +66,11 @@ class OvertimeChargeService implements OvertimeCharges {
     }
     log.error("Overtime charge for pass {} given up after its last attempt", passId);
     record(Payment.failedOvertime(passId, amount.cents(), idempotencyKey));
+  }
+
+  @Override
+  public Optional<OvertimeChargeResult> resultOf(String idempotencyKey) {
+    return payments.findByIdempotencyKey(idempotencyKey).map(OvertimeChargeService::resultOf);
   }
 
   // Another attempt with the same key recorded it first: the provider gave both the same result.
