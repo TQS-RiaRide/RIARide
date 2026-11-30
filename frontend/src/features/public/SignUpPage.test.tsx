@@ -60,6 +60,17 @@ describe('SignUpPage', () => {
     expect(code).toHaveFocus();
   });
 
+  it("clears a field's error once it is edited", async () => {
+    await renderApp({ path: '/sign-up' });
+    fill({ email: 'not-an-email' });
+    await submit();
+
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'guest@example.test' } });
+
+    expect(screen.getByLabelText('Email')).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByLabelText('Email')).not.toHaveAccessibleDescription();
+  });
+
   it('describes a valid field with its hint only', async () => {
     await renderApp({ path: '/sign-up' });
     fill({ email: 'not-an-email' });

@@ -1,6 +1,8 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import i18n from '../../i18n';
+import { routes } from '../../app/routes';
+import { titleKeyOf } from './pageTitle';
 import { requirement } from '../../test/xray';
 import { renderApp } from '../../testing/renderApp';
 
@@ -47,6 +49,32 @@ describe('RootLayout', () => {
     });
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Your trips' })).toHaveFocus();
+  });
+
+  // A redirect is part of loading the page, not a move the user made.
+  it('leaves focus alone when the start page redirects to the workspace', async () => {
+    await renderApp({ path: '/', user: 'guest' });
+
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('has a translation for every page title in both languages', () => {
+    type Route = { handle?: unknown; children?: Route[] };
+    const keys = (list: readonly Route[]): string[] =>
+      list.flatMap((route) => [
+        ...[titleKeyOf([{ handle: route.handle } as never])].filter(
+          (key): key is string => key !== undefined,
+        ),
+        ...keys(route.children ?? []),
+      ]);
+
+    const titles = keys(routes as Route[]);
+
+    expect(titles.length).toBeGreaterThan(5);
+    for (const language of ['en', 'pt']) {
+      expect(titles.filter((key) => !i18n.exists(key, { lng: language }))).toEqual([]);
+    }
   });
 
   it('leaves focus alone on the first page load', async () => {
