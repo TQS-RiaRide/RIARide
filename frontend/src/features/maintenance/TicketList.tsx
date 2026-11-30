@@ -19,8 +19,6 @@ export interface TicketAssignment {
   unavailable: boolean;
   /** The ticket being assigned right now, whose control waits for the answer. */
   pendingTicketId: string | null;
-  /** Assignments made on this page, shown before the list refreshes. */
-  assigned: Readonly<Record<string, string>>;
   onAssign: (ticket: Ticket, technicianId: string) => void;
 }
 
@@ -110,7 +108,12 @@ export default function TicketList({
 
 function AssignSelect({ ticket, assignment }: { ticket: Ticket; assignment: TicketAssignment }) {
   const { t } = useTranslation('maintenance');
-  const current = assignment.assigned[ticket.id] ?? ticket.technicianId ?? '';
+  const current = ticket.technicianId ?? '';
+  // Someone no longer listed (disabled, role removed, or a role Keycloak cannot list) still shows.
+  const unlisted =
+    current !== '' &&
+    !!assignment.technicians &&
+    !assignment.technicians.some((t) => t.id === current);
   const pending = assignment.pendingTicketId === ticket.id;
   return (
     <select
@@ -129,6 +132,11 @@ function AssignSelect({ ticket, assignment }: { ticket: Ticket; assignment: Tick
       <option value="" disabled>
         {t('assign.unassigned')}
       </option>
+      {unlisted && (
+        <option value={current} disabled>
+          {t('assign.notListed')}
+        </option>
+      )}
       {assignment.technicians?.map((technician) => (
         <option key={technician.id} value={technician.id}>
           {technician.name}

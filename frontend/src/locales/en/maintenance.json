@@ -45,6 +45,7 @@
       "sessionExpired": "Your session has ended. Log in again to assign the ticket.",
       "forbidden": "Your account cannot assign tickets.",
       "unexpected": "The ticket could not be assigned. Try again."
-    }
+    },
+    "notListed": "Assigned to someone not listed"
   }
 }
