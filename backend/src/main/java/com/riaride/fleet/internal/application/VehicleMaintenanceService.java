@@ -51,6 +51,12 @@ class VehicleMaintenanceService implements VehicleMaintenance {
   }
 
   @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void lock(UUID vehicleId) {
+    vehicles.findByIdForUpdate(vehicleId).orElseThrow(VehicleNotFoundException::new);
+  }
+
+  @Override
   @Transactional(readOnly = true)
   public List<VehicleCondition> conditions(Collection<UUID> vehicleIds) {
     if (vehicleIds.isEmpty()) {

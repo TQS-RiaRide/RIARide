@@ -12,11 +12,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 // The technician assigned to a ticket closes it after the repair, and its bike returns to service
 // (RIA-94). The checks run in a fixed order, so each error has one answer: the ticket's existence
-// (404), then, under the ticket's row lock, that the caller is its technician (403) and that it is
-// still open (409). Two closes of one ticket are serialized: the second finds it closed and keeps
-// the first resolution time. The bike is changed through the fleet module in the same transaction,
-// after the ticket, unless another open ticket of the bike still keeps it out of service. Opening a
-// ticket locks only the vehicle, so the two cannot wait for each other's rows.
+// (404), then, under the row locks, that the caller is its technician (403) and that it is still
+// open (409). The bike's row is locked first, through the fleet module, and the ticket's after it:
+// a close, a concurrent close of another ticket of the bike and a ticket being opened for it
+// (which also locks the bike first) are applied one after the other, so whether another ticket
+// still keeps the bike out of service is read once the others have committed. Two closes of one
+// ticket are serialized the same way: the second finds it closed and keeps the first resolution
+// time. Every flow takes the bike's row before a ticket's, so they never wait for each other.
 @Service
 public class CloseTicketService {
 
@@ -35,8 +37,11 @@ public class CloseTicketService {
   // and TicketNotOpenException; none of them changes the ticket or the bike.
   @Transactional
   public MaintenanceTicket close(UUID ticketId, String technicianId) {
+    var vehicleId = tickets.findVehicleIdById(ticketId).orElseThrow(TicketNotFoundException::new);
+    fleet.lock(vehicleId);
+    // The ticket may have been removed while the bike's lock was awaited: still a 404.
     var ticket = tickets.findByIdForUpdate(ticketId).orElseThrow(TicketNotFoundException::new);
-    // Read once the row is locked; timestamptz keeps microseconds, so the answer shows the time
+    // Read once the rows are locked; timestamptz keeps microseconds, so the answer shows the time
     // as it is stored.
     ticket.close(technicianId, clock.instant().truncatedTo(ChronoUnit.MICROS));
     if (!tickets.existsByVehicleIdAndStatusAndIdNot(
