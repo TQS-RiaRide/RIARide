@@ -22,7 +22,7 @@ import org.springframework.data.domain.Persistable;
 
 // A vehicle of the fleet and its latest known state. The code (for example EB-601) is the id the
 // simulator uses in its MQTT topics. An operator registers it at a hub (RIA-57); telemetry then
-// reports its battery (RIA-59).
+// reports its battery (RIA-59), lock state, position and the hub it is at (RIA-58).
 @Entity
 @Table(name = "vehicle")
 public class Vehicle implements Persistable<UUID> {
@@ -63,6 +63,25 @@ public class Vehicle implements Persistable<UUID> {
 
   @Column(name = "last_telemetry_at")
   private Instant lastTelemetryAt;
+
+  // The rest of the latest telemetry reading (RIA-58); all null until the first one arrives.
+  @Column(name = "last_telemetry_message_id")
+  private UUID lastTelemetryMessageId;
+
+  @Enumerated(EnumType.STRING)
+  @Column(name = "lock_state")
+  private LockState lockState;
+
+  // The hub the simulator reports. Never copied to hubId: bookings and trips own where a vehicle
+  // is docked (BR10), and the simulator may report a hub the platform does not know.
+  @Column(name = "reported_hub_id")
+  private UUID reportedHubId;
+
+  @Column(name = "latitude")
+  private Double latitude;
+
+  @Column(name = "longitude")
+  private Double longitude;
 
   // A fault was reported while the bike was in use (RIA-92): the trip continues, and the trip end
   // moves the bike to maintenance instead of available.
@@ -213,14 +232,33 @@ public class Vehicle implements Persistable<UUID> {
   // simulator's clock, and a reading from the future would otherwise hide every correct reading
   // until that time. It never changes the status.
   public void recordBattery(BatteryLevel level, Instant readAt, Instant now) {
-    if (readAt.isAfter(now.plus(MAX_CLOCK_AHEAD))) {
-      return;
-    }
-    if (lastTelemetryAt != null && readAt.isBefore(lastTelemetryAt)) {
+    if (!isCurrent(readAt, now)) {
       return;
     }
     this.batteryPct = level.percent();
     this.lastTelemetryAt = readAt;
+  }
+
+  // The whole reading (RIA-58), with the same rules as recordBattery, and a message already applied
+  // is ignored: a QoS 1 redelivery must not count twice. Two readings with the same time but
+  // different ids are both applied, the later one last. It never changes the status or hubId.
+  public void recordTelemetry(TelemetryReading reading, Instant now) {
+    if (reading.messageId().equals(lastTelemetryMessageId) || !isCurrent(reading.readAt(), now)) {
+      return;
+    }
+    this.batteryPct = reading.battery().percent();
+    this.lastTelemetryAt = reading.readAt();
+    this.lastTelemetryMessageId = reading.messageId();
+    this.lockState = reading.lockState();
+    this.reportedHubId = reading.reportedHubId();
+    this.latitude = reading.latitude();
+    this.longitude = reading.longitude();
+  }
+
+  // Neither from more than MAX_CLOCK_AHEAD after now nor older than the last reading applied.
+  private boolean isCurrent(Instant readAt, Instant now) {
+    return !readAt.isAfter(now.plus(MAX_CLOCK_AHEAD))
+        && (lastTelemetryAt == null || !readAt.isBefore(lastTelemetryAt));
   }
 
   public BatteryLevel battery() {
@@ -265,5 +303,21 @@ public class Vehicle implements Persistable<UUID> {
 
   public Instant getLastTelemetryAt() {
     return lastTelemetryAt;
+  }
+
+  public LockState getLockState() {
+    return lockState;
+  }
+
+  public UUID getReportedHubId() {
+    return reportedHubId;
+  }
+
+  public Double getLatitude() {
+    return latitude;
+  }
+
+  public Double getLongitude() {
+    return longitude;
   }
 }
