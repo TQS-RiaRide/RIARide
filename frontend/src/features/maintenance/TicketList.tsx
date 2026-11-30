@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import type { Ticket } from '../../backend/types';
+import type { Technician, Ticket } from '../../backend/types';
 import { EmptyState, Skeleton } from '../../components/ui/ui';
 import { formatDuration } from '../../lib/format';
 import { useNow } from '../../lib/hooks';
@@ -11,10 +11,26 @@ export const URGENT_HOURS = 4;
 
 export const TICKETS_PAGE_SIZE = 8;
 
+/** Lets operators and admins give each ticket to a technician (RIA-93). */
+export interface TicketAssignment {
+  /** Undefined while the list loads. */
+  technicians: Technician[] | undefined;
+  /** The technicians cannot be listed, so no ticket can be assigned. */
+  unavailable: boolean;
+  /** The ticket being assigned right now, whose control waits for the answer. */
+  pendingTicketId: string | null;
+  /** Assignments made on this page, shown before the list refreshes. */
+  assigned: Readonly<Record<string, string>>;
+  onAssign: (ticket: Ticket, technicianId: string) => void;
+}
+
 interface TicketListProps {
   tickets: Ticket[] | undefined;
   loading: boolean;
   compact?: boolean;
+  assignment?: TicketAssignment;
+  emptyTitle?: string;
+  emptyBody?: string;
 }
 
 export function slaTone(dueAt: string, now: number): 'overdue' | 'urgent' | 'ok' {
@@ -25,7 +41,14 @@ export function slaTone(dueAt: string, now: number): 'overdue' | 'urgent' | 'ok'
 }
 
 // Open tickets, nearest SLA deadline first, with the time left counting down.
-export default function TicketList({ tickets, loading, compact = false }: TicketListProps) {
+export default function TicketList({
+  tickets,
+  loading,
+  compact = false,
+  assignment,
+  emptyTitle,
+  emptyBody,
+}: TicketListProps) {
   const { t, i18n } = useTranslation('maintenance');
   const now = useNow(30_000);
   const sorted = [...(tickets ?? [])].sort((a, b) => a.slaDueAt.localeCompare(b.slaDueAt));
@@ -45,7 +68,9 @@ export default function TicketList({ tickets, loading, compact = false }: Ticket
           ))}
         {!loading && sorted.length === 0 && (
           <li>
-            <EmptyState title={t('list.emptyTitle')}>{t('list.emptyBody')}</EmptyState>
+            <EmptyState title={emptyTitle ?? t('list.emptyTitle')}>
+              {emptyBody ?? t('list.emptyBody')}
+            </EmptyState>
           </li>
         )}
         {page.items.map((ticket) => {
@@ -60,6 +85,7 @@ export default function TicketList({ tickets, loading, compact = false }: Ticket
                   <span className="ticket-sub">{t('pending')}</span>
                 )}
               </span>
+              {assignment && !compact && <AssignSelect ticket={ticket} assignment={assignment} />}
               <span className="num ticket-due">
                 {tone === 'overdue'
                   ? t('list.overdue', { time: formatDuration(-minutes, i18n.language) })
@@ -79,5 +105,35 @@ export default function TicketList({ tickets, loading, compact = false }: Ticket
         />
       )}
     </>
+  );
+}
+
+function AssignSelect({ ticket, assignment }: { ticket: Ticket; assignment: TicketAssignment }) {
+  const { t } = useTranslation('maintenance');
+  const current = assignment.assigned[ticket.id] ?? ticket.technicianId ?? '';
+  const pending = assignment.pendingTicketId === ticket.id;
+  return (
+    <select
+      className="ticket-assign"
+      aria-label={t('assign.label', { code: ticket.vehicleCode })}
+      value={current}
+      disabled={assignment.unavailable || !assignment.technicians || pending}
+      aria-busy={pending}
+      onChange={(event) => {
+        if (event.target.value && event.target.value !== current) {
+          assignment.onAssign(ticket, event.target.value);
+        }
+      }}
+    >
+      {/* No way back to nobody: a ticket is reassigned, never unassigned. */}
+      <option value="" disabled>
+        {t('assign.unassigned')}
+      </option>
+      {assignment.technicians?.map((technician) => (
+        <option key={technician.id} value={technician.id}>
+          {technician.name}
+        </option>
+      ))}
+    </select>
   );
 }
