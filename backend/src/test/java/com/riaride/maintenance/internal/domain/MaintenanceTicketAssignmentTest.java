@@ -17,7 +17,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 // Keycloak user id, and can be given to another one (RIA-93). The ticket stays OPEN; it records
 // the technician and the time of the assignment, which a repeated assignment to the same
 // technician keeps, so the time to repair is not reset. A ticket that is no longer open cannot be
-// assigned: that rule's test arrives with the closed status (RIA-94).
+// assigned: that rule's test is in MaintenanceTicketCloseTest (RIA-94).
 class MaintenanceTicketAssignmentTest {
 
   private static final Instant OPENED_AT = FixedClockConfiguration.NOW;
