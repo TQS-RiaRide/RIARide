@@ -22,11 +22,19 @@ export interface TicketAssignment {
   onAssign: (ticket: Ticket, technicianId: string) => void;
 }
 
+/** Lets the technician close each of their own tickets after the repair (RIA-94). */
+export interface TicketClosing {
+  /** The ticket being closed right now, whose button waits for the answer. */
+  pendingTicketId: string | null;
+  onClose: (ticket: Ticket) => void;
+}
+
 interface TicketListProps {
   tickets: Ticket[] | undefined;
   loading: boolean;
   compact?: boolean;
   assignment?: TicketAssignment;
+  closing?: TicketClosing;
   emptyTitle?: string;
   emptyBody?: string;
 }
@@ -44,6 +52,7 @@ export default function TicketList({
   loading,
   compact = false,
   assignment,
+  closing,
   emptyTitle,
   emptyBody,
 }: TicketListProps) {
@@ -84,6 +93,7 @@ export default function TicketList({
                 )}
               </span>
               {assignment && !compact && <AssignSelect ticket={ticket} assignment={assignment} />}
+              {closing && !compact && <CloseButton ticket={ticket} closing={closing} />}
               <span className="num ticket-due">
                 {tone === 'overdue'
                   ? t('list.overdue', { time: formatDuration(-minutes, i18n.language) })
@@ -143,5 +153,24 @@ function AssignSelect({ ticket, assignment }: { ticket: Ticket; assignment: Tick
         </option>
       ))}
     </select>
+  );
+}
+
+function CloseButton({ ticket, closing }: { ticket: Ticket; closing: TicketClosing }) {
+  const { t } = useTranslation('maintenance');
+  const pending = closing.pendingTicketId === ticket.id;
+  return (
+    <button
+      type="button"
+      className="btn btn-sm btn-secondary ticket-close"
+      aria-label={t('close.label', { code: ticket.vehicleCode })}
+      disabled={pending}
+      aria-busy={pending}
+      onClick={() => {
+        closing.onClose(ticket);
+      }}
+    >
+      {pending ? t('close.sending') : t('close.action')}
+    </button>
   );
 }

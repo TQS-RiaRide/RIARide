@@ -146,6 +146,23 @@ export function useAssignTicket() {
   });
 }
 
+/** The technician closes their ticket (RIA-94): it leaves their list, and the fleet changes. */
+export function useCloseTicket() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (ticketId: string) => backend.closeTicket(ticketId),
+    onSuccess: (ticket) => {
+      client.setQueryData<Ticket[]>(keys.myTickets, (current) =>
+        current?.filter((t) => t.id !== ticket.id),
+      );
+      void client.invalidateQueries({ queryKey: keys.myTickets });
+      void client.invalidateQueries({ queryKey: keys.tickets });
+      void client.invalidateQueries({ queryKey: keys.fleet });
+    },
+  });
+}
+
 export function useStays() {
   const backend = useBackend();
   return useQuery({ queryKey: keys.stays, queryFn: () => backend.stays() });
