@@ -140,10 +140,36 @@ describe('live backend: passes', () => {
       paymentMethod: 'pm_card_visa',
     });
     expect(pass).toEqual(PASS);
-    expect(await backend.currentPass()).toEqual(PASS);
   });
 
-  it('has no current pass before buying one', async () => {
+  // RIA-117: the guest's pass comes from the API, so a pass bought in another browser, or
+  // activated by the first trip, shows as it is on the platform.
+  it('reads the current pass from the API, even one this browser never bought', async () => {
+    route('GET', '/api/v1/passes/current', json({ ...PASS, status: 'ACTIVE' }));
+
+    expect(await backend.currentPass()).toEqual({ ...PASS, status: 'ACTIVE' });
+    expect(requestTo('GET', '/api/v1/passes/current').headers).toMatchObject({
+      Authorization: 'Bearer guest-token',
+    });
+  });
+
+  it('has no current pass when the API has none for the guest', async () => {
+    route('GET', '/api/v1/passes/current', problem(404, { status: 404, title: 'No current pass' }));
+
+    expect(await backend.currentPass()).toBeNull();
+  });
+
+  it('reports any other failure to read the current pass', async () => {
+    route('GET', '/api/v1/passes/current', problem(503, { status: 503, title: 'Unavailable' }));
+
+    await expect(backend.currentPass()).rejects.toMatchObject({ status: 503 });
+  });
+
+  it('does not show a pass remembered by this browser when the API has none', async () => {
+    route('POST', '/api/v1/passes', json(PASS, 201));
+    await backend.buyPass('ONE_DAY', 'pm_card_visa', 'key-123');
+    route('GET', '/api/v1/passes/current', problem(404, { status: 404, title: 'No current pass' }));
+
     expect(await backend.currentPass()).toBeNull();
   });
 
