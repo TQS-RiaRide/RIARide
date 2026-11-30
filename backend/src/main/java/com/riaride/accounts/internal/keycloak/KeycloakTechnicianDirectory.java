@@ -1,7 +1,10 @@
 package com.riaride.accounts.internal.keycloak;
 
+import com.riaride.accounts.Technician;
 import com.riaride.accounts.TechnicianDirectory;
 import com.riaride.accounts.TechnicianDirectoryUnavailableException;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -19,6 +22,11 @@ import org.springframework.web.client.RestClientException;
 class KeycloakTechnicianDirectory implements TechnicianDirectory {
 
   static final String TECHNICIAN_ROLE = "TECHNICIAN";
+
+  // Page sizes of the list calls: far more technicians and groups than RodaLeve will have.
+  private static final int MAX_USERS = 500;
+  private static final int MAX_GROUPS = 100;
+  private static final String PAGE = "?briefRepresentation=true&first=0&max={max}";
 
   // A Keycloak user id: a canonical lowercase UUID. The id goes into the request path, so anything
   // else (uppercase, a path, a query) never reaches Keycloak.
@@ -60,6 +68,67 @@ class KeycloakTechnicianDirectory implements TechnicianDirectory {
       throw new TechnicianDirectoryUnavailableException(
           KeycloakAdminClients.describe(failure), null);
     }
+  }
+
+  // The role's users, then the members of each group with the role. Reading a role's users and
+  // groups needs view-realm on the service client (infra/keycloak/riaride-realm.json); without it
+  // Keycloak answers 403, reported as unavailable rather than as an empty list.
+  @Override
+  public List<Technician> technicians() {
+    try {
+      var token =
+          KeycloakAdminTokens.request(rest, properties)
+              .orElseThrow(() ->
+                  new TechnicianDirectoryUnavailableException(
+                      "Keycloak returned no access token", null));
+      var byId = new LinkedHashMap<String, Map<String, Object>>();
+      list(token, rolePath() + "/users" + PAGE, MAX_USERS)
+          .forEach(user -> byId.putIfAbsent(String.valueOf(user.get("id")), user));
+      for (var group : list(token, rolePath() + "/groups" + PAGE, MAX_GROUPS)) {
+        // The group id comes from Keycloak, but still goes in as a template variable.
+        list(token, groupsPath() + "/{group}/members" + PAGE, group.get("id"), MAX_USERS)
+            .forEach(user -> byId.putIfAbsent(String.valueOf(user.get("id")), user));
+      }
+      return byId.values().stream()
+          .filter(user -> Boolean.TRUE.equals(user.get("enabled")))
+          .map(user -> new Technician(String.valueOf(user.get("id")), nameOf(user)))
+          .sorted(
+              Comparator.comparing(Technician::name, String.CASE_INSENSITIVE_ORDER)
+                  .thenComparing(Technician::id))
+          .toList();
+    } catch (RestClientException failure) {
+      // No cause: the public exception must not carry the Keycloak response (L4).
+      throw new TechnicianDirectoryUnavailableException(
+          KeycloakAdminClients.describe(failure), null);
+    }
+  }
+
+  private List<Map<String, Object>> list(String token, String template, Object... variables) {
+    var items =
+        rest.get()
+            .uri(template, variables)
+            .headers(headers -> headers.setBearerAuth(token))
+            .retrieve()
+            .body(LIST_OF_OBJECTS);
+    return items == null ? List.of() : items;
+  }
+
+  // First and last name, either one alone, or else the username.
+  private static String nameOf(Map<String, Object> user) {
+    var name = (text(user.get("firstName")) + " " + text(user.get("lastName"))).strip();
+    return name.isEmpty() ? text(user.get("username")) : name;
+  }
+
+  private static String text(Object value) {
+    return value instanceof String string ? string.strip() : "";
+  }
+
+  private String groupsPath() {
+    return "/admin/realms/" + properties.realm() + "/groups";
+  }
+
+  private String rolePath() {
+    return "/admin/realms/" + properties.realm() + "/roles/" + TECHNICIAN_ROLE;
   }
 
   // Empty for an id that names no user.

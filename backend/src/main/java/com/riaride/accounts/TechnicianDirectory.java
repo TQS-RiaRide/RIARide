@@ -1,5 +1,7 @@
 package com.riaride.accounts;
 
+import java.util.List;
+
 // Public API of the accounts module for the maintenance module (RIA-93): whether a user of the
 // platform may be given maintenance tickets. Technicians live in Keycloak only, with the
 // TECHNICIAN realm role, so every call asks the identity provider and sees a role given or removed
@@ -11,4 +13,10 @@ public interface TechnicianDirectory {
   // canonical lowercase UUID, an unknown user, a disabled user or a user without the role. Throws
   // TechnicianDirectoryUnavailableException when the identity provider cannot answer.
   boolean isTechnician(String userId);
+
+  // The enabled users with the TECHNICIAN realm role, given directly or through a group, ordered
+  // by name: the list an operator picks from. A role given only through a composite role is not
+  // listed, since Keycloak cannot list a composite role's users. Throws
+  // TechnicianDirectoryUnavailableException when the identity provider cannot answer.
+  List<Technician> technicians();
 }
