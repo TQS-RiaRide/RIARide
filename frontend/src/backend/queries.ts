@@ -22,6 +22,8 @@ export const keys = {
   trip: (id: string) => ['trips', id] as const,
   fleet: ['fleet'] as const,
   tickets: ['tickets'] as const,
+  myTickets: ['tickets', 'mine'] as const,
+  technicians: ['technicians'] as const,
   stays: ['stays'] as const,
   kpis: ['kpis'] as const,
 };
@@ -95,12 +97,45 @@ export function useFleet(enabled = true) {
   });
 }
 
-export function useTickets() {
+export function useTickets(enabled = true) {
   const backend = useBackend();
   return useQuery({
     queryKey: keys.tickets,
     queryFn: () => backend.tickets(),
     refetchInterval: LIVE_REFRESH_MS,
+    enabled,
+  });
+}
+
+/** The open tickets assigned to the logged-in technician (RIA-93). */
+export function useMyTickets(enabled = true) {
+  const backend = useBackend();
+  return useQuery({
+    queryKey: keys.myTickets,
+    queryFn: () => backend.myTickets(),
+    refetchInterval: LIVE_REFRESH_MS,
+    enabled,
+  });
+}
+
+/** The technicians a ticket can be given to (RIA-93); only operators and admins may read them. */
+export function useTechnicians(enabled: boolean) {
+  const backend = useBackend();
+  return useQuery({
+    queryKey: keys.technicians,
+    queryFn: () => backend.technicians(),
+    enabled,
+    retry: false,
+  });
+}
+
+export function useAssignTicket() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ticketId, technicianId }: { ticketId: string; technicianId: string }) =>
+      backend.assignTicket(ticketId, technicianId),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.tickets }),
   });
 }
 
