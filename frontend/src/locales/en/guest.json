@@ -118,7 +118,14 @@
     "endedAt": "Returned at {{hub}} at {{time}}.",
     "aHub": "a hub",
     "end": "End trip",
-    "endedToast": "Trip ended at {{hub}}."
+    "endedToast": "Trip ended at {{hub}}.",
+    "overtimeCharge": {
+      "CHARGED_one": "Overtime charged: {{amount}} for {{count}} block of 15 minutes.",
+      "CHARGED_other": "Overtime charged: {{amount}} for {{count}} blocks of 15 minutes.",
+      "PENDING_one": "Overtime of {{amount}} for {{count}} block of 15 minutes is being charged.",
+      "PENDING_other": "Overtime of {{amount}} for {{count}} blocks of 15 minutes is being charged.",
+      "UNPAID": "The overtime of {{amount}} could not be charged to your card."
+    }
   },
   "end": {
     "title": "End trip",

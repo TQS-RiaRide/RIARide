@@ -30,11 +30,7 @@ public record OvertimePolicy(Duration maxTripDuration, Duration grace, long pric
     if (endedAt.isBefore(startedAt)) {
       throw new IllegalArgumentException("A trip cannot end before it starts");
     }
-    var limit =
-        Stream.of(startedAt.plus(maxTripDuration), passExpiresAt, stayEndsAt)
-            .min(Instant::compareTo)
-            .orElseThrow();
-    var charged = Duration.between(limit.plus(grace), endedAt);
+    var charged = Duration.between(overtimeStartsAt(startedAt, passExpiresAt, stayEndsAt), endedAt);
     if (!charged.isPositive()) {
       return Overtime.NONE;
     }
@@ -43,5 +39,14 @@ public record OvertimePolicy(Duration maxTripDuration, Duration grace, long pric
       blocks++;
     }
     return new Overtime(blocks, Math.multiplyExact(blocks, pricePerBlockCents));
+  }
+
+  // When overtime starts: the earliest of the three limits, after the grace period. A trip still
+  // in use is charged from this time (RIA-88).
+  public Instant overtimeStartsAt(Instant startedAt, Instant passExpiresAt, Instant stayEndsAt) {
+    return Stream.of(startedAt.plus(maxTripDuration), passExpiresAt, stayEndsAt)
+        .min(Instant::compareTo)
+        .orElseThrow()
+        .plus(grace);
   }
 }

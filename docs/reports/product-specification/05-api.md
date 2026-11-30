@@ -23,7 +23,7 @@ Implemented so far, on `dev`:
 | `GET /api/v1/tickets/assigned-to-me` | Technician | Lists the caller's own open tickets, earliest SLA deadline first, then by ticket id; each with its bike's code and state, its status, description, opening time, deadline and assignment | 7.2 (RIA-93) |
 | `GET /api/v1/technicians` | Operator, admin | Lists the technicians a ticket can be given to: the enabled Keycloak users with the `TECHNICIAN` role, given directly or through a group, each with their user id and name, ordered by name. 503 when Keycloak cannot answer | 7.2 (RIA-93) |
 | `POST /api/v1/trips` | Guest | Starts a trip on a bike now; the trip starts when telemetry confirms the unlock | 3.2 (RIA-54) |
-| `GET /api/v1/trips` | Guest | Lists the guest's own trips, active and past, newest first (at most 100) | RIA-107 |
+| `GET /api/v1/trips` | Guest | Lists the guest's own trips, active and past, newest first (at most 100). Each trip in use or ended has `overtimeStartsAt`, the earliest of the maximum duration, the pass expiry and the end of the stay (RIA-88, RIA-89); an ended trip has `overtime` with its blocks, amount and status: `NONE`, `PENDING` (being charged or retried), `CHARGED` or `UNPAID`. The same fields are in every trip answer | RIA-107, RIA-88 |
 | `GET /api/v1/trips/{id}` | Guest | Reads one of the guest's own trips | 3.2 (RIA-54) |
 | `POST /api/v1/trips/{id}/end` | Guest | Ends the guest's trip at a hub with a free slot | 3.4 (RIA-55) |
 | `GET /api/v1/me` | Any logged-in user | Returns the user, their roles and the workspaces of the web app their roles may open | 1.3 (RIA-86) |
