@@ -83,6 +83,9 @@ class SecurityConfiguration {
                 // GET /api/v1/tickets/*, which would also match this path.
                 .requestMatchers(HttpMethod.GET, "/api/v1/tickets/assigned-to-me")
                 .hasRole("TECHNICIAN")
+                // The technicians an operator can give a ticket to (RIA-93).
+                .requestMatchers(HttpMethod.GET, "/api/v1/technicians")
+                .hasAnyRole("OPERATOR", "ADMIN")
                 // Buying a pass (RIA-52): guests only.
                 .requestMatchers(HttpMethod.POST, "/api/v1/passes")
                 .hasRole("GUEST")

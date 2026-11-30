@@ -1,5 +1,5 @@
 import { HOTELS } from './hotels';
-import type { Hub, Kpis, Stay, Ticket, Trip, Vehicle } from './types';
+import type { Hub, Kpis, Stay, Technician, Ticket, Trip, Vehicle } from './types';
 
 // Synthetic Vila Ria for the demo adapter. Every name is fictional (Grupo Hoteleiro Marés,
 // RodaLeve); the hotel ids match the backend's seed (V1 migration).
@@ -82,6 +82,15 @@ export function demoVehicles(): Vehicle[] {
 function hoursFrom(now: number, hours: number): string {
   return new Date(now + hours * 3_600_000).toISOString();
 }
+
+// RodaLeve's technicians in the demo (RIA-93). The first is the demo technician persona, so the
+// tickets assigned to her are the ones she sees when she logs in.
+export const DEMO_TECHNICIAN_ID = 'technician';
+
+export const DEMO_TECHNICIANS: readonly Technician[] = [
+  { id: 'tech-tiago', name: 'Tiago Reis' },
+  { id: DEMO_TECHNICIAN_ID, name: 'Sara Lopes' },
+];
 
 export function demoTickets(now: number): Ticket[] {
   return [

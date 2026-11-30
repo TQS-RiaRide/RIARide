@@ -5,6 +5,7 @@ import type {
   PassStatus,
   PassType,
   Stay,
+  Technician,
   Ticket,
   Trip,
   TripStatus,
@@ -171,7 +172,20 @@ export function parseTicket(value: unknown): Ticket {
     slaDueAt: str(r, 'slaDueAt', 'ticket'),
     vehicleStatus: oneOf(r, 'vehicleStatus', ['MAINTENANCE', 'IN_USE'] as const, 'ticket'),
     maintenancePending: r.maintenancePending === true,
+    ...assignmentOf(r),
   };
+}
+
+// The technician and the time of the assignment come together, or not at all (RIA-93).
+function assignmentOf(r: Json): Pick<Ticket, 'technicianId' | 'assignedAt'> {
+  const technicianId = optStr(r, 'technicianId');
+  const assignedAt = optStr(r, 'assignedAt');
+  return technicianId && assignedAt ? { technicianId, assignedAt } : {};
+}
+
+export function parseTechnician(value: unknown): Technician {
+  const r = object(value, 'technician');
+  return { id: str(r, 'id', 'technician'), name: str(r, 'name', 'technician') };
 }
 
 export function parseStay(value: unknown): Stay {

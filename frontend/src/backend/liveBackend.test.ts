@@ -491,3 +491,54 @@ describe('isActiveTrip', () => {
     expect(isActiveTrip(value)).toBe(expected);
   });
 });
+
+describe('live backend: ticket assignment (RIA-93)', () => {
+  const TICKET = {
+    id: 't-1',
+    vehicleCode: 'EB-9',
+    status: 'OPEN',
+    description: 'Flat tyre.',
+    openedAt: '2026-11-25T10:00:00Z',
+    slaDueAt: '2026-11-26T10:00:00Z',
+    vehicleStatus: 'MAINTENANCE',
+    maintenancePending: false,
+  };
+  const BRUNO = '3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b';
+
+  it('lists the technicians a ticket can be given to', async () => {
+    route('GET', '/api/v1/technicians', json([{ id: BRUNO, name: 'Bruno Costa' }]));
+
+    expect(await backend.technicians()).toEqual([{ id: BRUNO, name: 'Bruno Costa' }]);
+  });
+
+  it('assigns a ticket and keeps the assignment in the ticket list', async () => {
+    route('POST', '/api/v1/tickets', json(TICKET, 201));
+    const assigned = { ...TICKET, technicianId: BRUNO, assignedAt: '2026-11-25T11:00:00Z' };
+    route('PUT', '/api/v1/tickets/t-1/technician', json(assigned));
+    await backend.openTicket({ vehicleCode: 'EB-9', description: 'Flat tyre.' });
+
+    expect(await backend.assignTicket('t-1', BRUNO)).toEqual(assigned);
+
+    expect(JSON.parse(String(requestTo('PUT', '/api/v1/tickets/t-1/technician').body))).toEqual({
+      technicianId: BRUNO,
+    });
+    expect(await backend.tickets()).toEqual([assigned]);
+  });
+
+  it("reads the technician's own tickets from the API", async () => {
+    const mine = { ...TICKET, technicianId: BRUNO, assignedAt: '2026-11-25T11:00:00Z' };
+    route('GET', '/api/v1/tickets/assigned-to-me', json([mine]));
+
+    expect(await backend.myTickets()).toEqual([mine]);
+  });
+
+  it('reports a refused assignment as a problem', async () => {
+    route(
+      'PUT',
+      '/api/v1/tickets/t-1/technician',
+      problem(422, { status: 422, title: 'Not a technician' }),
+    );
+
+    await expect(backend.assignTicket('t-1', BRUNO)).rejects.toMatchObject({ status: 422 });
+  });
+});
