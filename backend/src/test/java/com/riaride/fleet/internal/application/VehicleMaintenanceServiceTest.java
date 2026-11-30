@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.fleet.FaultHandling;
 import com.riaride.fleet.FaultyVehicle;
+import com.riaride.fleet.ServiceReturn;
 import com.riaride.fleet.VehicleNotFoundException;
 import com.riaride.fleet.VehicleRetiredException;
 import com.riaride.fleet.internal.domain.Vehicle;
@@ -71,5 +72,30 @@ class VehicleMaintenanceServiceTest {
     assertThatThrownBy(() -> service.reportFault("EB-901"))
         .isInstanceOf(VehicleRetiredException.class);
     assertThat(bike.getStatus()).isEqualTo(VehicleStatus.RETIRED);
+  }
+
+  // RIA-94: the bike's last open ticket was closed. The bike is read with a lock, by id, since the
+  // ticket names its bike by id; the rules per lifecycle state are in VehicleReturnToServiceTest.
+  @Requirement("RIA-94")
+  @Test
+  void shouldReturnTheLockedBikeToServiceById() {
+    var bike = Vehicle.register("EB-901", VehicleType.E_BIKE, HUB);
+    bike.changeStatusAsOperator(VehicleStatus.MAINTENANCE);
+    when(vehicles.findByIdForUpdate(bike.getId())).thenReturn(Optional.of(bike));
+
+    var result = service.returnToService(bike.getId());
+
+    assertThat(result).isEqualTo(ServiceReturn.BACK_IN_SERVICE);
+    assertThat(bike.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
+  }
+
+  @Requirement("RIA-94")
+  @Test
+  void shouldThrowNotFoundForAnUnknownBikeId() {
+    var unknown = UUID.fromString("00000000-0000-0000-0000-0000000e0999");
+    when(vehicles.findByIdForUpdate(unknown)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.returnToService(unknown))
+        .isInstanceOf(VehicleNotFoundException.class);
   }
 }
