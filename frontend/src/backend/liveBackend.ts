@@ -1,5 +1,6 @@
 import type { Backend } from './Backend';
 import { requestJson, type TokenSource } from './http';
+import { isProblem } from './problem';
 import {
   list,
   parseHub,
@@ -40,16 +41,8 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
       'vehicles',
     );
 
-  // Occupancy from the bikes each hub lists: docked bikes take a slot, bikes on a trip do not.
-  const withOccupancy = async (hub: Hub): Promise<Hub> => {
-    try {
-      const vehicles = await hubVehicles(hub.id);
-      const docked = vehicles.filter((v) => v.status !== 'IN_USE' && v.status !== 'RETIRED').length;
-      return { ...hub, dockedBikes: docked, freeSlots: Math.max(hub.capacity - docked, 0) };
-    } catch {
-      return hub;
-    }
-  };
+  // RIA-107: every hub, with the occupancy the platform reports.
+  const listHubs = async (): Promise<Hub[]> => list(await call('/api/v1/hubs'), parseHub, 'hubs');
 
   const trip = async (id: string): Promise<Trip> =>
     parseTrip(await call(`/api/v1/trips/${encodeURIComponent(id)}`));
@@ -65,8 +58,15 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
       return [...BASE_PASS_PRICES];
     },
 
+    // RIA-117: the pass as it is on the platform (bought anywhere, activated by the first trip);
+    // 404 means the guest holds none.
     async currentPass() {
-      return registry.read().pass;
+      try {
+        return parsePass(await call('/api/v1/passes/current'));
+      } catch (error) {
+        if (isProblem(error, 404)) return null;
+        throw error;
+      }
     },
 
     async buyPass(passType, paymentMethod, idempotencyKey) {
@@ -82,7 +82,7 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
     },
 
     async hubs() {
-      return Promise.all(registry.read().hubs.map(withOccupancy));
+      return listHubs();
     },
 
     hubVehicles,
@@ -115,7 +115,8 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
     },
 
     async fleet() {
-      const { hubs, vehicles: known } = registry.read();
+      const hubs = await listHubs();
+      const known = registry.read().vehicles;
       const perHub = await Promise.all(
         hubs.map(async (hub) => {
           try {

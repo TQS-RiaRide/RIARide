@@ -98,7 +98,8 @@ export function parseHub(value: unknown): Hub {
     longitude: num(r, 'longitude', 'hub'),
     capacity,
     dockedBikes: optNum(r, 'dockedBikes') ?? 0,
-    freeSlots: optNum(r, 'freeSlots') ?? capacity,
+    // Never negative, even if a lowered capacity leaves more bikes docked than it allows (RIA-96).
+    freeSlots: Math.max(optNum(r, 'freeSlots') ?? capacity, 0),
   };
 }
 
