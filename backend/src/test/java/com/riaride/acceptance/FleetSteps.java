@@ -18,7 +18,7 @@ import java.util.Objects;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-// Steps for the fleet's vehicles and their telemetry (RIA-59, RIA-53), reusable by RIA-58, and for
+// Steps for the fleet's vehicles and their telemetry (RIA-59, RIA-53, RIA-58), and for
 // hubs with a given position, capacity and occupancy (RIA-55).
 public class FleetSteps {
 
@@ -141,6 +141,42 @@ public class FleetSteps {
                 .equals(
                     jdbc.queryForObject(
                         "select battery_pct from vehicle where code = ?", Integer.class, code)));
+  }
+
+  // Columns: battery (%), hub (name) and lock ("locked" or "unlocked"). The Then steps wait for the
+  // platform to store it, so this step returns as soon as the broker has the message.
+  @When("the simulator publishes a telemetry reading for bike {string} via MQTT with:")
+  public void theSimulatorPublishesATelemetryReading(String code, DataTable reading) {
+    var fields = reading.asMap();
+    TestMosquitto.publishTelemetry(
+        code,
+        Integer.parseInt(fields.get("battery").trim()),
+        hubId(fields.get("hub").trim()).toString(),
+        fields.get("lock").trim().toUpperCase(Locale.ROOT));
+  }
+
+  @Then("within {int} seconds bike {string} has {int} % battery")
+  public void withinSecondsBikeHasBattery(int seconds, String code, int batteryPct) {
+    await()
+        .atMost(Duration.ofSeconds(seconds))
+        .until(() ->
+            Integer.valueOf(batteryPct)
+                .equals(
+                    jdbc.queryForObject(
+                        "select battery_pct from vehicle where code = ?", Integer.class, code)));
+  }
+
+  // The hub and lock state telemetry reported, stored with the battery of the previous step.
+  @Then("bike {string} is at hub {string} and {string}")
+  public void bikeIsAtHubAndLocked(String code, String hubName, String lockState) {
+    var stored =
+        jdbc.queryForMap("select reported_hub_id, lock_state from vehicle where code = ?", code);
+    assertThat(stored.get("reported_hub_id")).isEqualTo(hubId(hubName));
+    assertThat(stored.get("lock_state")).isEqualTo(lockState.toUpperCase(Locale.ROOT));
+  }
+
+  private UUID hubId(String hubName) {
+    return jdbc.queryForObject("select id from hub where name = ?", UUID.class, hubName);
   }
 
   @When("the guest lists the bikes at hub {string}")
