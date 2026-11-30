@@ -109,6 +109,15 @@ export interface Ticket {
   slaDueAt: string;
   vehicleStatus: 'MAINTENANCE' | 'IN_USE';
   maintenancePending: boolean;
+  /** The Keycloak user id of the technician the ticket is assigned to (RIA-93); absent if none. */
+  technicianId?: string;
+  assignedAt?: string;
+}
+
+/** A technician a ticket can be given to (RIA-93): their Keycloak user id and name. */
+export interface Technician {
+  id: string;
+  name: string;
 }
 
 export interface Stay {
