@@ -17,6 +17,8 @@ public interface PassRepository extends JpaRepository<Pass, UUID> {
 
   boolean existsByGuestIdAndStatusIn(UUID guestId, Collection<PassStatus> statuses);
 
+  boolean existsByIdAndGuestId(UUID id, UUID guestId);
+
   long deleteByIdAndStatus(UUID id, PassStatus status);
 
   Optional<Pass> findFirstByGuestIdAndStatusIn(UUID guestId, Collection<PassStatus> statuses);
