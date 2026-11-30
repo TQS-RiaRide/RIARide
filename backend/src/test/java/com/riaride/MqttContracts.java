@@ -14,12 +14,21 @@ import java.util.List;
 public final class MqttContracts {
 
   private static final String COMMAND_SCHEMA = "/contracts/mqtt/command.schema.json";
+  private static final String TELEMETRY_SCHEMA = "/contracts/mqtt/telemetry.schema.json";
 
   private MqttContracts() {}
 
   // The reasons a command payload breaks command.schema.json; empty when it follows it.
   public static List<String> commandViolations(String payload) {
     return load(COMMAND_SCHEMA).validate(payload, InputFormat.JSON).stream()
+        .map(Error::getMessage)
+        .toList();
+  }
+
+  // The reasons a telemetry payload breaks telemetry.schema.json; empty when it follows it
+  // (RIA-58).
+  public static List<String> telemetryViolations(String payload) {
+    return load(TELEMETRY_SCHEMA).validate(payload, InputFormat.JSON).stream()
         .map(Error::getMessage)
         .toList();
   }
