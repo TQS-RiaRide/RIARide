@@ -24,7 +24,7 @@ export interface TicketAssignment {
 
 /** Lets the technician close each of their own tickets after the repair (RIA-94). */
 export interface TicketClosing {
-  /** The ticket being closed right now, whose button waits for the answer. */
+  /** The ticket being closed right now; every button waits for its answer. */
   pendingTicketId: string | null;
   onClose: (ticket: Ticket) => void;
 }
@@ -164,7 +164,8 @@ function CloseButton({ ticket, closing }: { ticket: Ticket; closing: TicketClosi
       type="button"
       className="btn btn-sm btn-secondary ticket-close"
       aria-label={t('close.label', { code: ticket.vehicleCode })}
-      disabled={pending}
+      // One close at a time, so the answer the page shows is always the one of the ticket closed.
+      disabled={closing.pendingTicketId !== null}
       aria-busy={pending}
       onClick={() => {
         closing.onClose(ticket);

@@ -122,9 +122,10 @@ export default function TicketsPage() {
   };
 
   const onClose = (ticket: Ticket) => {
-    // One close at a time per ticket; the button is disabled until the answer, but a fast second
-    // click may arrive before React renders it.
-    if (closingTicketId === ticket.id) return;
+    // One close at a time: the buttons are disabled until the answer, but a fast second click may
+    // arrive before React renders them. A second mutate would also replace the first one's
+    // callbacks, so its answer would never be shown.
+    if (closingTicketId !== null) return;
     setClosingTicketId(ticket.id);
     setCloseOutcome(null);
     close.mutate(ticket.id, {
