@@ -107,7 +107,7 @@ describe('demo backend: guest sign-up', () => {
       backend.signUpGuest({
         email: 'guest@example.test',
         password: 'synthetic-only',
-        stayCode: '  praia-7k4q ',
+        stayCode: '  q7k4mpra ',
         locale: 'en',
       }),
     ).resolves.toBeUndefined();
