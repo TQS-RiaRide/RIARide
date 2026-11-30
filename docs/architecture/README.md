@@ -103,7 +103,7 @@ Dashboards poll the REST API. A push channel is not justified by the MVP.
 | `payments` | `PaymentGateway` port, Stripe adapter, charges and refunds | none |
 | `telemetry` | `TelemetrySource` and `VehicleCommandGateway` ports, MQTT adapter, event history | none |
 | `fleet` | Vehicles, hubs, lifecycle, hub capacity, latest vehicle state | `accounts` (`HotelDirectory`, to link a hub to its hotel), `telemetry` |
-| `maintenance` | Tickets, SLA deadlines, technician assignment | `fleet`, `telemetry` |
+| `maintenance` | Tickets, SLA deadlines, technician assignment | `accounts` (`TechnicianDirectory`, to check a technician), `fleet`, `telemetry` |
 | `passes` | Pass types, base price, usage rules, activation, deposit | `accounts`, `payments`, `maintenance` |
 | `trips` | Reservations, trips, overtime | `passes`, `fleet`, `maintenance`, `telemetry`, `payments` |
 | `backoffice` | Suggested routes, KPIs, technical metrics | read access to all of the above |
@@ -150,6 +150,8 @@ Only the module's top-level package (its API, events and DTOs) is public. Event 
 
 A ticket the operator opens (RIA-92) follows the same rules without the event: `maintenance` calls the `fleet` public API (`VehicleMaintenance`) in its own transaction, so the ticket and the vehicle's new state are saved together, then publishes `MaintenanceTicketOpened`, and `trips` cancels the reservation after commit. That listener is a `@TransactionalEventListener`; if it is lost, the reservation simply expires at the end of its hold, and the vehicle stays in maintenance because releasing a reservation only changes a `reserved` vehicle.
 
+An operator or admin assigns an open ticket to a technician (RIA-93). Technicians exist only in Keycloak, with the `TECHNICIAN` realm role, so `maintenance` asks the `accounts` public API (`TechnicianDirectory.isTechnician`), whose Keycloak adapter reads the user (unknown or disabled is not a technician) and their effective realm roles with a new service-account token on every check; nothing is copied or cached. That HTTP call runs before the transaction, so no ticket row is locked while Keycloak answers. The service then locks the ticket (`SELECT ... FOR UPDATE`), checks that it is still open and assigns it: two concurrent assignments are serialized and the last one wins. The answer and the technician's list read the bike's code and state through `fleet`'s `VehicleMaintenance.conditions`. `accounts` depends on no other module, so the new dependency adds no cycle.
+
 When a technician resolves the ticket, `maintenance` publishes `TicketResolved` with the pass and whether the damage was attributed to the guest. If it was, `passes` withholds the deposit; if not, the deposit is refunded once no other ticket is open. Holding the refund while a ticket is open means a technician who attributes damage days later still finds the deposit there. `maintenance` cannot look up the trip itself: depending on `trips` would close the cycle `trips` → `passes` → `maintenance`.
 
 ## 6. Domain and data model
@@ -175,6 +177,9 @@ Each table belongs to one module, and code in another module never accesses it d
 | No duplicate charge | Unique `payment.idempotency_key`, also sent to Stripe |
 | No duplicate telemetry | Unique `telemetry_event.message_id` |
 | One ticket per reported fault | Unique `maintenance_ticket.fault_message_id` |
+| A ticket is assigned to someone at some time, or to nobody | Check constraint: `maintenance_ticket.technician_id` and `assigned_at` are both null or both set |
+
+A maintenance ticket stores its technician as the Keycloak user id, `maintenance_ticket.technician_id` (`varchar(36)`, like `guest.keycloak_id`, with no foreign key since technicians live in Keycloak), and the time of the assignment, `assigned_at`; both are null until the first assignment (V18, RIA-93). A partial index on `(technician_id, sla_due_at)` for `OPEN` tickets serves the technician's list.
 
 The base price lives in `pass_price`, one row per pass type. `pass` copies the amounts at purchase, so later price changes do not alter past passes. The rules of use live in `usage_rule`, owned by `passes` and set by hotel managers and admins through `GET` and `PUT /api/v1/usage-rules` (RIA-96). There is one set for the whole group, as there is one base price. It holds the maximum trip duration, 3 h until changed. A change never edits a row: it adds one that applies from the moment it is made. Overtime uses the rule in force when the trip started (`UsageRules.maxTripDurationAt`), so a change during a trip, or between a failed charge and its retry, never changes what the trip is charged. The other thresholds are still configuration and can move to `usage_rule` the same way: reservation hold (15 min), minimum battery (20 %), overtime price per 15 min (2.00 EUR) and grace period (0). Hub capacity is a column of `hub`: hotel managers change it for their own hotel's hubs and for tourist spots, and admins for any hub (`PUT /api/v1/hubs/{id}/capacity`). The change locks the hub row, as ending a trip there does, and is refused if the bikes already docked would not fit. A capacity equal to them leaves the hub full.
 

@@ -59,12 +59,16 @@ springdoc:
 
 riaride:
   keycloak:
-    # Service client for the Admin API, used by guest sign-up (ADR 0010).
+    # Service client for the Admin API, used by guest sign-up (ADR 0010) and the technician check
+    # (RIA-93).
     admin:
       base-url: ${KEYCLOAK_ADMIN_URL:http://localhost:8180}
       realm: riaride
       client-id: riaride-backend
       client-secret: ${KEYCLOAK_BACKEND_CLIENT_SECRET:}
+      # Bound every Admin API call, so a Keycloak that does not answer gives a 503 in bounded time.
+      connect-timeout: 2s
+      read-timeout: 5s
   payments:
     # Stripe test mode (ADR 0008). The key is never committed: set STRIPE_SECRET_KEY.
     stripe:

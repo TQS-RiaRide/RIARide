@@ -12,15 +12,22 @@ import jakarta.persistence.Transient;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.springframework.data.domain.Persistable;
 
 // A ticket for a faulty bike, to be repaired before its SLA deadline (RIA-92). The deadline is the
 // opening time plus the SLA, a fixed duration (24 hours), so it does not depend on the time zone.
+// An open ticket is given to one technician, identified by their Keycloak user id, and can be given
+// to another one (RIA-93); it stays open.
 @Entity
 @Table(name = "maintenance_ticket")
 public class MaintenanceTicket implements Persistable<UUID> {
 
   public static final int MAX_DESCRIPTION_LENGTH = 500;
+
+  // A Keycloak user id: a canonical lowercase UUID, 36 characters with hyphens (RIA-93).
+  private static final Pattern TECHNICIAN_ID =
+      Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
 
   @Id private UUID id;
 
@@ -43,6 +50,13 @@ public class MaintenanceTicket implements Persistable<UUID> {
 
   @Column(name = "sla_due_at", nullable = false, updatable = false)
   private Instant slaDueAt;
+
+  // Null until the ticket is first assigned (RIA-93); both are set together.
+  @Column(name = "technician_id", length = 36)
+  private String technicianId;
+
+  @Column(name = "assigned_at")
+  private Instant assignedAt;
 
   // The id is assigned in the domain, so JPA cannot tell a new ticket from an existing one.
   @Transient private boolean isNew;
@@ -80,6 +94,34 @@ public class MaintenanceTicket implements Persistable<UUID> {
           "description", "A fault description has 1 to " + MAX_DESCRIPTION_LENGTH + " characters.");
     }
     return trimmed;
+  }
+
+  // A technician id comes from the request and goes into the identity provider's request path, so
+  // only a canonical lowercase UUID is accepted. The message never repeats the rejected value.
+  public static String validTechnicianId(String technicianId) {
+    if (technicianId == null || !TECHNICIAN_ID.matcher(technicianId).matches()) {
+      throw new InvalidTicketException(
+          "technicianId", "A technician id is a user id: a lowercase UUID of 36 characters.");
+    }
+    return technicianId;
+  }
+
+  // Gives the open ticket to the technician; whether the user is a technician is the accounts
+  // module's answer, checked before (AssignTechnicianService). The ticket stays OPEN. Assigning
+  // the technician it already has changes nothing, so the time to repair is not reset (Product
+  // Owner, 29 November 2026); another technician replaces the previous one, from now.
+  public void assignTo(String technicianId, Instant now) {
+    if (technicianId == null || now == null) {
+      throw new IllegalArgumentException("An assignment needs a technician and a time");
+    }
+    if (status != TicketStatus.OPEN) {
+      throw new TicketNotOpenException();
+    }
+    if (technicianId.equals(this.technicianId)) {
+      return;
+    }
+    this.technicianId = technicianId;
+    this.assignedAt = now;
   }
 
   @Override
@@ -120,5 +162,13 @@ public class MaintenanceTicket implements Persistable<UUID> {
 
   public Instant getSlaDueAt() {
     return slaDueAt;
+  }
+
+  public String getTechnicianId() {
+    return technicianId;
+  }
+
+  public Instant getAssignedAt() {
+    return assignedAt;
   }
 }
