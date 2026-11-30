@@ -6,6 +6,7 @@ import java.util.UUID;
 
 // A ticket with the current state of its bike, as RIA-92's TicketResponse, plus the technician it
 // is assigned to and since when (RIA-93). Both are null for a ticket assigned to nobody.
+// resolvedAt is when its technician closed it (RIA-94), null while it is open.
 record AssignedTicketResponse(
     UUID id,
     String vehicleCode,
@@ -16,7 +17,8 @@ record AssignedTicketResponse(
     String vehicleStatus,
     boolean maintenancePending,
     String technicianId,
-    Instant assignedAt) {
+    Instant assignedAt,
+    Instant resolvedAt) {
 
   static AssignedTicketResponse from(TicketView view) {
     var ticket = view.ticket();
@@ -31,6 +33,7 @@ record AssignedTicketResponse(
         vehicle.status(),
         vehicle.maintenancePending(),
         ticket.getTechnicianId(),
-        ticket.getAssignedAt());
+        ticket.getAssignedAt(),
+        ticket.getResolvedAt());
   }
 }
