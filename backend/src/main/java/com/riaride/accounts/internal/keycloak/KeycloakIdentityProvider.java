@@ -18,11 +18,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestClientResponseException;
 
 // Adapter for the Keycloak Admin API (ADR 0010), authenticated with the backend's service client
 // (client credentials). It never logs request bodies, so passwords do not reach the logs.
@@ -66,12 +64,9 @@ class KeycloakIdentityProvider implements IdentityProvider {
         throw failure;
       }
       return new GuestUser(id, true);
-    } catch (RestClientResponseException failure) {
-      throw new IdentityProviderUnavailableException(
-          "The Keycloak Admin API answered HTTP " + failure.getStatusCode().value(), failure);
     } catch (RestClientException failure) {
-      throw new IdentityProviderUnavailableException(
-          "The Keycloak Admin API could not be reached", failure);
+      // No cause: the client's message can hold the response body or the request URI.
+      throw new IdentityProviderUnavailableException(KeycloakAdminClients.describe(failure), null);
     }
   }
 
@@ -80,8 +75,7 @@ class KeycloakIdentityProvider implements IdentityProvider {
     try {
       delete(accessToken(), userId);
     } catch (RestClientException failure) {
-      throw new IdentityProviderUnavailableException(
-          "The Keycloak Admin API request failed", failure);
+      throw new IdentityProviderUnavailableException(KeycloakAdminClients.describe(failure), null);
     }
   }
 
@@ -122,21 +116,9 @@ class KeycloakIdentityProvider implements IdentityProvider {
   }
 
   private String accessToken() {
-    var form = new LinkedMultiValueMap<String, String>();
-    form.add("grant_type", "client_credentials");
-    form.add("client_id", properties.clientId());
-    form.add("client_secret", properties.clientSecret());
-    var response =
-        rest.post()
-            .uri("/realms/{realm}/protocol/openid-connect/token", properties.realm())
-            .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-            .body(form)
-            .retrieve()
-            .body(new ParameterizedTypeReference<Map<String, Object>>() {});
-    if (response == null || !(response.get("access_token") instanceof String token)) {
-      throw new IdentityProviderUnavailableException("Keycloak returned no access token", null);
-    }
-    return token;
+    return KeycloakAdminTokens.request(rest, properties)
+        .orElseThrow(() ->
+            new IdentityProviderUnavailableException("Keycloak returned no access token", null));
   }
 
   private Optional<Map<String, Object>> findUserByEmail(String token, String email) {

@@ -1,11 +1,15 @@
 package com.riaride.fleet.internal.application;
 
 import com.riaride.fleet.FaultyVehicle;
+import com.riaride.fleet.VehicleCondition;
 import com.riaride.fleet.VehicleMaintenance;
 import com.riaride.fleet.VehicleNotFoundException;
 import com.riaride.fleet.VehicleRetiredException;
 import com.riaride.fleet.internal.domain.VehicleStatusChangeRefusedException;
 import com.riaride.fleet.internal.persistence.VehicleRepository;
+import java.util.Collection;
+import java.util.List;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,5 +37,21 @@ class VehicleMaintenanceService implements VehicleMaintenance {
       // Only a retired bike refuses a fault; the maintenance module sees public types only.
       throw new VehicleRetiredException();
     }
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<VehicleCondition> conditions(Collection<UUID> vehicleIds) {
+    if (vehicleIds.isEmpty()) {
+      return List.of();
+    }
+    return vehicles.findAllById(vehicleIds).stream()
+        .map(vehicle ->
+            new VehicleCondition(
+                vehicle.getId(),
+                vehicle.getCode(),
+                vehicle.getStatus().name(),
+                vehicle.isMaintenancePending()))
+        .toList();
   }
 }

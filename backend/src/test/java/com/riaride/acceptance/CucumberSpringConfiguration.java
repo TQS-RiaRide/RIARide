@@ -26,7 +26,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 // a step moves it (the 30-second unlock timeout of RIA-54).
 @CucumberContextConfiguration
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
-@Import(TestClock.class)
+@Import({TestClock.class, TechnicianDirectoryCalls.class})
 public class CucumberSpringConfiguration {
 
   static final String REALM = TestKeycloak.REALM;

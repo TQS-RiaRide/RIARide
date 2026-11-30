@@ -55,12 +55,39 @@ public class KeycloakTestUsers {
     realm.clients().create(client).close();
   }
 
+  // A synthetic user created here: their Keycloak id (the token subject) and an access token.
+  public record LoggedInUser(String id, String accessToken) {}
+
   // Creates a user with one realm role and, when given, the hotel they manage,
   // and returns an access token for them.
   public String logIn(String fullName, String role, String hotelId) {
+    return logInUser(fullName, role, hotelId).accessToken();
+  }
+
+  // As logIn, also returning the user's Keycloak id, for steps that name the user in a request
+  // (a ticket's technician, RIA-93).
+  public LoggedInUser logInUser(String fullName, String role, String hotelId) {
     var username = "user-" + UUID.randomUUID();
     var password = UUID.randomUUID().toString();
-    createUser(username, password, fullName, role, hotelId);
+    var userId = createUser(username, password, fullName, role, hotelId);
+    return new LoggedInUser(userId, accessToken(username, password));
+  }
+
+  // Creates a user with one realm role who never logs in, and returns their Keycloak id.
+  public String createUser(String fullName, String role) {
+    return createUser(
+        "user-" + UUID.randomUUID(), UUID.randomUUID().toString(), fullName, role, null);
+  }
+
+  // Disables the user's account in Keycloak: they keep their roles but can no longer sign in.
+  public void disable(String userId) {
+    var user = realm.users().get(userId);
+    var representation = user.toRepresentation();
+    representation.setEnabled(false);
+    user.update(representation);
+  }
+
+  private String accessToken(String username, String password) {
     return given()
         .baseUri(CucumberSpringConfiguration.KEYCLOAK.getAuthServerUrl())
         .port(CucumberSpringConfiguration.KEYCLOAK.getHttpPort())
@@ -80,7 +107,7 @@ public class KeycloakTestUsers {
         .path("access_token");
   }
 
-  private void createUser(
+  private String createUser(
       String username, String password, String fullName, String role, String hotelId) {
     var names = fullName.split(" ", 2);
     var user = new UserRepresentation();
@@ -105,5 +132,6 @@ public class KeycloakTestUsers {
     }
     var realmRole = realm.roles().get(role).toRepresentation();
     realm.users().get(userId).roles().realmLevel().add(List.of(realmRole));
+    return userId;
   }
 }
