@@ -378,7 +378,11 @@ export function createDemoBackend({
     },
 
     tickets: () =>
-      settle(() => [...state.tickets].sort((a, b) => a.slaDueAt.localeCompare(b.slaDueAt))),
+      settle(() =>
+        state.tickets
+          .filter((t) => t.status === 'OPEN')
+          .sort((a, b) => a.slaDueAt.localeCompare(b.slaDueAt)),
+      ),
 
     openTicket(request) {
       return settle(() => {
@@ -439,9 +443,44 @@ export function createDemoBackend({
     myTickets: () =>
       settle(() =>
         state.tickets
-          .filter((t) => t.technicianId === DEMO_TECHNICIAN_ID)
+          .filter((t) => t.status === 'OPEN' && t.technicianId === DEMO_TECHNICIAN_ID)
           .sort((a, b) => a.slaDueAt.localeCompare(b.slaDueAt)),
       ),
+
+    // The same rules as the platform (RIA-94): only the demo technician's own open ticket, and the
+    // bike returns to service once none of its tickets is open.
+    closeTicket(ticketId) {
+      return settle(() => {
+        const current = state.tickets.find((t) => t.id === ticketId);
+        if (!current) throw problem(404, 'Ticket not found', 'No ticket has this id.');
+        if (current.technicianId !== DEMO_TECHNICIAN_ID)
+          throw problem(
+            403,
+            'Close refused',
+            'Only the technician assigned to the ticket can close it.',
+          );
+        if (current.status !== 'OPEN')
+          throw problem(409, 'Close refused', 'Only an open ticket can be closed.');
+        const othersOpen = state.tickets.some(
+          (t) => t.id !== ticketId && t.status === 'OPEN' && t.vehicleCode === current.vehicleCode,
+        );
+        const vehicle = state.vehicles.find((v) => v.code === current.vehicleCode);
+        if (vehicle && !othersOpen && vehicle.status === 'MAINTENANCE') {
+          replaceVehicle({ ...vehicle, status: 'AVAILABLE' });
+        }
+        const closed: Ticket = {
+          ...current,
+          status: 'CLOSED',
+          resolvedAt: new Date(now()).toISOString(),
+          vehicleStatus:
+            state.vehicles.find((v) => v.code === current.vehicleCode)?.status ??
+            current.vehicleStatus,
+          maintenancePending: false,
+        };
+        state.tickets = state.tickets.map((t) => (t.id === ticketId ? closed : t));
+        return closed;
+      });
+    },
 
     stays: () => settle(() => [...state.stays]),
 

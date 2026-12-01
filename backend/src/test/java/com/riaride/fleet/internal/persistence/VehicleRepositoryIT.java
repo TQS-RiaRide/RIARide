@@ -101,6 +101,33 @@ class VehicleRepositoryIT {
         .isInstanceOf(DataIntegrityViolationException.class);
   }
 
+  // The operator's deactivation survives a reload, so a later ticket close still sees it (RIA-94).
+  @Requirement("RIA-94")
+  @Test
+  void shouldPersistThatTheOperatorDeactivatedTheVehicle() {
+    var vehicle = Vehicle.register("EB-601", VehicleType.E_BIKE, hubId);
+    vehicle.changeStatusAsOperator(VehicleStatus.MAINTENANCE);
+    vehicles.saveAndFlush(vehicle);
+    entityManager.clear();
+
+    var loaded = vehicles.findByCode("EB-601").orElseThrow();
+
+    assertThat(loaded.isDeactivatedByOperator()).isTrue();
+  }
+
+  // Only a bike in maintenance can be held out of service by the operator.
+  @Requirement("RIA-94")
+  @Test
+  void shouldRejectAnOperatorDeactivationOnAVehicleNotInMaintenance() {
+    var vehicle = Vehicle.register("EB-601", VehicleType.E_BIKE, hubId);
+    vehicles.saveAndFlush(vehicle);
+
+    assertThatThrownBy(() ->
+            jdbc.update(
+                "update vehicle set deactivated_by_operator = true where id = ?", vehicle.getId()))
+        .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
   // A telemetry transaction that loaded the vehicle before another change (a booking or
   // maintenance, in later stories) must not write the old status back.
   @Requirement("RIA-59")

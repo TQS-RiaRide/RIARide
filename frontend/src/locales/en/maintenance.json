@@ -47,5 +47,20 @@
       "unexpected": "The ticket could not be assigned. Try again."
     },
     "notListed": "Assigned to someone not listed"
+  },
+  "close": {
+    "label": "Close ticket for {{code}}",
+    "action": "Close ticket",
+    "sending": "Closing…",
+    "closed": "Ticket for {{code}} closed.",
+    "available": "The bike is available again.",
+    "errors": {
+      "notAssigned": "This ticket is no longer assigned to you.",
+      "notOpen": "This ticket is already closed.",
+      "notFound": "This ticket no longer exists.",
+      "unavailable": "The ticket could not be closed right now. Try again in a moment.",
+      "sessionExpired": "Your session has ended. Log in again to close the ticket.",
+      "unexpected": "The ticket could not be closed. Try again."
+    }
   }
 }
