@@ -19,6 +19,8 @@ import org.springframework.data.domain.Persistable;
 // opening time plus the SLA, a fixed duration (24 hours), so it does not depend on the time zone.
 // An open ticket is given to one technician, identified by their Keycloak user id, and can be given
 // to another one (RIA-93); it stays open. That technician closes it after the repair (RIA-94).
+// A ticket still open when its deadline is reached is out of SLA from that exact moment (RIA-95,
+// Product Owner decision); the mark is set once and kept.
 @Entity
 @Table(name = "maintenance_ticket")
 public class MaintenanceTicket implements Persistable<UUID> {
@@ -62,6 +64,11 @@ public class MaintenanceTicket implements Persistable<UUID> {
   // compute the time to repair from it (RIA-118).
   @Column(name = "resolved_at")
   private Instant resolvedAt;
+
+  // Null until the ticket is marked out of SLA (RIA-95): by SlaBreachJob while it is open, or when
+  // it is closed at or after its deadline. Never changed once set.
+  @Column(name = "out_of_sla_at")
+  private Instant outOfSlaAt;
 
   // The id is assigned in the domain, so JPA cannot tell a new ticket from an existing one.
   @Transient private boolean isNew;
@@ -146,6 +153,32 @@ public class MaintenanceTicket implements Persistable<UUID> {
     }
     this.status = TicketStatus.CLOSED;
     this.resolvedAt = now;
+    // Closed late before the job marked it: still out of SLA, never counted as in time (RIA-95).
+    if (outOfSlaAt == null && !now.isBefore(slaDueAt)) {
+      this.outOfSlaAt = now;
+    }
+  }
+
+  // Marks the ticket out of SLA if it is still open and its deadline has been reached, the exact
+  // deadline included (RIA-95). Returns whether it marked it: a ticket closed, already marked or
+  // still within its deadline is left as it is.
+  public boolean markOutOfSla(Instant now) {
+    if (now == null) {
+      throw new IllegalArgumentException("A mark needs a time");
+    }
+    if (status != TicketStatus.OPEN || outOfSlaAt != null || now.isBefore(slaDueAt)) {
+      return false;
+    }
+    this.outOfSlaAt = now;
+    return true;
+  }
+
+  public boolean isOutOfSla() {
+    return outOfSlaAt != null;
+  }
+
+  public Instant getOutOfSlaAt() {
+    return outOfSlaAt;
   }
 
   @Override
