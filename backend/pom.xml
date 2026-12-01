@@ -22,7 +22,7 @@
 		<springdoc.version>3.1.1</springdoc.version>
 		<jacoco.version>0.8.16</jacoco.version>
 		<cucumber.version>8.1.0</cucumber.version>
-		<rest-assured.version>6.3.0</rest-assured.version>
+		<rest-assured.version>7.0.0</rest-assured.version>
 		<stripe-java.version>34.2.0</stripe-java.version>
 		<wiremock.version>3.13.2</wiremock.version>
 		<xray-junit-extensions.version>1.1.0</xray-junit-extensions.version>
