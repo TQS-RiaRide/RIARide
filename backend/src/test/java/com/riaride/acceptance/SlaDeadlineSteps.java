@@ -76,7 +76,16 @@ public class SlaDeadlineSteps {
     var ticket = ticketOf(code);
     assertThat(storedMark(ticket)).as("out_of_sla_at").isNull();
     // A closed ticket is not on the dashboard's list; an open one is, without the mark.
-    assertThat(listedOutOfSla(ticket)).as("outOfSla on the dashboard").doesNotContain(true);
+    var open =
+        "OPEN"
+            .equals(
+                jdbc.queryForObject(
+                    "select status from maintenance_ticket where id = ?", String.class, ticket));
+    if (open) {
+      assertThat(listedOutOfSla(ticket)).as("outOfSla on the dashboard").containsExactly(false);
+    } else {
+      assertThat(listedOutOfSla(ticket)).as("closed, so not on the dashboard").isEmpty();
+    }
   }
 
   // --- Helpers -------------------------------------------------------------------------------
