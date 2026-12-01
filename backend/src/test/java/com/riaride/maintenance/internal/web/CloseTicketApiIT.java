@@ -184,6 +184,23 @@ class CloseTicketApiIT {
     assertThat(bikeStatus()).isEqualTo("AVAILABLE");
   }
 
+  // An operator took the bike out of service (RIA-91) before its ticket was opened: the close
+  // succeeds, but the bike stays in maintenance until the operator activates it.
+  @Requirement("RIA-94")
+  @Test
+  void shouldCloseTheTicketButKeepABikeTheOperatorDeactivatedInMaintenance() throws Exception {
+    jdbc.update("update vehicle set deactivated_by_operator = true where id = ?", bike);
+    var ticketId = ticket(BRUNO, null);
+
+    close("BRUNO", ticketId)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("CLOSED"))
+        .andExpect(jsonPath("$.vehicleStatus").value("MAINTENANCE"));
+
+    assertThat(stored(ticketId)).containsEntry("status", "CLOSED");
+    assertThat(bikeStatus()).isEqualTo("MAINTENANCE");
+  }
+
   @Requirement("RIA-94")
   @Test
   void shouldRefuseATechnicianWhoIsNotAssignedWith403() throws Exception {

@@ -81,7 +81,7 @@ class VehicleMaintenanceServiceTest {
   @Test
   void shouldReturnTheLockedBikeToServiceById() {
     var bike = Vehicle.register("EB-901", VehicleType.E_BIKE, HUB);
-    bike.changeStatusAsOperator(VehicleStatus.MAINTENANCE);
+    bike.reportFault();
     when(vehicles.findByIdForUpdate(bike.getId())).thenReturn(Optional.of(bike));
 
     var result = service.returnToService(bike.getId());

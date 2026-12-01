@@ -73,6 +73,37 @@ class VehicleReturnToServiceTest {
     assertThat(bike.getHubId()).isEqualTo(HUB);
   }
 
+  // An operator took the bike out of service (RIA-91) before the fault was reported: the repair
+  // does not undo that decision, so only the operator makes the bike available again.
+  @Requirement("RIA-94")
+  @Test
+  void shouldLeaveABikeAnOperatorDeactivatedInMaintenance() {
+    var bike = bike(VehicleStatus.AVAILABLE, HUB);
+    bike.changeStatusAsOperator(VehicleStatus.MAINTENANCE);
+    bike.reportFault();
+
+    var result = bike.returnToService();
+
+    assertThat(result).isEqualTo(ServiceReturn.UNCHANGED);
+    assertThat(bike.getStatus()).isEqualTo(VehicleStatus.MAINTENANCE);
+    assertThat(bike.isDeactivatedByOperator()).isTrue();
+  }
+
+  @Requirement("RIA-94")
+  @Test
+  void shouldReturnABikeTheOperatorActivatedAgainBeforeItsFault() {
+    var bike = bike(VehicleStatus.AVAILABLE, HUB);
+    bike.changeStatusAsOperator(VehicleStatus.MAINTENANCE);
+    bike.changeStatusAsOperator(VehicleStatus.AVAILABLE);
+    bike.reportFault();
+
+    var result = bike.returnToService();
+
+    assertThat(result).isEqualTo(ServiceReturn.BACK_IN_SERVICE);
+    assertThat(bike.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
+    assertThat(bike.isDeactivatedByOperator()).isFalse();
+  }
+
   @Requirement("RIA-94")
   @Test
   void shouldNeverReturnARetiredBikeToService() {
