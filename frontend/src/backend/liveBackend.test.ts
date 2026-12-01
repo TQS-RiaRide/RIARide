@@ -499,25 +499,23 @@ describe('live backend: ticket assignment (RIA-93)', () => {
     expect(await backend.technicians()).toEqual([{ id: BRUNO, name: 'Bruno Costa' }]);
   });
 
-  it('assigns a ticket and keeps the assignment in the ticket list', async () => {
-    route('POST', '/api/v1/tickets', json(TICKET, 201));
+  // The ticket list is read from the API (RIA-95), which returns the assignment from then on.
+  it('assigns a ticket', async () => {
     const assigned = { ...TICKET, technicianId: BRUNO, assignedAt: '2026-11-25T11:00:00Z' };
     route('PUT', '/api/v1/tickets/t-1/technician', json(assigned));
-    await backend.openTicket({ vehicleCode: 'EB-9', description: 'Flat tyre.' });
 
-    expect(await backend.assignTicket('t-1', BRUNO)).toEqual(assigned);
+    expect(await backend.assignTicket('t-1', BRUNO)).toEqual({ ...assigned, outOfSla: false });
 
     expect(JSON.parse(String(requestTo('PUT', '/api/v1/tickets/t-1/technician').body))).toEqual({
       technicianId: BRUNO,
     });
-    expect(await backend.tickets()).toEqual([assigned]);
   });
 
   it("reads the technician's own tickets from the API", async () => {
     const mine = { ...TICKET, technicianId: BRUNO, assignedAt: '2026-11-25T11:00:00Z' };
     route('GET', '/api/v1/tickets/assigned-to-me', json([mine]));
 
-    expect(await backend.myTickets()).toEqual([mine]);
+    expect(await backend.myTickets()).toEqual([{ ...mine, outOfSla: false }]);
   });
 
   it('reports a refused assignment as a problem', async () => {

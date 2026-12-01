@@ -171,17 +171,13 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
       );
     },
 
+    // The dashboard's open tickets, with their out-of-SLA mark (RIA-95).
     async tickets() {
-      return registry.read().tickets;
+      return list(await call('/api/v1/tickets'), parseTicket, 'tickets');
     },
 
     async openTicket(request) {
-      const ticket = parseTicket(await call('/api/v1/tickets', { method: 'POST', body: request }));
-      registry.update((current) => ({
-        ...current,
-        tickets: upsertBy(current.tickets, ticket, (a, b) => a.id === b.id),
-      }));
-      return ticket;
+      return parseTicket(await call('/api/v1/tickets', { method: 'POST', body: request }));
     },
 
     async technicians() {
@@ -189,17 +185,12 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
     },
 
     async assignTicket(ticketId, technicianId) {
-      const ticket = parseTicket(
+      return parseTicket(
         await call(`/api/v1/tickets/${encodeURIComponent(ticketId)}/technician`, {
           method: 'PUT',
           body: { technicianId },
         }),
       );
-      registry.update((current) => ({
-        ...current,
-        tickets: upsertBy(current.tickets, ticket, (a, b) => a.id === b.id),
-      }));
-      return ticket;
     },
 
     async myTickets() {
@@ -207,15 +198,9 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
     },
 
     async closeTicket(ticketId) {
-      const ticket = parseTicket(
+      return parseTicket(
         await call(`/api/v1/tickets/${encodeURIComponent(ticketId)}/close`, { method: 'POST' }),
       );
-      // The list kept in this browser holds open tickets only.
-      registry.update((current) => ({
-        ...current,
-        tickets: current.tickets.filter((t) => t.id !== ticket.id),
-      }));
-      return ticket;
     },
 
     async stays() {

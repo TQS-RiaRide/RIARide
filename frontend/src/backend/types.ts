@@ -116,6 +116,10 @@ export interface Ticket {
   assignedAt?: string;
   /** When the technician closed the ticket (RIA-94); absent while it is open. */
   resolvedAt?: string;
+  /** Whether the ticket went past its SLA deadline, as the platform marked it (RIA-95). */
+  outOfSla: boolean;
+  /** When the platform marked it out of SLA; absent while it is within its deadline. */
+  outOfSlaAt?: string;
 }
 
 /** A technician a ticket can be given to (RIA-93): their Keycloak user id and name. */
