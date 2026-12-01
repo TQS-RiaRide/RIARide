@@ -59,6 +59,19 @@ describe('RootLayout', () => {
     expect(document.body).toHaveFocus();
   });
 
+  it('moves focus on a later link back to the page a redirect opened', async () => {
+    await renderApp({ path: '/', user: 'guest' });
+    await act(async () => {
+      fireEvent.click(await screen.findByRole('link', { name: 'Trips' }));
+    });
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('link', { name: 'Bikes' }));
+    });
+
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveFocus();
+  });
+
   it('has a translation for every page title in both languages', () => {
     type Route = { handle?: unknown; children?: Route[] };
     const keys = (list: readonly Route[]): string[] =>
