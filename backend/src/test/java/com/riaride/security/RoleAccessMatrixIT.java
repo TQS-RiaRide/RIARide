@@ -161,7 +161,18 @@ class RoleAccessMatrixIT {
               "GET",
               "/api/v1/tickets/assigned-to-me",
               "/api/v1/tickets/assigned-to-me",
-              Set.of(Role.TECHNICIAN)));
+              Set.of(Role.TECHNICIAN)),
+          // Closing a ticket after the repair (RIA-94): technicians only.
+          new Endpoint(
+              "POST",
+              "/api/v1/tickets/{id}/close",
+              "/api/v1/tickets/" + ANY_ID + "/close",
+              Set.of(Role.TECHNICIAN)),
+          new Endpoint(
+              "GET",
+              "/api/v1/technicians",
+              "/api/v1/technicians",
+              Set.of(Role.OPERATOR, Role.ADMIN)));
 
   // Forbidden roles get 403 even when the path or query is malformed, before it is converted.
   private static final List<Endpoint> MALFORMED_REQUESTS =
@@ -193,6 +204,11 @@ class RoleAccessMatrixIT {
               "/api/v1/tickets/{id}/technician",
               "/api/v1/tickets/not-a-uuid/technician",
               Set.of(Role.OPERATOR, Role.ADMIN)),
+          new Endpoint(
+              "POST",
+              "/api/v1/tickets/{id}/close",
+              "/api/v1/tickets/not-a-uuid/close",
+              Set.of(Role.TECHNICIAN)),
           new Endpoint(
               "GET",
               "/api/v1/reservations/{id}",

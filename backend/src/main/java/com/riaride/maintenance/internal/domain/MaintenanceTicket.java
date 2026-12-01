@@ -18,7 +18,7 @@ import org.springframework.data.domain.Persistable;
 // A ticket for a faulty bike, to be repaired before its SLA deadline (RIA-92). The deadline is the
 // opening time plus the SLA, a fixed duration (24 hours), so it does not depend on the time zone.
 // An open ticket is given to one technician, identified by their Keycloak user id, and can be given
-// to another one (RIA-93); it stays open.
+// to another one (RIA-93); it stays open. That technician closes it after the repair (RIA-94).
 @Entity
 @Table(name = "maintenance_ticket")
 public class MaintenanceTicket implements Persistable<UUID> {
@@ -57,6 +57,11 @@ public class MaintenanceTicket implements Persistable<UUID> {
 
   @Column(name = "assigned_at")
   private Instant assignedAt;
+
+  // Null while the ticket is open; set once, when its technician closes it (RIA-94). The KPIs
+  // compute the time to repair from it (RIA-118).
+  @Column(name = "resolved_at")
+  private Instant resolvedAt;
 
   // The id is assigned in the domain, so JPA cannot tell a new ticket from an existing one.
   @Transient private boolean isNew;
@@ -124,6 +129,25 @@ public class MaintenanceTicket implements Persistable<UUID> {
     this.assignedAt = now;
   }
 
+  // The technician the ticket is assigned to closes it after the repair (RIA-94). Being that
+  // technician is checked before the status, so another technician gets the same answer whether
+  // the ticket is open or closed. A second close is refused and keeps the first resolution time,
+  // which the time-to-repair KPI uses. Whether the bike returns to service is decided by
+  // CloseTicketService.
+  public void close(String technicianId, Instant now) {
+    if (technicianId == null || now == null) {
+      throw new IllegalArgumentException("A close needs a technician and a time");
+    }
+    if (!technicianId.equals(this.technicianId)) {
+      throw new NotAssignedTechnicianException();
+    }
+    if (status != TicketStatus.OPEN) {
+      throw new TicketNotOpenException("Only an open ticket can be closed.");
+    }
+    this.status = TicketStatus.CLOSED;
+    this.resolvedAt = now;
+  }
+
   @Override
   public UUID getId() {
     return id;
@@ -170,5 +194,9 @@ public class MaintenanceTicket implements Persistable<UUID> {
 
   public Instant getAssignedAt() {
     return assignedAt;
+  }
+
+  public Instant getResolvedAt() {
+    return resolvedAt;
   }
 }

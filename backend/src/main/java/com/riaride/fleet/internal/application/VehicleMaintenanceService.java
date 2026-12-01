@@ -1,6 +1,7 @@
 package com.riaride.fleet.internal.application;
 
 import com.riaride.fleet.FaultyVehicle;
+import com.riaride.fleet.ServiceReturn;
 import com.riaride.fleet.VehicleCondition;
 import com.riaride.fleet.VehicleMaintenance;
 import com.riaride.fleet.VehicleNotFoundException;
@@ -16,7 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 // Takes a faulty bike out of service for the maintenance module (RIA-92). MANDATORY: the change to
 // the bike is stored with the ticket, in the maintenance module's transaction, or not at all. The
-// rules per lifecycle state are in Vehicle.reportFault.
+// rules per lifecycle state are in Vehicle.reportFault. A closed ticket returns the bike to
+// service the same way (RIA-94, Vehicle.returnToService).
 @Service
 class VehicleMaintenanceService implements VehicleMaintenance {
 
@@ -37,6 +39,21 @@ class VehicleMaintenanceService implements VehicleMaintenance {
       // Only a retired bike refuses a fault; the maintenance module sees public types only.
       throw new VehicleRetiredException();
     }
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public ServiceReturn returnToService(UUID vehicleId) {
+    return vehicles
+        .findByIdForUpdate(vehicleId)
+        .orElseThrow(VehicleNotFoundException::new)
+        .returnToService();
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void lock(UUID vehicleId) {
+    vehicles.findByIdForUpdate(vehicleId).orElseThrow(VehicleNotFoundException::new);
   }
 
   @Override

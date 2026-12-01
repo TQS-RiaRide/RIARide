@@ -26,7 +26,41 @@
     "emptyTitle": "No open tickets",
     "emptyBody": "Every bike is in service.",
     "overdue": "{{time}} late",
-    "left": "{{time}} left"
+    "left": "{{time}} left",
+    "mineTitle": "My open tickets",
+    "mineEmptyTitle": "No tickets assigned to you",
+    "mineEmptyBody": "Tickets an operator gives you appear here, nearest deadline first."
   },
-  "pending": "The bike is on a trip: it moves to maintenance when the trip ends."
+  "pending": "The bike is on a trip: it moves to maintenance when the trip ends.",
+  "assign": {
+    "label": "Technician for {{code}}",
+    "unassigned": "Unassigned",
+    "assigned": "{{code}} assigned to {{name}}.",
+    "listUnavailable": "The technicians cannot be listed right now, so tickets cannot be assigned.",
+    "errors": {
+      "notTechnician": "That person is no longer a technician. Pick another one.",
+      "notOpen": "This ticket is closed, so it cannot be assigned.",
+      "notFound": "This ticket no longer exists.",
+      "unavailable": "The ticket could not be assigned right now. Try again in a moment.",
+      "sessionExpired": "Your session has ended. Log in again to assign the ticket.",
+      "forbidden": "Your account cannot assign tickets.",
+      "unexpected": "The ticket could not be assigned. Try again."
+    },
+    "notListed": "Assigned to someone not listed"
+  },
+  "close": {
+    "label": "Close ticket for {{code}}",
+    "action": "Close ticket",
+    "sending": "Closing…",
+    "closed": "Ticket for {{code}} closed.",
+    "available": "The bike is available again.",
+    "errors": {
+      "notAssigned": "This ticket is no longer assigned to you.",
+      "notOpen": "This ticket is already closed.",
+      "notFound": "This ticket no longer exists.",
+      "unavailable": "The ticket could not be closed right now. Try again in a moment.",
+      "sessionExpired": "Your session has ended. Log in again to close the ticket.",
+      "unexpected": "The ticket could not be closed. Try again."
+    }
+  }
 }

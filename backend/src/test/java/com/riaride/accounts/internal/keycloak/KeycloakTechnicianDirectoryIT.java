@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.TestKeycloak;
+import com.riaride.accounts.Technician;
 import com.riaride.accounts.TechnicianDirectoryUnavailableException;
 import java.util.ArrayList;
 import java.util.List;
@@ -201,6 +202,47 @@ class KeycloakTechnicianDirectoryIT {
     var unreachable = directoryWith("http://localhost:1", backendSecret());
 
     assertThatThrownBy(() -> unreachable.isTechnician(UUID.randomUUID().toString()))
+        .isInstanceOf(TechnicianDirectoryUnavailableException.class);
+  }
+
+  // The list an operator picks from (RIA-93). The realm grants the backend's client view-realm,
+  // which Keycloak requires to read a role's users and groups; other tests share the container,
+  // so the list is checked for these users only.
+  @Requirement("RIA-93")
+  @Test
+  void shouldListEnabledTechniciansGivenTheRoleDirectlyOrThroughAGroup() {
+    var bruno = user("Bruno", true, TECHNICIAN);
+    var group = new GroupRepresentation();
+    group.setName("ria93-workshop-" + UUID.randomUUID());
+    String groupId;
+    try (var response = TestKeycloak.realm().groups().add(group)) {
+      groupId = CreatedResponseUtil.getCreatedId(response);
+    }
+    groups.add(groupId);
+    TestKeycloak.realm()
+        .groups()
+        .group(groupId)
+        .roles()
+        .realmLevel()
+        .add(List.of(role(TECHNICIAN)));
+    var carla = user("Carla", true);
+    TestKeycloak.realm().users().get(carla).joinGroup(groupId);
+    var disabled = user("Elsa", false, TECHNICIAN);
+    var operator = user("Sofia", true, "OPERATOR");
+
+    var technicians = directory.technicians();
+
+    assertThat(technicians)
+        .contains(new Technician(bruno, "Bruno RodaLeve"), new Technician(carla, "Carla RodaLeve"));
+    assertThat(technicians).extracting(Technician::id).doesNotContain(disabled, operator);
+  }
+
+  @Requirement("RIA-93")
+  @Test
+  void shouldReportUnavailableWhenTheTechniciansCannotBeListed() {
+    var unreachable = directoryWith("http://localhost:1", backendSecret());
+
+    assertThatThrownBy(unreachable::technicians)
         .isInstanceOf(TechnicianDirectoryUnavailableException.class);
   }
 }

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import type { Ticket } from '../../backend/types';
+import type { Technician, Ticket } from '../../backend/types';
 import { EmptyState, Skeleton } from '../../components/ui/ui';
 import { formatDuration } from '../../lib/format';
 import { useNow } from '../../lib/hooks';
@@ -11,10 +11,32 @@ export const URGENT_HOURS = 4;
 
 export const TICKETS_PAGE_SIZE = 8;
 
+/** Lets operators and admins give each ticket to a technician (RIA-93). */
+export interface TicketAssignment {
+  /** Undefined while the list loads. */
+  technicians: Technician[] | undefined;
+  /** The technicians cannot be listed, so no ticket can be assigned. */
+  unavailable: boolean;
+  /** The ticket being assigned right now, whose control waits for the answer. */
+  pendingTicketId: string | null;
+  onAssign: (ticket: Ticket, technicianId: string) => void;
+}
+
+/** Lets the technician close each of their own tickets after the repair (RIA-94). */
+export interface TicketClosing {
+  /** The ticket being closed right now; every button waits for its answer. */
+  pendingTicketId: string | null;
+  onClose: (ticket: Ticket) => void;
+}
+
 interface TicketListProps {
   tickets: Ticket[] | undefined;
   loading: boolean;
   compact?: boolean;
+  assignment?: TicketAssignment;
+  closing?: TicketClosing;
+  emptyTitle?: string;
+  emptyBody?: string;
 }
 
 export function slaTone(dueAt: string, now: number): 'overdue' | 'urgent' | 'ok' {
@@ -25,7 +47,15 @@ export function slaTone(dueAt: string, now: number): 'overdue' | 'urgent' | 'ok'
 }
 
 // Open tickets, nearest SLA deadline first, with the time left counting down.
-export default function TicketList({ tickets, loading, compact = false }: TicketListProps) {
+export default function TicketList({
+  tickets,
+  loading,
+  compact = false,
+  assignment,
+  closing,
+  emptyTitle,
+  emptyBody,
+}: TicketListProps) {
   const { t, i18n } = useTranslation('maintenance');
   const now = useNow(30_000);
   const sorted = [...(tickets ?? [])].sort((a, b) => a.slaDueAt.localeCompare(b.slaDueAt));
@@ -45,7 +75,9 @@ export default function TicketList({ tickets, loading, compact = false }: Ticket
           ))}
         {!loading && sorted.length === 0 && (
           <li>
-            <EmptyState title={t('list.emptyTitle')}>{t('list.emptyBody')}</EmptyState>
+            <EmptyState title={emptyTitle ?? t('list.emptyTitle')}>
+              {emptyBody ?? t('list.emptyBody')}
+            </EmptyState>
           </li>
         )}
         {page.items.map((ticket) => {
@@ -60,6 +92,8 @@ export default function TicketList({ tickets, loading, compact = false }: Ticket
                   <span className="ticket-sub">{t('pending')}</span>
                 )}
               </span>
+              {assignment && !compact && <AssignSelect ticket={ticket} assignment={assignment} />}
+              {closing && !compact && <CloseButton ticket={ticket} closing={closing} />}
               <span className="num ticket-due">
                 {tone === 'overdue'
                   ? t('list.overdue', { time: formatDuration(-minutes, i18n.language) })
@@ -79,5 +113,65 @@ export default function TicketList({ tickets, loading, compact = false }: Ticket
         />
       )}
     </>
+  );
+}
+
+function AssignSelect({ ticket, assignment }: { ticket: Ticket; assignment: TicketAssignment }) {
+  const { t } = useTranslation('maintenance');
+  const current = ticket.technicianId ?? '';
+  // Someone no longer listed (disabled, role removed, or a role Keycloak cannot list) still shows.
+  const unlisted =
+    current !== '' &&
+    !!assignment.technicians &&
+    !assignment.technicians.some((t) => t.id === current);
+  const pending = assignment.pendingTicketId === ticket.id;
+  return (
+    <select
+      className="ticket-assign"
+      aria-label={t('assign.label', { code: ticket.vehicleCode })}
+      value={current}
+      disabled={assignment.unavailable || !assignment.technicians || pending}
+      aria-busy={pending}
+      onChange={(event) => {
+        if (event.target.value && event.target.value !== current) {
+          assignment.onAssign(ticket, event.target.value);
+        }
+      }}
+    >
+      {/* No way back to nobody: a ticket is reassigned, never unassigned. */}
+      <option value="" disabled>
+        {t('assign.unassigned')}
+      </option>
+      {unlisted && (
+        <option value={current} disabled>
+          {t('assign.notListed')}
+        </option>
+      )}
+      {assignment.technicians?.map((technician) => (
+        <option key={technician.id} value={technician.id}>
+          {technician.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function CloseButton({ ticket, closing }: { ticket: Ticket; closing: TicketClosing }) {
+  const { t } = useTranslation('maintenance');
+  const pending = closing.pendingTicketId === ticket.id;
+  return (
+    <button
+      type="button"
+      className="btn btn-sm btn-secondary ticket-close"
+      aria-label={t('close.label', { code: ticket.vehicleCode })}
+      // One close at a time, so the answer the page shows is always the one of the ticket closed.
+      disabled={closing.pendingTicketId !== null}
+      aria-busy={pending}
+      onClick={() => {
+        closing.onClose(ticket);
+      }}
+    >
+      {pending ? t('close.sending') : t('close.action')}
+    </button>
   );
 }

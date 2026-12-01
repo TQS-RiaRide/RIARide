@@ -26,7 +26,41 @@
     "emptyTitle": "Sem pedidos em aberto",
     "emptyBody": "Todas as bicicletas estão em serviço.",
     "overdue": "{{time}} em atraso",
-    "left": "faltam {{time}}"
+    "left": "faltam {{time}}",
+    "mineTitle": "Os meus pedidos abertos",
+    "mineEmptyTitle": "Não tem pedidos atribuídos",
+    "mineEmptyBody": "Os pedidos que um operador lhe atribuir aparecem aqui, o prazo mais próximo primeiro."
   },
-  "pending": "A bicicleta está numa viagem: passa a manutenção quando a viagem terminar."
+  "pending": "A bicicleta está numa viagem: passa a manutenção quando a viagem terminar.",
+  "assign": {
+    "label": "Técnico para {{code}}",
+    "unassigned": "Sem técnico",
+    "assigned": "{{code}} atribuído a {{name}}.",
+    "listUnavailable": "Não é possível listar os técnicos agora, por isso os pedidos não podem ser atribuídos.",
+    "errors": {
+      "notTechnician": "Essa pessoa já não tem o papel de técnico. Escolha outra.",
+      "notOpen": "Este pedido está fechado, por isso não pode ser atribuído.",
+      "notFound": "Este pedido já não existe.",
+      "unavailable": "Não foi possível atribuir o pedido agora. Tente novamente daqui a pouco.",
+      "sessionExpired": "A sua sessão terminou. Inicie sessão de novo para atribuir o pedido.",
+      "forbidden": "A sua conta não pode atribuir pedidos.",
+      "unexpected": "Não foi possível atribuir o pedido. Tente novamente."
+    },
+    "notListed": "Atribuído a alguém fora da lista"
+  },
+  "close": {
+    "label": "Fechar pedido de {{code}}",
+    "action": "Fechar pedido",
+    "sending": "A fechar…",
+    "closed": "Pedido de {{code}} fechado.",
+    "available": "A bicicleta está de novo disponível.",
+    "errors": {
+      "notAssigned": "Este pedido já não lhe está atribuído.",
+      "notOpen": "Este pedido já está fechado.",
+      "notFound": "Este pedido já não existe.",
+      "unavailable": "Não foi possível fechar o pedido agora. Tente novamente daqui a pouco.",
+      "sessionExpired": "A sua sessão terminou. Inicie sessão de novo para fechar o pedido.",
+      "unexpected": "Não foi possível fechar o pedido. Tente novamente."
+    }
+  }
 }

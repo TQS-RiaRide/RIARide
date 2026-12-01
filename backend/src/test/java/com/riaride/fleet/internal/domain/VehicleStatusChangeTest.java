@@ -87,6 +87,32 @@ class VehicleStatusChangeTest {
     assertThat(vehicle.getHubId()).isEqualTo(HUB);
   }
 
+  // The bike records that the operator took it out of service, so closing its tickets does not
+  // make it available again (RIA-94). Activating or retiring it ends that decision.
+  @Requirement("RIA-94")
+  @Test
+  void shouldRecordThatTheOperatorDeactivatedTheBike() {
+    var vehicle = bikeWithStatus(VehicleStatus.AVAILABLE);
+
+    vehicle.changeStatusAsOperator(VehicleStatus.MAINTENANCE);
+
+    assertThat(vehicle.isDeactivatedByOperator()).isTrue();
+  }
+
+  @Requirement("RIA-94")
+  @ParameterizedTest
+  @EnumSource(
+      value = VehicleStatus.class,
+      names = {"AVAILABLE", "RETIRED"})
+  void shouldForgetTheDeactivationWhenTheOperatorActivatesOrRetiresTheBike(VehicleStatus target) {
+    var vehicle = bikeWithStatus(VehicleStatus.AVAILABLE);
+    vehicle.changeStatusAsOperator(VehicleStatus.MAINTENANCE);
+
+    vehicle.changeStatusAsOperator(target);
+
+    assertThat(vehicle.isDeactivatedByOperator()).isFalse();
+  }
+
   @Requirement("RIA-91")
   @Test
   void shouldStayDockedWhenActivated() {

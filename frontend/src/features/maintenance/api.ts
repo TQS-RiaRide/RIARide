@@ -43,7 +43,7 @@ function isTicketField(value: unknown): value is TicketField {
   return typeof value === 'string' && (FIELDS as readonly string[]).includes(value);
 }
 
-function isBikeState(value: unknown): value is BikeState {
+export function isBikeState(value: unknown): value is BikeState {
   return typeof value === 'string' && (BIKE_STATES as readonly string[]).includes(value);
 }
 

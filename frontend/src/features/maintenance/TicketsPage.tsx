@@ -1,20 +1,69 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { useBackend } from '../../backend/BackendContext';
 import { isProblem, NetworkError } from '../../backend/problem';
-import { keys, useTickets } from '../../backend/queries';
+import {
+  keys,
+  useAssignTicket,
+  useCloseTicket,
+  useMyTickets,
+  useTechnicians,
+  useTickets,
+} from '../../backend/queries';
+import type { Ticket } from '../../backend/types';
 import { useShortcuts } from '../../lib/hooks';
 import { useAuth } from '../auth/useAuth';
 import { usePageCommands } from '../command/commands';
-import { TicketError, type OpenedTicket, type OpenTicketRequest } from './api';
+import { isBikeState, TicketError, type OpenedTicket, type OpenTicketRequest } from './api';
 import OpenTicketForm from './OpenTicketForm';
-import TicketList from './TicketList';
+import TicketList, { type TicketAssignment, type TicketClosing } from './TicketList';
 import './maintenance.css';
 
-// The roles that may open a maintenance ticket (RIA-92); the backend refuses the others.
+// The roles that may open a maintenance ticket (RIA-92) and assign one (RIA-93); the backend
+// refuses the others.
 const TICKET_OPENERS = ['OPERATOR', 'ADMIN'];
+
+type AssignError =
+  | 'notTechnician'
+  | 'notOpen'
+  | 'notFound'
+  | 'unavailable'
+  | 'sessionExpired'
+  | 'forbidden'
+  | 'unexpected';
+
+// The reason an assignment was refused, in the words the page shows (RIA-93).
+function assignErrorOf(error: unknown): AssignError {
+  if (isProblem(error, 422)) return 'notTechnician';
+  if (isProblem(error, 409)) return 'notOpen';
+  if (isProblem(error, 404)) return 'notFound';
+  if (isProblem(error, 503) || error instanceof NetworkError) return 'unavailable';
+  if (isProblem(error, 401)) return 'sessionExpired';
+  if (isProblem(error, 403)) return 'forbidden';
+  return 'unexpected';
+}
+
+type AssignOutcome =
+  { kind: 'assigned'; code: string; name: string } | { kind: 'refused'; reason: AssignError };
+
+type CloseError =
+  'notAssigned' | 'notOpen' | 'notFound' | 'unavailable' | 'sessionExpired' | 'unexpected';
+
+// The reason a close was refused, in the words the page shows (RIA-94). The texts never name the
+// ticket's technician or id.
+function closeErrorOf(error: unknown): CloseError {
+  if (isProblem(error, 403)) return 'notAssigned';
+  if (isProblem(error, 409)) return 'notOpen';
+  if (isProblem(error, 404)) return 'notFound';
+  if (isProblem(error, 503) || error instanceof NetworkError) return 'unavailable';
+  if (isProblem(error, 401)) return 'sessionExpired';
+  return 'unexpected';
+}
+
+type CloseOutcome =
+  { kind: 'closed'; code: string; available: boolean } | { kind: 'refused'; reason: CloseError };
 
 // Maps the backend adapter's errors to the form's error kinds, so the form keeps one contract.
 function asTicketError(error: unknown): TicketError {
@@ -41,18 +90,80 @@ export default function TicketsPage() {
   const client = useQueryClient();
   const { state } = useAuth();
   const [params] = useSearchParams();
-  const tickets = useTickets();
+  const roles = state.status === 'authenticated' ? state.user.roles : [];
+  const canOpen = roles.some((role) => TICKET_OPENERS.includes(role));
+  // A technician who cannot assign tickets sees the tickets assigned to them (RIA-93).
+  const ownTicketsOnly = !canOpen && roles.includes('TECHNICIAN');
+  const tickets = useTickets(!ownTicketsOnly);
+  const mine = useMyTickets(ownTicketsOnly);
+  const technicians = useTechnicians(canOpen);
+  const assign = useAssignTicket();
+  const [pendingTicketId, setPendingTicketId] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<AssignOutcome | null>(null);
+  const close = useCloseTicket();
+  const [closingTicketId, setClosingTicketId] = useState<string | null>(null);
+  const [closeOutcome, setCloseOutcome] = useState<CloseOutcome | null>(null);
   const codeRef = useRef<HTMLInputElement>(null);
-  const canOpen =
-    state.status === 'authenticated' &&
-    state.user.roles.some((role) => TICKET_OPENERS.includes(role));
+
+  const onAssign = (ticket: Ticket, technicianId: string) => {
+    const name = technicians.data?.find((t) => t.id === technicianId)?.name ?? technicianId;
+    setPendingTicketId(ticket.id);
+    setOutcome(null);
+    assign.mutate(
+      { ticketId: ticket.id, technicianId },
+      {
+        onSuccess: () => {
+          setOutcome({ kind: 'assigned', code: ticket.vehicleCode, name });
+        },
+        onError: (error) => setOutcome({ kind: 'refused', reason: assignErrorOf(error) }),
+        onSettled: () => setPendingTicketId(null),
+      },
+    );
+  };
+
+  const onClose = (ticket: Ticket) => {
+    // One close at a time: the buttons are disabled until the answer, but a fast second click may
+    // arrive before React renders them. A second mutate would also replace the first one's
+    // callbacks, so its answer would never be shown.
+    if (closingTicketId !== null) return;
+    setClosingTicketId(ticket.id);
+    setCloseOutcome(null);
+    close.mutate(ticket.id, {
+      onSuccess: (closed) => {
+        setCloseOutcome({
+          kind: 'closed',
+          code: closed.vehicleCode,
+          available: closed.vehicleStatus === 'AVAILABLE',
+        });
+      },
+      onError: (error) => setCloseOutcome({ kind: 'refused', reason: closeErrorOf(error) }),
+      onSettled: () => setClosingTicketId(null),
+    });
+  };
+
+  const closing: TicketClosing = { pendingTicketId: closingTicketId, onClose };
+
+  const assignment: TicketAssignment | undefined = canOpen
+    ? {
+        technicians: technicians.data,
+        unavailable: technicians.isError,
+        pendingTicketId,
+        onAssign,
+      }
+    : undefined;
 
   const submit = async (_token: string, request: OpenTicketRequest): Promise<OpenedTicket> => {
+    let opened;
     try {
-      return await backend.openTicket(request);
+      opened = await backend.openTicket(request);
     } catch (error) {
       throw asTicketError(error);
     }
+    // A ticket just opened leaves its bike in maintenance or on its trip (RIA-92); a closed
+    // ticket's states (RIA-94) cannot answer this request.
+    const { vehicleStatus } = opened;
+    if (!isBikeState(vehicleStatus)) throw new TicketError('unexpected');
+    return { ...opened, vehicleStatus };
   };
 
   // The form says the ticket was opened in its own status line; this only refreshes the lists.
@@ -85,9 +196,49 @@ export default function TicketsPage() {
       </header>
       <div className={canOpen ? 'tickets-layout' : 'page-grid'}>
         {/* The h1 already names the list, so the panel has no visible heading of its own. */}
-        <section aria-label={t('list.title')} className="panel sq tickets-panel">
-          <TicketList tickets={tickets.data} loading={tickets.isPending} />
-        </section>
+        {ownTicketsOnly ? (
+          <section aria-label={t('list.mineTitle')} className="panel sq tickets-panel">
+            {closeOutcome?.kind === 'closed' && (
+              <p role="status" className="ticket-assign-status">
+                {t('close.closed', { code: closeOutcome.code })}
+                {closeOutcome.available && ` ${t('close.available')}`}
+              </p>
+            )}
+            {closeOutcome?.kind === 'refused' && (
+              <p role="alert" className="ticket-assign-error">
+                {t(`close.errors.${closeOutcome.reason}`)}
+              </p>
+            )}
+            <TicketList
+              tickets={mine.data}
+              loading={mine.isPending}
+              closing={closing}
+              emptyTitle={t('list.mineEmptyTitle')}
+              emptyBody={t('list.mineEmptyBody')}
+            />
+          </section>
+        ) : (
+          <section aria-label={t('list.title')} className="panel sq tickets-panel">
+            {technicians.isError && (
+              <p className="ticket-assign-note">{t('assign.listUnavailable')}</p>
+            )}
+            {outcome?.kind === 'assigned' && (
+              <p role="status" className="ticket-assign-status">
+                {t('assign.assigned', { code: outcome.code, name: outcome.name })}
+              </p>
+            )}
+            {outcome?.kind === 'refused' && (
+              <p role="alert" className="ticket-assign-error">
+                {t(`assign.errors.${outcome.reason}`)}
+              </p>
+            )}
+            <TicketList
+              tickets={tickets.data}
+              loading={tickets.isPending}
+              assignment={assignment}
+            />
+          </section>
+        )}
         {canOpen && (
           <OpenTicketForm
             getToken={async () => ''}

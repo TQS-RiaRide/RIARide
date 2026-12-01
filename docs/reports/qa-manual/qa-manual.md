@@ -383,7 +383,13 @@ The 50 virtual users stand for a peak above the expected demand of three hotels,
 
 ### 5.6 Exploratory testing
 
-From I3, each member runs one 60-minute session per iteration, guided by a written charter (for example, "explore trip end when the hub is full, to find wrong charges"). Notes are kept in the story or a Jira task. Each defect found becomes a Jira bug, and each gap in the automated tests becomes a new test.
+From I3, each member runs one 60-minute session per iteration, guided by a written charter (for example, "explore trip end when the hub is full, to find wrong charges"). At least one session per iteration uses the guest flow with the keyboard only (section 3.4). Notes are kept in the story or a Jira task. Each defect found becomes a Jira bug, and each gap in the automated tests becomes a new test.
+
+- **Charters:** written from the [charter template](../../exploratory-testing/charter-template.md), with a mission in the form *Explore <target> with <resources> to discover <information>*. At iteration planning the QA Engineer proposes one charter per member, aimed at the riskiest areas: stories with time or money rules, the simulator and Stripe adapters, concurrent changes to bikes and trips, roles, and the web UI in both languages.
+- **Session notes:** posted as a comment on the iteration's Jira task with the template's session sheet; the debrief (bugs, new tests, questions) is recorded in the charter file.
+- **Process and charters:** [`docs/exploratory-testing/`](../../exploratory-testing/README.md).
+
+**Evidence (I3).** Task [RIA-142](https://riaride.atlassian.net/browse/RIA-142) holds the [I3 charters](../../exploratory-testing/README.md#i3) and the session notes. Inês's session on pass expiry and overtime ([debrief](../../exploratory-testing/charters/i3-ines-pass-expiry-and-overtime.md)) found two bugs, each fixed with a test that fails before the fix: [RIA-190](https://riaride.atlassian.net/browse/RIA-190), the simulator rejected every unlock command ([PR #103](https://github.com/TQS-RiaRide/RIARide/pull/103)), and [RIA-191](https://riaride.atlassian.net/browse/RIA-191), a Stripe authentication failure shown to the guest as a declined card ([PR #104](https://github.com/TQS-RiaRide/RIARide/pull/104)). It also raised a question the Product Owner answered: a trip refused for lack of a valid pass answers 409, not 403.
 
 ## 6. AI and agents in quality engineering
 

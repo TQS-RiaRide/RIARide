@@ -486,6 +486,89 @@ describe('demo backend: maintenance tickets', () => {
   });
 });
 
+describe('demo backend: ticket assignment (RIA-93)', () => {
+  it('lists the demo technicians', async () => {
+    const technicians = await backend.technicians();
+
+    expect(technicians.map((t) => t.name)).toContain('Sara Lopes');
+  });
+
+  it("assigns a ticket, which then shows in that technician's own tickets", async () => {
+    const sara = (await backend.technicians()).find((t) => t.name === 'Sara Lopes');
+    const [first] = await backend.tickets();
+    if (!sara || !first) throw new Error('No demo technician or ticket');
+
+    const assigned = await backend.assignTicket(first.id, sara.id);
+
+    expect(assigned).toMatchObject({ id: first.id, technicianId: sara.id });
+    expect((await backend.myTickets()).map((t) => t.id)).toContain(first.id);
+  });
+
+  it('refuses someone who is not a technician', async () => {
+    const [first] = await backend.tickets();
+    if (!first) throw new Error('No demo ticket');
+
+    const error = await problemOf(backend.assignTicket(first.id, 'not-a-technician'));
+
+    expect(error).toMatchObject({ status: 422 });
+  });
+});
+
+describe('demo backend: closing a ticket (RIA-94)', () => {
+  async function ticketAssignedToTheDemoTechnician() {
+    const [first] = await backend.tickets();
+    if (!first) throw new Error('No demo ticket');
+    await backend.assignTicket(first.id, 'technician');
+    return first;
+  }
+
+  it("closes the demo technician's ticket, records when, and makes the bike available", async () => {
+    const ticket = await ticketAssignedToTheDemoTechnician();
+    advance(3_600_000);
+
+    const closed = await backend.closeTicket(ticket.id);
+
+    expect(closed).toMatchObject({
+      id: ticket.id,
+      status: 'CLOSED',
+      vehicleStatus: 'AVAILABLE',
+      resolvedAt: new Date(START + 3_600_000).toISOString(),
+    });
+    expect((await backend.myTickets()).map((t) => t.id)).not.toContain(ticket.id);
+    expect((await backend.tickets()).map((t) => t.id)).not.toContain(ticket.id);
+    expect((await backend.fleet()).find((v) => v.code === ticket.vehicleCode)?.status).toBe(
+      'AVAILABLE',
+    );
+  });
+
+  it('keeps the bike in maintenance while another of its tickets is open', async () => {
+    const ticket = await ticketAssignedToTheDemoTechnician();
+    await backend.openTicket({ vehicleCode: ticket.vehicleCode, description: 'Bell is loose.' });
+
+    const closed = await backend.closeTicket(ticket.id);
+
+    expect(closed.vehicleStatus).toBe('MAINTENANCE');
+  });
+
+  it('refuses a ticket that is not assigned to the demo technician', async () => {
+    const [first] = await backend.tickets();
+    if (!first) throw new Error('No demo ticket');
+
+    expect((await problemOf(backend.closeTicket(first.id))).status).toBe(403);
+  });
+
+  it('refuses a second close', async () => {
+    const ticket = await ticketAssignedToTheDemoTechnician();
+    await backend.closeTicket(ticket.id);
+
+    expect((await problemOf(backend.closeTicket(ticket.id))).status).toBe(409);
+  });
+
+  it('refuses an unknown ticket', async () => {
+    expect((await problemOf(backend.closeTicket('t-none'))).status).toBe(404);
+  });
+});
+
 describe('demo backend: stays', () => {
   const praia = HOTELS[1];
 

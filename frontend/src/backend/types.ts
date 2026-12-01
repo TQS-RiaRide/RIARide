@@ -107,8 +107,21 @@ export interface Ticket {
   description: string;
   openedAt: string;
   slaDueAt: string;
-  vehicleStatus: 'MAINTENANCE' | 'IN_USE';
+  /** The bike's current state: in maintenance or on a trip while the ticket is open, and back in
+   * service, or still out for another ticket, once it is closed (RIA-94). */
+  vehicleStatus: VehicleStatus;
   maintenancePending: boolean;
+  /** The Keycloak user id of the technician the ticket is assigned to (RIA-93); absent if none. */
+  technicianId?: string;
+  assignedAt?: string;
+  /** When the technician closed the ticket (RIA-94); absent while it is open. */
+  resolvedAt?: string;
+}
+
+/** A technician a ticket can be given to (RIA-93): their Keycloak user id and name. */
+export interface Technician {
+  id: string;
+  name: string;
 }
 
 export interface Stay {

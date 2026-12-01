@@ -7,6 +7,7 @@ import {
   parseHubVehicle,
   parsePass,
   parseStay,
+  parseTechnician,
   parseTicket,
   parseTrip,
   parseVehicle,
@@ -179,6 +180,40 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
       registry.update((current) => ({
         ...current,
         tickets: upsertBy(current.tickets, ticket, (a, b) => a.id === b.id),
+      }));
+      return ticket;
+    },
+
+    async technicians() {
+      return list(await call('/api/v1/technicians'), parseTechnician, 'technicians');
+    },
+
+    async assignTicket(ticketId, technicianId) {
+      const ticket = parseTicket(
+        await call(`/api/v1/tickets/${encodeURIComponent(ticketId)}/technician`, {
+          method: 'PUT',
+          body: { technicianId },
+        }),
+      );
+      registry.update((current) => ({
+        ...current,
+        tickets: upsertBy(current.tickets, ticket, (a, b) => a.id === b.id),
+      }));
+      return ticket;
+    },
+
+    async myTickets() {
+      return list(await call('/api/v1/tickets/assigned-to-me'), parseTicket, 'tickets');
+    },
+
+    async closeTicket(ticketId) {
+      const ticket = parseTicket(
+        await call(`/api/v1/tickets/${encodeURIComponent(ticketId)}/close`, { method: 'POST' }),
+      );
+      // The list kept in this browser holds open tickets only.
+      registry.update((current) => ({
+        ...current,
+        tickets: current.tickets.filter((t) => t.id !== ticket.id),
       }));
       return ticket;
     },
