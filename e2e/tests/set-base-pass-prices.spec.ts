@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { passPrices, setPassPrice, tokenFor, type PassPrice } from '../support/api';
-import { HOTEL_MANAGER } from '../support/env';
+import { APP_URL, HOTEL_MANAGER } from '../support/env';
 import { expectNoSeriousAccessibilityViolations, logIn } from '../support/pages';
 
 // RIA-121: a hotel manager changes the base price of a pass in the backoffice, for the three
@@ -26,6 +26,7 @@ test.describe('Set the base pass prices @RIA-121', { annotation: STORY }, () => 
 
   test('the manager changes the price of the 1-day pass and the landing page shows it', async ({
     page,
+    browser,
   }) => {
     await logIn(page, HOTEL_MANAGER);
     await page.getByRole('link', { name: 'Hotel backoffice' }).click();
@@ -40,8 +41,11 @@ test.describe('Set the base pass prices @RIA-121', { annotation: STORY }, () => 
     await expect(prices.getByLabel('Price of the 1-day pass (€)')).toHaveValue('9.50');
     expect((await passPrices()).find((p) => p.passType === 'ONE_DAY')?.priceCents).toBe(950);
 
-    await page.goto('/');
-    await expect(page.getByText('Passes from €9.50')).toBeVisible();
+    // A visitor who is not logged in, as the manager's session would open their workspace.
+    const visitor = await browser.newPage({ baseURL: APP_URL });
+    await visitor.goto('/');
+    await expect(visitor.getByText('Passes from €9.50')).toBeVisible();
+    await visitor.close();
   });
 
   test('a price above 500 euros is refused and the price stays', async ({ page }) => {
