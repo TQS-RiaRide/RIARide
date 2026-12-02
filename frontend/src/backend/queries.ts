@@ -3,6 +3,7 @@ import { useBackend } from './BackendContext';
 import type {
   FleetVehicle,
   OpenTicketRequest,
+  PassPrice,
   PassType,
   RegisterHubRequest,
   RegisterStayRequest,
@@ -33,12 +34,29 @@ export const keys = {
 export const LIVE_REFRESH_MS = 15_000;
 const TRIP_POLL_MS = 1_000;
 
+/** A manager may change them (RIA-121), so they are read again after a minute. */
 export function usePassPrices() {
   const backend = useBackend();
   return useQuery({
     queryKey: keys.prices,
     queryFn: () => backend.passPrices(),
-    staleTime: Infinity,
+    staleTime: 60_000,
+  });
+}
+
+/** The price the platform saved shows at once; the refetch then brings any other change. */
+export function useChangePassPrice() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ passType, priceCents }: { passType: PassType; priceCents: number }) =>
+      backend.changePassPrice(passType, priceCents),
+    onSuccess: (price) => {
+      client.setQueryData<PassPrice[]>(keys.prices, (current) =>
+        current?.map((p) => (p.passType === price.passType ? price : p)),
+      );
+      void client.invalidateQueries({ queryKey: keys.prices });
+    },
   });
 }
 

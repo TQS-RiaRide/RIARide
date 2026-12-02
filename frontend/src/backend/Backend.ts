@@ -35,7 +35,11 @@ export interface Backend {
 
   signUpGuest(request: SignUpRequest): Promise<void>;
 
+  /** The base price and deposit of each pass type, the same at every hotel (BR3). No login needed. */
   passPrices(): Promise<PassPrice[]>;
+  /** A hotel manager or admin changes a base price (RIA-121): new purchases use it, passes already
+   * bought keep theirs. */
+  changePassPrice(passType: PassType, priceCents: number): Promise<PassPrice>;
   currentPass(): Promise<Pass | null>;
   /** Charges the price and the deposit. Retrying with the same key never charges twice. */
   buyPass(passType: PassType, paymentMethod: string, idempotencyKey: string): Promise<Pass>;
