@@ -57,7 +57,7 @@ class RouteApiIT {
   private static final String ADMIN = "ADMIN";
   private static final String GUEST = "GUEST";
   private static final String GUEST_SUBJECT = UUID.randomUUID().toString();
-  private static final String STAY_CODE = "ROUTE001";
+  private static final String STAY_CODE = "RTEXK3H7";
 
   @Autowired private MockMvc mvc;
 
