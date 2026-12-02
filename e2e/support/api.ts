@@ -103,3 +103,25 @@ export async function bikeStatus(token: string, hubId: string, code: string): Pr
   if (!bike) throw new Error(`Bike ${code} is not listed at its hub`);
   return bike.status;
 }
+
+export interface PassPrice {
+  passType: string;
+  priceCents: number;
+}
+
+// RIA-121: the base prices are public, as the landing page shows them before login.
+export async function passPrices(): Promise<PassPrice[]> {
+  const response = await fetch(`${APP_URL}/api/v1/pass-prices`, {
+    headers: { Accept: 'application/json' },
+  });
+  if (!response.ok) throw new Error(`GET /api/v1/pass-prices failed with ${response.status}`);
+  return (await response.json()) as PassPrice[];
+}
+
+export async function setPassPrice(
+  token: string,
+  passType: string,
+  priceCents: number,
+): Promise<void> {
+  await call(token, 'PUT', `/api/v1/pass-prices/${passType}`, { priceCents });
+}
