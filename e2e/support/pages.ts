@@ -15,7 +15,8 @@ export async function logIn(page: Page, username: string): Promise<void> {
   await page.getByLabel('Email or username').fill(username);
   await page.getByLabel('Password', { exact: true }).fill(devUserPassword());
   await page.getByRole('button', { name: 'Log in', exact: true }).click();
-  await expect(page.getByRole('navigation', { name: 'Workspaces' })).toBeVisible();
+  // Staff land on their workspaces; a guest on the guest tabs ("Main").
+  await expect(page.getByRole('navigation', { name: /^(Workspaces|Main)$/ })).toBeVisible();
 }
 
 // QA Manual 5.4 (T8): no serious or critical WCAG 2.1 AA violation on a core page.
