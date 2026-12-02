@@ -85,6 +85,16 @@ function hoursFrom(now: number, hours: number): string {
 
 // RodaLeve's technicians in the demo (RIA-93). The first is the demo technician persona, so the
 // tickets assigned to her are the ones she sees when she logs in.
+// Suggested routes the hotel group published (RIA-115): each comes back to the hotel it starts at.
+export const DEMO_ROUTES: readonly { id: string; name: string; hubIds: string[] }[] = [
+  { id: 'r-praia-farol', name: 'Farol ao fim da tarde', hubIds: ['h-praia', 'h-farol', 'h-praia'] },
+  {
+    id: 'r-centro-historico',
+    name: 'Centro e salinas',
+    hubIds: ['h-centro', 'h-historico', 'h-salinas', 'h-centro'],
+  },
+];
+
 export const DEMO_TECHNICIAN_ID = 'technician';
 
 export const DEMO_TECHNICIANS: readonly Technician[] = [
