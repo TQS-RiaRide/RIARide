@@ -7,10 +7,14 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-// BR3: one base price and deposit per pass type, for every hotel of the group (ADR 0013).
+// BR3: one base price and deposit per pass type, for every hotel of the group (ADR 0013). A hotel
+// manager changes the price (RIA-121); passes already bought keep theirs, since they copy it.
 @Entity
 @Table(name = "pass_price")
 public class PassPrice {
+
+  // 500.00 EUR: well above any pass, so a price typed in euros where cents were meant is refused.
+  public static final int MAX_PRICE_CENTS = 50_000;
 
   @Id
   @Enumerated(EnumType.STRING)
@@ -34,6 +38,15 @@ public class PassPrice {
 
   public void change(int priceCents, int depositCents) {
     apply(priceCents, depositCents);
+  }
+
+  // RIA-121: the deposit (BR5) is not changed with the price.
+  public void changePrice(int priceCents) {
+    if (priceCents <= 0 || priceCents > MAX_PRICE_CENTS) {
+      throw new InvalidPassPriceException(
+          "priceCents", "The price must be from 0.01 EUR to 500.00 EUR.");
+    }
+    this.priceCents = priceCents;
   }
 
   // Private so the constructor never calls a method a JPA proxy could override.
