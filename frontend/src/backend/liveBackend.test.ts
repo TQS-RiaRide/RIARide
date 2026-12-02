@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Backend } from './Backend';
-import { BASE_PASS_PRICES, createLiveBackend, isActiveTrip } from './liveBackend';
+import { createLiveBackend, isActiveTrip } from './liveBackend';
 import { InvalidResponseError } from './parse';
 import { NetworkError, ProblemError } from './problem';
 import { createRegistryStore, type RegistryStore } from './registry';
@@ -118,12 +118,34 @@ describe('live backend: requests', () => {
     expect(backend.mode).toBe('live');
     expect(await backend.kpis()).toBeNull();
   });
+});
 
-  it('lists the seeded base prices as a copy', async () => {
-    const prices = await backend.passPrices();
+describe('live backend: pass prices (RIA-121)', () => {
+  const ONE_DAY = { passType: 'ONE_DAY', priceCents: 1000, depositCents: 5000, currency: 'EUR' };
+  const STAY = { passType: 'STAY', priceCents: 4000, depositCents: 5000, currency: 'EUR' };
 
-    expect(prices).toEqual(BASE_PASS_PRICES);
-    expect(prices).not.toBe(BASE_PASS_PRICES);
+  it('reads the base prices from the platform without a token', async () => {
+    route('GET', '/api/v1/pass-prices', json([ONE_DAY, STAY]));
+
+    expect(await backend.passPrices()).toEqual([ONE_DAY, STAY]);
+    expect(requestTo('GET', '/api/v1/pass-prices').headers).not.toHaveProperty('Authorization');
+  });
+
+  it('refuses a price list it cannot read', async () => {
+    route('GET', '/api/v1/pass-prices', json([{ ...ONE_DAY, passType: 'WEEK' }]));
+
+    await expect(backend.passPrices()).rejects.toBeInstanceOf(InvalidResponseError);
+  });
+
+  it('changes the price of a pass type with the token and returns it', async () => {
+    route('PUT', '/api/v1/pass-prices/ONE_DAY', json({ ...ONE_DAY, priceCents: 1200 }));
+
+    const changed = await backend.changePassPrice('ONE_DAY', 1200);
+
+    expect(changed).toEqual({ ...ONE_DAY, priceCents: 1200 });
+    const request = requestTo('PUT', '/api/v1/pass-prices/ONE_DAY');
+    expect(JSON.parse(String(request.body))).toEqual({ priceCents: 1200 });
+    expect(request.headers).toMatchObject({ Authorization: 'Bearer guest-token' });
   });
 });
 

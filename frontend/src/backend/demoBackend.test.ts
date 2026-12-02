@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Backend } from './Backend';
 import { createDemoBackend } from './demoBackend';
-import { DEMO_KPIS, HOTELS } from './demoData';
-import { BASE_PASS_PRICES } from './liveBackend';
+import { DEMO_KPIS, DEMO_PASS_PRICES, HOTELS } from './demoData';
 import { ProblemError, nearbyHubsOf } from './problem';
 import type { RegisterHubRequest } from './types';
 
@@ -50,10 +49,39 @@ beforeEach(() => {
   backend = createDemoBackend({ latencyMs: 0, now: () => clock });
 });
 
+describe('demo backend: pass prices (RIA-121)', () => {
+  it('changes the price of a pass type and keeps its deposit', async () => {
+    const changed = await backend.changePassPrice('ONE_DAY', 1200);
+
+    expect(changed).toMatchObject({ passType: 'ONE_DAY', priceCents: 1200, depositCents: 5000 });
+    expect((await backend.passPrices()).find((p) => p.passType === 'ONE_DAY')?.priceCents).toBe(
+      1200,
+    );
+  });
+
+  it('sells new passes at the new price, and a pass already bought keeps its own', async () => {
+    const bought = await backend.buyPass('ONE_DAY', 'pm_card_visa', 'key-before');
+    await backend.changePassPrice('ONE_DAY', 1200);
+
+    expect(bought.priceCents).toBe(1000);
+    expect((await backend.currentPass())?.priceCents).toBe(1000);
+  });
+
+  it.each([0, -100, 50_001, 12.5])('refuses the price %s as the platform does', async (cents) => {
+    const error = await problemOf(backend.changePassPrice('ONE_DAY', cents));
+
+    expect(error.status).toBe(400);
+    expect(error.fields).toEqual(['priceCents']);
+    expect((await backend.passPrices()).find((p) => p.passType === 'ONE_DAY')?.priceCents).toBe(
+      1000,
+    );
+  });
+});
+
 describe('demo backend: catalogue', () => {
   it('runs in demo mode with the base prices and the demo KPIs', async () => {
     expect(backend.mode).toBe('demo');
-    expect(await backend.passPrices()).toEqual(BASE_PASS_PRICES);
+    expect(await backend.passPrices()).toEqual(DEMO_PASS_PRICES);
     expect(await backend.kpis()).toEqual(DEMO_KPIS);
   });
 
@@ -667,7 +695,7 @@ describe('demo backend: latency', () => {
     await vi.advanceTimersByTimeAsync(200);
 
     expect(early).toBe(false);
-    expect(await pending).toEqual(BASE_PASS_PRICES);
+    expect(await pending).toEqual(DEMO_PASS_PRICES);
   });
 
   it('rejects after the delay when the request is refused', async () => {
