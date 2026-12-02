@@ -14,6 +14,8 @@ Implemented so far, on `dev`:
 | `POST /api/v1/hubs/{hubId}/vehicles` | Operator, admin | Registers a bike at a hub with a free slot | 6.2 (RIA-57) |
 | `GET /api/v1/hubs/{hubId}/vehicles?type=` | Guest, operator, admin | Lists the vehicles at a hub, optionally of one type, each marked bookable | 3.1 and 9.2 (RIA-53, RIA-59) |
 | `PUT /api/v1/hubs/{hubId}/capacity` | Hotel manager, admin | Sets how many bikes a hub takes; a hotel manager changes the hubs of their hotel and the tourist spots, and a capacity below the bikes docked is a 409 | 8.2 (RIA-96) |
+| `GET /api/v1/pass-prices` | Anyone, no login | Lists the base price and deposit of each pass type, the same at every hotel (BR3), shortest pass first | 8.2 (RIA-121) |
+| `PUT /api/v1/pass-prices/{passType}` | Hotel manager, admin | Changes the price of a pass type (0.01 EUR to 500.00 EUR) for new purchases at every hotel; passes already bought keep theirs, and the deposit is not changed. 404 for an unknown pass type | 8.2 (RIA-121) |
 | `GET /api/v1/usage-rules` | Hotel manager, admin | Reads the rules of use in force: the maximum trip duration and when it took effect | 8.2 (RIA-96) |
 | `PUT /api/v1/usage-rules` | Hotel manager, admin | Changes the maximum trip duration (15 min to 24 h), for trips that start from then on | 8.2 (RIA-96) |
 | `PUT /api/v1/vehicles/{id}/status` | Operator, admin | Activates (`AVAILABLE`), deactivates (`MAINTENANCE`) or retires (`RETIRED`) a bike; a retired bike leaves its hub, and a change the lifecycle does not allow, such as retiring a bike in use, is a 409 | 6.3 (RIA-91) |
