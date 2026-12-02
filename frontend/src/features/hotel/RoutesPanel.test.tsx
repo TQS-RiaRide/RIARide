@@ -39,7 +39,7 @@ function published(request: PublishRouteRequest): SuggestedRoute {
 
 async function form() {
   const panel = await screen.findByRole('region', { name: 'Suggested routes' });
-  await within(panel).findByRole('option', { name: 'Marés Praia' });
+  await within(panel).findAllByRole('option', { name: 'Marés Praia' });
   return panel;
 }
 

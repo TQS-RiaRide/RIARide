@@ -81,7 +81,7 @@ describe('the suggested routes', () => {
   it('is reached from the guest tabs', async () => {
     await renderApp({ path: '/guest', user: 'guest' });
 
-    const nav = await screen.findByRole('navigation', { name: /guest/i });
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
     expect(within(nav).getByRole('link', { name: 'Routes' })).toHaveAttribute(
       'href',
       '/guest/routes',
