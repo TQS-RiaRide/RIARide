@@ -44,6 +44,15 @@
   },
   "prices": {
     "title": "Preço base dos passes",
-    "deposit": "Caução (reembolsável)"
+    "intro": "Um preço para os três hotéis. As novas compras usam-no; os passes já comprados mantêm o seu.",
+    "label": "Preço do {{pass}} (€)",
+    "save": "Guardar",
+    "saveLabel": "Guardar o preço do {{pass}}",
+    "changed": "O {{pass}} passa a custar {{price}} nos três hotéis. Os passes já comprados mantêm o seu preço.",
+    "deposit": "Caução (reembolsável)",
+    "errors": {
+      "invalid": "Indique um preço entre 0,01 € e 500,00 €.",
+      "forbidden": "A sua conta não pode alterar os preços."
+    }
   }
 }
