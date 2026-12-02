@@ -83,10 +83,12 @@ describe('the base prices in the backoffice', () => {
     await renderApp({ path: '/hotel', user: 'admin' });
 
     const panel = await pricesPanel();
-    const input = await setPrice(panel, '3-day pass', '27.5');
+    await setPrice(panel, '3-day pass', '27.5');
 
     await within(panel).findByRole('status');
-    expect(input).toHaveValue('27.50');
+    expect(within(panel).getByRole('textbox', { name: 'Price of the 3-day pass (€)' })).toHaveValue(
+      '27.50',
+    );
   });
 
   // Portuguese writes the decimals after a comma.
