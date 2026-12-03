@@ -1,9 +1,9 @@
 # RiaRide: quality manual
 
 Maria Mané (125102), Inês Lourenço (125895), Martim Gil (124833), Tomás Xavier (125438)  
-v2026-11-24
+v2026-12-03
 
-> Version 1 (iteration I2, RIA-70). This manual tells a new team member which QA practices the team follows and why, and links each one to its evidence. The practices are decided from the start; the evidence links are added as each practice starts working.
+> Version 2 (iteration I3, RIA-112); version 1 was released with I2 (RIA-70). This manual tells a new team member which QA practices the team follows and why, and links each one to its evidence. The practices are decided from the start; the evidence links are added as each practice starts working.
 
 ## 1. Practices compliance analysis
 
@@ -18,19 +18,19 @@ A practice counts only when its evidence link shows it working. Expected (E) pra
 
 | ID | Practice | Level | Status | Evidence / notes |
 |---|---|---|---|---|
-| PM1 | Scrum-like management in Jira | E | Partial | [Board](https://riaride.atlassian.net/jira/software/projects/RIA/boards/1) with product backlog and sprints I1, I2; section 2.2 |
+| PM1 | Scrum-like management in Jira | E | Partial | [Board](https://riaride.atlassian.net/jira/software/projects/RIA/boards/1) with product backlog and sprints I1 to I3; section 2.2 |
 | PM2 | User stories with points and acceptance criteria | E | Partial | Section 2.2 |
 | PM3 | Jira linked to Git | E | Partial | Keys in branches, commits and PRs: [PR #1](https://github.com/TQS-RiaRide/RIARide/pull/1), [PR #2](https://github.com/TQS-RiaRide/RIARide/pull/2). The development panel needs the GitHub for Jira app. Early commits pushed straight to `main` before protection carry no key |
 | PM4 | Burndown and velocity | E | Decided (I2) | Section 2.2; charts available once sprint I1 closes |
 | PM5 | Requirements coverage in Xray | E | Partial | Section 2.3. [Xray import workflow](https://github.com/TQS-RiaRide/RIARide/blob/main/.github/workflows/xray-import.yml) runs after CI on `main`; its [first run](https://github.com/TQS-RiaRide/RIARide/actions/runs/44077318930) imported the JUnit reports as Test Execution [RIA-169](https://riaride.atlassian.net/browse/RIA-169). Test Plan [RIA-146](https://riaride.atlassian.net/browse/RIA-146) holds one Test per I2 story (RIA-147 to RIA-156, linked to RIA-50 to RIA-59), for each story's main scenario (section 2.3); the Cucumber scenarios run in CI since RIA-68. The [import of the I2 release](https://github.com/TQS-RiaRide/RIARide/actions/runs/45394068765) failed: Xray rejected the JUnit report because some tests named a task (RIA-62) as their requirement, and the simulator and Cucumber imports were skipped. That import stays failed: its reports name RIA-62, so importing them again would fail too. RIA-105 links tests to stories only, keeps the imports independent, adds the frontend results and a manual re-import; it applies from the I3 release, whose Traceability report will close this row. Test Plan [RIA-176](https://riaride.atlassian.net/browse/RIA-176) is the I3 plan; its first Test is [RIA-177](https://riaride.atlassian.net/browse/RIA-177) (RIA-92) |
-| T1 | BDD: Gherkin scenarios automated with Cucumber | E | Done | Section 5.3. [Feature files](https://github.com/TQS-RiaRide/RIARide/tree/dev/backend/src/test/resources/features) for the I2 stories, run by `CucumberIT` in the integration tests of every CI run since [PR #22](https://github.com/TQS-RiaRide/RIARide/pull/22); stories still in progress keep their scenarios tagged `@wip` |
+| T1 | BDD: Gherkin scenarios automated with Cucumber | E | Done | Section 5.3. [Feature files](https://github.com/TQS-RiaRide/RIARide/tree/dev/backend/src/test/resources/features) for the I2 and I3 stories, run by `CucumberIT` in the integration tests of every CI run since [PR #22](https://github.com/TQS-RiaRide/RIARide/pull/22); the scenarios of the stories moved to I4 (RIA-58's main scenario, RIA-95 and RIA-97) stay tagged `@wip` until they are implemented |
 | T2 | Unit tests for business logic | E | Done | Section 5.2. The backend unit tests (Surefire), Vitest and pytest run in the [CI pipeline](https://github.com/TQS-RiaRide/RIARide/actions/workflows/ci.yml) on every push; JaCoCo, Vitest and pytest-cov coverage is imported into SonarQube |
 | T3 | Integration tests, run separately | E | Done | Section 5.2. `*IT` classes run by Failsafe in their own CI step, with PostgreSQL, Keycloak and Mosquitto in Testcontainers and Stripe stubbed by WireMock; every repository, the Flyway migrations, unusable telemetry and a whole trip over the broker are covered ([PR #88](https://github.com/TQS-RiaRide/RIARide/pull/88)); the simulator runs its broker tests separately with `pytest -m integration` ([PR #37](https://github.com/TQS-RiaRide/RIARide/pull/37)) |
-| T4 | End-to-end tests of the web UI | E | Decided (I4) | Section 5.3 |
+| T4 | End-to-end tests of the web UI | E | Partial | Section 5.3. Playwright suite in [`e2e/`](../../../e2e/README.md): log out, open a maintenance ticket (RIA-92) and close it (RIA-94), run by [`e2e.yml`](../../../.github/workflows/e2e.yml) nightly on `main`, on demand and before each tag. The guest flow follows in I4 |
 | T5 | SLOs checked by a k6 load test | E | Decided (I4) | Section 5.4; SLOs in Product Specification section 4.2 |
 | T6 | Test-driven development | V | Done | Section 5.1. Failing tests committed before the implementation and kept visible by merge commits, for example [PR #36](https://github.com/TQS-RiaRide/RIARide/pull/36) (RIA-52), [PR #48](https://github.com/TQS-RiaRide/RIARide/pull/48) (RIA-57) and [PR #37](https://github.com/TQS-RiaRide/RIARide/pull/37) (RIA-60) |
 | T7 | Pairwise testing | V | Decided (I4) | Section 5.5 |
-| T8 | Automated accessibility checks | V | Decided (I4) | Sections 3.4 and 5.4 |
+| T8 | Automated accessibility checks | V | Partial | Sections 3.4 and 5.4. The Playwright specs of RIA-92 and RIA-94 run axe on their pages in English and Portuguese and fail on a serious or critical violation; the other core pages follow in I4 (RIA-129) |
 | T9 | GBFS feed contract test | V | Decided (I4) | Section 5.5; depends on the Product Owner adopting the GBFS extension |
 | T10 | Further non-functional tests | V | Decided (I5) | Section 5.4 |
 | Q1 | Static analysis and coverage dashboard | E | Done | Section 3.3. [SonarQube Cloud dashboard](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide), analysed by the SonarQube job of [`ci.yml`](../../../.github/workflows/ci.yml) on every push and pull request, with the coverage exclusions in [`sonar-project.properties`](../../../sonar-project.properties); linked from the [README](../../../README.md). Agents read its results (section 6.4) |
@@ -41,8 +41,8 @@ A practice counts only when its evidence link shows it working. Expected (E) pra
 | Q6 | Container image scanning or added security testing | V | Decided (I4) | Section 3.4 |
 | D1 | Feature branches, protected main, merge by pull request | E | Partial | Branch per story in use, merged into `dev` by pull request; `main` and `dev` protected; branch name and Jira key enforced by [`pr-rules.yml`](../../../.github/workflows/pr-rules.yml) (section 4.1). *Link to a blocked pull request to be added.* |
 | D2 | CI with quality gate, badge and failure notification | E | Done | [`ci.yml`](../../../.github/workflows/ci.yml) runs the backend, frontend, simulator and SonarQube jobs and a summary job on every push and pull request; the CI badge is in the [README](../../../README.md); GitHub emails the author when a run fails. Section 4.2 |
-| D3 | Infrastructure as code | E | Decided (I3) | Section 4.2 |
-| D4 | Continuous delivery with representative data | E | Decided (I3) | Section 4.2 |
+| D3 | Infrastructure as code | E | Partial | Section 4.2. [`infra/compose.yaml`](../../../infra/compose.yaml) describes the whole stack (PostgreSQL, Keycloak, Mosquitto, backend, frontend and simulator), used locally and by the end-to-end workflow; the staging and production stacks come with continuous delivery, moved to I4 (RIA-98 to RIA-100) |
+| D4 | Continuous delivery with representative data | E | Decided (I4) | Section 4.2. Planned for I3 and moved to I4 (RIA-98 to RIA-100, representative data RIA-124) |
 | D5 | Separate staging and production | V | Decided (I4) | Section 4.2 |
 | D6 | Observability with SLO alerts | V | Decided (I4) | Section 4.3 |
 | AI1 | Team AI policy and declaration of AI use | E | Done | Sections 6.1 and 6.2 |
@@ -249,7 +249,7 @@ A story is done when all of the following hold:
 6. Another member approved the pull request, and the AI review findings table is filled in.
 7. The story's tests are linked to it in Xray.
 8. Affected documentation is updated: API documentation, `CLAUDE.md` when commands or rules change, and this manual when a practice changes.
-9. From I3, the change is deployed from `main`.
+9. From I4, the change is deployed from `main` (continuous delivery moved from I3 to I4).
 10. The Product Owner accepted the story in Jira.
 
 ### 4.2 CI/CD pipeline and tools
@@ -426,7 +426,7 @@ The tools themselves are declared once for the whole project, updated as tools a
 | Claude Code (Claude Opus) | All | Drafting the architecture proposal, ADRs, report sections (including Product Specification sections 1 and 2, RIA-16) and this manual; setting up the CI and AI review workflows; the frontend walking skeleton (RIA-13); production code and tests (RIA-50, RIA-51, RIA-68) | Reviewed and edited by the author, then reviewed in a pull request by another member; code is also checked by its tests, CI and the quality gate |
 | Claude Code GitHub Action (`anthropics/claude-code-action`) | All | Advisory review of non-draft pull requests (practice AI3) | Each finding accepted or rejected by the author, and checked by the human reviewer |
 | Atlassian Rovo MCP server, used from Claude Code | All | Reading stories, acceptance criteria and Xray Tests from Jira; commenting on stories (section 6.4) | Comments are read by the story's owner; status changes to *Done* stay with the Product Owner |
-| Claude (claude.ai, Claude Opus) | Maria Mané | Fleet simulator and MQTT contracts (RIA-60), frontend translation structure (RIA-74), register a bike (RIA-57), find available bikes (RIA-53), the I2 report updates and PDFs (RIA-17, RIA-75) and summaries of pull request reviews | Builds, unit and integration tests run locally before each commit; review in each pull request, with the AI review findings recorded |
+| Claude (claude.ai, Claude Opus) | Maria Mané | Fleet simulator and MQTT contracts (RIA-60), frontend translation structure (RIA-74), register a bike (RIA-57), find available bikes (RIA-53), book a bike in advance (RIA-90), rules of use (RIA-96), the data model and migration rules (RIA-101), the I2 and I3 report updates and PDFs (RIA-17, RIA-75, RIA-110, RIA-112) and summaries of pull request reviews | Builds, unit and integration tests run locally before each commit; review in each pull request, with the AI review findings recorded |
 | SonarQube MCP server and `sonar-*` skills, used from Claude Code | All | Reading the quality gate, issues, coverage gaps and duplications of a pull request; proposing fixes (section 6.4) | Each fix goes through the normal pull request review; the gate is re-run by CI |
 
 *Each member adds the tools they use. All four members use the tools above; a tool used by only some members names them in the* Member *column.*
