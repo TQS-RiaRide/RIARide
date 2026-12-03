@@ -8,8 +8,8 @@ import java.util.UUID;
 public interface OvertimeCharges {
 
   // Once per idempotency key: a key already charged, or refused for good, is not tried again. A
-  // refusal (card declined, authentication required) is recorded as FAILED and returned; its
-  // DepositRefundJob takes it from the deposit (RIA-114). A TransientPaymentException is thrown
+  // refusal (card declined, authentication required) is recorded as FAILED and returned,
+  // and DepositRefundJob takes it from the deposit (RIA-114). A TransientPaymentException is thrown
   // with nothing recorded, so
   // the caller retries with the same key.
   OvertimeChargeResult charge(UUID passId, Money amount, String idempotencyKey);
