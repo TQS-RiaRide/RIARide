@@ -33,9 +33,9 @@ import {
 const UNLOCK_SECONDS = 2;
 const SLA_HOURS = 24;
 
-// The hotel of a demo hub, by the hotel's name, or undefined for a tourist spot.
-function hotelIdOf(hubId: string): string | undefined {
-  const hotel = DEMO_HUBS.find((hub) => hub.id === hubId)?.hotel;
+// The hotel of a hub, by the hotel's name, or undefined for a tourist spot or an unknown hub.
+function hotelIdOf(hubs: readonly Hub[], hubId: string): string | undefined {
+  const hotel = hubs.find((hub) => hub.id === hubId)?.hotel;
   return HOTELS.find((h) => h.name === hotel)?.id;
 }
 
@@ -115,7 +115,7 @@ export function createDemoBackend({
     routes: DEMO_ROUTES.map((route) => ({
       ...route,
       hubIds: [...route.hubIds],
-      hotelId: hotelIdOf(route.hubIds[0]) ?? '',
+      hotelId: hotelIdOf(DEMO_HUBS, route.hubIds[0]) ?? '',
       publishedAt: new Date(now()).toISOString(),
     })),
     purchases: new Map(),
@@ -169,8 +169,10 @@ export function createDemoBackend({
     const { hubIds } = request;
     if (hubIds.length < 3 || hubIds.length > 12) throw invalid('hubIds');
     if (hubIds.some((id) => !state.hubs.some((hub) => hub.id === id))) throw invalid('hubIds');
-    const hotel = hotelIdOf(hubIds[0]);
-    if (!hotel || hotelIdOf(hubIds[hubIds.length - 1]) !== hotel) throw invalid('hubIds');
+    const hotel = hotelIdOf(state.hubs, hubIds[0]);
+    if (!hotel || hotelIdOf(state.hubs, hubIds[hubIds.length - 1]) !== hotel) {
+      throw invalid('hubIds');
+    }
     if (hubIds.some((id, i) => i > 0 && hubIds[i - 1] === id)) throw invalid('hubIds');
     const name = request.name.trim();
     if (name.length === 0 || name.length > 80) throw invalid('name');
