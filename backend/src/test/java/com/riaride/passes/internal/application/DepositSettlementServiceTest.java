@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -64,7 +65,8 @@ class DepositSettlementServiceTest {
   private void givenThePassIsClosed() {
     pass.closeIfEndedAt(STAY_ENDS.plusSeconds(60));
     when(passes.findById(pass.getId())).thenReturn(Optional.of(pass));
-    when(passes.findByIdForUpdate(pass.getId())).thenReturn(Optional.of(pass));
+    // Read again under its lock only when an outcome is recorded.
+    lenient().when(passes.findByIdForUpdate(pass.getId())).thenReturn(Optional.of(pass));
   }
 
   @Requirement("RIA-114")
