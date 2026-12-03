@@ -43,8 +43,18 @@ export default function RoutesPanel() {
   const middle = stops.filter(Boolean);
   const preview = start ? [start, ...middle, start].map(nameOf).join(' → ') : null;
 
-  const setStop = (index: number, value: string) =>
-    setStops((current) => current.map((stop, i) => (i === index ? value : stop)));
+  // A fixed field clears the error found before sending; the platform's answer stays until the
+  // next try.
+  const change =
+    <T,>(set: (value: T) => void) =>
+    (value: T) => {
+      setInvalid(null);
+      set(value);
+    };
+
+  const setStop = change((args: { index: number; value: string }) =>
+    setStops((current) => current.map((stop, i) => (i === args.index ? args.value : stop))),
+  );
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -83,7 +93,7 @@ export default function RoutesPanel() {
             id={ids.name}
             className="input sq"
             value={name}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => change(setName)(event.target.value)}
             maxLength={MAX_NAME_LENGTH}
             autoComplete="off"
             aria-invalid={invalid === 'name' || undefined}
@@ -98,8 +108,9 @@ export default function RoutesPanel() {
             id={ids.start}
             className="input sq"
             value={start}
-            onChange={(event) => setStart(event.target.value)}
+            onChange={(event) => change(setStart)(event.target.value)}
             aria-invalid={invalid === 'start' || undefined}
+            aria-describedby={invalid === 'start' ? ids.error : undefined}
           >
             <option value="">{t('routes.chooseHotel')}</option>
             {hotelHubs.map((hub) => (
@@ -117,7 +128,8 @@ export default function RoutesPanel() {
             value={stop}
             hubs={allHubs}
             invalid={invalid === 'stops' || invalid === 'repeated'}
-            onChange={(value) => setStop(index, value)}
+            errorId={ids.error}
+            onChange={(value) => setStop({ index, value })}
             onRemove={
               stops.length > 1
                 ? () => setStops((current) => current.filter((_, i) => i !== index))
@@ -178,6 +190,7 @@ function StopField({
   value,
   hubs,
   invalid,
+  errorId,
   onChange,
   onRemove,
 }: {
@@ -186,6 +199,7 @@ function StopField({
   value: string;
   hubs: Hub[];
   invalid: boolean;
+  errorId: string;
   onChange: (value: string) => void;
   onRemove?: () => void;
 }) {
@@ -203,6 +217,7 @@ function StopField({
           value={value}
           onChange={(event) => onChange(event.target.value)}
           aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? errorId : undefined}
         >
           <option value="">{t('routes.chooseHub')}</option>
           {hubs.map((hub) => (
