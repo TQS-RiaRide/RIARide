@@ -1,9 +1,14 @@
 package com.riaride.trips.internal.application;
 
 import com.riaride.passes.PassDeposits;
+import com.riaride.payments.OvertimeChargeResult;
+import com.riaride.payments.OvertimeCharges;
 import com.riaride.payments.TransientPaymentException;
+import com.riaride.trips.internal.domain.Trip;
 import com.riaride.trips.internal.domain.TripStatus;
 import com.riaride.trips.internal.persistence.TripRepository;
+import java.time.Clock;
+import java.time.Duration;
 import java.util.OptionalLong;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -12,8 +17,9 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 // Settles the deposit of each closed pass once every trip of it is settled (RIA-114, BR5;
-// architecture, section 5). A trip is settled once it never started, or ended with its overtime,
-// if any, charged or left unpaid; the unpaid overtime is taken from the deposit (Product Owner,
+// architecture, section 5). A trip is settled once it never started, or ended with no overtime, or
+// with its overtime charged or left unpaid. The unpaid amount is the one the payment recorded, not
+// what today's overtime rules would compute, and it is taken from the deposit (Product Owner,
 // 3 December). It lives in trips, since passes cannot depend on trips. A pass whose trips are not
 // all settled yet, or whose refund failed for now, stays for the next run, so a retry needs no
 // event of its own.
@@ -22,14 +28,27 @@ public class DepositRefundJob {
 
   private static final Logger log = LoggerFactory.getLogger(DepositRefundJob.class);
 
+  // Well past the last overtime retry (OvertimeRetryJob, about 15 minutes): an overtime still not
+  // recorded by then was lost, and the deposit would stay held for good without someone's help.
+  private static final Duration OVERTIME_RECORDED_WITHIN = Duration.ofHours(1);
+
   private final PassDeposits deposits;
   private final TripRepository trips;
   private final TripOvertimeReader overtime;
+  private final OvertimeCharges charges;
+  private final Clock clock;
 
-  DepositRefundJob(PassDeposits deposits, TripRepository trips, TripOvertimeReader overtime) {
+  DepositRefundJob(
+      PassDeposits deposits,
+      TripRepository trips,
+      TripOvertimeReader overtime,
+      OvertimeCharges charges,
+      Clock clock) {
     this.deposits = deposits;
     this.trips = trips;
     this.overtime = overtime;
+    this.charges = charges;
+    this.clock = clock;
   }
 
   @Scheduled(
@@ -48,10 +67,12 @@ public class DepositRefundJob {
             passId,
             failedForNow.reason());
       } catch (RuntimeException notSettled) {
+        // The messages are the application's own, without personal data (QA Manual 3.4).
         log.error(
-            "Deposit of pass {} not settled ({}); retrying on the next run",
+            "Deposit of pass {} not settled ({}: {}); retrying on the next run",
             passId,
-            notSettled.getClass().getSimpleName());
+            notSettled.getClass().getSimpleName(),
+            notSettled.getMessage());
       }
     }
   }
@@ -67,14 +88,35 @@ public class DepositRefundJob {
       if (trip.getStatus() != TripStatus.ENDED) {
         return OptionalLong.empty();
       }
-      var outcome = overtime.of(trip).map(TripOvertime::outcome).orElse(null);
-      if (outcome == null || outcome.status() == OvertimeStatus.PENDING) {
+      var recorded = charges.recordedOf("trip-" + trip.getId() + ":overtime");
+      if (recorded.isPresent()) {
+        if (recorded.get().result() == OvertimeChargeResult.FAILED) {
+          unpaid += recorded.get().amountCents();
+        }
+      } else if (!hasNoOvertime(trip)) {
+        warnIfLost(passId, trip);
         return OptionalLong.empty();
-      }
-      if (outcome.status() == OvertimeStatus.UNPAID) {
-        unpaid += outcome.amountCents();
       }
     }
     return OptionalLong.of(unpaid);
+  }
+
+  private boolean hasNoOvertime(Trip trip) {
+    return overtime
+        .of(trip)
+        .map(TripOvertime::outcome)
+        .filter(outcome -> outcome.status() == OvertimeStatus.NONE)
+        .isPresent();
+  }
+
+  private void warnIfLost(UUID passId, Trip trip) {
+    if (trip.getEndedAt() != null
+        && trip.getEndedAt().plus(OVERTIME_RECORDED_WITHIN).isBefore(clock.instant())) {
+      log.warn(
+          "Overtime of trip {} still not recorded an hour after it ended; the deposit of pass {}"
+              + " stays held until it is",
+          trip.getId(),
+          passId);
+    }
   }
 }

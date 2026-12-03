@@ -23,4 +23,9 @@ public interface OvertimeCharges {
   // for good or given up after the last attempt), or empty while nothing is recorded, because the
   // charge is being made or retried.
   Optional<OvertimeChargeResult> resultOf(String idempotencyKey);
+
+  // The charge with this key as recorded, with its amount (RIA-114: the deposit is reduced by what
+  // was recorded unpaid, not by what today's overtime rules would compute), or empty while nothing
+  // is recorded.
+  Optional<RecordedOvertime> recordedOf(String idempotencyKey);
 }

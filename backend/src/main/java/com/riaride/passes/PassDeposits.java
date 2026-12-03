@@ -12,8 +12,7 @@ public interface PassDeposits {
   List<UUID> findClosedPassesWithHeldDeposit();
 
   // Refunds the deposit less the unpaid overtime, or withholds it when nothing is left. Safe to
-  // call
-  // again: a deposit already settled, or a pass still open, is NOT_DUE. A
+  // call again: a deposit already settled, or a pass still open, is NOT_DUE. A
   // TransientPaymentException leaves the deposit held, for the next call. The payment provider is
   // called outside any transaction.
   DepositSettlement settleDeposit(UUID passId, long unpaidOvertimeCents);
