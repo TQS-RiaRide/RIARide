@@ -26,7 +26,7 @@ The SLOs cover what a guest notices first (booking speed and failures), what the
 | SLO3 | Telemetry is processed promptly | p95 of the telemetry lag (`received_at` minus `emitted_at`) < 5 s with the simulator emitting 10 readings per second | Simulator run at that rate on staging, read from the Micrometer telemetry lag metric; Grafana alert in production |
 | SLO4 | The service is available | 99 % of health checks succeed per week | Prometheus probing `/actuator/health` on staging and production; Grafana uptime panel and alert |
 
-The alert rules for each SLO are in the QA Manual, section 4.3. SLO4 is measurable from the first deployment in I3; SLO1 to SLO3 need the k6 scripts and the simulator, so they are first measured in I4.
+The alert rules for each SLO are in the QA Manual, section 4.3. SLO4 is measurable from the first deployment, which moved from I3 to I4 with the rest of continuous delivery; SLO1 to SLO3 need the k6 scripts and the simulator, so they are first measured in I4.
 
 Other non-functional requirements already have a fixed target and an automated check:
 
