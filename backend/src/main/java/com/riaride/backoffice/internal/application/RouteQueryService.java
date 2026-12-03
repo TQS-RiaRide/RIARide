@@ -12,7 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 // Reads the suggested routes (RIA-116). Every route is listed, since a pass is valid on the whole
 // network; those from the hotel of the guest's stay come first (Product Owner, 2 December), then
-// by name. Two queries for the hubs and bikes whatever the number of routes.
+// by name. Three queries whatever the number of routes: the routes with their stops, then the
+// hubs and their bikes.
 @Service
 public class RouteQueryService {
 
