@@ -170,9 +170,10 @@ export function parseTicket(value: unknown): Ticket {
     description: str(r, 'description', 'ticket'),
     openedAt: str(r, 'openedAt', 'ticket'),
     slaDueAt: str(r, 'slaDueAt', 'ticket'),
-    vehicleStatus: oneOf(r, 'vehicleStatus', ['MAINTENANCE', 'IN_USE'] as const, 'ticket'),
+    vehicleStatus: oneOf<VehicleStatus>(r, 'vehicleStatus', VEHICLE_STATUSES, 'ticket'),
     maintenancePending: r.maintenancePending === true,
     ...assignmentOf(r),
+    ...resolutionOf(r),
   };
 }
 
@@ -181,6 +182,12 @@ function assignmentOf(r: Json): Pick<Ticket, 'technicianId' | 'assignedAt'> {
   const technicianId = optStr(r, 'technicianId');
   const assignedAt = optStr(r, 'assignedAt');
   return technicianId && assignedAt ? { technicianId, assignedAt } : {};
+}
+
+// Set once the technician closed the ticket (RIA-94).
+function resolutionOf(r: Json): Pick<Ticket, 'resolvedAt'> {
+  const resolvedAt = optStr(r, 'resolvedAt');
+  return resolvedAt ? { resolvedAt } : {};
 }
 
 export function parseTechnician(value: unknown): Technician {

@@ -61,6 +61,9 @@ export interface Backend {
   assignTicket(ticketId: string, technicianId: string): Promise<Ticket>;
   /** The open tickets assigned to the logged-in technician, nearest deadline first (RIA-93). */
   myTickets(): Promise<Ticket[]>;
+  /** The logged-in technician closes their ticket after the repair; its bike returns to service
+   * unless another ticket keeps it out (RIA-94). */
+  closeTicket(ticketId: string): Promise<Ticket>;
 
   stays(): Promise<Stay[]>;
   registerStay(request: RegisterStayRequest): Promise<Stay>;

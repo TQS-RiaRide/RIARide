@@ -128,3 +128,19 @@
 .ticket-assign-error {
   color: var(--color-danger);
 }
+
+/* Closing a ticket after the repair (RIA-94): the button takes a column of its own. */
+.ticket:has(.ticket-close) {
+  grid-template-columns: 72px minmax(0, 1fr) auto auto;
+}
+
+@media (max-width: 560px) {
+  .ticket:has(.ticket-close) {
+    grid-template-columns: 72px minmax(0, 1fr) auto;
+  }
+
+  .ticket-close {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}

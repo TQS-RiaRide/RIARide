@@ -79,6 +79,10 @@ class SecurityConfiguration {
                 // Assigning a ticket to a technician (RIA-93): operators and admins only.
                 .requestMatchers(HttpMethod.PUT, "/api/v1/tickets/*/technician")
                 .hasAnyRole("OPERATOR", "ADMIN")
+                // Closing a ticket after the repair (RIA-94): technicians only; the service checks
+                // that the caller is the ticket's technician.
+                .requestMatchers(HttpMethod.POST, "/api/v1/tickets/*/close")
+                .hasRole("TECHNICIAN")
                 // A technician's own open tickets (RIA-93). Must stay before any later rule for
                 // GET /api/v1/tickets/*, which would also match this path.
                 .requestMatchers(HttpMethod.GET, "/api/v1/tickets/assigned-to-me")

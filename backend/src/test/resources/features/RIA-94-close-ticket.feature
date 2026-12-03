@@ -1,10 +1,9 @@
-@RIA-94 @wip
+@RIA-94
 Feature: Close a ticket
   As a technician, I want to close a ticket after the repair,
   so that the bike returns to service.
 
-  The scenarios have no step definitions yet (@wip, excluded from CI); RIA-94 adds them. A ticket
-  is assigned to a technician by RIA-93. Opening a ticket for an available bike moves it to
+  A ticket is assigned to a technician by RIA-93. Opening a ticket for an available bike moves it to
   maintenance (RIA-92). Closing records when the ticket was resolved, from which the KPIs compute
   the time to repair (RIA-118).
 
