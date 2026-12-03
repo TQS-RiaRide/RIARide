@@ -83,8 +83,7 @@ class DepositSettlementServiceTest {
     when(refunds.refund(pass.getId(), Money.cents(5000), key()))
         .thenReturn(DepositRefundResult.REFUNDED);
 
-    assertThat(service.settleDeposit(pass.getId(), Money.cents(0)))
-        .isEqualTo(DepositSettlement.REFUNDED);
+    assertThat(service.settleDeposit(pass.getId(), 0L)).isEqualTo(DepositSettlement.REFUNDED);
     assertThat(pass.getDepositStatus()).isEqualTo(DepositStatus.REFUNDED);
     assertThat(pass.getDepositRefundedCents()).isEqualTo(5000);
   }
@@ -96,8 +95,7 @@ class DepositSettlementServiceTest {
     when(refunds.refund(pass.getId(), Money.cents(4600), key()))
         .thenReturn(DepositRefundResult.REFUNDED);
 
-    assertThat(service.settleDeposit(pass.getId(), Money.cents(400)))
-        .isEqualTo(DepositSettlement.REFUNDED);
+    assertThat(service.settleDeposit(pass.getId(), 400L)).isEqualTo(DepositSettlement.REFUNDED);
     assertThat(pass.getDepositRefundedCents()).isEqualTo(4600);
   }
 
@@ -106,8 +104,7 @@ class DepositSettlementServiceTest {
   void shouldWithholdTheDepositWhenTheUnpaidOvertimeTakesItAll() {
     givenThePassIsClosed();
 
-    assertThat(service.settleDeposit(pass.getId(), Money.cents(5000)))
-        .isEqualTo(DepositSettlement.WITHHELD);
+    assertThat(service.settleDeposit(pass.getId(), 5000L)).isEqualTo(DepositSettlement.WITHHELD);
     assertThat(pass.getDepositStatus()).isEqualTo(DepositStatus.WITHHELD);
     verifyNoInteractions(refunds);
   }
@@ -119,8 +116,7 @@ class DepositSettlementServiceTest {
     when(refunds.refund(pass.getId(), Money.cents(5000), key()))
         .thenReturn(DepositRefundResult.FAILED);
 
-    assertThat(service.settleDeposit(pass.getId(), Money.cents(0)))
-        .isEqualTo(DepositSettlement.REFUND_FAILED);
+    assertThat(service.settleDeposit(pass.getId(), 0L)).isEqualTo(DepositSettlement.REFUND_FAILED);
     assertThat(pass.getDepositStatus()).isEqualTo(DepositStatus.REFUND_FAILED);
   }
 
@@ -131,7 +127,7 @@ class DepositSettlementServiceTest {
     when(refunds.refund(pass.getId(), Money.cents(5000), key()))
         .thenThrow(new TransientPaymentException("api_error", "Stripe is down", null));
 
-    assertThatThrownBy(() -> service.settleDeposit(pass.getId(), Money.cents(0)))
+    assertThatThrownBy(() -> service.settleDeposit(pass.getId(), 0L))
         .isInstanceOf(TransientPaymentException.class);
     assertThat(pass.getDepositStatus()).isEqualTo(DepositStatus.HELD);
   }
@@ -141,8 +137,7 @@ class DepositSettlementServiceTest {
   void shouldNotSettleTheDepositOfAPassStillOpen() {
     when(passes.findById(pass.getId())).thenReturn(Optional.of(pass));
 
-    assertThat(service.settleDeposit(pass.getId(), Money.cents(0)))
-        .isEqualTo(DepositSettlement.NOT_DUE);
+    assertThat(service.settleDeposit(pass.getId(), 0L)).isEqualTo(DepositSettlement.NOT_DUE);
     verifyNoInteractions(refunds);
   }
 
@@ -153,8 +148,7 @@ class DepositSettlementServiceTest {
     givenThePassIsClosed();
     pass.depositRefunded(5000);
 
-    assertThat(service.settleDeposit(pass.getId(), Money.cents(0)))
-        .isEqualTo(DepositSettlement.NOT_DUE);
+    assertThat(service.settleDeposit(pass.getId(), 0L)).isEqualTo(DepositSettlement.NOT_DUE);
     verify(refunds, never()).refund(any(), any(), anyString());
   }
 }

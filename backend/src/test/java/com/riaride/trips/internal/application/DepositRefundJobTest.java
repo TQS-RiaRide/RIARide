@@ -1,6 +1,7 @@
 package com.riaride.trips.internal.application;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -8,7 +9,6 @@ import static org.mockito.Mockito.when;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.passes.DepositSettlement;
 import com.riaride.passes.PassDeposits;
-import com.riaride.payments.Money;
 import com.riaride.payments.TransientPaymentException;
 import com.riaride.trips.internal.domain.Trip;
 import com.riaride.trips.internal.domain.TripStatus;
@@ -77,7 +77,7 @@ class DepositRefundJobTest {
 
     job.settleDeposits();
 
-    verify(deposits).settleDeposit(PASS, Money.cents(0));
+    verify(deposits).settleDeposit(PASS, 0L);
   }
 
   @Requirement("RIA-114")
@@ -88,7 +88,7 @@ class DepositRefundJobTest {
 
     job.settleDeposits();
 
-    verify(deposits).settleDeposit(PASS, Money.cents(1000));
+    verify(deposits).settleDeposit(PASS, 1000L);
   }
 
   @Requirement("RIA-114")
@@ -98,7 +98,7 @@ class DepositRefundJobTest {
 
     job.settleDeposits();
 
-    verify(deposits).settleDeposit(PASS, Money.cents(0));
+    verify(deposits).settleDeposit(PASS, 0L);
   }
 
   // A paid pass never used has no trip at all.
@@ -109,7 +109,7 @@ class DepositRefundJobTest {
 
     job.settleDeposits();
 
-    verify(deposits).settleDeposit(PASS, Money.cents(0));
+    verify(deposits).settleDeposit(PASS, 0L);
   }
 
   @Requirement("RIA-114")
@@ -120,7 +120,7 @@ class DepositRefundJobTest {
 
     job.settleDeposits();
 
-    verify(deposits, never()).settleDeposit(any(), any());
+    verify(deposits, never()).settleDeposit(any(), anyLong());
   }
 
   @Requirement("RIA-114")
@@ -130,7 +130,7 @@ class DepositRefundJobTest {
 
     job.settleDeposits();
 
-    verify(deposits, never()).settleDeposit(any(), any());
+    verify(deposits, never()).settleDeposit(any(), anyLong());
   }
 
   // A payment provider down for one pass does not stop the others; the next run tries again.
@@ -140,12 +140,12 @@ class DepositRefundJobTest {
     when(deposits.findClosedPassesWithHeldDeposit()).thenReturn(List.of(PASS, OTHER_PASS));
     when(trips.findByPassId(PASS)).thenReturn(List.of());
     when(trips.findByPassId(OTHER_PASS)).thenReturn(List.of());
-    when(deposits.settleDeposit(PASS, Money.cents(0)))
+    when(deposits.settleDeposit(PASS, 0L))
         .thenThrow(new TransientPaymentException("api_error", "Stripe is down", null));
-    when(deposits.settleDeposit(OTHER_PASS, Money.cents(0))).thenReturn(DepositSettlement.REFUNDED);
+    when(deposits.settleDeposit(OTHER_PASS, 0L)).thenReturn(DepositSettlement.REFUNDED);
 
     job.settleDeposits();
 
-    verify(deposits).settleDeposit(OTHER_PASS, Money.cents(0));
+    verify(deposits).settleDeposit(OTHER_PASS, 0L);
   }
 }
