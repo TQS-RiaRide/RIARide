@@ -29,7 +29,7 @@ export default function Landing() {
           <button
             type="button"
             className="btn btn-ghost btn-md sq"
-            onClick={stuck ? logout : login}
+            onClick={stuck ? logout : () => login()}
           >
             {tAuth(stuck ? 'logOut' : 'logIn')}
           </button>
@@ -52,7 +52,7 @@ export default function Landing() {
               <Link to={PATHS.signUp} viewTransition className="btn btn-primary btn-lg sq">
                 {t('signUp')}
               </Link>
-              <button type="button" className="btn btn-secondary btn-lg sq" onClick={login}>
+              <button type="button" className="btn btn-secondary btn-lg sq" onClick={() => login()}>
                 {t('haveAccount')}
               </button>
             </div>
@@ -95,7 +95,7 @@ export default function Landing() {
 
       <footer className="landing-foot">
         <span>{t('staff')}</span>
-        <button type="button" className="landing-staff-link" onClick={login}>
+        <button type="button" className="landing-staff-link" onClick={() => login()}>
           {t('staffLink')}
         </button>
       </footer>

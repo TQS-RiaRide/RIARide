@@ -27,8 +27,8 @@ describe('BackofficePage', () => {
     ).toBeInTheDocument();
     const stays = screen.getByRole('region', { name: 'Stays' });
     expect(await within(stays).findByText('Sophie Laurent')).toBeInTheDocument();
-    expect(within(stays).getByText('PRAIA-7K4Q')).toBeInTheDocument();
-    expect(within(stays).getByText('CENTRO-8H3T')).toBeInTheDocument();
+    expect(within(stays).getByText('Q7K4MPRA')).toBeInTheDocument();
+    expect(within(stays).getByText('C8H3TNVE')).toBeInTheDocument();
     expect(within(stays).getAllByText(/^Marés Praia · /)).toHaveLength(2);
   });
 
