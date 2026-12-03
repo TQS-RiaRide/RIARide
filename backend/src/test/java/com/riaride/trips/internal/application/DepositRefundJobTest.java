@@ -1,19 +1,29 @@
 package com.riaride.trips.internal.application;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.passes.DepositSettlement;
 import com.riaride.passes.PassDeposits;
+import com.riaride.payments.OvertimeChargeResult;
+import com.riaride.payments.OvertimeCharges;
+import com.riaride.payments.RecordedOvertime;
 import com.riaride.payments.TransientPaymentException;
 import com.riaride.trips.internal.domain.Trip;
 import com.riaride.trips.internal.domain.TripStatus;
 import com.riaride.trips.internal.persistence.TripRepository;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -22,18 +32,23 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 // Unit test (Surefire): when the deposit of a closed pass is settled (RIA-114, BR5). Every trip of
 // the pass must be settled first: ended with no overtime, or with its overtime charged or left
 // unpaid. A trip still in progress, or whose overtime is still being charged, keeps the deposit
 // held until a later run. The overtime left unpaid is taken from the deposit (Product Owner,
-// 3 December). A trip that never started has nothing to settle.
-@ExtendWith(MockitoExtension.class)
+// 3 December), as the payment records it, not as today's overtime rules would compute it (AI review
+// of #131). A trip that never started has nothing to settle. A trip whose overtime is still not
+// recorded an hour after it ended is logged, so a deposit held for good does not go unseen.
+@ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 class DepositRefundJobTest {
 
   private static final UUID PASS = UUID.fromString("0ca7add9-0d29-380f-80b5-f8bed8397bea");
   private static final UUID OTHER_PASS = UUID.fromString("1ca7add9-0d29-380f-80b5-f8bed8397bea");
   private static final Instant OVERTIME_FROM = Instant.parse("2026-11-30T13:00:00Z");
+  private static final Instant NOW = Instant.parse("2026-12-03T00:05:00Z");
 
   @Mock private PassDeposits deposits;
 
@@ -41,26 +56,51 @@ class DepositRefundJobTest {
 
   @Mock private TripOvertimeReader overtime;
 
+  @Mock private OvertimeCharges charges;
+
   private DepositRefundJob job;
 
   @BeforeEach
   void setUp() {
-    job = new DepositRefundJob(deposits, trips, overtime);
+    job =
+        new DepositRefundJob(deposits, trips, overtime, charges, Clock.fixed(NOW, ZoneOffset.UTC));
   }
 
-  private Trip trip(TripStatus status) {
-    var trip = org.mockito.Mockito.mock(Trip.class);
-    org.mockito.Mockito.lenient().when(trip.getStatus()).thenReturn(status);
+  private static Trip trip(TripStatus status) {
+    var trip = mock(Trip.class);
+    lenient().when(trip.getStatus()).thenReturn(status);
+    lenient().when(trip.getId()).thenReturn(UUID.randomUUID());
+    lenient().when(trip.getEndedAt()).thenReturn(NOW.minusSeconds(600));
     return trip;
   }
 
+  private static String key(Trip trip) {
+    return "trip-" + trip.getId() + ":overtime";
+  }
+
+  // The payment the charge recorded (CHARGED, or FAILED for the amount left unpaid), or none: the
+  // trip had no overtime, or its charge is still being made.
   private Trip endedWith(OvertimeStatus status, long amountCents) {
     var trip = trip(TripStatus.ENDED);
-    var blocks = amountCents == 0 ? 0 : (int) (amountCents / 200);
-    when(overtime.of(trip))
-        .thenReturn(
-            Optional.of(
-                new TripOvertime(OVERTIME_FROM, new OvertimeOutcome(blocks, amountCents, status))));
+    switch (status) {
+      case CHARGED ->
+          when(charges.recordedOf(key(trip)))
+              .thenReturn(
+                  Optional.of(new RecordedOvertime(OvertimeChargeResult.CHARGED, amountCents)));
+      case UNPAID ->
+          when(charges.recordedOf(key(trip)))
+              .thenReturn(
+                  Optional.of(new RecordedOvertime(OvertimeChargeResult.FAILED, amountCents)));
+      case NONE, PENDING -> {
+        when(charges.recordedOf(key(trip))).thenReturn(Optional.empty());
+        when(overtime.of(trip))
+            .thenReturn(
+                Optional.of(
+                    new TripOvertime(
+                        OVERTIME_FROM,
+                        new OvertimeOutcome(amountCents / 200, amountCents, status))));
+      }
+    }
     return trip;
   }
 
@@ -71,7 +111,7 @@ class DepositRefundJobTest {
 
   @Requirement("RIA-114")
   @Test
-  void shouldSettleTheWholeDepositWhenEveryTripEndedWithoutOvertime() {
+  void shouldSettleTheWholeDepositWhenNoOvertimeWasLeftUnpaid() {
     givenOnePassWithTrips(
         endedWith(OvertimeStatus.NONE, 0), endedWith(OvertimeStatus.CHARGED, 400));
 
@@ -89,6 +129,18 @@ class DepositRefundJobTest {
     job.settleDeposits();
 
     verify(deposits).settleDeposit(PASS, 1000L);
+  }
+
+  // The overtime rules may have changed since the charge: the payment's amount is what was unpaid.
+  @Requirement("RIA-114")
+  @Test
+  void shouldTakeTheUnpaidAmountFromThePaymentNotFromTodaysRules() {
+    givenOnePassWithTrips(endedWith(OvertimeStatus.UNPAID, 400));
+
+    job.settleDeposits();
+
+    verify(deposits).settleDeposit(PASS, 400L);
+    verifyNoInteractions(overtime);
   }
 
   @Requirement("RIA-114")
@@ -114,13 +166,27 @@ class DepositRefundJobTest {
 
   @Requirement("RIA-114")
   @Test
-  void shouldWaitWhileAnOvertimeChargeIsStillBeingMade() {
+  void shouldWaitWhileAnOvertimeChargeIsStillBeingMade(CapturedOutput output) {
     givenOnePassWithTrips(
         endedWith(OvertimeStatus.NONE, 0), endedWith(OvertimeStatus.PENDING, 400));
 
     job.settleDeposits();
 
     verify(deposits, never()).settleDeposit(any(), anyLong());
+    assertThat(output.getAll()).doesNotContain(PASS.toString());
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldLogATripWhoseOvertimeIsStillNotRecordedAnHourAfterItEnded(CapturedOutput output) {
+    var stuck = endedWith(OvertimeStatus.PENDING, 400);
+    when(stuck.getEndedAt()).thenReturn(NOW.minus(Duration.ofMinutes(61)));
+    givenOnePassWithTrips(stuck);
+
+    job.settleDeposits();
+
+    verify(deposits, never()).settleDeposit(any(), anyLong());
+    assertThat(output.getAll()).contains("WARN").contains(PASS.toString());
   }
 
   @Requirement("RIA-114")
@@ -147,5 +213,18 @@ class DepositRefundJobTest {
     job.settleDeposits();
 
     verify(deposits).settleDeposit(OTHER_PASS, 0L);
+  }
+
+  // The log says why, so an error that will not go away can be followed up.
+  @Requirement("RIA-114")
+  @Test
+  void shouldLogWhyADepositWasNotSettled(CapturedOutput output) {
+    givenOnePassWithTrips();
+    when(deposits.settleDeposit(PASS, 0L))
+        .thenThrow(new IllegalStateException("The pass has no purchase payment"));
+
+    job.settleDeposits();
+
+    assertThat(output.getAll()).contains("The pass has no purchase payment");
   }
 }
