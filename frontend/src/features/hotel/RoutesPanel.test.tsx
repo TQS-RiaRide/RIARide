@@ -136,6 +136,48 @@ describe('publishing a suggested route', () => {
     expect(publishRoute).not.toHaveBeenCalled();
   });
 
+  // AI review of #129: the error is announced on the field it is about, and goes once fixed.
+  it('links the stop error to the stop field and clears it once the stop is chosen', async () => {
+    await renderApp({
+      path: '/hotel',
+      user: 'manager',
+      backend: demoWith({ publishRoute: vi.fn() }),
+    });
+
+    const panel = await form();
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Route name' }), {
+      target: { value: 'Volta' },
+    });
+    choose(panel, 'Starts and ends at', 'Marés Praia');
+    await submit(panel);
+
+    const alert = within(panel).getByRole('alert');
+    const stop = within(panel).getByRole('combobox', { name: 'Stop 1' });
+    expect(stop).toHaveAttribute('aria-describedby', alert.id);
+    choose(panel, 'Stop 1', 'Centro Histórico');
+    expect(within(panel).queryByRole('alert')).not.toBeInTheDocument();
+    expect(stop).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('links the start error to the start field', async () => {
+    await renderApp({
+      path: '/hotel',
+      user: 'manager',
+      backend: demoWith({ publishRoute: vi.fn() }),
+    });
+
+    const panel = await form();
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'Route name' }), {
+      target: { value: 'Volta' },
+    });
+    await submit(panel);
+
+    expect(within(panel).getByRole('combobox', { name: 'Starts and ends at' })).toHaveAttribute(
+      'aria-describedby',
+      within(panel).getByRole('alert').id,
+    );
+  });
+
   it.each([
     [403, 'You can only publish routes that start at the hotel you manage.'],
     [400, 'The platform refused this route. Check that it starts and ends at the same hotel.'],

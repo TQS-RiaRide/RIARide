@@ -723,6 +723,23 @@ describe('demo backend: suggested routes (RIA-115, RIA-116)', () => {
     expect(error.fields).toEqual(['hubIds']);
   });
 
+  // AI review of #129: a hotel hub registered during the session counts as its hotel's.
+  it('publishes a route from a hotel hub registered during the session', async () => {
+    const hub = await backend.registerHub({
+      ...HUB_REQUEST,
+      name: 'Marés Praia Norte',
+      kind: 'HOTEL',
+      hotel: 'Marés Praia',
+    });
+
+    const published = await backend.publishRoute({
+      name: 'Volta norte',
+      hubIds: [hub.id, 'h-historico', 'h-praia'],
+    });
+
+    expect(published.hotelId).toBe(HOTELS.find((h) => h.name === 'Marés Praia')?.id);
+  });
+
   it('refuses a route without a name', async () => {
     const error = await problemOf(
       backend.publishRoute({ name: ' ', hubIds: ['h-praia', 'h-historico', 'h-praia'] }),
