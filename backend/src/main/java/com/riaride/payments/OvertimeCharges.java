@@ -9,7 +9,8 @@ public interface OvertimeCharges {
 
   // Once per idempotency key: a key already charged, or refused for good, is not tried again. A
   // refusal (card declined, authentication required) is recorded as FAILED and returned; its
-  // deposit fallback is RIA-114. A TransientPaymentException is thrown with nothing recorded, so
+  // DepositRefundJob takes it from the deposit (RIA-114). A TransientPaymentException is thrown
+  // with nothing recorded, so
   // the caller retries with the same key.
   OvertimeChargeResult charge(UUID passId, Money amount, String idempotencyKey);
 
