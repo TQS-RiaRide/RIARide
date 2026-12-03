@@ -57,10 +57,10 @@ class RouteProblemHandler {
     return problem(HttpStatus.NOT_FOUND, "Route not found", exception.getMessage());
   }
 
-  // The path holds no route id at all; the value is not repeated.
+  // As for tickets and hubs: the path id is not a UUID. The value is not repeated.
   @ExceptionHandler(MethodArgumentTypeMismatchException.class)
   ProblemDetail malformedId(MethodArgumentTypeMismatchException exception) {
-    return notFound(new RouteNotFoundException());
+    return problem(HttpStatus.BAD_REQUEST, "Invalid route id", "The route id must be a UUID.");
   }
 
   private static ProblemDetail invalid(String field, String reason) {
