@@ -335,6 +335,16 @@ class RouteApiIT {
         .andExpect(status().isNotFound())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
         .andExpect(jsonPath("$.title").value("Route not found"));
-    mvc.perform(as(GUEST, get(ROUTES + "/not-a-uuid"))).andExpect(status().isNotFound());
+  }
+
+  // As for tickets and hubs: a path id that is not a UUID is the client's mistake (review of #129).
+  @Requirement("RIA-116")
+  @Test
+  void shouldAnswer400ForARouteIdThatIsNotAUuid() throws Exception {
+    mvc.perform(as(GUEST, get(ROUTES + "/not-a-uuid")))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value("Invalid route id"))
+        .andExpect(jsonPath("$.detail").value("The route id must be a UUID."));
   }
 }
