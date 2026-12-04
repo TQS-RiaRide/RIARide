@@ -1,0 +1,42 @@
+package com.riaride.maintenance.internal.persistence;
+
+import com.riaride.maintenance.internal.domain.MaintenanceTicket;
+import com.riaride.maintenance.internal.domain.TicketStatus;
+import jakarta.persistence.LockModeType;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTicket, UUID> {
+
+  // Locks the ticket row until the transaction ends (SELECT ... FOR UPDATE), so two assignments of
+  // the same ticket are applied one after the other and the last one wins (RIA-93).
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("select t from MaintenanceTicket t where t.id = :id")
+  Optional<MaintenanceTicket> findByIdForUpdate(@Param("id") UUID id);
+
+  // A technician's open tickets, earliest deadline first and then by id, so equal deadlines keep
+  // the same order on every call (RIA-93). OPEN is a literal, so PostgreSQL can use V18's partial
+  // index (where status = 'OPEN') even with a generic plan.
+  @Query(
+      """
+      select t from MaintenanceTicket t
+      where t.technicianId = :technicianId
+        and t.status = com.riaride.maintenance.internal.domain.TicketStatus.OPEN
+      order by t.slaDueAt asc, t.id asc
+      """)
+  List<MaintenanceTicket> findOpenByTechnicianId(@Param("technicianId") String technicianId);
+
+  // The bike a ticket is for, read without loading or locking the ticket (RIA-94): the bike's row
+  // is locked before the ticket's.
+  @Query("select t.vehicleId from MaintenanceTicket t where t.id = :id")
+  Optional<UUID> findVehicleIdById(@Param("id") UUID id);
+
+  // Whether another ticket of the bike has this status (RIA-94): a bike returns to service only
+  // when the ticket being closed was its last open one.
+  boolean existsByVehicleIdAndStatusAndIdNot(UUID vehicleId, TicketStatus status, UUID id);
+}

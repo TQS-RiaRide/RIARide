@@ -11,14 +11,19 @@ import com.stripe.exception.AuthenticationException;
 import com.stripe.exception.CardException;
 import com.stripe.exception.IdempotencyException;
 import com.stripe.exception.InvalidRequestException;
+import com.stripe.exception.PermissionException;
 import com.stripe.exception.RateLimitException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 // Unit test (Surefire): Stripe errors become transient failures, which the caller may retry,
 // or permanent ones, which are final (ADR 0008).
+@ExtendWith(OutputCaptureExtension.class)
 class StripeFailuresTest {
 
-  @Requirement("RIA-62")
+  @Requirement("RIA-52")
   @Test
   void shouldClassifyDeclinedCardAsPermanentWithItsCode() {
     var declined =
@@ -38,7 +43,7 @@ class StripeFailuresTest {
     assertThat(failure.reason()).isEqualTo("card_declined");
   }
 
-  @Requirement("RIA-62")
+  @Requirement("RIA-52")
   @Test
   void shouldClassifyAuthenticationRequiredAsPermanent() {
     var authenticationRequired =
@@ -58,7 +63,7 @@ class StripeFailuresTest {
     assertThat(failure.reason()).isEqualTo("authentication_required");
   }
 
-  @Requirement("RIA-62")
+  @Requirement("RIA-52")
   @Test
   void shouldClassifyRateLimitAsTransient() {
     var rateLimited =
@@ -67,7 +72,7 @@ class StripeFailuresTest {
     assertThat(StripeFailures.classify(rateLimited)).isInstanceOf(TransientPaymentException.class);
   }
 
-  @Requirement("RIA-62")
+  @Requirement("RIA-52")
   @Test
   void shouldClassifyNetworkErrorAsTransient() {
     var network = new ApiConnectionException("Connection reset");
@@ -75,7 +80,7 @@ class StripeFailuresTest {
     assertThat(StripeFailures.classify(network)).isInstanceOf(TransientPaymentException.class);
   }
 
-  @Requirement("RIA-62")
+  @Requirement("RIA-52")
   @Test
   void shouldClassifyStripeServerErrorAsTransient() {
     var serverError = new ApiException("Internal error", "req_4", null, 500, null);
@@ -83,7 +88,7 @@ class StripeFailuresTest {
     assertThat(StripeFailures.classify(serverError)).isInstanceOf(TransientPaymentException.class);
   }
 
-  @Requirement("RIA-62")
+  @Requirement("RIA-52")
   @Test
   void shouldClassifyInvalidRequestAsPermanent() {
     var invalid =
@@ -93,16 +98,65 @@ class StripeFailuresTest {
     assertThat(StripeFailures.classify(invalid)).isInstanceOf(PermanentPaymentException.class);
   }
 
-  // A wrong or missing API key is a configuration error; retrying does not fix it.
-  @Requirement("RIA-62")
+  // A wrong, revoked or expired API key is the backend's configuration, not the guest's card: the
+  // charge can succeed once the key is fixed, so it is retried like an outage (RIA-191).
+  @Requirement("RIA-52")
   @Test
-  void shouldClassifyInvalidApiKeyAsPermanent() {
+  void shouldClassifyInvalidApiKeyAsTransient() {
     var badKey = new AuthenticationException("Invalid API Key provided", "req_6", null, 401);
 
-    assertThat(StripeFailures.classify(badKey)).isInstanceOf(PermanentPaymentException.class);
+    assertThat(StripeFailures.classify(badKey)).isInstanceOf(TransientPaymentException.class);
   }
 
-  @Requirement("RIA-62")
+  // A restricted key without the permission the request needs is a configuration error too.
+  @Requirement("RIA-52")
+  @Test
+  void shouldClassifyKeyWithoutPermissionAsTransient() {
+    var restrictedKey =
+        new PermissionException(
+            "The provided key does not have the required permissions", "req_10", null, 403);
+
+    assertThat(StripeFailures.classify(restrictedKey))
+        .isInstanceOf(TransientPaymentException.class);
+  }
+
+  // Nothing else tells the team that the key is wrong, so it is logged as an error, without the
+  // Stripe message, which can repeat the key.
+  @Requirement("RIA-52")
+  @Test
+  void shouldLogAnErrorWhenStripeRefusesTheApiKey(CapturedOutput output) {
+    var badKey =
+        new AuthenticationException(
+            "Invalid API Key provided: sk_test_secret", "req_11", null, 401);
+
+    StripeFailures.classify(badKey);
+
+    assertThat(output.getAll())
+        .contains("ERROR")
+        .contains("req_11")
+        .doesNotContain("sk_test_secret");
+  }
+
+  @Requirement("RIA-52")
+  @Test
+  void shouldNotLogAnErrorWhenTheCardIsDeclined(CapturedOutput output) {
+    var declined =
+        new CardException(
+            "Your card was declined.",
+            "req_12",
+            "card_declined",
+            null,
+            "generic_decline",
+            null,
+            402,
+            null);
+
+    StripeFailures.classify(declined);
+
+    assertThat(output.getAll()).doesNotContain("ERROR");
+  }
+
+  @Requirement("RIA-52")
   @Test
   void shouldClassifyReusedIdempotencyKeyAsPermanent() {
     // Same key, different parameters: a programming error that a retry repeats.
@@ -118,7 +172,7 @@ class StripeFailuresTest {
 
   // Stripe returns 409 while a request with the same key is still in flight; retrying with the
   // same key is safe and returns the original result.
-  @Requirement("RIA-62")
+  @Requirement("RIA-52")
   @Test
   void shouldClassifyIdempotencyKeyInUseAsTransient() {
     var inFlight =
@@ -133,7 +187,7 @@ class StripeFailuresTest {
 
   // Stripe's own message can repeat the API key, so the Stripe exception is not kept as the cause:
   // a logged stack trace would show it.
-  @Requirement("RIA-62")
+  @Requirement("RIA-52")
   @Test
   void shouldNotKeepTheStripeErrorWhoseMessageMayRepeatTheKey() {
     var badKey =

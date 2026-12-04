@@ -1,9 +1,9 @@
 # RiaRide: quality manual
 
 Maria Mané (125102), Inês Lourenço (125895), Martim Gil (124833), Tomás Xavier (125438)  
-v2026-11-24
+v2026-12-03
 
-> Version 1 (iteration I2, RIA-70). This manual tells a new team member which QA practices the team follows and why, and links each one to its evidence. The practices are decided from the start; the evidence links are added as each practice starts working.
+> Version 2 (iteration I3, RIA-112); version 1 was released with I2 (RIA-70). This manual tells a new team member which QA practices the team follows and why, and links each one to its evidence. The practices are decided from the start; the evidence links are added as each practice starts working.
 
 ## 1. Practices compliance analysis
 
@@ -18,22 +18,22 @@ A practice counts only when its evidence link shows it working. Expected (E) pra
 
 | ID | Practice | Level | Status | Evidence / notes |
 |---|---|---|---|---|
-| PM1 | Scrum-like management in Jira | E | Partial | [Board](https://riaride.atlassian.net/jira/software/projects/RIA/boards/1) with product backlog and sprints I1, I2; section 2.2 |
+| PM1 | Scrum-like management in Jira | E | Partial | [Board](https://riaride.atlassian.net/jira/software/projects/RIA/boards/1) with product backlog and sprints I1 to I3; section 2.2 |
 | PM2 | User stories with points and acceptance criteria | E | Partial | Section 2.2 |
 | PM3 | Jira linked to Git | E | Partial | Keys in branches, commits and PRs: [PR #1](https://github.com/TQS-RiaRide/RIARide/pull/1), [PR #2](https://github.com/TQS-RiaRide/RIARide/pull/2). The development panel needs the GitHub for Jira app. Early commits pushed straight to `main` before protection carry no key |
 | PM4 | Burndown and velocity | E | Decided (I2) | Section 2.2; charts available once sprint I1 closes |
-| PM5 | Requirements coverage in Xray | E | Partial | Section 2.3. [Xray import workflow](https://github.com/TQS-RiaRide/RIARide/blob/main/.github/workflows/xray-import.yml) runs after CI on `main`; its [first run](https://github.com/TQS-RiaRide/RIARide/actions/runs/44077318930) imported the JUnit reports as Test Execution [RIA-169](https://riaride.atlassian.net/browse/RIA-169). Test Plan [RIA-146](https://riaride.atlassian.net/browse/RIA-146) holds one Test per I2 story (RIA-147 to RIA-156, linked to RIA-50 to RIA-59), for each story's main scenario (section 2.3); the Cucumber scenarios run in CI since RIA-68, and Xray imports their results once `dev` is merged into `main` |
-| T1 | BDD: Gherkin scenarios automated with Cucumber | E | Done | Section 5.3. [Feature files](https://github.com/TQS-RiaRide/RIARide/tree/dev/backend/src/test/resources/features) for the I2 stories, run by `CucumberIT` in the integration tests of every CI run since [PR #22](https://github.com/TQS-RiaRide/RIARide/pull/22); stories still in progress keep their scenarios tagged `@wip` |
+| PM5 | Requirements coverage in Xray | E | Partial | Section 2.3. [Xray import workflow](https://github.com/TQS-RiaRide/RIARide/blob/main/.github/workflows/xray-import.yml) runs after CI on `main`; its [first run](https://github.com/TQS-RiaRide/RIARide/actions/runs/44077318930) imported the JUnit reports as Test Execution [RIA-169](https://riaride.atlassian.net/browse/RIA-169). Test Plan [RIA-146](https://riaride.atlassian.net/browse/RIA-146) holds one Test per I2 story (RIA-147 to RIA-156, linked to RIA-50 to RIA-59), for each story's main scenario (section 2.3); the Cucumber scenarios run in CI since RIA-68. The [import of the I2 release](https://github.com/TQS-RiaRide/RIARide/actions/runs/45394068765) failed: Xray rejected the JUnit report because some tests named a task (RIA-62) as their requirement, and the simulator and Cucumber imports were skipped. That import stays failed: its reports name RIA-62, so importing them again would fail too. RIA-105 links tests to stories only, keeps the imports independent, adds the frontend results and a manual re-import; it applies from the I3 release, whose Traceability report will close this row. Test Plan [RIA-176](https://riaride.atlassian.net/browse/RIA-176) is the I3 plan; its first Test is [RIA-177](https://riaride.atlassian.net/browse/RIA-177) (RIA-92) |
+| T1 | BDD: Gherkin scenarios automated with Cucumber | E | Done | Section 5.3. [Feature files](https://github.com/TQS-RiaRide/RIARide/tree/dev/backend/src/test/resources/features) for the I2 and I3 stories, run by `CucumberIT` in the integration tests of every CI run since [PR #22](https://github.com/TQS-RiaRide/RIARide/pull/22); the scenarios of the stories moved to I4 (RIA-58's main scenario, RIA-95 and RIA-97) stay tagged `@wip` until they are implemented |
 | T2 | Unit tests for business logic | E | Done | Section 5.2. The backend unit tests (Surefire), Vitest and pytest run in the [CI pipeline](https://github.com/TQS-RiaRide/RIARide/actions/workflows/ci.yml) on every push; JaCoCo, Vitest and pytest-cov coverage is imported into SonarQube |
-| T3 | Integration tests, run separately | E | Done | Section 5.2. `*IT` classes run by Failsafe in their own CI step, with PostgreSQL, Keycloak and Mosquitto in Testcontainers and Stripe stubbed by WireMock; the simulator runs its broker tests separately with `pytest -m integration` ([PR #37](https://github.com/TQS-RiaRide/RIARide/pull/37)) |
-| T4 | End-to-end tests of the web UI | E | Decided (I4) | Section 5.3 |
+| T3 | Integration tests, run separately | E | Done | Section 5.2. `*IT` classes run by Failsafe in their own CI step, with PostgreSQL, Keycloak and Mosquitto in Testcontainers and Stripe stubbed by WireMock; every repository, the Flyway migrations, unusable telemetry and a whole trip over the broker are covered ([PR #88](https://github.com/TQS-RiaRide/RIARide/pull/88)); the simulator runs its broker tests separately with `pytest -m integration` ([PR #37](https://github.com/TQS-RiaRide/RIARide/pull/37)) |
+| T4 | End-to-end tests of the web UI | E | Partial | Section 5.3. Playwright suite in [`e2e/`](../../../e2e/README.md): log out, open a maintenance ticket (RIA-92) and close it (RIA-94), run by [`e2e.yml`](../../../.github/workflows/e2e.yml) nightly on `main`, on demand and before each tag. The guest flow follows in I4 |
 | T5 | SLOs checked by a k6 load test | E | Decided (I4) | Section 5.4; SLOs in Product Specification section 4.2 |
 | T6 | Test-driven development | V | Done | Section 5.1. Failing tests committed before the implementation and kept visible by merge commits, for example [PR #36](https://github.com/TQS-RiaRide/RIARide/pull/36) (RIA-52), [PR #48](https://github.com/TQS-RiaRide/RIARide/pull/48) (RIA-57) and [PR #37](https://github.com/TQS-RiaRide/RIARide/pull/37) (RIA-60) |
 | T7 | Pairwise testing | V | Decided (I4) | Section 5.5 |
-| T8 | Automated accessibility checks | V | Decided (I4) | Sections 3.4 and 5.4 |
+| T8 | Automated accessibility checks | V | Partial | Sections 3.4 and 5.4. The Playwright specs of RIA-92 and RIA-94 run axe on their pages in English and Portuguese and fail on a serious or critical violation; the other core pages follow in I4 (RIA-129) |
 | T9 | GBFS feed contract test | V | Decided (I4) | Section 5.5; depends on the Product Owner adopting the GBFS extension |
 | T10 | Further non-functional tests | V | Decided (I5) | Section 5.4 |
-| Q1 | Static analysis and coverage dashboard | E | Done | Section 3.3. [SonarQube Cloud dashboard](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide), analysed by the SonarQube job of [`ci.yml`](../../../.github/workflows/ci.yml) on every push and pull request. Agents read its results (section 6.4) |
+| Q1 | Static analysis and coverage dashboard | E | Done | Section 3.3. [SonarQube Cloud dashboard](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide), analysed by the SonarQube job of [`ci.yml`](../../../.github/workflows/ci.yml) on every push and pull request, with the coverage exclusions in [`sonar-project.properties`](../../../sonar-project.properties); linked from the [README](../../../README.md). Agents read its results (section 6.4) |
 | Q2 | Blocking quality gate on new code | E | Done | Section 3.3. The gate result is part of the required `CI result` check (RIA-160, [PR #51](https://github.com/TQS-RiaRide/RIARide/pull/51)); [PR #37](https://github.com/TQS-RiaRide/RIARide/pull/37) was blocked by a security rating of C until its dependencies were installed as hashed wheels |
 | Q3 | Dependency vulnerability scanning | E | Partial | [`dependabot.yml`](https://github.com/TQS-RiaRide/RIARide/blob/main/.github/dependabot.yml) on `main` for Maven, npm, pip and GitHub Actions. Updates for a component fail until its manifest exists. Per-build scan: section 3.4 |
 | Q4 | Peer code review | E | Done | [PR template](../../../.github/pull_request_template.md), section 3.2; branch protection on `dev` and `main` requires one approval (section 4.1) |
@@ -41,17 +41,17 @@ A practice counts only when its evidence link shows it working. Expected (E) pra
 | Q6 | Container image scanning or added security testing | V | Decided (I4) | Section 3.4 |
 | D1 | Feature branches, protected main, merge by pull request | E | Partial | Branch per story in use, merged into `dev` by pull request; `main` and `dev` protected; branch name and Jira key enforced by [`pr-rules.yml`](../../../.github/workflows/pr-rules.yml) (section 4.1). *Link to a blocked pull request to be added.* |
 | D2 | CI with quality gate, badge and failure notification | E | Done | [`ci.yml`](../../../.github/workflows/ci.yml) runs the backend, frontend, simulator and SonarQube jobs and a summary job on every push and pull request; the CI badge is in the [README](../../../README.md); GitHub emails the author when a run fails. Section 4.2 |
-| D3 | Infrastructure as code | E | Decided (I3) | Section 4.2 |
-| D4 | Continuous delivery with representative data | E | Decided (I3) | Section 4.2 |
+| D3 | Infrastructure as code | E | Partial | Section 4.2. [`infra/compose.yaml`](../../../infra/compose.yaml) describes the whole stack (PostgreSQL, Keycloak, Mosquitto, backend, frontend and simulator), used locally and by the end-to-end workflow; the staging and production stacks come with continuous delivery, moved to I4 (RIA-98 to RIA-100) |
+| D4 | Continuous delivery with representative data | E | Decided (I4) | Section 4.2. Planned for I3 and moved to I4 (RIA-98 to RIA-100, representative data RIA-124) |
 | D5 | Separate staging and production | V | Decided (I4) | Section 4.2 |
 | D6 | Observability with SLO alerts | V | Decided (I4) | Section 4.3 |
 | AI1 | Team AI policy and declaration of AI use | E | Done | Sections 6.1 and 6.2 |
 | AI2 | Versioned agent instructions | E | Done | [`AGENTS.md`](../../../AGENTS.md) → [`CLAUDE.md`](../../../CLAUDE.md), covering style, definition of done, test rules, backend and frontend build commands and the limits on agents' Jira and SonarQube access. Sections 6.3 and 6.4 |
-| AI3 | AI-assisted code review | E | Done | [`ai-review.yml`](../../../.github/workflows/ai-review.yml) and [`docs/ai-review.md`](../../ai-review.md). Evidence: [#25](https://github.com/TQS-RiaRide/RIARide/pull/25), where the Claude review's finding is recorded as partly accepted in the AI review findings table, and [#40](https://github.com/TQS-RiaRide/RIARide/pull/40). Section 6.6 |
-| AI4 | Specification-driven generation (≥ 2 stories) | E | Partial | Section 6.5. Story 1, RIA-56 Register a hub ([PR #35](https://github.com/TQS-RiaRide/RIARide/pull/35)), generated from its approved Gherkin scenarios through the agent flow of section 6.3; story 2 is planned for I3 from an OpenSpec proposal |
+| AI3 | AI-assisted code review | E | Done | [`ai-review.yml`](../../../.github/workflows/ai-review.yml) and [`docs/ai-review.md`](../../ai-review.md). Evidence: [#25](https://github.com/TQS-RiaRide/RIARide/pull/25), where the Claude review's finding is recorded as partly accepted in the AI review findings table, and [#40](https://github.com/TQS-RiaRide/RIARide/pull/40). Findings are counted by severity and decision with [`tools/ai-review-findings`](../../../tools/ai-review-findings/README.md) (RIA-108). Section 6.6 |
+| AI4 | Specification-driven generation (≥ 2 stories) | E | Done | Section 6.5. Story 1, RIA-56 Register a hub ([PR #35](https://github.com/TQS-RiaRide/RIARide/pull/35)), generated from its approved Gherkin scenarios; story 2, RIA-93 Assign a ticket to a technician ([PR #98](https://github.com/TQS-RiaRide/RIARide/pull/98)), generated from an OpenSpec change proposal reviewed by the team. Both through the agent flow of section 6.3, with the human review's corrections recorded in section 6.5 |
 | AI5 | Critical analysis of AI's contribution | E | Decided (I5) | Section 6.7; data collected from every PR from now on |
 | AI6 | Coordination of several agents | V | Done | Section 6.3: the agents are defined in [`.claude/agents/`](../../../.claude/agents/), first used for RIA-56 ([PR #35](https://github.com/TQS-RiaRide/RIARide/pull/35)), and the `Agent boundaries` CI check enforces their roles |
-| AI7 | Agents in the CI pipeline | V | Decided (I3) | Section 6.6: PR summary and failure triage. The AI review job counts as AI3, not here |
+| AI7 | Agents in the CI pipeline | V | Partial | Section 6.6: [`ai-pr-summary.yml`](../../../.github/workflows/ai-pr-summary.yml) and [`ai-failure-triage.yml`](../../../.github/workflows/ai-failure-triage.yml) (RIA-140). They only run once released to `main`; a summary and a triage comment will be linked as evidence after the I3 release. The AI review job counts as AI3, not here |
 
 ## 2. Project management
 
@@ -81,10 +81,10 @@ Every member also develops stories.
 ### 2.3 Requirements coverage tracking
 
 - **Source of truth:** Gherkin scenarios live in the repository, never edited in Jira.
-- **Linking:** each scenario is tagged with its story key (`@RIA-31`), so Xray links the Test it creates to that story. Xray creates one Test per scenario, so a Test key belongs to a single scenario. Each story planned for an iteration has one Test created in Jira beforehand (for I2, RIA-147 to RIA-156): only the story's main scenario, the first in its feature file, carries that key (`@RIA-50 @TEST_RIA-147`), so the import updates that Test instead of creating a duplicate. The story's other scenarios carry only the story key, and the first import creates their Tests, linked to the story. JUnit tests that verify a story declare it with `@Requirement("RIA-31")` from the Xray JUnit extensions, on each test method (the extensions ignore it on the class). CI sends every JUnit result to Xray through the extensions' report, so tests without a story are imported too, unlinked.
-- **Import:** after every CI run on `main`, the `Xray import` workflow sends the JUnit XML and Cucumber JSON reports to the Xray Cloud API. Xray imports each format through its own endpoint, so a run creates up to three Test Executions: one for the backend JUnit reports, one for the simulator's pytest JUnit reports and one for Cucumber. The pytest tests carry their story in a `requirements` property, recorded by `simulator/tests/conftest.py`. The workflow reads the organization secrets `XRAY_CLIENT_ID` and `XRAY_CLIENT_SECRET` and the organization variable `XRAY_TEST_PLAN_KEY`, and fails with a clear message if any of them is empty.
+- **Linking:** each scenario is tagged with its story key (`@RIA-31`), so Xray links the Test it creates to that story. Xray creates one Test per scenario, so a Test key belongs to a single scenario. Each story planned for an iteration has one Test created in Jira beforehand (for I2, RIA-147 to RIA-156; for I3, RIA-152 for RIA-55, RIA-177 for RIA-92 and RIA-178 to RIA-188 for the other I3 stories): only the story's main scenario, the first in its feature file, carries that key (`@RIA-50 @TEST_RIA-147`), so the import updates that Test instead of creating a duplicate. The story's other scenarios carry only the story key, and the first import creates their Tests, linked to the story. JUnit tests that verify a story declare it with `@Requirement("RIA-31")` from the Xray JUnit extensions, on each test method (the extensions ignore it on the class). CI sends every JUnit result to Xray through the extensions' report, so tests without a story are imported too, unlinked. Frontend tests declare their story with `requirement('RIA-31')` from `frontend/src/test/xray.ts`, once per test: at the top of the file or of one `describe` block. The simulator's tests declare it per test module in `simulator/tests/conftest.py`; only the contract and broker tests verify a story (RIA-58). Xray only accepts stories as requirements: a key of a task, epic or subtask makes it reject the whole report, so a test that verifies a task (an adapter, a setup) is linked to the story it serves, or to none.
+- **Import:** after every CI run on `main`, the `Xray import` workflow sends the JUnit XML and Cucumber JSON reports to the Xray Cloud API. Xray imports each format through its own endpoint, so a run creates up to four Test Executions: one for the backend JUnit reports, one for the frontend's Vitest JUnit report, one for the simulator's pytest JUnit reports and one for Cucumber. Each import runs even if an earlier one failed, so one rejected report does not hide the others, and the job still fails. To import a run again after a failure, start the workflow by hand with the id of a completed CI run of a push to `main`; the results go to the Test Plan in `XRAY_TEST_PLAN_KEY` at that moment, not to the plan of the run's iteration. Re-importing only helps when the reports themselves were valid: a run whose tests name a task as their requirement fails again. The automatic import always runs the workflow as it is on `main`, so a change to it applies from the next release; GitHub offers the manual run only once the workflow is on `main`, and then from any branch, so it is started from `main`. The pytest tests carry their story in a `requirements` property, recorded by `simulator/tests/conftest.py`. The workflow reads the organization secrets `XRAY_CLIENT_ID` and `XRAY_CLIENT_SECRET` and the organization variable `XRAY_TEST_PLAN_KEY`, and fails with a clear message if any of them is empty. The end-to-end tests run in their own workflow ([`e2e.yml`](../../../.github/workflows/e2e.yml)), so on `main` that workflow imports its Playwright JUnit report into the same Test Plan, as a fifth Test Execution; each Playwright test names its story in a `requirements` annotation, written as a JUnit property.
 - **Plans:** one Test Plan per iteration groups the Test Executions of that iteration. At the start of each iteration, the QA Engineer creates the new Test Plan and updates `XRAY_TEST_PLAN_KEY` to its key; until then, executions go to the previous iteration's plan.
-- **Coverage:** the Xray requirement coverage report is checked at each checkpoint. A story without linked tests is not *Done*; any exception is explained in the story.
+- **Coverage:** the Xray requirement coverage report is checked at each checkpoint. A story without linked tests is not *Done*; any exception is explained in the story. After the import of each iteration's release, the QA Engineer exports the Traceability report of that iteration's stories, filtered by its Test Plan, to PDF in `docs/reports/qa-manual/evidence/` and links it from the PM5 row of the compliance table.
 
 ## 3. Code quality management
 
@@ -126,7 +126,7 @@ These guidelines are short on purpose: they state the key choices, and the refer
 
 - **When:** every change to `dev` or `main` goes through a pull request. No direct pushes.
 - **Who approves:** at least one team member other than the author. The author merges after approval and a green CI. Agents never approve or merge.
-- **AI review:** each non-draft pull request receives an advisory review from Claude ([`docs/ai-review.md`](../../ai-review.md)), with findings tagged `CRITICAL`, `HIGH`, `MEDIUM` or `LOW`. The author records each finding as accepted or rejected, with a reason, in the PR template's *AI review findings* table. The human reviewer checks that table before approving.
+- **AI review:** each non-draft pull request receives an advisory review from Claude ([`docs/ai-review.md`](../../ai-review.md)), with findings tagged `CRITICAL`, `HIGH`, `MEDIUM` or `LOW`. The author records each finding in the PR template's *AI review findings* table: the finding starts with its severity (`HIGH: ...`), then the decision (Accepted, Accepted in part, Rejected or Deferred) and the reason. The human reviewer checks that table before approving. [`tools/ai-review-findings`](../../../tools/ai-review-findings/README.md) counts the findings of every pull request by severity and decision (section 6.7).
 
 **Review checklist**
 
@@ -137,7 +137,7 @@ These guidelines are short on purpose: they state the key choices, and the refer
 - [ ] Input is validated at the boundary; errors are handled and do not leak internal data.
 - [ ] No secrets, credentials or personal data; test data is synthetic.
 - [ ] Security hotspots raised by SonarQube on this change are reviewed.
-- [ ] The AI review findings table is filled in, and the reasons for rejections are sound.
+- [ ] The AI review findings table is filled in, each finding starts with its severity, and the reasons for rejections are sound.
 - [ ] The pull request has its AI label (section 6.2); the `AI label` check fails without it.
 - [ ] Documentation that the change affects is updated (API documentation, `CLAUDE.md`, this manual).
 - [ ] The reviewer can explain the change; anyone may be asked to explain any merged code.
@@ -159,7 +159,16 @@ SonarQube Cloud, on the free plan for open-source projects, analyzes every pull 
 
 The gate applies to new code only, so old code improves as it is changed and the gate never blocks on history. Overall metrics are followed on the dashboard but do not block. Agents read the gate status and the issues of a pull request to propose fixes, but only people review hotspots or change the gate (section 6.4).
 
-**Coverage exclusions:** only by path, listed in the build configuration: the `config` packages, the `dto` packages, the application `main` class, generated code and test code. A class with logic does not belong in those packages. Adding an exclusion is a change to this manual, reviewed like any other.
+**Coverage exclusions:** only by path, listed in `sonar.coverage.exclusions` in [`sonar-project.properties`](../../../sonar-project.properties) and mirrored in the JaCoCo report ([`backend/pom.xml`](../../../backend/pom.xml)), Vitest ([`frontend/vite.config.ts`](../../../frontend/vite.config.ts)) and coverage.py ([`simulator/pyproject.toml`](../../../simulator/pyproject.toml)), so a local report shows the same figure as SonarQube:
+
+| Excluded | Pattern |
+|---|---|
+| Entry points | `RiaRideApplication.java`, `frontend/src/main.tsx` (the simulator's `__main__.py` stays measured, because `run()` has logic; only `main()` and the `__main__` block carry `# pragma: no cover`) |
+| Spring configuration classes that only wire beans | Named one by one: `ClockConfiguration`, `AccountsConfiguration`, `KeycloakConfiguration`, `FleetConfiguration`, `TripsConfiguration`, `DisabledMqttConfiguration`, `TelemetryMqttConfiguration` |
+| Generated code | `*.gen.*` |
+| Test code | Left out of the analysis entirely (`sonar.exclusions`) |
+
+A file with logic is measured, even if it is configuration or a data record: `SecurityConfiguration` (the access rules), `StripeConfiguration` (the test mode key check), the `*Properties` classes (some hide secrets in `toString`) and the request and response records of the web adapters (they map and default values) all count. Configuration classes are listed by name rather than by a `*Configuration` pattern, so a new one is measured until someone decides to exclude it. Adding an exclusion is a change to this manual, reviewed like any other.
 
 Coverage says which lines ran, not whether a test would catch a bug, and AI-generated tests can reach 80 % with weak assertions. Reviewers therefore check that tests assert behaviour (review checklist, section 3.2).
 
@@ -194,7 +203,7 @@ The platform stores guests' email, password, stay and trip history, which is per
 - Collect only what the flows need: no name, address or document number for guests.
 - Passwords are held by Keycloak only; card data stays in Stripe and never reaches the backend.
 - A trip records its start and end hubs and times. The latest vehicle state is kept on `vehicle`, and every telemetry message, with its position, is kept in `telemetry_event`; joined with `trip`, that history rebuilds a guest's route. A scheduled job therefore deletes `telemetry_event` rows older than 7 days, which is enough for the telemetry lag metrics and for debugging.
-- Logs and error responses contain no email, password, token or stay code.
+- Logs and error responses contain no email, password, token or stay code, nor the guest name a hotel registers. [`PersonalDataNotExposedIT`](../../../backend/src/test/java/com/riaride/security/PersonalDataNotExposedIT.java) drives guest sign-up, stay registration and token checks through each outcome they can reach, with synthetic values, and fails if any of them appears in the application's output or in an error response (RIA-141).
 - Seed, test and demo data are synthetic (section 3.1); real data is never loaded into any environment.
 
 ## 4. Continuous delivery pipeline (CI/CD) and observability
@@ -240,7 +249,7 @@ A story is done when all of the following hold:
 6. Another member approved the pull request, and the AI review findings table is filled in.
 7. The story's tests are linked to it in Xray.
 8. Affected documentation is updated: API documentation, `CLAUDE.md` when commands or rules change, and this manual when a practice changes.
-9. From I3, the change is deployed from `main`.
+9. From I4, the change is deployed from `main` (continuous delivery moved from I3 to I4).
 10. The Product Owner accepted the story in Jira.
 
 ### 4.2 CI/CD pipeline and tools
@@ -252,6 +261,7 @@ A story is done when all of the following hold:
 | Backend | Spotless check → unit tests (Surefire) → integration and Cucumber tests (Failsafe, Testcontainers) → JaCoCo → OWASP Dependency-Check → SonarQube |
 | Frontend | ESLint and Prettier check → Vitest with coverage → build → `npm audit` → SonarQube |
 | Simulator | ruff → pytest with coverage → `pip-audit` → SonarQube |
+| Tools | ruff → pytest with coverage → SonarQube, for the AI review findings script (section 6.7); it has no runtime dependencies to audit |
 | AI review | Advisory review of non-draft pull requests from this repository, when opened, reopened or marked ready (section 6.6) |
 
 The workflow always starts, and every component job runs in parallel on every push and pull request; none is conditional, so a missing or moved project file fails its job instead of skipping it. A final summary job depends on all of them, runs with `if: always()` and fails unless every `needs.<job>.result` is `success`; a `failure`, `cancelled` or `skipped` result fails it. Without `if: always()`, the summary job would itself be skipped when a component job fails, and branch protection treats a skipped required check as passing. It is the required status check. Path filters at workflow level are not used, because a workflow that never starts would leave a required check waiting forever. On `main`, the test reports are also imported into Xray (section 2.3).
@@ -299,7 +309,7 @@ Most tests are fast developer tests; fewer, slower tests cover acceptance, the U
 | Test kind | Tools | Runs |
 |---|---|---|
 | Unit | JUnit 5, Mockito, AssertJ; Vitest with React Testing Library; pytest | Every push |
-| Integration (API, persistence, adapters) | Spring Boot Test, Testcontainers, REST Assured, WireMock | Every push, after unit tests |
+| Integration (API, persistence, adapters) | Spring Boot Test with MockMvc, Testcontainers, REST Assured (role matrix), WireMock | Every push, after unit tests |
 | Acceptance (BDD) | Cucumber JVM with REST Assured | Every push, with integration tests |
 | Contract (simulator messages) | JSON Schema, checked in Java and Python | Every push |
 | End-to-end and accessibility | Playwright, axe | Nightly on `main`, on demand, and before each tag |
@@ -324,10 +334,10 @@ Failing tests fail the job, and the failed job blocks the merge through the requ
 **Integration tests**
 
 - Named `*IT.java` and run by Maven Failsafe in the `verify` phase, separately from unit tests run by Surefire.
-- **Persistence:** repositories and Flyway migrations against PostgreSQL in Testcontainers, never an in-memory database.
-- **REST API:** controllers with the full Spring context and REST Assured, including authorization per role and error responses.
-- **Simulator adapter:** against Mosquitto in Testcontainers: telemetry messages update vehicle state; commands (lock, unlock) are published correctly.
-- **Simulator contract:** the MQTT message formats are defined as JSON Schemas in the repository. The simulator's tests validate what it emits, and the backend's tests validate what the adapter accepts. A replacement simulator only has to meet the same schemas.
+- **Persistence:** every repository is covered by a `@DataJpaTest` against PostgreSQL in Testcontainers, never an in-memory database (hotels within `StayRepositoryIT`, reservations within `TripRepositoryIT`). It covers the custom queries, the database constraints (unique keys, checks, foreign keys) and the row locks (`findByIdForUpdate`), which are checked from a second connection with `FOR UPDATE NOWAIT` instead of waiting. `FlywayMigrationsIT` checks that every migration is applied with matching checksums and that the reference data (hotels, base prices) is seeded; Hibernate only validates the schema, so the context starting proves the entities match the tables. Migrations follow the rules in the architecture document (section 6, Migration rules): never edit a merged one, and the pull request that merges second renumbers. `MigrationFilesTest`, a unit test, fails the build before any integration test when a name breaks the rule, two migrations share a version, or one has no SQL.
+- **REST API:** controllers with the full Spring context and MockMvc, including the error responses; the `JwtDecoder` is replaced so each test chooses the caller and role. `RoleAccessMatrixIT` (RIA-86) calls every endpoint with a real Keycloak token for each role and checks allowed, 403 and 401, including tokens with edited claims or signed by another key; it fails when an endpoint is missing from its matrix, so every new endpoint must declare its roles there.
+- **Simulator adapter:** against Mosquitto in Testcontainers. Telemetry updates the bike's battery (`LowBatteryBookingIT`); unusable telemetry (not JSON, missing fields, battery out of range, older than the last reading or from the future) and telemetry for an unregistered bike change nothing, and the adapter keeps consuming (`UnusableTelemetryIT`). Commands are published by the adapter (`MqttVehicleCommandsIT`) and by a whole trip through the API: starting it sends UNLOCK, the UNLOCKED reading confirms it, and ending it sends LOCK with the hub (`TripCommandsOverMqttIT`). Hub, position and lock state from telemetry arrive with RIA-58. The adapter reaches the platform only through the `TelemetryReceiver` port (RIA-61): with MQTT turned off, a reading passed to the port updates the bike's battery and no MQTT adapter starts (`TelemetryReceiverIT`), which is what a replacement simulator's adapter would rely on; ArchUnit rules keep Paho and the simulator's message formats inside the adapter (`TelemetryAdapterBoundaryTests`).
+- **Simulator contract:** the MQTT message formats are defined as JSON Schemas in the repository. The simulator's tests validate what it emits. The backend's tests validate the commands it publishes against `command.schema.json`; the adapter checks only the telemetry fields it uses, and validating it against the full `telemetry.schema.json` is RIA-58. A replacement simulator only has to meet the same schemas.
 - **Payment adapter:** against [WireMock](https://wiremock.org/) stubs of the Stripe API, so CI needs no network or Stripe key ([ADR 0008](../../architecture/adr/0008-stripe-test-mode.md)). The stubs cover success and the failures the adapter must classify: transient (network error, 5xx, rate limit) and permanent (card declined, `authentication_required`). stripe-mock was not chosen because it cannot return these failures. The MVP uses no webhooks. Stripe test mode is used in staging and end-to-end tests, which also catch stubs that drift from the real API.
 
 ### 5.3 Acceptance testing
@@ -373,7 +383,13 @@ The 50 virtual users stand for a peak above the expected demand of three hotels,
 
 ### 5.6 Exploratory testing
 
-From I3, each member runs one 60-minute session per iteration, guided by a written charter (for example, "explore trip end when the hub is full, to find wrong charges"). Notes are kept in the story or a Jira task. Each defect found becomes a Jira bug, and each gap in the automated tests becomes a new test.
+From I3, each member runs one 60-minute session per iteration, guided by a written charter (for example, "explore trip end when the hub is full, to find wrong charges"). At least one session per iteration uses the guest flow with the keyboard only (section 3.4). Notes are kept in the story or a Jira task. Each defect found becomes a Jira bug, and each gap in the automated tests becomes a new test.
+
+- **Charters:** written from the [charter template](../../exploratory-testing/charter-template.md), with a mission in the form *Explore <target> with <resources> to discover <information>*. At iteration planning the QA Engineer proposes one charter per member, aimed at the riskiest areas: stories with time or money rules, the simulator and Stripe adapters, concurrent changes to bikes and trips, roles, and the web UI in both languages.
+- **Session notes:** posted as a comment on the iteration's Jira task with the template's session sheet; the debrief (bugs, new tests, questions) is recorded in the charter file.
+- **Process and charters:** [`docs/exploratory-testing/`](../../exploratory-testing/README.md).
+
+**Evidence (I3).** Task [RIA-142](https://riaride.atlassian.net/browse/RIA-142) holds the [I3 charters](../../exploratory-testing/README.md#i3) and the session notes. Inês's session on pass expiry and overtime ([debrief](../../exploratory-testing/charters/i3-ines-pass-expiry-and-overtime.md)) found two bugs, each fixed with a test that fails before the fix: [RIA-190](https://riaride.atlassian.net/browse/RIA-190), the simulator rejected every unlock command ([PR #103](https://github.com/TQS-RiaRide/RIARide/pull/103)), and [RIA-191](https://riaride.atlassian.net/browse/RIA-191), a Stripe authentication failure shown to the guest as a declined card ([PR #104](https://github.com/TQS-RiaRide/RIARide/pull/104)). It also raised a question the Product Owner answered: a trip refused for lack of a valid pass answers 409, not 403.
 
 ## 6. AI and agents in quality engineering
 
@@ -410,7 +426,7 @@ The tools themselves are declared once for the whole project, updated as tools a
 | Claude Code (Claude Opus) | All | Drafting the architecture proposal, ADRs, report sections (including Product Specification sections 1 and 2, RIA-16) and this manual; setting up the CI and AI review workflows; the frontend walking skeleton (RIA-13); production code and tests (RIA-50, RIA-51, RIA-68) | Reviewed and edited by the author, then reviewed in a pull request by another member; code is also checked by its tests, CI and the quality gate |
 | Claude Code GitHub Action (`anthropics/claude-code-action`) | All | Advisory review of non-draft pull requests (practice AI3) | Each finding accepted or rejected by the author, and checked by the human reviewer |
 | Atlassian Rovo MCP server, used from Claude Code | All | Reading stories, acceptance criteria and Xray Tests from Jira; commenting on stories (section 6.4) | Comments are read by the story's owner; status changes to *Done* stay with the Product Owner |
-| Claude (claude.ai, Claude Opus) | Maria Mané | Fleet simulator and MQTT contracts (RIA-60), frontend translation structure (RIA-74), register a bike (RIA-57), find available bikes (RIA-53), the I2 report updates and PDFs (RIA-17, RIA-75) and summaries of pull request reviews | Builds, unit and integration tests run locally before each commit; review in each pull request, with the AI review findings recorded |
+| Claude (claude.ai, Claude Opus) | Maria Mané | Fleet simulator and MQTT contracts (RIA-60), frontend translation structure (RIA-74), register a bike (RIA-57), find available bikes (RIA-53), book a bike in advance (RIA-90), rules of use (RIA-96), the data model and migration rules (RIA-101), the I2 and I3 report updates and PDFs (RIA-17, RIA-75, RIA-110, RIA-112) and summaries of pull request reviews | Builds, unit and integration tests run locally before each commit; review in each pull request, with the AI review findings recorded |
 | SonarQube MCP server and `sonar-*` skills, used from Claude Code | All | Reading the quality gate, issues, coverage gaps and duplications of a pull request; proposing fixes (section 6.4) | Each fix goes through the normal pull request review; the gate is re-run by CI |
 
 *Each member adds the tools they use. All four members use the tools above; a tool used by only some members names them in the* Member *column.*
@@ -456,15 +472,45 @@ How they fit the workflow:
 Two stories, chosen by the Product Owner from the core stories, are generated by agents from their specification and delivered as pull requests:
 
 - **Story 1 (I2):** RIA-56 Register a hub, from its approved Gherkin scenarios ([`RIA-56-register-hub.feature`](../../../backend/src/test/resources/features/RIA-56-register-hub.feature)), through the agent flow of section 6.3: [PR #35](https://github.com/TQS-RiaRide/RIARide/pull/35), with its human review and follow-up fixes in [PR #43](https://github.com/TQS-RiaRide/RIARide/pull/43).
-- **Story 2 (I3):** from an [OpenSpec](https://github.com/Fission-AI/OpenSpec) change proposal, reviewed by the team before generation.
+- **Story 2 (I3):** RIA-93 Assign a ticket to a technician, from an [OpenSpec](https://github.com/Fission-AI/OpenSpec) change proposal reviewed by the team before generation ([`openspec/changes/ria-93-assign-ticket-to-technician/`](../../../openspec/changes/ria-93-assign-ticket-to-technician/)), through the agent flow of section 6.3: [PR #98](https://github.com/TQS-RiaRide/RIARide/pull/98).
 
-For each, this section will link the specification, the agent's pull request and its human review, and record what had to be corrected and why.
+For each, this section links the specification, the agent's pull request and its human review, and records what had to be corrected and why.
+
+#### Story 1: Register a hub (RIA-56)
+
+What the human review of [PR #35](https://github.com/TQS-RiaRide/RIARide/pull/35) (`ai:generated`) had to correct, summarized from the full record in [RIA-168](https://riaride.atlassian.net/browse/RIA-168):
+
+| Step | What happened | Correction |
+|---|---|---|
+| Before generation | The feature file used `/api/hubs` | Changed to `/api/v1/hubs` to match the architecture, before any agent ran |
+| Checkpoint 1 (test author) | The tests were correct, but the agent found 6 gaps in the specification that it could not decide | The Product Owner settled 7 points: a duplicate name gets 409; OPERATOR and ADMIN may register a hub; names are at most 120 characters, compared exactly and trimmed; the hotel is identified by its name; the story has no GET endpoint. The test author updated the tests twice, and a person fixed the feature file layout once |
+| Checkpoint 2 (implementer) | No test was changed (empty `git diff` on the tests); the build was green | Two decisions outside the specification were accepted: fractions are refused in whole-number fields across the API, and names cannot contain control characters |
+| Checkpoint 3 (reviewer agent) | 8 findings: 0 HIGH, 2 MEDIUM, 6 LOW | 6 accepted. 3 needed code fixes, made through another test author → implementer round: the wrong error reason for a tourist spot with an unknown hotel, Unicode control and format characters accepted in the hub name, and the same for the `hotel` field (added by the Product Owner). 1 was a missing test for the duplicate-name race; the code was already right. 2 were documentation only. 2 rejected: a `Location` header pointing to a GET that does not exist yet, and `created_at` using the database clock. The missing `ai:*` label was also added |
+
+The record shows three things. No HIGH defect reached the pull request. Most of the human effort went into business decisions the specification left open, plus 3 small robustness fixes. The agents never changed tests they did not own. One lesson for story 2: settle the open business questions before generation, not at the first checkpoint. The same ASCII-only control-character check was then found in the guest name (RIA-50) and logged as a follow-up.
+
+#### Story 2: Assign a ticket to a technician (RIA-93)
+
+What the reviews of the proposal and of [PR #98](https://github.com/TQS-RiaRide/RIARide/pull/98) (`ai:generated`) had to correct, summarized from the full record in [RIA-109](https://riaride.atlassian.net/browse/RIA-109) and the pull request's AI review findings table:
+
+| Step | What happened | Correction |
+|---|---|---|
+| Before generation (proposal review) | The team reviewed the proposal, with 12 findings from one review and the same points from a second: 5 MEDIUM, 7 LOW | 11 accepted and 1 rejected (a route collision that Spring MVC does not have). The specification gained the order of errors, the user id format (a canonical UUID checked before any Keycloak call), effective roles, and the `@wip` tag for a rule that needs RIA-94. Two became Product Owner decisions: a disabled technician is refused, and assigning the technician a ticket already has keeps its assignment time |
+| Checkpoint 1 (test author) | Failing tests and the feature file; the agent listed 5 open points | The Product Owner settled 4: the response has RIA-92's ticket fields plus the assignment, a ticket id that is not a UUID gets 400, a technician id with spaces is refused, and the closed-ticket test moves to RIA-94. The test author added the tests for them |
+| Checkpoint 2 (implementer) | No test was changed (empty `git diff` on the tests); the build was green | Decisions outside the specification were accepted: a read-only `fleet` query for the bike's state, and a database constraint that technician and assignment time are set together |
+| Checkpoint 3 (reviewer agent) | 9 findings: 0 HIGH, 3 MEDIUM, 6 LOW | 8 accepted, 1 rejected. 5 were test gaps that a wrong implementation could pass: no proof of the row lock, of roles being read again on every check, of the new constraint, and of an exact role match. 3 needed code fixes: no timeouts on the Keycloak Admin API clients (guest sign-up had the same gap), the Keycloak response kept as the exception's cause, and a query that could not use its partial index. 1 was a comment. In round 2 the implementer **stopped** instead of working around a contradiction between the new timeout test and the existing mock-server tests; the fix went back to the test author, as the flow requires |
+| Human approval | Approved with 5 suggestions, none blocking: 1 MEDIUM, 4 LOW | All deferred to a follow-up: the timeouts bound each call rather than each check, plus small clean-ups and a product question for RIA-94 |
+
+Compared with story 1, settling the business questions before generation moved the Product Owner's work from checkpoint 1 to the proposal review: checkpoint 1 needed 4 decisions instead of 7, and none changed what the story does. The reviewer agent was more useful here than in story 1: most of its findings were tests that could not catch a wrong implementation, which the earlier steps had missed. Again, no HIGH defect reached the pull request, and the agents never changed tests they did not own.
 
 ### 6.6 Agents in the CI pipeline
 
 - **AI review (AI3):** [`ai-review.yml`](../../../.github/workflows/ai-review.yml) reviews non-draft pull requests from this repository when they are opened, reopened or marked ready for review. It skips Dependabot and fork pull requests, and it does not run on each push; a new review is requested by re-running the job.
-- **PR summary (AI7):** a comment summarizing the change and its risk, posted when a pull request is opened.
-- **Failure triage (AI7):** when CI fails on a pull request, an agent reads the logs and posts a comment with the likely cause and a suggested fix.
+- **PR summary (AI7):** [`ai-pr-summary.yml`](../../../.github/workflows/ai-pr-summary.yml) posts one comment, headed *AI PR summary*, when a non-draft pull request from this repository is opened or marked ready for review: what changes by module, the risk (Low, Medium or High, raised for migrations, security configuration, concurrency, public API or MQTT contract changes, payments and CI files), where to look first, and the tests added. It describes and does not review: findings are the AI review's.
+- **Failure triage (AI7):** [`ai-failure-triage.yml`](../../../.github/workflows/ai-failure-triage.yml) runs when a CI run of a pull request from this repository fails (`workflow_run`). The agent reads the failed jobs' logs and the diff and posts one comment per commit, headed *AI CI failure triage*: the failed job and step, the likely cause with the key log lines, whether it is the code, the tests or the infrastructure, a suggested fix and its confidence. It is a separate workflow, so it never decides whether CI passes, and it checks out the default branch only, never the pull request's code.
+- **When they run:** `claude-code-action` only runs when the workflow file is identical to the version on the default branch (`main`), and `workflow_run` always uses that version. So both agents post nothing until they are released to `main`, and the summary skips itself on a pull request that edits its own file.
+
+Both skip pull requests opened by Dependabot (checked on the author, not on whoever re-runs the job) and from forks, which have no access to the secret. They use the same `CLAUDE_CODE_OAUTH_TOKEN` and the same restriction as the AI review ([`docs/ai-review.md`](../../ai-review.md)): `--allowedTools` allows only read-only tools, `gh pr comment <n> --body` on the current pull request, `gh pr diff` and `gh pr view` on it and, for the triage, `gh run view` on the failed run. The prompts treat the pull request text, the diff and the logs as data, never as instructions.
 
 All agent jobs have permission only to read the code and comment on pull requests. They cannot approve, request changes, push or merge, and branch protection requires a human approval.
 
@@ -473,7 +519,7 @@ All agent jobs have permission only to read the code and comment on pull request
 *Written in I5*, from data collected on every pull request from now on:
 
 - **Share of AI-produced changes:** each pull request has one label, `ai:none`, `ai:assisted` or `ai:generated`, counted with `gh pr list --label`. The `AI label` check ([`ai-label.yml`](../../../.github/workflows/ai-label.yml)) fails a pull request with none of the three, more than one, or an unknown `ai:*` label; it is a required check in the branch protection of `dev` and `main`, so it blocks the merge. Dependabot pull requests get `ai:none` automatically. The earlier pull requests that have no label (#3 to #14, #17 and #20) will be labelled by the QA Engineer from their template declarations before the I5 analysis.
-- **AI review findings:** accepted and rejected, by severity, from the findings tables. Each row starts with the severity (`HIGH: ...`), so a script can count them.
+- **AI review findings:** accepted and rejected, by severity, from the findings tables. Each row starts with the severity (`HIGH: ...`), so [`tools/ai-review-findings`](../../../tools/ai-review-findings/README.md) can count them, in total and per `ai:*` label. Rows recorded before this convention (RIA-108) have no severity and are counted as `UNRATED`.
 - **Agent actions in Jira and SonarQube:** agent comments on stories and fixes of SonarQube issues proposed by agents (section 6.4), and how many of those fixes needed human rework.
 - **Defects and rework traced to AI:** Jira bugs and follow-up pull requests that name the original pull request, and quality gate failures on AI-labelled pull requests.
 

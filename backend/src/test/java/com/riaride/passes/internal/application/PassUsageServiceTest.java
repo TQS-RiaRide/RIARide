@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import com.riaride.passes.PassLimits;
 import com.riaride.passes.UsablePass;
 import com.riaride.passes.internal.domain.Pass;
 import com.riaride.passes.internal.domain.PassPrice;
@@ -14,6 +15,7 @@ import com.riaride.passes.internal.persistence.PassRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +34,8 @@ class PassUsageServiceTest {
   private static final Instant NOW = Instant.parse("2026-11-30T10:00:00Z");
   private static final UUID GUEST = UUID.fromString("5b7f0c2e-0d1a-4a7e-9a55-3c2d1e0f4a11");
   private static final PassPrice STAY_PRICE = new PassPrice(PassType.STAY, 2500, 5000);
+  // Check-out on 2 December: the stay ends at midnight in Vila Ria (RIA-87).
+  private static final Instant STAY_ENDS = Instant.parse("2026-12-03T00:00:00Z");
 
   @Mock private PassRepository passes;
 
@@ -43,7 +47,7 @@ class PassUsageServiceTest {
   }
 
   private static Pass pendingPass() {
-    return Pass.purchase(GUEST, STAY_PRICE, GUEST + ":purchase-1");
+    return Pass.purchase(GUEST, STAY_PRICE, GUEST + ":purchase-1", STAY_ENDS);
   }
 
   private static Pass paidPass() {
@@ -176,5 +180,97 @@ class PassUsageServiceTest {
     when(passes.findByIdForUpdate(unknown)).thenReturn(Optional.empty());
 
     assertThat(service.canStartTrip(unknown, NOW)).isFalse();
+  }
+
+  // The limits of an ended trip's overtime (RIA-88): when the pass expires and the stay ends.
+  @Requirement("RIA-88")
+  @Test
+  void shouldGiveTheExpiryOfAnActivePassAndTheEndOfTheStay() {
+    var pass = paidPass();
+    pass.activate(NOW);
+    when(passes.findById(pass.getId())).thenReturn(Optional.of(pass));
+
+    var limits = service.limitsOf(pass.getId());
+
+    assertThat(limits).isEqualTo(new PassLimits(pass.getExpiresAt(), STAY_ENDS));
+  }
+
+  @Requirement("RIA-88")
+  @Test
+  void shouldRefuseTheLimitsOfAnUnknownPass() {
+    var unknown = UUID.randomUUID();
+    when(passes.findById(unknown)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.limitsOf(unknown)).isInstanceOf(IllegalStateException.class);
+  }
+
+  // BR8 and BR9 (RIA-89): the stay pass ended at the end of the stay, while its trip was still in
+  // progress. The trip ends 20 minutes later and closes it.
+  @Requirement("RIA-89")
+  @Test
+  void shouldCloseThePassWhenItsTripEndsAfterTheEndOfThePass() {
+    var pass = paidPass();
+    pass.activate(NOW);
+    when(passes.findByIdForUpdate(pass.getId())).thenReturn(Optional.of(pass));
+
+    var closed = service.closeIfEnded(pass.getId(), STAY_ENDS.plusSeconds(20 * 60));
+
+    assertThat(closed).isTrue();
+    assertThat(pass.getStatus()).isEqualTo(PassStatus.CLOSED);
+  }
+
+  // The passes EndedPassClosingJob looks at (RIA-89): active ones whose end has come, and paid ones
+  // never used whose stay has ended.
+  @Requirement("RIA-89")
+  @Test
+  void shouldFindThePassesThatHaveEnded() {
+    var ended = UUID.randomUUID();
+    when(passes.findIdsOfEndedPasses(NOW)).thenReturn(List.of(ended));
+
+    assertThat(service.findEndedPasses(NOW)).containsExactly(ended);
+  }
+
+  @Requirement("RIA-89")
+  @Test
+  void shouldLeaveThePassActiveWhenItsTripEndsBeforeTheEndOfThePass() {
+    var pass = paidPass();
+    pass.activate(NOW);
+    when(passes.findByIdForUpdate(pass.getId())).thenReturn(Optional.of(pass));
+
+    var closed = service.closeIfEnded(pass.getId(), STAY_ENDS.minusSeconds(60));
+
+    assertThat(closed).isFalse();
+    assertThat(pass.getStatus()).isEqualTo(PassStatus.ACTIVE);
+  }
+
+  @Requirement("RIA-89")
+  @Test
+  void shouldRefuseToCloseAnUnknownPass() {
+    var unknown = UUID.randomUUID();
+    when(passes.findByIdForUpdate(unknown)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.closeIfEnded(unknown, NOW))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
+  // RIA-90: a guest's booking stays theirs to read whatever the pass's status, so ownership is
+  // asked of any pass, open or closed.
+  @Requirement("RIA-90")
+  @Test
+  void shouldTellThatAPassBelongsToItsGuest() {
+    var passId = UUID.randomUUID();
+    when(passes.existsByIdAndGuestId(passId, GUEST)).thenReturn(true);
+
+    assertThat(service.belongsTo(passId, GUEST)).isTrue();
+  }
+
+  @Requirement("RIA-90")
+  @Test
+  void shouldTellThatAPassDoesNotBelongToAnotherGuest() {
+    var passId = UUID.randomUUID();
+    var otherGuest = UUID.randomUUID();
+    when(passes.existsByIdAndGuestId(passId, otherGuest)).thenReturn(false);
+
+    assertThat(service.belongsTo(passId, otherGuest)).isFalse();
   }
 }

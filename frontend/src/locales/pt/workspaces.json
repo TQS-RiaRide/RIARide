@@ -1,0 +1,19 @@
+{
+  "menuLabel": "Áreas",
+  "none": "A sua conta ainda não tem perfil. Peça a um administrador que lhe atribua um.",
+  "GUEST_DASHBOARD": {
+    "title": "As minhas viagens"
+  },
+  "OPERATOR_DASHBOARD": {
+    "title": "Frota"
+  },
+  "MAINTENANCE_TICKETS": {
+    "title": "Pedidos de manutenção"
+  },
+  "HOTEL_BACKOFFICE": {
+    "title": "Backoffice do hotel"
+  },
+  "ACCOUNT_ADMINISTRATION": {
+    "title": "Contas e perfis"
+  }
+}

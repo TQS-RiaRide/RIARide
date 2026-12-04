@@ -6,7 +6,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.1.2</version>
+		<version>4.2.0</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 
@@ -18,7 +18,8 @@
 
 	<properties>
 		<java.version>21</java.version>
-		<spring-modulith.version>2.1.2</spring-modulith.version>
+		<spring-modulith.version>2.2.0</spring-modulith.version>
+		<springdoc.version>3.1.1</springdoc.version>
 		<jacoco.version>0.8.16</jacoco.version>
 		<cucumber.version>8.1.0</cucumber.version>
 		<rest-assured.version>6.3.0</rest-assured.version>
@@ -29,7 +30,7 @@
 		<spotless.version>3.12.0</spotless.version>
 		<google-java-format.version>2.0.0</google-java-format.version>
 		<paho-mqttv3.version>1.2.5</paho-mqttv3.version>
-		<json-schema-validator.version>1.5.9</json-schema-validator.version>
+		<json-schema-validator.version>3.0.9</json-schema-validator.version>
 		<!-- Set to true to run only integration tests: ./mvnw verify -DskipUnitTests=true -->
 		<skipUnitTests>false</skipUnitTests>
 	</properties>
@@ -50,6 +51,23 @@
 		<dependency>
 			<groupId>org.springframework.modulith</groupId>
 			<artifactId>spring-modulith-starter-core</artifactId>
+		</dependency>
+		<!-- OpenAPI document at /v3/api-docs and Swagger UI at /swagger-ui.html (RIA-107). -->
+		<dependency>
+			<groupId>org.springdoc</groupId>
+			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+			<version>${springdoc.version}</version>
+		</dependency>
+		<!-- Event publication registry (architecture, section 5): keeps an overtime charge until it succeeds. -->
+		<dependency>
+			<groupId>org.springframework.modulith</groupId>
+			<artifactId>spring-modulith-starter-jdbc</artifactId>
+		</dependency>
+		<!-- OvertimeRetryJob deletes publications whose last attempt failed (RIA-88); the starter
+		     brings this module at runtime only. -->
+		<dependency>
+			<groupId>org.springframework.modulith</groupId>
+			<artifactId>spring-modulith-events-core</artifactId>
 		</dependency>
 		<!-- OAuth2 resource server: validates Keycloak JWTs against the realm's JWKS. -->
 		<dependency>
@@ -293,6 +311,20 @@
 						<goals>
 							<goal>report</goal>
 						</goals>
+						<configuration>
+							<!-- Coverage exclusions (QA Manual, section 3.3). Keep in sync
+							     with sonar.coverage.exclusions in sonar-project.properties. -->
+							<excludes>
+								<exclude>com/riaride/RiaRideApplication*.class</exclude>
+								<exclude>com/riaride/ClockConfiguration*.class</exclude>
+								<exclude>com/riaride/accounts/internal/application/AccountsConfiguration*.class</exclude>
+								<exclude>com/riaride/accounts/internal/keycloak/KeycloakConfiguration*.class</exclude>
+								<exclude>com/riaride/fleet/internal/application/FleetConfiguration*.class</exclude>
+								<exclude>com/riaride/trips/internal/application/TripsConfiguration*.class</exclude>
+								<exclude>com/riaride/telemetry/internal/mqtt/DisabledMqttConfiguration*.class</exclude>
+								<exclude>com/riaride/telemetry/internal/mqtt/TelemetryMqttConfiguration*.class</exclude>
+							</excludes>
+						</configuration>
 					</execution>
 				</executions>
 			</plugin>

@@ -1,5 +1,7 @@
 package com.riaride.fleet.internal.domain;
 
+import com.riaride.fleet.FaultHandling;
+import com.riaride.fleet.ServiceReturn;
 import com.riaride.fleet.VehicleNotBookableException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -13,6 +15,8 @@ import jakarta.persistence.Transient;
 import jakarta.persistence.Version;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.EnumSet;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.data.domain.Persistable;
@@ -33,6 +37,10 @@ public class Vehicle implements Persistable<UUID> {
   // The same rule as the MQTT topics (riaride/vehicles/{code}/telemetry): letters, digits and
   // hyphens only, so every registered code can appear in a topic. No spaces, slashes or wildcards.
   private static final Pattern CODE = Pattern.compile("[A-Za-z0-9-]{1," + MAX_CODE_LENGTH + "}");
+
+  // The statuses an operator may ask for (RIA-91): activate, deactivate and retire.
+  private static final Set<VehicleStatus> OPERATOR_STATUSES =
+      EnumSet.of(VehicleStatus.AVAILABLE, VehicleStatus.MAINTENANCE, VehicleStatus.RETIRED);
 
   @Id private UUID id;
 
@@ -56,6 +64,16 @@ public class Vehicle implements Persistable<UUID> {
 
   @Column(name = "last_telemetry_at")
   private Instant lastTelemetryAt;
+
+  // A fault was reported while the bike was in use (RIA-92): the trip continues, and the trip end
+  // moves the bike to maintenance instead of available.
+  @Column(name = "maintenance_pending", nullable = false)
+  private boolean maintenancePending;
+
+  // An operator took the bike out of service (RIA-91): closing its tickets does not make it
+  // available again (RIA-94); only the operator activates it.
+  @Column(name = "deactivated_by_operator", nullable = false)
+  private boolean deactivatedByOperator;
 
   // Telemetry updates the battery while bookings and maintenance change the status: without the
   // lock, a transaction that loaded the vehicle earlier would write its old status back.
@@ -93,8 +111,7 @@ public class Vehicle implements Persistable<UUID> {
     return new Vehicle(code, type, hubId);
   }
 
-  // A vehicle already in a given lifecycle state. The transitions (booking, trips, maintenance)
-  // belong to later stories; until then this is how the domain tests reach those states.
+  // A vehicle already in a given lifecycle state, so the domain tests reach every state directly.
   static Vehicle withStatus(String code, VehicleType type, UUID hubId, VehicleStatus status) {
     var vehicle = new Vehicle(code, type, hubId);
     vehicle.status = status;
@@ -122,6 +139,35 @@ public class Vehicle implements Persistable<UUID> {
     }
   }
 
+  // An operator activates (maintenance -> available), deactivates (available -> maintenance) or
+  // retires (available or maintenance -> retired) the vehicle (RIA-91). Reserved and in use are
+  // reached by booking and riding, so the operator never sets them, and the other transitions of
+  // the lifecycle belong to bookings, trips and faults. A technician returns a bike to service by
+  // closing its ticket instead (returnToService, RIA-94), unless an operator deactivated it: the
+  // bike records that, so the repair does not undo the operator's decision. Asking for the current
+  // status changes nothing. A retired vehicle leaves the network, so it no longer takes a slot at
+  // its hub and
+  // guests no longer see it there.
+  public void changeStatusAsOperator(VehicleStatus target) {
+    if (!OPERATOR_STATUSES.contains(target)) {
+      throw new InvalidVehicleException(
+          "status", "An operator can only make a vehicle available, maintenance or retired.");
+    }
+    if (target == status) {
+      return;
+    }
+    if (status == VehicleStatus.RESERVED
+        || status == VehicleStatus.IN_USE
+        || !status.canChangeTo(target)) {
+      throw new VehicleStatusChangeRefusedException(status, target);
+    }
+    this.status = target;
+    this.deactivatedByOperator = target == VehicleStatus.MAINTENANCE;
+    if (target == VehicleStatus.RETIRED) {
+      this.hubId = null;
+    }
+  }
+
   // Telemetry confirmed the unlock: the vehicle leaves its hub, so it no longer takes a slot.
   public void startRide() {
     if (status != VehicleStatus.RESERVED) {
@@ -129,6 +175,63 @@ public class Vehicle implements Persistable<UUID> {
     }
     this.status = VehicleStatus.IN_USE;
     this.hubId = null;
+  }
+
+  // The trip ended at a hub with a free slot (RIA-55, BR10): the vehicle is docked there and can be
+  // booked again, unless a fault was reported during the trip (RIA-92): then it is in maintenance.
+  // Whether the hub has a free slot needs the other vehicles, so
+  // VehicleDockingService checks it.
+  public void endRide(UUID hubId) {
+    if (hubId == null) {
+      throw new IllegalArgumentException("A ride ends at a hub");
+    }
+    if (status != VehicleStatus.IN_USE) {
+      throw new IllegalStateException("Only a vehicle in use can end a ride");
+    }
+    this.status = maintenancePending ? VehicleStatus.MAINTENANCE : VehicleStatus.AVAILABLE;
+    this.maintenancePending = false;
+    this.hubId = hubId;
+  }
+
+  // A fault was reported on the bike (RIA-92): it leaves service so that no guest can book it. An
+  // available or reserved bike moves to maintenance at its hub; a bike in use keeps its status
+  // until its trip ends (endRide); a bike already in maintenance stays as it is. A retired bike
+  // never returns to the lifecycle.
+  public FaultHandling reportFault() {
+    return switch (status) {
+      case AVAILABLE -> {
+        this.status = VehicleStatus.MAINTENANCE;
+        yield FaultHandling.OUT_OF_SERVICE;
+      }
+      case RESERVED -> {
+        this.status = VehicleStatus.MAINTENANCE;
+        yield FaultHandling.OUT_OF_SERVICE_WAS_RESERVED;
+      }
+      case IN_USE -> {
+        this.maintenancePending = true;
+        yield FaultHandling.PENDING_UNTIL_TRIP_ENDS;
+      }
+      case MAINTENANCE -> FaultHandling.ALREADY_OUT_OF_SERVICE;
+      case RETIRED ->
+          throw new VehicleStatusChangeRefusedException(status, VehicleStatus.MAINTENANCE);
+    };
+  }
+
+  // The bike's last open ticket was closed after the repair (RIA-94): a bike in maintenance becomes
+  // available at its hub, and a bike in use is no longer flagged, so its trip end makes it
+  // available. A bike an operator deactivated stays in maintenance until the operator activates
+  // it. A bike already in service (an operator activated it, or a guest booked it since) and a
+  // retired bike stay as they are.
+  public ServiceReturn returnToService() {
+    if (status == VehicleStatus.MAINTENANCE && !deactivatedByOperator) {
+      this.status = VehicleStatus.AVAILABLE;
+      return ServiceReturn.BACK_IN_SERVICE;
+    }
+    if (status == VehicleStatus.IN_USE && maintenancePending) {
+      this.maintenancePending = false;
+      return ServiceReturn.PENDING_CLEARED;
+    }
+    return ServiceReturn.UNCHANGED;
   }
 
   // A reading older than the last one is ignored: with QoS 1, a redelivered or late message must
@@ -181,6 +284,14 @@ public class Vehicle implements Persistable<UUID> {
 
   public UUID getHubId() {
     return hubId;
+  }
+
+  public boolean isMaintenancePending() {
+    return maintenancePending;
+  }
+
+  public boolean isDeactivatedByOperator() {
+    return deactivatedByOperator;
   }
 
   public Instant getLastTelemetryAt() {

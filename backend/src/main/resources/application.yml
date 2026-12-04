@@ -11,6 +11,24 @@ spring:
       ddl-auto: validate # Flyway owns the schema
   flyway:
     locations: classpath:db/migration
+  modulith:
+    events:
+      # Only @ApplicationModuleListener listeners (the overtime charge, RIA-88) are kept in the event
+      # publication registry; the bike commands stay plain after-commit listeners and are never
+      # resent.
+      registry-trigger-annotation: org.springframework.modulith.events.ApplicationModuleListener
+      # A publication is deleted once its listener succeeds, so the table holds only what is left
+      # to do.
+      completion-mode: delete
+      # A publication left published, processing or resubmitted by a crash or restart is marked
+      # failed after this long, so OvertimeRetryJob retries it. Longer than a Stripe call.
+      staleness:
+        published: 5m
+        processing: 5m
+        resubmitted: 5m
+      jdbc:
+        schema-initialization:
+          enabled: false # Flyway owns event_publication (V13)
   jackson:
     deserialization:
       # A fractional number for a whole-number field, such as a hub capacity of 1.5, is a 400,
@@ -29,14 +47,28 @@ spring:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/riaride}
 
+# The API documentation (RIA-107): the OpenAPI document and Swagger UI describe only this
+# application's endpoints, not Actuator's. API_DOCS_ENABLED=false turns both off.
+springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:true}
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:true}
+  packages-to-scan: com.riaride
+  show-actuator: false
+
 riaride:
   keycloak:
-    # Service client for the Admin API, used by guest sign-up (ADR 0010).
+    # Service client for the Admin API, used by guest sign-up (ADR 0010) and the technician check
+    # (RIA-93).
     admin:
       base-url: ${KEYCLOAK_ADMIN_URL:http://localhost:8180}
       realm: riaride
       client-id: riaride-backend
       client-secret: ${KEYCLOAK_BACKEND_CLIENT_SECRET:}
+      # Bound every Admin API call, so a Keycloak that does not answer gives a 503 in bounded time.
+      connect-timeout: 2s
+      read-timeout: 5s
   payments:
     # Stripe test mode (ADR 0008). The key is never committed: set STRIPE_SECRET_KEY.
     stripe:
@@ -58,10 +90,31 @@ riaride:
     unlock-timeout: 30s
     # BR11: how long a bike stays reserved for the pass.
     reservation-hold: 15m
-    # How often UnlockTimeoutJob looks for starts that are overdue.
+    # How often UnlockTimeoutJob looks for starts that are overdue; the first look is one interval
+    # after startup.
     unlock-timeout-check-interval: 5s
-    # How often ReservationExpiryJob looks for holds that ended unused (BR11).
+    # How often ReservationExpiryJob looks for holds that ended unused (BR11); the first look is one
+    # interval after startup.
     reservation-expiry-check-interval: 30s
+    # How often EndedPassClosingJob closes the passes that ended with no trip in progress (RIA-89);
+    # the first run is one interval after startup.
+    ended-pass-check-interval: 1m
+    overtime:
+      # BR7: overtime is charged per started 15-minute block, at 2.00 EUR per block and with no
+      # grace period (Product Owner decisions, RIA-88). It starts after the maximum trip duration,
+      # a rule of use the backoffice sets (RIA-96, table usage_rule; 3 h until changed).
+      grace: 0m
+      price-per-block-cents: 200
+      # A charge that failed for now is retried after 1 min, then 2, 4 and 8 min, then left to the
+      # deposit (RIA-114).
+      retry-first-delay: 1m
+      retry-max-attempts: 5
+      # How often OvertimeRetryJob looks for charges that are due; the first look is one interval
+      # after startup.
+      retry-check-interval: 1m
+  maintenance:
+    # How long a maintenance ticket has to be resolved, counted from its opening (RIA-92).
+    sla: 24h
 
 management:
   endpoints:

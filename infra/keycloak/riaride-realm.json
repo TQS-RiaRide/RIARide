@@ -1,6 +1,7 @@
 {
   "realm": "riaride",
   "displayName": "RiaRide",
+  "loginTheme": "riaride",
   "enabled": true,
   "sslRequired": "external",
   "registrationAllowed": false,
@@ -51,14 +52,16 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "redirectUris": [
-        "http://localhost:5173/*"
+        "http://localhost:5173/*",
+        "http://localhost:8081/*"
       ],
       "webOrigins": [
-        "http://localhost:5173"
+        "http://localhost:5173",
+        "http://localhost:8081"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:5173/*"
+        "post.logout.redirect.uris": "http://localhost:5173/*##http://localhost:8081/*"
       },
       "protocolMappers": [
         {
@@ -113,7 +116,8 @@
       "clientRoles": {
         "realm-management": [
           "manage-users",
-          "view-users"
+          "view-users",
+          "view-realm"
         ]
       }
     }

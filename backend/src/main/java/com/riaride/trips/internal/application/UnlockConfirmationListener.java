@@ -14,14 +14,13 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-// Confirms a starting trip when telemetry reports its bike unlocked (RIA-54). Runs in the
-// telemetry message's transaction, with the bike's latest trip locked, so it never races the
-// timeout job. In time (before 30 s), the trip is in use, the bike leaves its hub, the first trip
-// activates the pass (BR4) and the reservation is used. Too late, or for a trip that already
-// failed, the bike is locked again. If the bike is no longer reserved, or the pass can no longer
-// take
-// a trip, the trip fails and the bike is locked: these are outcomes, not exceptions, so the battery
-// reading in the same transaction is still stored. Repeated and stale readings change nothing.
+// Confirms a starting trip when telemetry reports its bike unlocked (RIA-54). Runs in the telemetry
+// message's transaction, with the bike's latest trip locked, so it never races the timeout job. In
+// time (before 30 s), the trip is in use, the bike leaves its hub, the first trip activates the
+// pass (BR4) and the reservation is used. Too late, or for a trip that already failed, the bike is
+// locked again. If the bike is no longer reserved, or the pass can no longer take a trip, the trip
+// fails and the bike is locked: these are outcomes, not exceptions, so the battery reading in the
+// same transaction is still stored. Repeated and stale readings change nothing.
 @Component
 class UnlockConfirmationListener {
 
@@ -61,8 +60,9 @@ class UnlockConfirmationListener {
             case STARTED -> start(trip, now);
             case TOO_LATE ->
                 events.publishEvent(new TripFailed(trip.getVehicleCode(), trip.getHubId()));
-            case ALREADY_STARTED, STALE -> {
-              // Nothing to do: the simulator repeats UNLOCKED while the bike is ridden, and a
+            case ALREADY_STARTED, ALREADY_ENDED, STALE -> {
+              // Nothing to do: the simulator repeats UNLOCKED while the bike is ridden, a reading
+              // sent during the ride may arrive after it ended (the end already sent LOCK), and a
               // redelivered reading from before the request is not this trip's answer.
             }
           }

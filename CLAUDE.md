@@ -28,7 +28,7 @@ Payments use Stripe test mode behind the `PaymentGateway` port (ADR 0008). The b
 
 To skip unit tests use `-DskipUnitTests=true`, not `-DskipTests`: the pom binds Surefire's `skipTests` to `skipUnitTests`, so `-DskipTests` does not skip them.
 
-The backend reads `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` and `KEYCLOAK_ISSUER_URI`, and for vehicle telemetry `MQTT_ENABLED`, `MQTT_URL` (default `tcp://localhost:1883`), `MQTT_CLIENT_ID`, `MQTT_USERNAME` and `MQTT_PASSWORD`; the defaults point at the local stack. The MQTT session is kept per client id, so run one backend instance per `MQTT_CLIENT_ID`. Integration tests never use these: they start their own containers, and turn MQTT off unless they start Mosquitto.
+The backend reads `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` and `KEYCLOAK_ISSUER_URI`, and for vehicle telemetry `MQTT_ENABLED`, `MQTT_URL` (default `tcp://localhost:1883`), `MQTT_CLIENT_ID`, `MQTT_USERNAME` and `MQTT_PASSWORD`, and `API_DOCS_ENABLED` (default `true`; `false` turns off the public OpenAPI document and Swagger UI); the defaults point at the local stack. The MQTT session is kept per client id, so run one backend instance per `MQTT_CLIENT_ID`. Integration tests never use these: they start their own containers, and turn MQTT off unless they start Mosquitto.
 
 ### Local stack (PostgreSQL, Keycloak and Mosquitto)
 
@@ -52,13 +52,25 @@ Run from `frontend/`, with Node.js 22.22.2 or later in the 22 line, or 24.15.0 o
 |---|---|
 | Install dependencies | `npm ci` |
 | Dev server (`/api/v1` forwarded to `http://localhost:8080`; `VITE_BACKEND_URL` overrides it) | `npm run dev` (at `http://localhost:5173`) |
+| Dev server with sample data and synthetic roles, no backend or Keycloak | `npm run dev:demo` |
 | Lint (typescript-eslint strict, react-hooks) | `npm run lint` |
 | Format / check formatting (Prettier) | `npm run format` / `npm run format:check` |
 | Unit tests (Vitest, React Testing Library) | `npm test` |
 | Tests with LCOV coverage (`coverage/`, read by SonarQube) | `npm run test:coverage` |
 | Single test file or test | `npx vitest run src/features/health/api.test.ts -t "unreachable"` |
 | Type check and production build (`dist/`) | `npm run build` |
+| Keycloak login theme jar (`dist_keycloak/`; the app's components on Keycloak's pages; needs Maven and a JDK) | `npm run build:keycloak-theme` |
 | Docker image | `docker build -t riaride-frontend .` |
+
+### End-to-end tests
+
+Run from `e2e/` against the Compose stack started with the `app` profile, after `infra/keycloak/create-dev-users.sh`, with `DEV_USER_PASSWORD` from `infra/.env` in the environment. Details in [`e2e/README.md`](e2e/README.md).
+
+| Task | Command |
+|---|---|
+| Install | `npm ci` then `npx playwright install chromium` |
+| Run (Playwright and axe) | `npm test` |
+| On demand in CI | Add the label `e2e` to the pull request, or `gh workflow run e2e.yml --ref <branch>` once the workflow is on `main` |
 
 ### Simulator commands
 
@@ -75,6 +87,15 @@ Run from `simulator/`, with Python 3.12 or later, after `pip install -r requirem
 | Regenerate the hashed requirements after changing a `.in` file | `pip-compile --generate-hashes --allow-unsafe -o requirements.txt requirements.in` (and the same for `requirements-dev`) |
 | Run with a local Mosquitto (from the repository root) | `docker compose -f simulator/compose.yaml up --build` |
 | Docker image | `docker build -t riaride-simulator .` |
+
+### AI review findings
+
+The script in `tools/ai-review-findings/` (Python 3.12 or later, standard library and the GitHub CLI) counts the findings recorded in pull request bodies by severity and decision (QA Manual 6.7). Each row of a PR's *AI review findings* table starts with the severity, for example `| HIGH: ... | Accepted | reason |`. Details in [`docs/ai-review.md`](docs/ai-review.md).
+
+| Task | Command |
+|---|---|
+| Count findings (from the repository root, `gh` logged in) | `python tools/ai-review-findings/ai_review_findings.py --state merged --base dev` (`--format csv` or `json` for the analysis) |
+| Lint and tests (from `tools/ai-review-findings/`, after `pip install -r requirements-dev.txt`) | `ruff check . && ruff format --check . && python -m pytest --cov` |
 
 All repository content is written in English: code, documentation, reports, pull requests and commits.
 
@@ -98,7 +119,7 @@ Product definitions and backlog:
 | ID | Rule | Proposal |
 |---|---|---|
 | BR1 | Access | Only guests with an active stay can register and book |
-| BR2 | Pass types | 1-day pass (24 h after activation), 3-day pass and stay pass (valid until check-out) |
+| BR2 | Pass types | 1-day pass (24 h after activation), 3-day pass (72 h) and stay pass (valid until check-out); no pass lasts past the end of the check-out day in Vila Ria |
 | BR3 | Pricing | One base price, used by all hotels in the group |
 | BR4 | Activation | On the first trip, not at purchase |
 | BR5 | Deposit | Charged at purchase, refunded at the end of the pass if there are no problems |
@@ -140,7 +161,7 @@ The architecture proposal is I1 work. Already fixed:
 Pending team review. Full rationale, diagrams and ADRs are in [`docs/architecture/`](docs/architecture/README.md).
 
 - **Backend:** modular monolith with Spring Modulith, built with Maven. Ports and adapters only at external integrations.
-- **Database:** PostgreSQL only, with Flyway.
+- **Database:** PostgreSQL only, with Flyway. Migrations are named `V<n>__<module>_<change>.sql`; a merged migration is never edited; the pull request that merges second renumbers its migrations above the highest on `dev` (architecture, section 6).
 - **Frontend:** React, Vite and TypeScript.
 - **Simulator:** Python, bidirectional MQTT through Mosquitto.
 - **Payments:** Stripe test mode.
@@ -169,13 +190,14 @@ Pending team review. Full rationale, diagrams and ADRs are in [`docs/architectur
 | E2E         | Playwright (TypeScript) with axe accessibility checks, against the Compose stack; nightly on `main`, on demand and before tags, **not** on every build                 |
 | Load        | k6 on book-and-start: p95 < 500 ms and errors < 1 % at 50 virtual users; stress and soak before the final tag                                                         |
 | Pairwise    | PICT models in the repo feed JUnit parameterized tests where inputs interact                                                                                          |
+| Exploratory | From I3, one 60-minute session per member per iteration, guided by a written charter (one keyboard-only guest flow); process and charters in `docs/exploratory-testing/`|
 
-Tests are linked to stories in Xray (scenario tag `@RIA-n`, JUnit `@Requirement("RIA-n")`), and CI imports results from `main` there.
+Tests are linked to stories in Xray (scenario tag `@RIA-n`, JUnit `@Requirement("RIA-n")`, Vitest `requirement('RIA-n')`), and CI imports results from `main` there. Link tests to stories only: Xray rejects the whole report if a key names a task or epic.
 
 ### Quality and CI
 
 - CI on every push and pull request: build, unit and integration tests, quality gate, with a status badge and author notification on failure.
-- SonarQube Cloud with JaCoCo, Vitest LCOV and pytest-cov. Quality gate on new code: coverage ≥ 80 %, duplication ≤ 3 %, A ratings, 100 % hotspots reviewed. It is a required check and blocks the merge.
+- SonarQube Cloud with JaCoCo, Vitest LCOV and pytest-cov ([dashboard](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide)). Coverage exclusions are by path only, and a file with logic is always measured. They are listed in `sonar-project.properties`, mirrored in the JaCoCo, Vitest and coverage.py configs (QA Manual 3.3). Quality gate on new code: coverage ≥ 80 %, duplication ≤ 3 %, A ratings, 100 % hotspots reviewed. It is a required check and blocks the merge.
 - Dependency vulnerability scanning on every build: OWASP Dependency-Check (fails on CVSS ≥ 7), `npm audit --audit-level=high`, `pip-audit`. Trivy scans images before they are pushed.
 - Never weaken or delete a test, or lower a threshold, to make a build pass.
 

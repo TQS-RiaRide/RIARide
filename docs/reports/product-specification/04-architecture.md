@@ -26,7 +26,7 @@ The SLOs cover what a guest notices first (booking speed and failures), what the
 | SLO3 | Telemetry is processed promptly | p95 of the telemetry lag (`received_at` minus `emitted_at`) < 5 s with the simulator emitting 10 readings per second | Simulator run at that rate on staging, read from the Micrometer telemetry lag metric; Grafana alert in production |
 | SLO4 | The service is available | 99 % of health checks succeed per week | Prometheus probing `/actuator/health` on staging and production; Grafana uptime panel and alert |
 
-The alert rules for each SLO are in the QA Manual, section 4.3. SLO4 is measurable from the first deployment in I3; SLO1 to SLO3 need the k6 scripts and the simulator, so they are first measured in I4.
+The alert rules for each SLO are in the QA Manual, section 4.3. SLO4 is measurable from the first deployment, which moved from I3 to I4 with the rest of continuous delivery; SLO1 to SLO3 need the k6 scripts and the simulator, so they are first measured in I4.
 
 Other non-functional requirements already have a fixed target and an automated check:
 
@@ -67,7 +67,7 @@ Requests enter through the REST controllers, protected by Spring Security, and r
 
 ## 4.4 Module interactions
 
-A module calls another module's public API for queries and for commands whose result it needs now. For side effects elsewhere, it publishes an event, handled after commit. Spring Modulith stores each event in PostgreSQL until its listener succeeds, so a crash does not lose a refund or an overtime charge. A pass closes, and its deposit is refunded, only when no trip is in progress or waiting for its overtime and no maintenance ticket linked to it is open.
+A module calls another module's public API for queries and for commands whose result it needs now. For side effects elsewhere, it publishes an event, handled after commit. Spring Modulith stores each event in PostgreSQL until its listener succeeds, so a crash does not lose a refund or an overtime charge. A pass that ends during a trip closes only when that trip ends; one that ends with no trip in progress is closed by a scheduled job. Its deposit is refunded only when no trip is waiting for its overtime and no maintenance ticket linked to it is open.
 
 **Guest registration.** The backend checks the stay code, creates the user through the Keycloak Admin API, and deletes that user if the local insert fails.
 

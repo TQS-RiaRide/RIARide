@@ -11,10 +11,12 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.web.SecurityFilterChain;
 import tools.jackson.databind.json.JsonMapper;
 
-// Stateless bearer-token API. Every endpoint needs a valid Keycloak token except health;
-// modules restrict their endpoints by role with @PreAuthorize. An endpoint whose callers must be
-// refused before the body is read and validated also gets a role rule here, so a caller without
-// the role gets 403 and learns nothing about the input rules.
+// Stateless bearer-token API. Every endpoint needs a valid Keycloak token except health and guest
+// sign-up. Modules restrict their endpoints by role with @PreAuthorize, and every endpoint with a
+// role also gets the same rule here, so a caller without the role gets 403 before the body, path
+// or query is read and converted, and learns nothing about the input rules. RoleAccessMatrixIT
+// keeps both in step: it calls every endpoint with every role, and fails on an endpoint it does
+// not list.
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity
 class SecurityConfiguration {
@@ -37,17 +39,80 @@ class SecurityConfiguration {
             requests
                 .requestMatchers("/actuator/health", "/actuator/health/**")
                 .permitAll()
+                // The API documentation (RIA-107) is public: it lists the endpoints and their
+                // roles, never data. Calling an endpoint from Swagger UI still needs a token.
+                .requestMatchers(
+                    "/v3/api-docs",
+                    "/v3/api-docs/**",
+                    "/v3/api-docs.yaml",
+                    "/swagger-ui.html",
+                    "/swagger-ui/**")
+                .permitAll()
                 // Guest sign-up (RIA-51): the guest has no account, and so no token, yet.
                 .requestMatchers(HttpMethod.POST, "/api/v1/guests")
                 .permitAll()
+                // Stay registration (RIA-50): hotel managers and admins only.
+                .requestMatchers(HttpMethod.POST, "/api/v1/stays")
+                .hasAnyRole("HOTEL_MANAGER", "ADMIN")
+                // Vehicles at a hub (RIA-53, RIA-59): guests choose a bike, operators and admins
+                // follow the fleet.
+                .requestMatchers(HttpMethod.GET, "/api/v1/hubs/*/vehicles")
+                .hasAnyRole("GUEST", "OPERATOR", "ADMIN")
                 // Hub registration (RIA-56): operators and admins only.
                 .requestMatchers(HttpMethod.POST, "/api/v1/hubs")
                 .hasAnyRole("OPERATOR", "ADMIN")
+                // Rules of use (RIA-96): hotel managers and admins set the hub capacity and the
+                // maximum trip duration.
+                .requestMatchers(HttpMethod.PUT, "/api/v1/hubs/*/capacity")
+                .hasAnyRole("HOTEL_MANAGER", "ADMIN")
+                .requestMatchers("/api/v1/usage-rules")
+                .hasAnyRole("HOTEL_MANAGER", "ADMIN")
+                // The hub list (RIA-107): every platform role.
+                .requestMatchers(HttpMethod.GET, "/api/v1/hubs")
+                .hasAnyRole("GUEST", "OPERATOR", "TECHNICIAN", "HOTEL_MANAGER", "ADMIN")
                 // Vehicle registration at a hub (RIA-57): operators and admins only.
                 .requestMatchers(HttpMethod.POST, "/api/v1/hubs/*/vehicles")
                 .hasAnyRole("OPERATOR", "ADMIN")
-                // Starting a trip (RIA-54): guests only.
+                // Opening a maintenance ticket (RIA-92): operators and admins only.
+                .requestMatchers(HttpMethod.POST, "/api/v1/tickets")
+                .hasAnyRole("OPERATOR", "ADMIN")
+                // Assigning a ticket to a technician (RIA-93): operators and admins only.
+                .requestMatchers(HttpMethod.PUT, "/api/v1/tickets/*/technician")
+                .hasAnyRole("OPERATOR", "ADMIN")
+                // Closing a ticket after the repair (RIA-94): technicians only; the service checks
+                // that the caller is the ticket's technician.
+                .requestMatchers(HttpMethod.POST, "/api/v1/tickets/*/close")
+                .hasRole("TECHNICIAN")
+                // A technician's own open tickets (RIA-93). Must stay before any later rule for
+                // GET /api/v1/tickets/*, which would also match this path.
+                .requestMatchers(HttpMethod.GET, "/api/v1/tickets/assigned-to-me")
+                .hasRole("TECHNICIAN")
+                // The technicians an operator can give a ticket to (RIA-93).
+                .requestMatchers(HttpMethod.GET, "/api/v1/technicians")
+                .hasAnyRole("OPERATOR", "ADMIN")
+                // Buying a pass (RIA-52): guests only.
+                .requestMatchers(HttpMethod.POST, "/api/v1/passes")
+                .hasRole("GUEST")
+                // The guest's current pass and their trips (RIA-107).
+                .requestMatchers(HttpMethod.GET, "/api/v1/passes/current")
+                .hasRole("GUEST")
+                .requestMatchers(HttpMethod.GET, "/api/v1/trips")
+                .hasRole("GUEST")
+                // Activating, deactivating or retiring a bike (RIA-91): operators and admins only.
+                .requestMatchers(HttpMethod.PUT, "/api/v1/vehicles/*/status")
+                .hasAnyRole("OPERATOR", "ADMIN")
+                // Starting a trip and reading it (RIA-54): guests only.
                 .requestMatchers(HttpMethod.POST, "/api/v1/trips")
+                .hasRole("GUEST")
+                .requestMatchers(HttpMethod.GET, "/api/v1/trips/*")
+                .hasRole("GUEST")
+                // Ending a trip at a hub (RIA-55): guests only.
+                .requestMatchers(HttpMethod.POST, "/api/v1/trips/*/end")
+                .hasRole("GUEST")
+                // Booking a bike in advance and reading the booking (RIA-90): guests only.
+                .requestMatchers(HttpMethod.POST, "/api/v1/reservations")
+                .hasRole("GUEST")
+                .requestMatchers(HttpMethod.GET, "/api/v1/reservations/*")
                 .hasRole("GUEST")
                 .anyRequest()
                 .authenticated())
