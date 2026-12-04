@@ -195,14 +195,16 @@ export interface BuyPassInput {
   passType: PassType;
   paymentMethod: string;
   idempotencyKey: string;
+  /** The total the guest was shown, so a price changed since is refused, not charged. */
+  expectedTotalCents?: number;
 }
 
 export function useBuyPass() {
   const backend = useBackend();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ passType, paymentMethod, idempotencyKey }: BuyPassInput) =>
-      backend.buyPass(passType, paymentMethod, idempotencyKey),
+    mutationFn: ({ passType, paymentMethod, idempotencyKey, expectedTotalCents }: BuyPassInput) =>
+      backend.buyPass(passType, paymentMethod, idempotencyKey, expectedTotalCents),
     onSuccess: (pass) => client.setQueryData(keys.pass, pass),
   });
 }

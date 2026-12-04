@@ -52,7 +52,8 @@
     "deposit": "Deposit (refundable)",
     "errors": {
       "invalid": "Enter a price from €0.01 to €500.00.",
-      "forbidden": "Your account cannot change the prices."
+      "forbidden": "Your account cannot change the prices.",
+      "load": "The prices could not be loaded. Try again in a moment."
     }
   }
 }

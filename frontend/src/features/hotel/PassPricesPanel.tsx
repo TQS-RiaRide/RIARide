@@ -43,12 +43,17 @@ export default function PassPricesPanel() {
           })}
         </p>
       )}
+      {prices.isError && !prices.data && (
+        <p role="alert" className="form-error">
+          {t('prices.errors.load')}
+        </p>
+      )}
       <dl className="prices" aria-busy={prices.isPending}>
         {prices.isPending && <Skeleton width={180} height={14} />}
         {prices.data?.map((price) => (
-          // Keyed by the price, so the field shows the platform's value again after a save.
+          // Keyed by the type, so a save keeps the row and the keyboard focus on its field.
           <PriceRow
-            key={`${price.passType}-${price.priceCents}`}
+            key={price.passType}
             price={price}
             onStart={() => setChanged(null)}
             onChanged={setChanged}
@@ -82,6 +87,12 @@ function PriceRow({
   const errorText = useErrorText();
   const ids = { input: useId(), error: useId() };
   const [value, setValue] = useState(() => editable(price.priceCents, i18n.language));
+  // The field shows the platform's value again when it changes, after a save or a refetch.
+  const [shown, setShown] = useState(price.priceCents);
+  if (shown !== price.priceCents) {
+    setShown(price.priceCents);
+    setValue(editable(price.priceCents, i18n.language));
+  }
   const [invalid, setInvalid] = useState(false);
   const pass = tg(`passTypes.${price.passType}.name`);
 

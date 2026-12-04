@@ -79,7 +79,12 @@ describe('BuyPassSheet', () => {
 
     expect(await screen.findByText('3-day pass bought.')).toBeInTheDocument();
     expect(await screen.findByText('Not started')).toBeInTheDocument();
-    expect(backend.buyPass).toHaveBeenCalledWith('THREE_DAY', 'pm_card_visa', expect.any(String));
+    expect(backend.buyPass).toHaveBeenCalledWith(
+      'THREE_DAY',
+      'pm_card_visa',
+      expect.any(String),
+      7500,
+    );
   });
 
   it('shows that a declined card charged nothing and tries the next attempt with a new key', async () => {

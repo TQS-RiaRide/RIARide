@@ -77,11 +77,11 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
       }
     },
 
-    async buyPass(passType, paymentMethod, idempotencyKey) {
+    async buyPass(passType, paymentMethod, idempotencyKey, expectedTotalCents) {
       const pass = parsePass(
         await call('/api/v1/passes', {
           method: 'POST',
-          body: { passType, paymentMethod },
+          body: { passType, paymentMethod, expectedTotalCents },
           headers: { 'Idempotency-Key': idempotencyKey },
         }),
       );

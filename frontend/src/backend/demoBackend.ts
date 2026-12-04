@@ -211,17 +211,23 @@ export function createDemoBackend({
 
     currentPass: () => settle(() => state.pass),
 
-    buyPass(passType, paymentMethod, idempotencyKey) {
+    buyPass(passType, paymentMethod, idempotencyKey, expectedTotalCents) {
       return settle(() => {
         const earlier = state.purchases.get(idempotencyKey);
         if (earlier) return earlier;
+        const price = state.prices.find((p) => p.passType === passType) ?? state.prices[0];
+        if (
+          expectedTotalCents !== undefined &&
+          expectedTotalCents !== price.priceCents + price.depositCents
+        ) {
+          throw problem(409, 'Pass price changed', 'The price of this pass has changed.');
+        }
         if (paymentMethod === DECLINED_TEST_CARD) {
           throw problem(402, 'Payment declined', 'The card was declined. Nothing was charged.');
         }
         if (state.pass && state.pass.status !== 'CLOSED') {
           throw problem(409, 'Pass already open', 'You already have a pass that has not ended.');
         }
-        const price = state.prices.find((p) => p.passType === passType) ?? state.prices[0];
         const pass: Pass = {
           id: crypto.randomUUID(),
           passType,

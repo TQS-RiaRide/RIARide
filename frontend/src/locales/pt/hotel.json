@@ -52,7 +52,8 @@
     "deposit": "Caução (reembolsável)",
     "errors": {
       "invalid": "Indique um preço entre 0,01 € e 500,00 €.",
-      "forbidden": "A sua conta não pode alterar os preços."
+      "forbidden": "A sua conta não pode alterar os preços.",
+      "load": "Não foi possível carregar os preços. Tente de novo daqui a pouco."
     }
   }
 }
