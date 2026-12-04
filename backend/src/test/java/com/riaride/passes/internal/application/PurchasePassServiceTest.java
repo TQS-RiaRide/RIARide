@@ -3,6 +3,7 @@ package com.riaride.passes.internal.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
@@ -15,9 +16,11 @@ import com.riaride.accounts.ActiveGuest;
 import com.riaride.accounts.GuestDirectory;
 import com.riaride.passes.internal.domain.Pass;
 import com.riaride.passes.internal.domain.PassPrice;
+import com.riaride.passes.internal.domain.PassQuote;
 import com.riaride.passes.internal.domain.PassStatus;
 import com.riaride.passes.internal.domain.PassType;
 import com.riaride.passes.internal.persistence.PassPriceRepository;
+import com.riaride.passes.internal.persistence.PassQuoteRepository;
 import com.riaride.passes.internal.persistence.PassRepository;
 import com.riaride.payments.PaymentGateway;
 import com.riaride.payments.PaymentLedger;
@@ -73,15 +76,26 @@ class PurchasePassServiceTest {
 
   @Mock private PassBook book;
 
+  @Mock private PassQuoteRepository quotes;
+
   private PurchasePassService service;
 
   @BeforeEach
   void setUp() {
-    service = new PurchasePassService(guests, prices, passes, gateway, ledger, book, CLOCK);
+    service = new PurchasePassService(guests, prices, quotes, passes, gateway, ledger, book, CLOCK);
   }
 
   private static PurchasePassCommand buy(PassType type) {
-    return new PurchasePassCommand(KEYCLOAK_ID, type, "pm_card_visa", KEY);
+    return new PurchasePassCommand(KEYCLOAK_ID, type, "pm_card_visa", KEY, null);
+  }
+
+  private static PurchasePassCommand buyShowing(PassType type, long shownTotalCents) {
+    return new PurchasePassCommand(KEYCLOAK_ID, type, "pm_card_visa", KEY, shownTotalCents);
+  }
+
+  private static Pass quotedPass(int priceCents, int depositCents) {
+    return Pass.purchase(
+        GUEST, new PassPrice(PassType.STAY, priceCents, depositCents), SCOPED_KEY, STAY_ENDS);
   }
 
   private void givenGuestCanBuy(PassType type, int priceCents, int depositCents) {
@@ -137,7 +151,7 @@ class PurchasePassServiceTest {
     var command = buy(PassType.STAY);
 
     assertThatThrownBy(() -> service.purchase(command)).isSameAs(inProgress);
-    verify(book, never()).reserve(any());
+    verify(book, never()).reserve(any(), any());
     verify(book, never()).releasePending(any());
   }
 
@@ -151,7 +165,7 @@ class PurchasePassServiceTest {
     var pass = service.purchase(buy(PassType.STAY));
 
     var order = inOrder(book, gateway);
-    order.verify(book).reserve(pass);
+    order.verify(book).reserve(eq(pass), any());
     order.verify(gateway).purchase(any());
     order.verify(book).confirm(pass, SCOPED_KEY, PAID);
     assertThat(request.getValue().amount().cents()).isEqualTo(7500);
@@ -248,7 +262,7 @@ class PurchasePassServiceTest {
     givenGuestCanBuy(PassType.STAY, 2500, 5000);
     doThrow(new DataIntegrityViolationException("uq_pass_open_per_guest"))
         .when(book)
-        .reserve(any(Pass.class));
+        .reserve(any(Pass.class), any());
     var command = buy(PassType.STAY);
 
     assertThatThrownBy(() -> service.purchase(command))
@@ -378,5 +392,116 @@ class PurchasePassServiceTest {
     assertThatThrownBy(() -> service.purchase(command))
         .isInstanceOf(IdempotencyKeyReusedException.class);
     verifyNoInteractions(gateway, book);
+  }
+
+  // Review of #128: a manager changed the price between a purchase whose outcome was unknown (a
+  // 503 that released the reservation) and its retry. The retry must send the provider the same
+  // amount with the same key, or the provider refuses it and the guest is charged again with a new
+  // key: it charges the amounts quoted when the key was first used, not the current price.
+  @Requirement("RIA-121")
+  @Test
+  void shouldChargeTheQuotedAmountWhenARetryComesAfterAPriceChange() {
+    givenGuestCanBuy(PassType.STAY, 3000, 5000);
+    var quote = PassQuote.of(quotedPass(2500, 5000), CLOCK.instant());
+    when(quotes.findById(quote.getId())).thenReturn(Optional.of(quote));
+    var request = ArgumentCaptor.forClass(PurchaseRequest.class);
+    when(gateway.purchase(request.capture())).thenReturn(PAID);
+
+    var pass = service.purchase(buy(PassType.STAY));
+
+    assertThat(request.getValue().amount().cents()).isEqualTo(7500);
+    assertThat(request.getValue().idempotencyKey()).isEqualTo(SCOPED_KEY);
+    assertThat(pass.getPriceCents()).isEqualTo(2500);
+    verify(book).reserve(pass, quote);
+  }
+
+  // Review of #128: a pending reservation left by a request that died after charging is retried
+  // with the amounts stored on it, whatever the price is now.
+  @Requirement("RIA-121")
+  @Test
+  void shouldChargeTheAmountsOfThePendingPassWhenRetryingItAfterAPriceChange() {
+    givenGuestCanBuy(PassType.STAY, 3000, 5000);
+    var pending = quotedPass(2500, 5000);
+    when(passes.findById(pending.getId())).thenReturn(Optional.of(pending));
+    var request = ArgumentCaptor.forClass(PurchaseRequest.class);
+    when(gateway.purchase(request.capture())).thenReturn(PAID);
+
+    var pass = service.purchase(buy(PassType.STAY));
+
+    assertThat(pass).isSameAs(pending);
+    assertThat(request.getValue().amount().cents()).isEqualTo(7500);
+    verify(book, never()).reserve(any(), any());
+    verify(book).confirm(pending, SCOPED_KEY, PAID);
+  }
+
+  // The first use of a key quotes the current price and stores the quote with the reservation.
+  @Requirement("RIA-121")
+  @Test
+  void shouldQuoteTheCurrentPriceWhenTheKeyIsNew() {
+    givenGuestCanBuy(PassType.STAY, 2500, 5000);
+    when(gateway.purchase(any())).thenReturn(PAID);
+    var quote = ArgumentCaptor.forClass(PassQuote.class);
+
+    var pass = service.purchase(buy(PassType.STAY));
+
+    verify(book).reserve(eq(pass), quote.capture());
+    assertThat(quote.getValue().getId()).isEqualTo(pass.getId());
+    assertThat(quote.getValue().getPassType()).isEqualTo(PassType.STAY);
+    assertThat(quote.getValue().getPriceCents()).isEqualTo(2500);
+    assertThat(quote.getValue().getDepositCents()).isEqualTo(5000);
+  }
+
+  @Requirement("RIA-121")
+  @Test
+  void shouldRefuseAQuotedKeyForADifferentPassType() {
+    givenGuestCanBuy(PassType.ONE_DAY, 1000, 5000);
+    var quote = PassQuote.of(quotedPass(2500, 5000), CLOCK.instant());
+    when(quotes.findById(quote.getId())).thenReturn(Optional.of(quote));
+    var command = buy(PassType.ONE_DAY);
+
+    assertThatThrownBy(() -> service.purchase(command))
+        .isInstanceOf(IdempotencyKeyReusedException.class);
+    verifyNoInteractions(gateway, book);
+  }
+
+  // Review of #128: the guest is charged only the total they were shown. A price changed since
+  // the page loaded refuses the purchase before anything is reserved or charged.
+  @Requirement("RIA-121")
+  @Test
+  void shouldRefuseWithoutChargingWhenTheShownTotalIsNotTheCurrentPrice() {
+    givenGuestCanBuy(PassType.STAY, 3000, 5000);
+    var command = buyShowing(PassType.STAY, 7500);
+
+    assertThatThrownBy(() -> service.purchase(command))
+        .isInstanceOf(PassPriceChangedException.class);
+    verifyNoInteractions(gateway, book);
+  }
+
+  @Requirement("RIA-121")
+  @Test
+  void shouldChargeWhenTheShownTotalIsTheCurrentPrice() {
+    givenGuestCanBuy(PassType.STAY, 3000, 5000);
+    when(gateway.purchase(any())).thenReturn(PAID);
+
+    var pass = service.purchase(buyShowing(PassType.STAY, 8000));
+
+    assertThat(pass.amountToCharge().cents()).isEqualTo(8000);
+  }
+
+  // A retry with a quoted key may have charged already: it keeps the quote even if the page now
+  // shows another total, because refusing it would send the guest to a new key and a second
+  // charge.
+  @Requirement("RIA-121")
+  @Test
+  void shouldKeepTheQuoteOnARetryEvenIfTheShownTotalChanged() {
+    givenGuestCanBuy(PassType.STAY, 3000, 5000);
+    var quote = PassQuote.of(quotedPass(2500, 5000), CLOCK.instant());
+    when(quotes.findById(quote.getId())).thenReturn(Optional.of(quote));
+    var request = ArgumentCaptor.forClass(PurchaseRequest.class);
+    when(gateway.purchase(request.capture())).thenReturn(PAID);
+
+    service.purchase(buyShowing(PassType.STAY, 8000));
+
+    assertThat(request.getValue().amount().cents()).isEqualTo(7500);
   }
 }
