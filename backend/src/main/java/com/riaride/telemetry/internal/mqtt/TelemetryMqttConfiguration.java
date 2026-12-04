@@ -1,9 +1,9 @@
 package com.riaride.telemetry.internal.mqtt;
 
+import com.riaride.telemetry.internal.application.TelemetryReceiver;
 import java.time.Clock;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
@@ -16,9 +16,8 @@ import tools.jackson.databind.json.JsonMapper;
 class TelemetryMqttConfiguration {
 
   @Bean
-  TelemetryMessageHandler telemetryMessageHandler(
-      JsonMapper json, ApplicationEventPublisher events) {
-    return new TelemetryMessageHandler(new TelemetryMessageMapper(json), events);
+  TelemetryMessageHandler telemetryMessageHandler(JsonMapper json, TelemetryReceiver receiver) {
+    return new TelemetryMessageHandler(new TelemetryMessageMapper(json), receiver);
   }
 
   @Bean
