@@ -160,4 +160,35 @@ describe('the base prices in the backoffice', () => {
     expect(await within(panel).findByRole('alert')).toHaveTextContent(message);
     expect(within(panel).queryByRole('status')).not.toBeInTheDocument();
   });
+
+  // Review of #128: a keyboard user saves with Enter and stays on the field.
+  it('keeps the focus on the field after saving with Enter', async () => {
+    await renderApp({ path: '/hotel', user: 'manager' });
+    const panel = await pricesPanel();
+    const input = within(panel).getByRole('textbox', { name: 'Price of the Stay pass (€)' });
+    input.focus();
+    fireEvent.change(input, { target: { value: '45,5' } });
+
+    await act(async () => {
+      fireEvent.submit(input.closest('form') as HTMLFormElement);
+    });
+
+    expect(await within(panel).findByRole('status')).toHaveTextContent('€45.50');
+    expect(input).toBeInTheDocument();
+    expect(input).toHaveFocus();
+    expect(input).toHaveValue('45.50');
+  });
+
+  it('says the prices could not be loaded', async () => {
+    await renderApp({
+      path: '/hotel',
+      user: 'manager',
+      backend: demoWith({ passPrices: vi.fn().mockRejectedValue(new NetworkError()) }),
+    });
+    const panel = await screen.findByRole('region', { name: 'Base prices of the passes' });
+
+    expect(await within(panel).findByRole('alert', {}, { timeout: 5000 })).toHaveTextContent(
+      'The prices could not be loaded. Try again in a moment.',
+    );
+  });
 });

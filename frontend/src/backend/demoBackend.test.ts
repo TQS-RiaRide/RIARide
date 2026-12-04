@@ -67,6 +67,24 @@ describe('demo backend: pass prices (RIA-121)', () => {
     expect((await backend.currentPass())?.priceCents).toBe(1000);
   });
 
+  // Review of #128: a purchase whose shown total is not the current price is refused, as the
+  // platform does, and charges nothing.
+  it('refuses a purchase whose shown total is not the current price', async () => {
+    await backend.changePassPrice('ONE_DAY', 1200);
+
+    const error = await problemOf(backend.buyPass('ONE_DAY', 'pm_card_visa', 'key-1', 6000));
+
+    expect(error.status).toBe(409);
+    expect(error.title).toBe('Pass price changed');
+    expect(await backend.currentPass()).toBeNull();
+  });
+
+  it('sells the pass when the shown total is the current price', async () => {
+    const pass = await backend.buyPass('ONE_DAY', 'pm_card_visa', 'key-1', 6000);
+
+    expect(pass.priceCents).toBe(1000);
+  });
+
   it.each([0, -100, 50_001, 12.5])('refuses the price %s as the platform does', async (cents) => {
     const error = await problemOf(backend.changePassPrice('ONE_DAY', cents));
 

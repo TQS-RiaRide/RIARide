@@ -164,6 +164,19 @@ describe('live backend: passes', () => {
     expect(pass).toEqual(PASS);
   });
 
+  // Review of #128: the platform refuses the purchase if the price changed since it was shown.
+  it('sends the total the guest was shown', async () => {
+    route('POST', '/api/v1/passes', json(PASS, 201));
+
+    await backend.buyPass('ONE_DAY', 'pm_card_visa', 'key-123', 6000);
+
+    expect(JSON.parse(String(requestTo('POST', '/api/v1/passes').body))).toEqual({
+      passType: 'ONE_DAY',
+      paymentMethod: 'pm_card_visa',
+      expectedTotalCents: 6000,
+    });
+  });
+
   // RIA-117: the guest's pass comes from the API, so a pass bought in another browser, or
   // activated by the first trip, shows as it is on the platform.
   it('reads the current pass from the API, even one this browser never bought', async () => {

@@ -167,4 +167,83 @@ describe('BuyPassSheet', () => {
 
     expect(within(sheet).queryByRole('alert')).not.toBeInTheDocument();
   });
+
+  // Review of #128: the guest is charged only the total they were shown.
+  describe('when a manager changes a price', () => {
+    it('sends the total the guest was shown with the purchase', async () => {
+      const backend = stripeLikeBackend();
+      await renderApp({ path: '/guest', user: 'guest', backend });
+      const sheet = await openSheet();
+      await within(sheet).findByRole('radio', { name: /Stay pass/ });
+
+      pay(sheet);
+
+      await waitFor(() =>
+        expect(backend.buyPass).toHaveBeenCalledWith(
+          'STAY',
+          'pm_card_visa',
+          expect.any(String),
+          9000,
+        ),
+      );
+    });
+
+    it('reads the prices again when the sheet opens', async () => {
+      const demo = createDemoBackend({ latencyMs: 0 });
+      const passPrices = vi.fn(() => demo.passPrices());
+      await renderApp({ path: '/guest', user: 'guest', backend: { ...demo, passPrices } });
+      await screen.findByRole('button', { name: 'Buy a pass from €10.00' });
+      const before = passPrices.mock.calls.length;
+
+      await openSheet();
+
+      await waitFor(() => expect(passPrices.mock.calls.length).toBeGreaterThan(before));
+    });
+
+    it('shows the new price after a refused purchase and pays it with a new key', async () => {
+      const demo = createDemoBackend({ latencyMs: 0 });
+      let stayCents = 4000;
+      const passPrices = vi.fn(async () =>
+        (await demo.passPrices()).map((price) =>
+          price.passType === 'STAY' ? { ...price, priceCents: stayCents } : price,
+        ),
+      );
+      const buyPass = vi
+        .fn<Backend['buyPass']>()
+        .mockImplementationOnce(() => {
+          stayCents = 4500;
+          return Promise.reject(
+            new ProblemError(409, 'Pass price changed', 'The price of this pass has changed.', []),
+          );
+        })
+        .mockImplementation((type, method, key) => demo.buyPass(type, method, key));
+      await renderApp({ path: '/guest', user: 'guest', backend: { ...demo, passPrices, buyPass } });
+      const sheet = await openSheet();
+      await within(sheet).findByText('€90.00');
+
+      pay(sheet);
+
+      expect(await within(sheet).findByRole('alert')).toHaveTextContent(
+        'The price of this pass has just changed. Check the new total and pay again.',
+      );
+      expect(await within(sheet).findByText('€95.00')).toBeInTheDocument();
+      pay(sheet);
+      await waitFor(() => expect(buyPass).toHaveBeenCalledTimes(2));
+      expect(buyPass.mock.calls[1][2]).not.toBe(buyPass.mock.calls[0][2]);
+      expect(buyPass.mock.calls[1][3]).toBe(9500);
+    });
+  });
+
+  it('says the prices could not be loaded instead of showing an empty list', async () => {
+    const demo = createDemoBackend({ latencyMs: 0 });
+    const passPrices = vi.fn().mockRejectedValue(new NetworkError());
+    await renderApp({ path: '/guest', user: 'guest', backend: { ...demo, passPrices } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Buy a pass' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Choose your pass' });
+
+    expect(await within(sheet).findByRole('alert', {}, { timeout: 5000 })).toHaveTextContent(
+      'The prices could not be loaded. Close this and try again in a moment.',
+    );
+    expect(within(sheet).getByRole('button', { name: 'Pay and get the pass' })).toBeDisabled();
+  });
 });
