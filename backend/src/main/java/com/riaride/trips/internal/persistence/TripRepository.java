@@ -17,6 +17,9 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
 
   boolean existsByPassIdAndStatusIn(UUID passId, Collection<TripStatus> statuses);
 
+  // Every trip of a pass, to tell whether they are all settled (RIA-114).
+  List<Trip> findByPassId(UUID passId);
+
   boolean existsByReservationIdAndStatus(UUID reservationId, TripStatus status);
 
   // The bike's latest trip, which an UNLOCKED reading confirms or answers with LOCK. Locked
