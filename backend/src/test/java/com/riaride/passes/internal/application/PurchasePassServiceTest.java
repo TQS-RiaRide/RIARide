@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -107,6 +108,20 @@ class PurchasePassServiceTest {
     when(passes.existsByGuestIdAndStatusIn(GUEST, PassStatus.OPEN)).thenReturn(false);
   }
 
+  private void givenActiveGuestWithoutRecordedPurchase() {
+    when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.of(GUEST));
+    when(ledger.findPurchase(SCOPED_KEY)).thenReturn(Optional.empty());
+    when(guests.findActiveGuest(KEYCLOAK_ID)).thenReturn(Optional.of(ACTIVE_GUEST));
+  }
+
+  // The price a manager set since the key was first used: lenient, because the purchase must not
+  // read it.
+  private void givenThePriceIsNow(PassType type, int priceCents, int depositCents) {
+    lenient()
+        .when(prices.findById(type))
+        .thenReturn(Optional.of(new PassPrice(type, priceCents, depositCents)));
+  }
+
   // A concurrent request with the same key already confirmed the pass: this request's confirm
   // fails, but the purchase is recorded, so it returns that pass and refunds nothing (review of
   // #36).
@@ -142,8 +157,6 @@ class PurchasePassServiceTest {
     when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.of(GUEST));
     when(ledger.findPurchase(SCOPED_KEY)).thenReturn(Optional.empty());
     when(guests.findActiveGuest(KEYCLOAK_ID)).thenReturn(Optional.of(ACTIVE_GUEST));
-    when(prices.findById(PassType.STAY))
-        .thenReturn(Optional.of(new PassPrice(PassType.STAY, 2500, 5000)));
     when(passes.findById(reserved.getId())).thenReturn(Optional.of(reserved));
     var inProgress =
         new TransientPaymentException("idempotency_key_in_use", "Stripe request failed", null);
@@ -401,7 +414,9 @@ class PurchasePassServiceTest {
   @Requirement("RIA-121")
   @Test
   void shouldChargeTheQuotedAmountWhenARetryComesAfterAPriceChange() {
-    givenGuestCanBuy(PassType.STAY, 3000, 5000);
+    givenActiveGuestWithoutRecordedPurchase();
+    givenThePriceIsNow(PassType.STAY, 3000, 5000);
+    when(passes.existsByGuestIdAndStatusIn(GUEST, PassStatus.OPEN)).thenReturn(false);
     var quote = PassQuote.of(quotedPass(2500, 5000), CLOCK.instant());
     when(quotes.findById(quote.getId())).thenReturn(Optional.of(quote));
     var request = ArgumentCaptor.forClass(PurchaseRequest.class);
@@ -420,7 +435,8 @@ class PurchasePassServiceTest {
   @Requirement("RIA-121")
   @Test
   void shouldChargeTheAmountsOfThePendingPassWhenRetryingItAfterAPriceChange() {
-    givenGuestCanBuy(PassType.STAY, 3000, 5000);
+    givenActiveGuestWithoutRecordedPurchase();
+    givenThePriceIsNow(PassType.STAY, 3000, 5000);
     var pending = quotedPass(2500, 5000);
     when(passes.findById(pending.getId())).thenReturn(Optional.of(pending));
     var request = ArgumentCaptor.forClass(PurchaseRequest.class);
@@ -454,7 +470,8 @@ class PurchasePassServiceTest {
   @Requirement("RIA-121")
   @Test
   void shouldRefuseAQuotedKeyForADifferentPassType() {
-    givenGuestCanBuy(PassType.ONE_DAY, 1000, 5000);
+    givenActiveGuestWithoutRecordedPurchase();
+    givenThePriceIsNow(PassType.ONE_DAY, 1000, 5000);
     var quote = PassQuote.of(quotedPass(2500, 5000), CLOCK.instant());
     when(quotes.findById(quote.getId())).thenReturn(Optional.of(quote));
     var command = buy(PassType.ONE_DAY);
@@ -469,7 +486,9 @@ class PurchasePassServiceTest {
   @Requirement("RIA-121")
   @Test
   void shouldRefuseWithoutChargingWhenTheShownTotalIsNotTheCurrentPrice() {
-    givenGuestCanBuy(PassType.STAY, 3000, 5000);
+    givenActiveGuestWithoutRecordedPurchase();
+    when(prices.findById(PassType.STAY))
+        .thenReturn(Optional.of(new PassPrice(PassType.STAY, 3000, 5000)));
     var command = buyShowing(PassType.STAY, 7500);
 
     assertThatThrownBy(() -> service.purchase(command))
@@ -494,7 +513,9 @@ class PurchasePassServiceTest {
   @Requirement("RIA-121")
   @Test
   void shouldKeepTheQuoteOnARetryEvenIfTheShownTotalChanged() {
-    givenGuestCanBuy(PassType.STAY, 3000, 5000);
+    givenActiveGuestWithoutRecordedPurchase();
+    givenThePriceIsNow(PassType.STAY, 3000, 5000);
+    when(passes.existsByGuestIdAndStatusIn(GUEST, PassStatus.OPEN)).thenReturn(false);
     var quote = PassQuote.of(quotedPass(2500, 5000), CLOCK.instant());
     when(quotes.findById(quote.getId())).thenReturn(Optional.of(quote));
     var request = ArgumentCaptor.forClass(PurchaseRequest.class);
