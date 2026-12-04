@@ -1,5 +1,5 @@
 import { HOTELS } from './hotels';
-import type { Hub, Kpis, Stay, Technician, Ticket, Trip, Vehicle } from './types';
+import type { Hub, Kpis, PassPrice, Stay, Technician, Ticket, Trip, Vehicle } from './types';
 
 // Synthetic Vila Ria for the demo adapter. Every name is fictional (Grupo Hoteleiro Marés,
 // RodaLeve); the hotel ids match the backend's seed (V1 migration).
@@ -82,6 +82,14 @@ export function demoVehicles(): Vehicle[] {
 function hoursFrom(now: number, hours: number): string {
   return new Date(now + hours * 3_600_000).toISOString();
 }
+
+// The base prices the platform is seeded with (V4 migration, BR3), until a manager changes them
+// (RIA-121).
+export const DEMO_PASS_PRICES: readonly PassPrice[] = [
+  { passType: 'ONE_DAY', priceCents: 1000, depositCents: 5000, currency: 'EUR' },
+  { passType: 'THREE_DAY', priceCents: 2500, depositCents: 5000, currency: 'EUR' },
+  { passType: 'STAY', priceCents: 4000, depositCents: 5000, currency: 'EUR' },
+];
 
 // RodaLeve's technicians in the demo (RIA-93). The first is the demo technician persona, so the
 // tickets assigned to her are the ones she sees when she logs in.

@@ -108,6 +108,7 @@ class PurchasePassApiIT {
   void cleanUp() {
     jdbc.update("delete from payment");
     jdbc.update("delete from pass");
+    jdbc.update("delete from pass_purchase_quote");
     jdbc.update("delete from guest");
     jdbc.update("delete from stay");
     // Put the Flyway V4 seed back: the container is shared with the other integration tests.
@@ -522,6 +523,80 @@ class PurchasePassApiIT {
     var id = jdbc.queryForObject("select id::text from pass", String.class);
     assertThat(referencesSentToStripe()).containsExactly("pass-" + id);
     assertThat(firstReference).isEqualTo("pass-" + id);
+  }
+
+  // Review of #128: the first attempt times out (503, nothing stored), a manager raises the stay
+  // pass from 25 to 30 EUR, and the guest retries with the same key. The retry sends Stripe the
+  // same amount and key as the first attempt, so Stripe can replay it, and the pass keeps the
+  // price the guest was quoted.
+  @Requirement("RIA-121")
+  @Test
+  void shouldChargeTheQuotedAmountWhenTheClientRetriesAfterAPriceChange() throws Exception {
+    stripe.stubFor(
+        post("/v1/customers")
+            .willReturn(okJson("{\"id\": \"cus_rita\", \"object\": \"customer\"}")));
+    stripe.stubFor(post("/v1/payment_intents").willReturn(okJson("{}").withFixedDelay(2_000)));
+    buy(GUEST_TOKEN, body("STAY"), "purchase-1").andExpect(status().isServiceUnavailable());
+    stripe.resetAll();
+    givenStripeAcceptsTheCard();
+    jdbc.update("update pass_price set price_cents = 3000 where pass_type = 'STAY'");
+
+    buy(GUEST_TOKEN, body("STAY"), "purchase-1")
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.priceCents").value(2500));
+
+    stripe.verify(
+        1,
+        postRequestedFor(urlPathEqualTo("/v1/payment_intents"))
+            .withRequestBody(containing("amount=7500")));
+  }
+
+  // Review of #128: the guest sends the total they were shown; a price changed since then is
+  // refused before anything is charged, and the guest sees the new price.
+  @Requirement("RIA-121")
+  @Test
+  void shouldRefuseWithoutChargingWhenTheShownTotalIsNotTheCurrentPrice() throws Exception {
+    givenStripeAcceptsTheCard();
+    jdbc.update("update pass_price set price_cents = 3000 where pass_type = 'STAY'");
+
+    buy(
+            GUEST_TOKEN,
+            """
+            {"passType": "STAY", "paymentMethod": "pm_card_visa", "expectedTotalCents": 7500}
+            """,
+            "purchase-1")
+        .andExpect(status().isConflict())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value("Pass price changed"));
+
+    stripe.verify(0, postRequestedFor(urlPathEqualTo("/v1/payment_intents")));
+    assertThat(rows("pass")).isZero();
+  }
+
+  @Requirement("RIA-121")
+  @Test
+  void shouldChargeWhenTheShownTotalIsTheCurrentPrice() throws Exception {
+    givenStripeAcceptsTheCard();
+
+    buy(
+            GUEST_TOKEN,
+            """
+            {"passType": "STAY", "paymentMethod": "pm_card_visa", "expectedTotalCents": 7500}
+            """,
+            "purchase-1")
+        .andExpect(status().isCreated());
+  }
+
+  @Requirement("RIA-121")
+  @Test
+  void shouldRefuseANegativeShownTotal() throws Exception {
+    buy(
+            GUEST_TOKEN,
+            """
+            {"passType": "STAY", "paymentMethod": "pm_card_visa", "expectedTotalCents": -1}
+            """,
+            "purchase-1")
+        .andExpect(status().isBadRequest());
   }
 
   @Requirement("RIA-52")

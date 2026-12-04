@@ -44,6 +44,16 @@
   },
   "prices": {
     "title": "Base prices of the passes",
-    "deposit": "Deposit (refundable)"
+    "intro": "One price for the three hotels. New purchases use it; passes already bought keep theirs.",
+    "label": "Price of the {{pass}} (€)",
+    "save": "Save",
+    "saveLabel": "Save the price of the {{pass}}",
+    "changed": "The {{pass}} now costs {{price}} at the three hotels. Passes already bought keep their price.",
+    "deposit": "Deposit (refundable)",
+    "errors": {
+      "invalid": "Enter a price from €0.01 to €500.00.",
+      "forbidden": "Your account cannot change the prices.",
+      "load": "The prices could not be loaded. Try again in a moment."
+    }
   }
 }

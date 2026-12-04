@@ -2,6 +2,7 @@ import type { Backend } from './Backend';
 import {
   DEMO_HUBS,
   DEMO_KPIS,
+  DEMO_PASS_PRICES,
   HOTELS,
   demoStays,
   DEMO_TECHNICIAN_ID,
@@ -10,7 +11,6 @@ import {
   demoTrips,
   demoVehicles,
 } from './demoData';
-import { BASE_PASS_PRICES } from './liveBackend';
 import { ProblemError, type NearbyHub } from './problem';
 import {
   MIN_BOOKABLE_BATTERY,
@@ -18,6 +18,7 @@ import {
   type Hub,
   type HubVehicle,
   type Pass,
+  type PassPrice,
   type Stay,
   type Ticket,
   type Trip,
@@ -29,6 +30,7 @@ import {
 
 const UNLOCK_SECONDS = 2;
 const SLA_HOURS = 24;
+const MAX_PRICE_CENTS = 50_000;
 
 export interface DemoBackendOptions {
   /** Delay before each answer, so loading states can be seen (0 in tests). */
@@ -39,6 +41,7 @@ export interface DemoBackendOptions {
 interface DemoState {
   hubs: Hub[];
   vehicles: Vehicle[];
+  prices: PassPrice[];
   pass: Pass | null;
   trips: Trip[];
   tickets: Ticket[];
@@ -97,6 +100,7 @@ export function createDemoBackend({
 }: DemoBackendOptions = {}): Backend {
   const state: DemoState = {
     hubs: DEMO_HUBS.map((hub) => ({ ...hub })),
+    prices: [...DEMO_PASS_PRICES],
     vehicles: demoVehicles(),
     pass: null,
     trips: demoTrips(now()),
@@ -189,21 +193,41 @@ export function createDemoBackend({
       });
     },
 
-    passPrices: () => settle(() => [...BASE_PASS_PRICES]),
+    passPrices: () => settle(() => [...state.prices]),
+
+    // The platform's limits (RIA-121): a whole number of cents from 0.01 EUR to 500.00 EUR.
+    changePassPrice(passType, priceCents) {
+      return settle(() => {
+        if (!Number.isInteger(priceCents) || priceCents < 1 || priceCents > MAX_PRICE_CENTS) {
+          throw problem(400, 'Invalid pass price', 'The pass price is not valid.', ['priceCents']);
+        }
+        const current = state.prices.find((p) => p.passType === passType);
+        if (!current) throw problem(404, 'Unknown pass type', 'This pass type does not exist.');
+        const changed = { ...current, priceCents };
+        state.prices = state.prices.map((p) => (p.passType === passType ? changed : p));
+        return changed;
+      });
+    },
 
     currentPass: () => settle(() => state.pass),
 
-    buyPass(passType, paymentMethod, idempotencyKey) {
+    buyPass(passType, paymentMethod, idempotencyKey, expectedTotalCents) {
       return settle(() => {
         const earlier = state.purchases.get(idempotencyKey);
         if (earlier) return earlier;
+        const price = state.prices.find((p) => p.passType === passType) ?? state.prices[0];
+        if (
+          expectedTotalCents !== undefined &&
+          expectedTotalCents !== price.priceCents + price.depositCents
+        ) {
+          throw problem(409, 'Pass price changed', 'The price of this pass has changed.');
+        }
         if (paymentMethod === DECLINED_TEST_CARD) {
           throw problem(402, 'Payment declined', 'The card was declined. Nothing was charged.');
         }
         if (state.pass && state.pass.status !== 'CLOSED') {
           throw problem(409, 'Pass already open', 'You already have a pass that has not ended.');
         }
-        const price = BASE_PASS_PRICES.find((p) => p.passType === passType) ?? BASE_PASS_PRICES[0];
         const pass: Pass = {
           id: crypto.randomUUID(),
           passType,
