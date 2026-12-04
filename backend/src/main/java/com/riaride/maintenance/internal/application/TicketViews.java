@@ -35,6 +35,12 @@ public class TicketViews {
     return withVehicles(tickets.findOpenByTechnicianId(technicianId));
   }
 
+  // Every open ticket, earliest deadline first, for the dashboard (RIA-95; RIA-120 extends it).
+  @Transactional(readOnly = true)
+  public List<TicketView> openTickets() {
+    return withVehicles(tickets.findOpen());
+  }
+
   private List<TicketView> withVehicles(List<MaintenanceTicket> found) {
     if (found.isEmpty()) {
       return List.of();

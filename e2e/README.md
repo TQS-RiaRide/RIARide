@@ -33,3 +33,4 @@ The tests open the frontend container at `http://localhost:8081`, the only addre
 | ---------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `tests/open-maintenance-ticket.spec.ts`  | RIA-92 | An operator opens a ticket; a retired bike and an empty fault are refused; a technician has no form; axe in English and Portuguese |
 | `tests/close-maintenance-ticket.spec.ts` | RIA-94 | The technician closes their ticket and the bike is available again; axe on the technician's tickets in English and Portuguese      |
+| `tests/operator-ticket-list.spec.ts`     | RIA-95 | The operator's list shows a ticket opened elsewhere, from the platform, without the out-of-SLA mark; axe on the tickets page       |

@@ -115,6 +115,9 @@ riaride:
   maintenance:
     # How long a maintenance ticket has to be resolved, counted from its opening (RIA-92).
     sla: 24h
+    # How often SlaBreachJob marks the open tickets past their deadline as out of SLA (RIA-95); the
+    # first run is one interval after startup.
+    sla-check-interval: 1m
 
 management:
   endpoints:

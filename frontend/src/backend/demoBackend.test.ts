@@ -4,6 +4,7 @@ import { createDemoBackend } from './demoBackend';
 import { DEMO_KPIS, HOTELS } from './demoData';
 import { BASE_PASS_PRICES } from './liveBackend';
 import { ProblemError, nearbyHubsOf } from './problem';
+import { requirement } from '../test/xray';
 import type { RegisterHubRequest } from './types';
 
 const START = Date.parse('2026-11-25T10:00:00.000Z');
@@ -682,5 +683,53 @@ describe('demo backend: latency', () => {
 
   it('uses the real clock and a visible delay by default', () => {
     expect(createDemoBackend().mode).toBe('demo');
+  });
+});
+
+describe('demo backend: out of SLA (RIA-95)', () => {
+  requirement('RIA-95');
+
+  async function nearestDeadline() {
+    const [first] = await backend.tickets();
+    if (!first) throw new Error('No demo ticket');
+    return first;
+  }
+
+  it('starts with every demo ticket within its deadline', async () => {
+    expect((await backend.tickets()).every((ticket) => !ticket.outOfSla)).toBe(true);
+  });
+
+  // As SlaBreachJob does on the platform, from the exact moment of the deadline.
+  it('marks an open ticket out of SLA once its deadline is reached', async () => {
+    const ticket = await nearestDeadline();
+    advance(Date.parse(ticket.slaDueAt) - clock - 60_000);
+    expect((await nearestDeadline()).outOfSla).toBe(false);
+
+    advance(60_000);
+
+    expect(await nearestDeadline()).toMatchObject({
+      id: ticket.id,
+      outOfSla: true,
+      outOfSlaAt: ticket.slaDueAt,
+    });
+  });
+
+  it('marks a ticket closed after its deadline', async () => {
+    const ticket = await nearestDeadline();
+    await backend.assignTicket(ticket.id, 'technician');
+    advance(Date.parse(ticket.slaDueAt) - clock + 3_600_000);
+
+    const closed = await backend.closeTicket(ticket.id);
+
+    expect(closed.outOfSla).toBe(true);
+  });
+
+  it('never marks a ticket closed in time', async () => {
+    const ticket = await nearestDeadline();
+    await backend.assignTicket(ticket.id, 'technician');
+
+    const closed = await backend.closeTicket(ticket.id);
+
+    expect(closed.outOfSla).toBe(false);
   });
 });

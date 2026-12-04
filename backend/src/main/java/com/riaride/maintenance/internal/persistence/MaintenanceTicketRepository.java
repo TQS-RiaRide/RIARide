@@ -3,6 +3,7 @@ package com.riaride.maintenance.internal.persistence;
 import com.riaride.maintenance.internal.domain.MaintenanceTicket;
 import com.riaride.maintenance.internal.domain.TicketStatus;
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -39,4 +40,27 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
   // Whether another ticket of the bike has this status (RIA-94): a bike returns to service only
   // when the ticket being closed was its last open one.
   boolean existsByVehicleIdAndStatusAndIdNot(UUID vehicleId, TicketStatus status, UUID id);
+
+  // The open tickets not yet marked out of SLA whose deadline has been reached, the exact deadline
+  // included (RIA-95), for SlaBreachJob. OPEN is a literal, so PostgreSQL can use V22's partial
+  // index (ix_maintenance_ticket_sla_watch).
+  @Query(
+      """
+      select t.id from MaintenanceTicket t
+      where t.status = com.riaride.maintenance.internal.domain.TicketStatus.OPEN
+        and t.outOfSlaAt is null
+        and t.slaDueAt <= :now
+      order by t.slaDueAt asc, t.id asc
+      """)
+  List<UUID> findIdsOfOpenUnmarkedDueBy(@Param("now") Instant now);
+
+  // Every open ticket, earliest deadline first and then by id, for the dashboard's list (RIA-95;
+  // RIA-120 extends it).
+  @Query(
+      """
+      select t from MaintenanceTicket t
+      where t.status = com.riaride.maintenance.internal.domain.TicketStatus.OPEN
+      order by t.slaDueAt asc, t.id asc
+      """)
+  List<MaintenanceTicket> findOpen();
 }

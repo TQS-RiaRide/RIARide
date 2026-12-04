@@ -174,6 +174,7 @@ export function parseTicket(value: unknown): Ticket {
     maintenancePending: r.maintenancePending === true,
     ...assignmentOf(r),
     ...resolutionOf(r),
+    ...slaBreachOf(r),
   };
 }
 
@@ -188,6 +189,12 @@ function assignmentOf(r: Json): Pick<Ticket, 'technicianId' | 'assignedAt'> {
 function resolutionOf(r: Json): Pick<Ticket, 'resolvedAt'> {
   const resolvedAt = optStr(r, 'resolvedAt');
   return resolvedAt ? { resolvedAt } : {};
+}
+
+// The out-of-SLA mark the platform stored (RIA-95); a ticket without it is within its deadline.
+function slaBreachOf(r: Json): Pick<Ticket, 'outOfSla' | 'outOfSlaAt'> {
+  const outOfSlaAt = optStr(r, 'outOfSlaAt');
+  return { outOfSla: r.outOfSla === true, ...(outOfSlaAt ? { outOfSlaAt } : {}) };
 }
 
 export function parseTechnician(value: unknown): Technician {

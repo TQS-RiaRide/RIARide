@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { requirement } from '../test/xray';
 import {
   InvalidResponseError,
   list,
@@ -191,7 +192,7 @@ describe('parseTrip', () => {
 
 describe('parseTicket', () => {
   it('reads a ticket and defaults maintenancePending to false', () => {
-    expect(parseTicket(TICKET)).toEqual({ ...TICKET, maintenancePending: false });
+    expect(parseTicket(TICKET)).toEqual({ ...TICKET, maintenancePending: false, outOfSla: false });
   });
 
   it('keeps a pending maintenance flag', () => {
@@ -247,5 +248,29 @@ describe('list', () => {
     expect(() => list({ items: [] }, parsePass, 'passes')).toThrow(
       'The backend returned an invalid passes',
     );
+  });
+});
+
+describe('parseTicket: out of SLA (RIA-95)', () => {
+  requirement('RIA-95');
+
+  it('keeps the out-of-SLA mark and when it was set', () => {
+    expect(
+      parseTicket({ ...TICKET, outOfSla: true, outOfSlaAt: '2026-11-26T10:00:30Z' }),
+    ).toMatchObject({ outOfSla: true, outOfSlaAt: '2026-11-26T10:00:30Z' });
+  });
+
+  it('reads a ticket without the mark as within its deadline', () => {
+    const ticket = parseTicket(TICKET);
+
+    expect(ticket.outOfSla).toBe(false);
+    expect(ticket).not.toHaveProperty('outOfSlaAt');
+  });
+
+  it('reads a null mark time as within its deadline', () => {
+    const ticket = parseTicket({ ...TICKET, outOfSla: false, outOfSlaAt: null });
+
+    expect(ticket.outOfSla).toBe(false);
+    expect(ticket).not.toHaveProperty('outOfSlaAt');
   });
 });
