@@ -206,6 +206,8 @@ test.describe('Fleet dashboard @RIA-120', { annotation: STORY }, () => {
         .poll(async () => (await vehiclesAt(operator, hub.id)).map((v) => v.batteryPct).sort())
         .toEqual([19, 20]);
       await logIn(page, OPERATOR);
+      // Other runs leave bikes with low battery too: look only at this hub's.
+      await page.getByRole('searchbox', { name: 'Code or hub' }).fill(hub.name);
 
       await page
         .getByRole('toolbar', { name: 'Filter bikes' })
