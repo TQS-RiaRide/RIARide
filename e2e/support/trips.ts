@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { tokenFor } from './api';
 import { FakeBikes } from './bikes';
 import { MANAGER_PRAIA, OPERATOR } from './env';
@@ -65,4 +65,32 @@ export async function tripInProgress(rider: Rider, code: string): Promise<Trip> 
   const started = await startTrip(rider.token, code);
   await expect.poll(async () => (await trip(rider.token, started.id)).status).toBe('IN_USE');
   return started;
+}
+
+/** The pass card of the guest home, named after the pass status ("Not started", "Active"…). */
+export function passCard(page: Page): Locator {
+  return page.getByRole('region').filter({ hasText: 'Deposit, refunded at the end' });
+}
+
+/** Unlocks the bike from its hub's list and waits until telemetry confirmed it. */
+export async function rideInUi(page: Page, hub: Hub, code: string): Promise<void> {
+  await page.getByRole('tab', { name: new RegExp(`^${hub.name}`) }).click();
+  await page.getByRole('button', { name: `Unlock ${code}` }).click();
+  await expect(page.getByRole('heading', { level: 1, name: `Riding ${code}` })).toBeVisible();
+}
+
+export function endDialog(page: Page): Locator {
+  return page.getByRole('dialog', { name: 'End trip' });
+}
+
+/** From the trip screen, ends the trip at the hub with a free slot. */
+export async function endInUi(page: Page, hub: Hub): Promise<void> {
+  await page.getByRole('button', { name: 'End trip' }).click();
+  await endDialog(page)
+    .getByRole('radio', { name: new RegExp(`^${hub.name} `) })
+    .check();
+  await endDialog(page)
+    .getByRole('button', { name: `End at ${hub.name}` })
+    .click();
+  await expect(page.getByText(`Trip ended at ${hub.name}.`)).toBeVisible();
 }

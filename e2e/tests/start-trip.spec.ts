@@ -4,7 +4,13 @@ import { FakeBikes } from '../support/bikes';
 import { MANAGER_PRAIA, OPERATOR } from '../support/env';
 import { HOTELS, currentPass, guestWithStay, vehiclesAt, type Hub } from '../support/guests';
 import { expectNoSeriousAccessibilityViolations, logIn, switchLanguage } from '../support/pages';
-import { riderWithPass, stationWithBikes, tripInProgress, type Rider } from '../support/trips';
+import {
+  passCard,
+  riderWithPass,
+  stationWithBikes,
+  tripInProgress,
+  type Rider,
+} from '../support/trips';
 
 // RIA-54 and RIA-87: a guest with a pass starts a trip now from the bikes of a hub or with the
 // code on the frame; the trip runs once telemetry confirms the unlock, which also activates the
@@ -44,7 +50,7 @@ test.describe('Start a trip now @RIA-54', { annotation: START }, () => {
 
     await page.getByRole('button', { name: `Unlock ${code}` }).click();
 
-    await expect(page.getByText('Riding')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /^Riding / })).toBeVisible();
     expect(bikes.commands).toContainEqual({ code, command: 'UNLOCK' });
     const operator = await tokenFor(OPERATOR);
     expect((await vehiclesAt(operator, hub.id)).map((v) => v.code)).not.toContain(code);
@@ -60,7 +66,7 @@ test.describe('Start a trip now @RIA-54', { annotation: START }, () => {
     await dialog.getByLabel('Bike code').fill(codes[0]);
     await dialog.getByRole('button', { name: 'Unlock' }).click();
 
-    await expect(page.getByText('Riding')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /^Riding / })).toBeVisible();
   });
 
   test('a code that no bike has is refused', async ({ page }) => {
@@ -134,8 +140,12 @@ test.describe('Start a trip now @RIA-54', { annotation: START }, () => {
 
     await page.getByRole('button', { name: `Unlock ${code}` }).click();
 
-    await expect(page.getByText('Unlocking')).toBeVisible();
-    await expect(page.getByText('Did not unlock')).toBeVisible({ timeout: UNLOCK_TIMEOUT_MS });
+    await expect(page.getByRole('heading', { level: 1, name: `Unlocking ${code}` })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: `Did not unlock ${code}` }),
+    ).toBeVisible({
+      timeout: UNLOCK_TIMEOUT_MS,
+    });
     await expect(
       page.getByText(
         `The bike didn't unlock. Your pass wasn't used; ${code} is held for you for 15 minutes.`,
@@ -151,7 +161,7 @@ test.describe('Start a trip now @RIA-54', { annotation: START }, () => {
     const { hub, codes } = await stationWithBikes(bikes, 4, [80]);
     await openHub(page, rider, hub);
     await page.getByRole('button', { name: `Unlock ${codes[0]}` }).click();
-    await expect(page.getByText('Riding')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /^Riding / })).toBeVisible();
     await expectNoSeriousAccessibilityViolations(page);
 
     await switchLanguage(page, 'pt');
@@ -177,10 +187,10 @@ test.describe('Pass activation on first trip @RIA-87', { annotation: ACTIVATION 
     const rider = await riderWithPass('ONE_DAY');
     const { hub, codes } = await stationWithBikes(bikes, 4, [80]);
     await openHub(page, rider, hub);
-    await expect(page.getByRole('region', { name: 'Your pass' })).toContainText('Not started');
+    await expect(passCard(page)).toContainText('Not started');
 
     await page.getByRole('button', { name: `Unlock ${codes[0]}` }).click();
-    await expect(page.getByText('Riding')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: /^Riding / })).toBeVisible();
 
     const pass = await currentPass(rider.token);
     expect(pass?.status).toBe('ACTIVE');
@@ -188,6 +198,6 @@ test.describe('Pass activation on first trip @RIA-87', { annotation: ACTIVATION 
     expect(hours).toBeGreaterThan(23.5);
     expect(hours).toBeLessThanOrEqual(24);
     await page.goto('/guest');
-    await expect(page.getByRole('region', { name: 'Your pass' })).toContainText('Active');
+    await expect(passCard(page)).toContainText('Active');
   });
 });

@@ -10,6 +10,7 @@ import {
   type Guest,
 } from '../support/guests';
 import { expectNoSeriousAccessibilityViolations, logIn, switchLanguage } from '../support/pages';
+import { passCard } from '../support/trips';
 
 // RIA-52: a guest buys a pass in the web UI with a Stripe test card; the price and the deposit
 // are charged and the pass is created but not active until the first trip (BR3, BR4, BR5).
@@ -62,7 +63,7 @@ test.describe('Buy a pass @RIA-52', { annotation: STORY }, () => {
 
     await expect(page.getByText('Stay pass bought.')).toBeVisible();
     await expect(buyDialog(page)).toBeHidden();
-    const card = page.getByRole('region', { name: 'Your pass' });
+    const card = passCard(page);
     await expect(card).toContainText('Stay pass');
     await expect(card).toContainText('Not started');
     expect((await currentPass(await guestToken(guest)))?.status).toBe('INACTIVE');
@@ -139,7 +140,7 @@ test.describe('Buy a pass @RIA-52', { annotation: STORY }, () => {
 
     await logIn(page, guest.email, guest.password);
 
-    await expect(page.getByRole('region', { name: 'Your pass' })).toContainText('Stay pass');
+    await expect(passCard(page)).toContainText('Stay pass');
     await expect(page.getByRole('button', { name: /^Buy a pass/ })).toHaveCount(0);
   });
 
