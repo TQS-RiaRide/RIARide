@@ -9,10 +9,12 @@ import type {
   Pass,
   PassPrice,
   PassType,
+  PublishRouteRequest,
   RegisterHubRequest,
   RegisterStayRequest,
   SignUpRequest,
   Stay,
+  SuggestedRoute,
   Technician,
   Ticket,
   Trip,
@@ -66,6 +68,12 @@ export interface Backend {
   /** The logged-in technician closes their ticket after the repair; its bike returns to service
    * unless another ticket keeps it out (RIA-94). */
   closeTicket(ticketId: string): Promise<Ticket>;
+
+  /** The suggested routes; for a guest, those from their hotel first (RIA-116). */
+  routes(): Promise<SuggestedRoute[]>;
+  route(id: string): Promise<SuggestedRoute>;
+  /** A hotel manager, from their own hotel, or an admin publishes a route (RIA-115). */
+  publishRoute(request: PublishRouteRequest): Promise<SuggestedRoute>;
 
   stays(): Promise<Stay[]>;
   registerStay(request: RegisterStayRequest): Promise<Stay>;

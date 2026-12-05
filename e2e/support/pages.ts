@@ -17,10 +17,10 @@ export async function submitLogIn(page: Page, username: string): Promise<void> {
   await page.getByRole('button', { name: 'Log in', exact: true }).click();
 }
 
-// Logs in a user with a role, who lands in their workspaces.
+// Logs in a user with a role. Staff land on their workspaces; a guest on the guest tabs ("Main").
 export async function logIn(page: Page, username: string): Promise<void> {
   await submitLogIn(page, username);
-  await expect(page.getByRole('navigation', { name: 'Workspaces' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: /^(Workspaces|Main)$/ })).toBeVisible();
 }
 
 // QA Manual 5.4 (T8): no serious or critical WCAG 2.1 AA violation on a core page.

@@ -67,6 +67,12 @@ class SecurityConfiguration {
                 .hasAnyRole("HOTEL_MANAGER", "ADMIN")
                 .requestMatchers("/api/v1/usage-rules")
                 .hasAnyRole("HOTEL_MANAGER", "ADMIN")
+                // Suggested routes (RIA-115, RIA-116): hotel managers and admins publish them;
+                // guests, hotel managers and admins read them.
+                .requestMatchers(HttpMethod.POST, "/api/v1/routes")
+                .hasAnyRole("HOTEL_MANAGER", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/v1/routes", "/api/v1/routes/*")
+                .hasAnyRole("GUEST", "HOTEL_MANAGER", "ADMIN")
                 // The hub list (RIA-107): every platform role.
                 .requestMatchers(HttpMethod.GET, "/api/v1/hubs")
                 .hasAnyRole("GUEST", "OPERATOR", "TECHNICIAN", "HOTEL_MANAGER", "ADMIN")

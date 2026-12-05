@@ -4,6 +4,8 @@ import FleetPage from '../features/fleet/FleetPage';
 import GuestHome from '../features/guest/GuestHome';
 import TripPage from '../features/guest/TripPage';
 import TripsPage from '../features/guest/TripsPage';
+import RoutePage from '../features/guest/RoutePage';
+import RoutesPage from '../features/guest/RoutesPage';
 import BackofficePage from '../features/hotel/BackofficePage';
 import TicketsPage from '../features/maintenance/TicketsPage';
 import HomeRedirect from '../features/public/HomeRedirect';
@@ -34,6 +36,8 @@ export const routes: RouteObject[] = [
           { path: 'guest', element: <GuestHome /> },
           { path: 'guest/trips', element: <TripsPage /> },
           { path: 'guest/trips/:tripId', element: <TripPage /> },
+          { path: 'guest/routes', element: <RoutesPage /> },
+          { path: 'guest/routes/:routeId', element: <RoutePage /> },
         ],
       },
       {

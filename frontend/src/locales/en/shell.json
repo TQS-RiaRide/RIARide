@@ -7,7 +7,8 @@
   "guestNav": "Main",
   "tabs": {
     "bikes": "Bikes",
-    "trips": "Trips"
+    "trips": "Trips",
+    "routes": "Routes"
   },
   "roles": {
     "GUEST": "Guest",

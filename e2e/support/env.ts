@@ -18,3 +18,5 @@ export const ADMIN = 'admin.riaride';
 // Starts with no role (infra/keycloak/create-dev-users.sh); the account administration test gives
 // them one (RIA-113) and takes it away again.
 export const NEWCOMER = 'newcomer.rodaleve';
+export const MANAGER_PRAIA = 'manager.praia';
+export const GUEST = 'guest.demo';

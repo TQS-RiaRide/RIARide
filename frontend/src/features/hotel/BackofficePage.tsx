@@ -4,6 +4,7 @@ import { usePassPrices, useStays } from '../../backend/queries';
 import { EmptyState, Panel, Skeleton } from '../../components/ui/ui';
 import { formatDay, formatMoney } from '../../lib/format';
 import KpiPanel from './KpiPanel';
+import RoutesPanel from './RoutesPanel';
 import RegisterStayForm from './RegisterStayForm';
 import './hotel.css';
 import Pagination from '../../components/ui/Pagination';
@@ -69,6 +70,8 @@ export default function BackofficePage() {
       </div>
 
       <KpiPanel />
+
+      <RoutesPanel />
 
       <Panel title={t('prices.title')} titleId="prices-title">
         <dl className="prices">

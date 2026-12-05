@@ -14,6 +14,9 @@ Implemented so far, on `dev`:
 | `POST /api/v1/hubs/{hubId}/vehicles` | Operator, admin | Registers a bike at a hub with a free slot | 6.2 (RIA-57) |
 | `GET /api/v1/hubs/{hubId}/vehicles?type=` | Guest, operator, admin | Lists the vehicles at a hub, optionally of one type, each marked bookable | 3.1 and 9.2 (RIA-53, RIA-59) |
 | `PUT /api/v1/hubs/{hubId}/capacity` | Hotel manager, admin | Sets how many bikes a hub takes; a hotel manager changes the hubs of their hotel and the tourist spots, and a capacity below the bikes docked is a 409 | 8.2 (RIA-96) |
+| `POST /api/v1/routes` | Hotel manager, admin | Publishes a suggested route: a name (up to 80 characters) and 3 to 12 hub ids in order, starting at a hotel's hub and ending at the same hotel, never the same hub twice in a row. A hotel manager publishes from their own hotel only (403 otherwise). 201 with `Location` | 4.1 (RIA-115) |
+| `GET /api/v1/routes` | Guest, hotel manager, admin | Lists the suggested routes, each with its hubs in order and the bikes a guest can book at the first hub now (available, battery ≥ 20 %); for a guest, the routes from the hotel of their stay come first, then by name | 4.2 (RIA-116) |
+| `GET /api/v1/routes/{id}` | Guest, hotel manager, admin | Opens one route, as listed above. 400 for an id that is not a UUID, 404 for an unknown route | 4.2 (RIA-116) |
 | `GET /api/v1/usage-rules` | Hotel manager, admin | Reads the rules of use in force: the maximum trip duration and when it took effect | 8.2 (RIA-96) |
 | `PUT /api/v1/usage-rules` | Hotel manager, admin | Changes the maximum trip duration (15 min to 24 h), for trips that start from then on | 8.2 (RIA-96) |
 | `PUT /api/v1/vehicles/{id}/status` | Operator, admin | Activates (`AVAILABLE`), deactivates (`MAINTENANCE`) or retires (`RETIRED`) a bike; a retired bike leaves its hub, and a change the lifecycle does not allow, such as retiring a bike in use, is a 409 | 6.3 (RIA-91) |

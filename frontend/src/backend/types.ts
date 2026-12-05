@@ -39,6 +39,29 @@ export interface PassPrice {
   currency: string;
 }
 
+/** A stop of a suggested route, in the order the route visits it (RIA-115). */
+export interface RouteStop {
+  hubId: string;
+  name: string;
+}
+
+/** A route the hotel group suggests (RIA-115, RIA-116): it starts at a hotel's hub and comes back
+ * to the same hotel. bookableBikesAtStart counts the bikes a guest can book at the first hub now. */
+export interface SuggestedRoute {
+  id: string;
+  name: string;
+  hotelId: string;
+  publishedAt: string;
+  stops: RouteStop[];
+  bookableBikesAtStart: number;
+}
+
+export interface PublishRouteRequest {
+  name: string;
+  /** Every stop in order, the return to the hotel included. */
+  hubIds: string[];
+}
+
 export interface Hub {
   id: string;
   name: string;
