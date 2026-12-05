@@ -35,12 +35,9 @@ export function lisbonDate(daysFromToday: number): string {
   return date.toLocaleDateString('en-CA', { timeZone: 'Europe/Lisbon' });
 }
 
-let counter = 0;
-
-/** Unique, readable suffix for this process: the run plus a counter. */
+/** A readable name no other worker or run uses: the prefix plus 8 random characters. */
 export function unique(prefix: string): string {
-  counter += 1;
-  return `${prefix}-${Date.now().toString(36)}-${counter}`.toUpperCase();
+  return `${prefix}-${randomUUID().slice(0, 8)}`.toUpperCase();
 }
 
 export async function stayAt(
