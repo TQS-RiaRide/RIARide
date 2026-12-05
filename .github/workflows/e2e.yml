@@ -59,11 +59,13 @@ jobs:
       - name: Give the backend its Keycloak client secret
         run: |
           infra/keycloak/backend-client-secret.sh
+          echo "::add-mask::$(sed -n 's/^KEYCLOAK_BACKEND_CLIENT_SECRET=//p' infra/.env)"
           docker compose -f infra/compose.yaml --profile app up -d --wait --wait-timeout 120 backend
 
       # Buying a pass needs a Stripe test mode key (ADR 0008). A repository secret, since the
       # staging environment's secret is only for deployments from main. Without it the purchase
-      # tests fail, as they should.
+      # tests fail, as they should. Only a test mode key is accepted: a pull request labelled `e2e`
+      # runs its branch's code with it, which can charge nothing real.
       - name: Give the backend the Stripe test mode key
         env:
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}

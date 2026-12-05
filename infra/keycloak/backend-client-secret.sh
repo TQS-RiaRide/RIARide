@@ -67,9 +67,10 @@ if [[ -z "$secret" ]]; then
 fi
 
 # Replaces the line, or appends it, without the secret ever reaching a command line.
+umask 077
 tmp="$(mktemp)"
+trap 'rm -f "$tmp"' EXIT
 grep -v '^KEYCLOAK_BACKEND_CLIENT_SECRET=' "$ENV_FILE" >"$tmp" || true
 printf 'KEYCLOAK_BACKEND_CLIENT_SECRET=%s\n' "$secret" >>"$tmp"
 cat "$tmp" >"$ENV_FILE"
-rm -f "$tmp"
 echo "KEYCLOAK_BACKEND_CLIENT_SECRET written to $ENV_FILE. Recreate the backend to use it."
