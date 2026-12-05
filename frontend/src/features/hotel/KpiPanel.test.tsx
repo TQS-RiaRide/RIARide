@@ -7,8 +7,8 @@ import type { Kpis } from '../../backend/types';
 import i18n from '../../i18n';
 import { renderApp } from '../../testing/renderApp';
 
-// Last month's four service indicators per hotel against the SLA (RIA-122), and the technical
-// metrics (RIA-123).
+// Last month's four service indicators per hotel (RIA-122), with the Product Owner's definitions
+// (RIA-127), and the technical metrics (RIA-123).
 
 beforeEach(async () => {
   await i18n.changeLanguage('en');
@@ -45,7 +45,7 @@ describe('KpiPanel', () => {
     for (const header of [
       'Hotel',
       'Utilization',
-      'Availability against the SLA (95%)',
+      'Availability against the SLA',
       'Trips per day',
       'Average time to repair',
     ]) {
@@ -58,26 +58,29 @@ describe('KpiPanel', () => {
     expect(centro).toHaveTextContent('14.0 h');
   });
 
-  it('marks the hotels below the SLA', async () => {
+  it('explains that availability is the share of repairs closed within their deadline', async () => {
     const panel = await kpiPanel();
 
     expect(await within(panel).findByRole('table')).toBeInTheDocument();
-    expect(rowOf(panel, 'Marés Salinas')).toHaveTextContent('Below the SLA: 89.1%');
-    expect(rowOf(panel, 'Marés Centro')).not.toHaveTextContent('Below the SLA');
+    expect(
+      within(panel).getByText(
+        'Availability against the SLA: share of the tickets closed last month within their 24-hour deadline.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(panel).queryByText(/Below the SLA/)).not.toBeInTheDocument();
   });
 
   it('shows zeros for a month with no activity', async () => {
     const panel = await kpiPanel(
       withKpis({
         month: '2026-10',
-        slaTargetPct: 95,
         hotels: [
           {
             hotelId: 'h-praia',
             hotelName: 'Marés Praia',
+            trips: 0,
             utilizationPct: 0,
-            availabilityPct: 100,
-            belowSla: false,
+            availabilityPct: 0,
             tripsPerDay: 0,
             avgHoursToRepair: 0,
           },
@@ -91,7 +94,7 @@ describe('KpiPanel', () => {
   });
 
   it('says so when the manager has no hotel to show', async () => {
-    const panel = await kpiPanel(withKpis({ month: '2026-10', slaTargetPct: 95, hotels: [] }));
+    const panel = await kpiPanel(withKpis({ month: '2026-10', hotels: [] }));
 
     expect(await within(panel).findByText('No hotel to show')).toBeInTheDocument();
   });
