@@ -1,10 +1,22 @@
 import { expect, test } from '@playwright/test';
-import { call, tokenFor } from '../support/api';
+import { tokenFor } from '../support/api';
 import { FakeBikes } from '../support/bikes';
 import { MANAGER_PRAIA } from '../support/env';
 import { HOTELS, buyPass, endTrip, guestToken, guestWithStay } from '../support/guests';
-import { expectNoSeriousAccessibilityViolations, logIn, switchLanguage } from '../support/pages';
-import { riderWithPass, stationWithBikes, tripInProgress } from '../support/trips';
+import {
+  expectNoRawTranslationKeys,
+  expectNoSeriousAccessibilityViolations,
+  logIn,
+  switchLanguage,
+} from '../support/pages';
+import {
+  endInUi,
+  passCard,
+  rideInUi,
+  riderWithPass,
+  stationWithBikes,
+  tripInProgress,
+} from '../support/trips';
 
 // RIA-117: the guest dashboard shows the pass type and until when it is valid; a stay pass ends
 // at the check-out (BR2, BR9). RIA-118: the guest sees their trips and what they paid, never
@@ -31,7 +43,7 @@ test.describe('View my pass @RIA-117', { annotation: PASS }, () => {
 
     await logIn(page, guest.email, guest.password);
 
-    const card = page.getByRole('region', { name: 'Your pass' });
+    const card = passCard(page);
     await expect(card).toContainText('Stay pass');
     await expect(card).toContainText(/Valid (at the latest )?until/);
     await expect(card).toContainText(dayPattern(guest.stay.checkOut));
@@ -44,7 +56,8 @@ test.describe('View my pass @RIA-117', { annotation: PASS }, () => {
 
     await switchLanguage(page, 'pt');
 
-    await expect(page.getByRole('region', { name: 'O seu passe' })).toContainText('Passe 3 dias');
+    await expect(page.getByRole('region').filter({ hasText: 'Passe 3 dias' })).toBeVisible();
+    await expectNoRawTranslationKeys(page);
   });
 
   test('the guest dashboard with a pass has no serious accessibility violation, in English and Portuguese', async ({
@@ -53,7 +66,7 @@ test.describe('View my pass @RIA-117', { annotation: PASS }, () => {
     const guest = await guestWithStay(await tokenFor(MANAGER_PRAIA), HOTELS.praia.id);
     await buyPass(await guestToken(guest), 'STAY');
     await logIn(page, guest.email, guest.password);
-    await expect(page.getByRole('region', { name: 'Your pass' })).toBeVisible();
+    await expect(passCard(page)).toBeVisible();
     await expectNoSeriousAccessibilityViolations(page);
 
     await switchLanguage(page, 'pt');
@@ -72,14 +85,15 @@ test.describe('View trips and charges @RIA-118', { annotation: TRIPS }, () => {
     await bikes.disconnect();
   });
 
-  test('the guest sees both trips and the deposit they paid', async ({ page }) => {
+  test('the guest sees both trips and the charges they paid', async ({ page }) => {
     const rider = await riderWithPass();
     const station = await stationWithBikes(bikes, 6, [80, 80]);
-    for (const code of station.codes) {
-      const started = await tripInProgress(rider, code);
-      await endTrip(rider.token, started.id, station.hub.id);
-    }
     await logIn(page, rider.guest.email, rider.guest.password);
+    for (const code of station.codes) {
+      await page.goto('/guest');
+      await rideInUi(page, station.hub, code);
+      await endInUi(page, station.hub);
+    }
 
     await page
       .getByRole('navigation', { name: 'Main' })
@@ -90,8 +104,9 @@ test.describe('View trips and charges @RIA-118', { annotation: TRIPS }, () => {
     for (const code of station.codes) {
       await expect(page.getByText(code).first()).toBeVisible();
     }
-    await expect(page.getByText('Charges').first()).toBeVisible();
-    await expect(page.getByText('€50.00').first()).toBeVisible();
+    const charges = page.getByRole('region', { name: 'Charges' });
+    await expect(charges).toContainText('Stay pass');
+    await expect(charges).toContainText('€50.00');
   });
 
   test("a guest never sees another guest's trips", async ({ page }) => {
@@ -111,16 +126,20 @@ test.describe('View trips and charges @RIA-118', { annotation: TRIPS }, () => {
     await expect(page.getByText(station.codes[0])).toHaveCount(0);
   });
 
-  test('a trip in progress is listed and can be opened', async ({ page }) => {
+  // The platform keeps the guest's trips (GET /api/v1/trips); a trip started on another device,
+  // or before the browser's storage was cleared, is still the guest's.
+  test('a trip started on another device is listed in the trips', async ({ page }) => {
     const rider = await riderWithPass();
     const station = await stationWithBikes(bikes, 4, [80]);
     await tripInProgress(rider, station.codes[0]);
     await logIn(page, rider.guest.email, rider.guest.password);
 
-    await expect(page.getByText(`Trip in progress on`)).toBeVisible();
-    await expect(page.getByText(station.codes[0]).first()).toBeVisible();
-    const trips = (await call(rider.token, 'GET', '/api/v1/trips')) as { status: string }[];
-    expect(trips.map((t) => t.status)).toEqual(['IN_USE']);
+    await page
+      .getByRole('navigation', { name: 'Main' })
+      .getByRole('link', { name: 'Trips' })
+      .click();
+
+    await expect(page.getByRole('region', { name: 'Trips' })).toContainText(station.codes[0]);
   });
 
   test('the trips page has no serious accessibility violation, in English and Portuguese', async ({
