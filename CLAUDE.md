@@ -22,6 +22,7 @@ Run from `backend/`, with JDK 21 active (`java -version`).
 | Single integration test | `./mvnw verify -DskipUnitTests=true -Dit.test=HealthEndpointIT` |
 | Acceptance tests (Cucumber, Failsafe; needs Docker) | `./mvnw verify -DskipUnitTests=true -Dit.test=CucumberIT` (reports in `target/cucumber-reports/`; `@wip` scenarios are excluded) |
 | Run the app | Start `infra/compose.yaml` first (below), then `DB_PASSWORD=<POSTGRES_PASSWORD from infra/.env> ./mvnw spring-boot:run` (health at `http://localhost:8080/actuator/health`). Without an MQTT broker the backend still starts and retries every 5 s; `MQTT_ENABLED=false` turns the telemetry adapter off |
+| Dependency vulnerabilities (OWASP Dependency-Check, fails on CVSS ≥ 7; report in `target/dependency-check-report.html`; the first run downloads the NVD data, faster with `NVD_API_KEY` set) | `./mvnw dependency-check:check` |
 | Docker image | `docker build -t riaride-backend .` |
 
 Payments use Stripe test mode behind the `PaymentGateway` port (ADR 0008). The backend reads the secret key from `STRIPE_SECRET_KEY` and fails at startup if the key is missing or is not a test mode key (`sk_test_...`). To run the app without making payments, any `sk_test_` value works. The tests stub Stripe with WireMock and use a dummy key from `src/test/resources/config/application.yml`, so they need no real key or network access.
@@ -59,6 +60,7 @@ Run from `frontend/`, with Node.js 22.22.2 or later in the 22 line, or 24.15.0 o
 | Tests with LCOV coverage (`coverage/`, read by SonarQube) | `npm run test:coverage` |
 | Single test file or test | `npx vitest run src/features/health/api.test.ts -t "unreachable"` |
 | Type check and production build (`dist/`) | `npm run build` |
+| Dependency vulnerabilities (fails on high or critical) | `npm audit --audit-level=high` |
 | Keycloak login theme jar (`dist_keycloak/`; the app's components on Keycloak's pages; needs Maven and a JDK) | `npm run build:keycloak-theme` |
 | Docker image | `docker build -t riaride-frontend .` |
 
