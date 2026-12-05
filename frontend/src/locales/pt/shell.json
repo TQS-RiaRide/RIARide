@@ -31,9 +31,5 @@
     "body": "A ligação pode estar desatualizada, ou o endereço tem um erro.",
     "home": "Ir para o início"
   },
-  "admin": {
-    "title": "A gestão de contas ainda não está disponível",
-    "body": "Gira as contas e os perfis no Keycloak."
-  },
   "demo": "Demo"
 }
