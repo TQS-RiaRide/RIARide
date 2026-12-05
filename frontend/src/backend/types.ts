@@ -157,13 +157,17 @@ export interface Stay {
   status: 'ACTIVE' | 'CHECKED_OUT';
 }
 
-/** A hotel's four service indicators for a month, each to one decimal (RIA-122). */
+/**
+ * A hotel's four service indicators for a month, each to one decimal, and the trips that started
+ * at its hubs (RIA-122). Availability against the SLA is the share of the tickets closed in the
+ * month within their deadline.
+ */
 export interface HotelKpis {
   hotelId: string;
   hotelName: string;
+  trips: number;
   utilizationPct: number;
   availabilityPct: number;
-  belowSla: boolean;
   tripsPerDay: number;
   avgHoursToRepair: number;
 }
@@ -171,7 +175,6 @@ export interface HotelKpis {
 /** The service KPIs of a month (YYYY-MM) for the hotels the caller sees (RIA-122). */
 export interface Kpis {
   month: string;
-  slaTargetPct: number;
   hotels: HotelKpis[];
 }
 

@@ -186,32 +186,31 @@ function stay(
 
 export const DEMO_KPIS: Kpis = {
   month: '2026-10',
-  slaTargetPct: 95,
   hotels: [
     {
       hotelId: HOTELS[0].id,
       hotelName: 'Marés Centro',
+      trips: 1804,
       utilizationPct: 38,
       availabilityPct: 97.4,
-      belowSla: false,
       tripsPerDay: 58.2,
       avgHoursToRepair: 14,
     },
     {
       hotelId: HOTELS[1].id,
       hotelName: 'Marés Praia',
+      trips: 1271,
       utilizationPct: 31.5,
       availabilityPct: 96.1,
-      belowSla: false,
       tripsPerDay: 41,
       avgHoursToRepair: 11.5,
     },
     {
       hotelId: HOTELS[2].id,
       hotelName: 'Marés Salinas',
+      trips: 601,
       utilizationPct: 22.3,
       availabilityPct: 89.1,
-      belowSla: true,
       tripsPerDay: 19.4,
       avgHoursToRepair: 26,
     },

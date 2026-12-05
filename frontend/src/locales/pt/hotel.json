@@ -27,7 +27,7 @@
     "title": "Indicadores do serviço",
     "hotel": "Hotel",
     "utilization": "Utilização",
-    "availability": "Disponibilidade face ao SLA ({{target}})",
+    "availability": "Disponibilidade face ao SLA",
     "tripsPerDay": "Viagens por dia",
     "repair": "Tempo médio de reparação",
     "hours": "{{value}} h",
@@ -39,7 +39,7 @@
     "seconds": "{{value}} s",
     "unavailableTitle": "Os indicadores ainda não estão disponíveis",
     "unavailableBody": "Aparecem aqui quando a plataforma os calcular.",
-    "belowSla": "Abaixo do SLA"
+    "availabilityNote": "Disponibilidade face ao SLA: percentagem dos tickets fechados no mês passado dentro do prazo de 24 horas."
   },
   "prices": {
     "title": "Preço base dos passes",

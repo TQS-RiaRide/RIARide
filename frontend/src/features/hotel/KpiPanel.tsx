@@ -1,11 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { useKpis, useTechMetrics } from '../../backend/queries';
 import type { HotelKpis, TechMetrics } from '../../backend/types';
-import { EmptyState, Icon, Panel, Skeleton } from '../../components/ui/ui';
+import { EmptyState, Panel, Skeleton } from '../../components/ui/ui';
 import { formatPercent, intlLocale } from '../../lib/format';
 
 // Last month's four service indicators per hotel (RIA-122): utilization, availability against the
-// SLA, trips per day and average time to repair. A hotel manager sees their hotel; an admin, every
+// SLA (the share of repairs closed within their deadline; Product Owner, RIA-127), trips per day
+// and average time to repair. A hotel manager sees their hotel; an admin, every
 // hotel. The technical metrics (RIA-123) follow when the platform reports them.
 export default function KpiPanel() {
   const { t } = useTranslation('hotel');
@@ -40,22 +41,14 @@ export default function KpiPanel() {
           {t('kpis.noHotelsBody')}
         </EmptyState>
       ) : (
-        <KpiTable month={data.month} slaTargetPct={data.slaTargetPct} hotels={data.hotels} />
+        <KpiTable month={data.month} hotels={data.hotels} />
       )}
       {techMetrics.data && <TechMetricList metrics={techMetrics.data} />}
     </Panel>
   );
 }
 
-function KpiTable({
-  month,
-  slaTargetPct,
-  hotels,
-}: {
-  month: string;
-  slaTargetPct: number;
-  hotels: HotelKpis[];
-}) {
+function KpiTable({ month, hotels }: { month: string; hotels: HotelKpis[] }) {
   const { t, i18n } = useTranslation('hotel');
   const percent = (value: number) => formatPercent(value, i18n.language, 1);
   const decimal = (value: number) =>
@@ -72,33 +65,24 @@ function KpiTable({
           <tr>
             <th scope="col">{t('kpis.hotel')}</th>
             <th scope="col">{t('kpis.utilization')}</th>
-            <th scope="col">
-              {t('kpis.availability', { target: formatPercent(slaTargetPct, i18n.language) })}
-            </th>
+            <th scope="col">{t('kpis.availability')}</th>
             <th scope="col">{t('kpis.tripsPerDay')}</th>
             <th scope="col">{t('kpis.repair')}</th>
           </tr>
         </thead>
         <tbody>
           {hotels.map((hotel) => (
-            <tr key={hotel.hotelId} className={hotel.belowSla ? 'sla-below' : undefined}>
+            <tr key={hotel.hotelId}>
               <th scope="row">{hotel.hotelName}</th>
               <td className="num">{percent(hotel.utilizationPct)}</td>
-              <td className="num">
-                {hotel.belowSla && (
-                  <span className="sla-flag" title={t('kpis.belowSla')}>
-                    <Icon name="arrowDown" size={14} />
-                    <span className="visually-hidden">{t('kpis.belowSla')}: </span>
-                  </span>
-                )}
-                {percent(hotel.availabilityPct)}
-              </td>
+              <td className="num">{percent(hotel.availabilityPct)}</td>
               <td className="num">{decimal(hotel.tripsPerDay)}</td>
               <td className="num">{t('kpis.hours', { value: decimal(hotel.avgHoursToRepair) })}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      <p className="kpi-note">{t('kpis.availabilityNote')}</p>
     </div>
   );
 }
