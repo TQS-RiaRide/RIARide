@@ -3,6 +3,7 @@ import {
   DEMO_HUBS,
   DEMO_KPIS,
   DEMO_TECH_METRICS,
+  DEMO_ROUTES,
   HOTELS,
   demoStays,
   DEMO_TECHNICIAN_ID,
@@ -19,7 +20,9 @@ import {
   type Hub,
   type HubVehicle,
   type Pass,
+  type PublishRouteRequest,
   type Stay,
+  type SuggestedRoute,
   type Ticket,
   type Trip,
   type Vehicle,
@@ -30,6 +33,12 @@ import {
 
 const UNLOCK_SECONDS = 2;
 const SLA_HOURS = 24;
+
+// The hotel of a hub, by the hotel's name, or undefined for a tourist spot or an unknown hub.
+function hotelIdOf(hubs: readonly Hub[], hubId: string): string | undefined {
+  const hotel = hubs.find((hub) => hub.id === hubId)?.hotel;
+  return HOTELS.find((h) => h.name === hotel)?.id;
+}
 
 export interface DemoBackendOptions {
   /** Delay before each answer, so loading states can be seen (0 in tests). */
@@ -44,6 +53,7 @@ interface DemoState {
   trips: Trip[];
   tickets: Ticket[];
   stays: Stay[];
+  routes: { id: string; name: string; hotelId: string; publishedAt: string; hubIds: string[] }[];
   purchases: Map<string, Pass>;
 }
 
@@ -103,6 +113,12 @@ export function createDemoBackend({
     trips: demoTrips(now()),
     tickets: demoTickets(now()),
     stays: demoStays(now()),
+    routes: DEMO_ROUTES.map((route) => ({
+      ...route,
+      hubIds: [...route.hubIds],
+      hotelId: hotelIdOf(DEMO_HUBS, route.hubIds[0]) ?? '',
+      publishedAt: new Date(now()).toISOString(),
+    })),
     purchases: new Map(),
   };
 
@@ -145,6 +161,38 @@ export function createDemoBackend({
 
   const bookable = (vehicle: Vehicle) =>
     vehicle.status === 'AVAILABLE' && (vehicle.batteryPct ?? 0) >= MIN_BOOKABLE_BATTERY;
+
+  // The platform's route rules (RIA-115): 3 to 12 stops, from a hotel's hub back to that hotel,
+  // never the same hub twice in a row, and a name of up to 80 characters.
+  const checkedRoute = (request: PublishRouteRequest): string => {
+    const invalid = (field: string) =>
+      problem(400, 'Invalid route', 'The route is not valid.', [field]);
+    const { hubIds } = request;
+    if (hubIds.length < 3 || hubIds.length > 12) throw invalid('hubIds');
+    if (hubIds.some((id) => !state.hubs.some((hub) => hub.id === id))) throw invalid('hubIds');
+    const hotel = hotelIdOf(state.hubs, hubIds[0]);
+    if (!hotel || hotelIdOf(state.hubs, hubIds[hubIds.length - 1]) !== hotel) {
+      throw invalid('hubIds');
+    }
+    if (hubIds.some((id, i) => i > 0 && hubIds[i - 1] === id)) throw invalid('hubIds');
+    const name = request.name.trim();
+    if (name.length === 0 || name.length > 80) throw invalid('name');
+    return hotel;
+  };
+
+  const toRoute = (route: DemoState['routes'][number]): SuggestedRoute => ({
+    id: route.id,
+    name: route.name,
+    hotelId: route.hotelId,
+    publishedAt: route.publishedAt,
+    stops: route.hubIds.map((hubId) => ({
+      hubId,
+      name: state.hubs.find((hub) => hub.id === hubId)?.name ?? '',
+    })),
+    bookableBikesAtStart: state.vehicles.filter(
+      (vehicle) => vehicle.hubId === route.hubIds[0] && bookable(vehicle),
+    ).length,
+  });
 
   const toHubVehicle = (vehicle: Vehicle): HubVehicle => ({
     code: vehicle.code,
@@ -480,6 +528,30 @@ export function createDemoBackend({
         };
         state.tickets = state.tickets.map((t) => (t.id === ticketId ? closed : t));
         return closed;
+      });
+    },
+
+    routes: () => settle(() => state.routes.map(toRoute)),
+
+    route(id) {
+      return settle(() => {
+        const found = state.routes.find((r) => r.id === id);
+        if (!found) throw problem(404, 'Route not found', 'No route has this id.');
+        return toRoute(found);
+      });
+    },
+
+    publishRoute(request) {
+      return settle(() => {
+        const stored = {
+          id: crypto.randomUUID(),
+          name: request.name.trim(),
+          hubIds: [...request.hubIds],
+          hotelId: checkedRoute(request),
+          publishedAt: new Date(now()).toISOString(),
+        };
+        state.routes = [...state.routes, stored];
+        return toRoute(stored);
       });
     },
 
