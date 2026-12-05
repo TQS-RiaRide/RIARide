@@ -26,7 +26,9 @@ import org.springframework.stereotype.Service;
 
 // The service KPIs of a month per hotel (RIA-122, story 8.3). A trip counts for the hotel of the
 // hub it started at (Product Owner decision, RIA-127); a bike, and its tickets, for the hotel of
-// the hub it is docked at now (the only link from a bike to a hotel; architecture, section 7). The
+// the hub it is docked at now (the only link from a bike to a hotel; architecture, section 7), so a
+// bike ridden, retired or deactivated when the KPIs are read counts for no hotel, nor do its
+// tickets. The
 // default month is the last one in Lisbon
 // time; a month that is not over is refused, as its KPIs would still change.
 @Service
