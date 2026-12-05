@@ -29,7 +29,8 @@ The tests open the frontend container at `http://localhost:8081`, the only addre
 
 ## Tests
 
-| File                                     | Story  | What it covers                                                                                                                     |
-| ---------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `tests/open-maintenance-ticket.spec.ts`  | RIA-92 | An operator opens a ticket; a retired bike and an empty fault are refused; a technician has no form; axe in English and Portuguese |
-| `tests/close-maintenance-ticket.spec.ts` | RIA-94 | The technician closes their ticket and the bike is available again; axe on the technician's tickets in English and Portuguese      |
+| File                                     | Story   | What it covers                                                                                                                                                                          |
+| ---------------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/open-maintenance-ticket.spec.ts`  | RIA-92  | An operator opens a ticket; a retired bike and an empty fault are refused; a technician has no form; axe in English and Portuguese                                                      |
+| `tests/close-maintenance-ticket.spec.ts` | RIA-94  | The technician closes their ticket and the bike is available again; axe on the technician's tickets in English and Portuguese                                                           |
+| `tests/manage-account-roles.spec.ts`     | RIA-113 | The admin gives the technician role in the web UI and the user, who had no role, sees the maintenance menu after logging in again; axe on the accounts screen in English and Portuguese |

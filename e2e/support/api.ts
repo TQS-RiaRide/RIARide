@@ -103,3 +103,23 @@ export async function bikeStatus(token: string, hubId: string, code: string): Pr
   if (!bike) throw new Error(`Bike ${code} is not listed at its hub`);
   return bike.status;
 }
+
+interface Account {
+  id: string;
+  username: string;
+}
+
+// The admin sets the staff roles of the account with this username and makes sure it is active
+// (RIA-113), so the test starts and ends from the same state whatever an earlier run left.
+export async function resetAccount(
+  adminToken: string,
+  username: string,
+  roles: string[],
+): Promise<void> {
+  const query = new URLSearchParams({ search: username });
+  const accounts = (await call(adminToken, 'GET', `/api/v1/admin/accounts?${query}`)) as Account[];
+  const account = accounts.find((a) => a.username === username);
+  if (!account) throw new Error(`No account ${username}: run infra/keycloak/create-dev-users.sh`);
+  await call(adminToken, 'PUT', `/api/v1/admin/accounts/${account.id}/status`, { active: true });
+  await call(adminToken, 'PUT', `/api/v1/admin/accounts/${account.id}/roles`, { roles });
+}

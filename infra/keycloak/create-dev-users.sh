@@ -84,7 +84,8 @@ JSON
   echo "Created client $DEV_CLIENT"
 fi
 
-# username;first name;last name;realm role;hotel_id (empty when not a hotel manager)
+# username;first name;last name;realm role (empty for none);hotel_id (empty when not a hotel manager)
+# newcomer.rodaleve starts with no role: the admin gives them one in the E2E test of RIA-113.
 USERS=(
   "manager.centro;Joana;Matos;HOTEL_MANAGER;00000000-0000-0000-0000-000000000001"
   "manager.praia;Rui;Pacheco;HOTEL_MANAGER;00000000-0000-0000-0000-000000000002"
@@ -93,6 +94,7 @@ USERS=(
   "technician.rodaleve;Sara;Lopes;TECHNICIAN;"
   "admin.riaride;Ana;Teixeira;ADMIN;"
   "guest.demo;Tomás;Ferreira;GUEST;"
+  "newcomer.rodaleve;Bruno;Costa;;"
 )
 
 for entry in "${USERS[@]}"; do
@@ -119,8 +121,10 @@ for entry in "${USERS[@]}"; do
   "credentials": [{"type": "password", "value": "$(json_escape "$DEV_USER_PASSWORD")", "temporary": false}]
 }
 JSON
-  kcadm add-roles -r "$REALM" --uusername "$username" --rolename "$role"
-  echo "Created $username ($role)"
+  if [[ -n "$role" ]]; then
+    kcadm add-roles -r "$REALM" --uusername "$username" --rolename "$role"
+  fi
+  echo "Created $username (${role:-no role})"
 done
 
 cat <<EOF2
