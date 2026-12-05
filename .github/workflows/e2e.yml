@@ -1,9 +1,9 @@
 name: E2E
 
 # Playwright end-to-end and accessibility tests of the web UI against the Compose stack
-# (QA Manual 5.3 and 5.4). They run outside the regular build: nightly on main, and on demand,
-# so the author of a story that changes a core UI flow links a green run in the pull request (QA
-# Manual 4.1). On demand means either "Run workflow" on a branch, or adding the label `e2e` to a
+# (QA Manual 5.3 and 5.4). They run outside the regular build: nightly on main, before each
+# iteration tag, and on demand, so the author of a story that changes a core UI flow links a
+# green run in the pull request (QA Manual 4.1). On demand means either "Run workflow" on a branch, or adding the label `e2e` to a
 # pull request (needed until this workflow is on main, since GitHub offers "Run workflow" only for
 # workflows on the default branch). Every password is generated for the run and never leaves it.
 
@@ -11,6 +11,8 @@ on:
   schedule:
     - cron: "30 2 * * *" # 02:30 UTC, on the default branch (main)
   workflow_dispatch:
+  push:
+    tags: ["iter*", "final*"]
   pull_request:
     types: [labeled]
 
@@ -28,7 +30,7 @@ jobs:
     name: Playwright against the Compose stack
     if: github.event_name != 'pull_request' || github.event.label.name == 'e2e'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -51,6 +53,27 @@ jobs:
 
       - name: Create the synthetic dev users
         run: infra/keycloak/create-dev-users.sh
+
+      # Guest sign-up goes through the Keycloak Admin API with the riaride-backend client, whose
+      # secret Keycloak generates on realm import; the backend is started again to read it.
+      - name: Give the backend its Keycloak client secret
+        run: |
+          infra/keycloak/backend-client-secret.sh
+          docker compose -f infra/compose.yaml --profile app up -d --wait --wait-timeout 120 backend
+
+      # Buying a pass needs a Stripe test mode key (ADR 0008). A repository secret, since the
+      # staging environment's secret is only for deployments from main. Without it the purchase
+      # tests fail, as they should.
+      - name: Give the backend the Stripe test mode key
+        env:
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+        run: |
+          if [[ "$STRIPE_SECRET_KEY" != sk_test_* ]]; then
+            echo "::warning::STRIPE_SECRET_KEY is not a test mode key; the tests that buy a pass will fail."
+            exit 0
+          fi
+          printf 'STRIPE_SECRET_KEY=%s\n' "$STRIPE_SECRET_KEY" >> infra/.env
+          docker compose -f infra/compose.yaml --profile app up -d --wait --wait-timeout 120 backend
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:

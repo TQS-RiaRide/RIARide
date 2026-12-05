@@ -1,8 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 // End-to-end tests drive the web UI against the Compose stack (QA Manual 5.3): run them after
-// `docker compose -f infra/compose.yaml --profile app up -d --build` and
-// `infra/keycloak/create-dev-users.sh`. They run outside the regular build: nightly on main, on
+// `docker compose -f infra/compose.yaml --profile app up -d --build`,
+// `infra/keycloak/create-dev-users.sh` and `infra/keycloak/backend-client-secret.sh` (README.md). They run outside the regular build: nightly on main, on
 // demand and before each tag (.github/workflows/e2e.yml).
 export default defineConfig({
   testDir: './tests',
