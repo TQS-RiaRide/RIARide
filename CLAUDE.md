@@ -44,6 +44,17 @@ Run from the repository root; details in [`infra/README.md`](infra/README.md).
 
 The Keycloak realm is `infra/keycloak/riaride-realm.json`; the Cucumber tests import the same file. Hotel managers carry the hotel they manage in the `hotel_id` token claim.
 
+### Deployment (staging and production on the university VM)
+
+Details in [`infra/deploy/README.md`](infra/deploy/README.md). When CI passes on `main`, `.github/workflows/publish.yml` builds, scans (Trivy) and pushes images to GHCR, then deploys them to staging through `deploy.yml` on a self-hosted runner on the VM. An iteration tag runs `release.yml`, which tags the same images and deploys them to production after approval. Secrets are GitHub environment secrets (`staging`, `production`), never files on the VM.
+
+| Task | Command |
+|---|---|
+| One-time VM setup (over SSH, eduroam or VPN) | `sudo infra/deploy/bootstrap-vm.sh <vm-hostname>` |
+| Redeploy or roll back | Run the `Deploy` workflow (environment, image tag `sha-<commit>` or `iter<n>`) |
+| Logs or take a stack down | Run the `Logs` or `Clean` workflow |
+| Lint the workflows and deploy scripts | `actionlint` and `shellcheck -x infra/deploy/*.sh` |
+
 ### Frontend commands
 
 Run from `frontend/`, with Node.js 22.22.2 or later in the 22 line, or 24.15.0 or later (24 LTS recommended). Details in [`frontend/README.md`](frontend/README.md).

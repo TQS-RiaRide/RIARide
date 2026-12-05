@@ -1,0 +1,104 @@
+# Deployment to the university VM
+
+Staging and production run as two Docker Compose stacks on one university VM ([ADR 0011](../../docs/architecture/adr/0011-deployment.md), QA Manual 4.2). The VM accepts SSH only from the university network (eduroam or VPN), so GitHub cannot connect to it. Instead, a self-hosted GitHub Actions runner on the VM polls GitHub and runs the jobs that touch the stacks.
+
+| Environment | Address | Compose project | Deployed by |
+|---|---|---|---|
+| Staging | `https://<vm-hostname>:8443` | `riaride-staging` | Every commit on `main` whose CI passed, automatically |
+| Production | `https://<vm-hostname>` | `riaride-production` | An iteration tag (`iter*`, `final_v*`) on a commit of `main`, after approval |
+
+## Workflows
+
+| Workflow | Trigger | Runs on | What it does |
+|---|---|---|---|
+| [`publish.yml`](../../.github/workflows/publish.yml) | `CI` passed on a push to `main`; "Run workflow" on `main` | GitHub-hosted, then the VM | Builds the backend, frontend (with `VITE_KEYCLOAK_URL=/auth`), simulator and Keycloak (with the login theme) images, scans them with Trivy (fails on HIGH or CRITICAL with a fix), pushes `ghcr.io/tqs-riaride/riaride-<service>:sha-<commit>`, then deploys them to staging |
+| [`release.yml`](../../.github/workflows/release.yml) | Tag `iter*` or `final_v*` | GitHub-hosted, then the VM | Checks the tag is on `main` and its `sha-<commit>` images exist, adds the tag to them (nothing is rebuilt), then deploys them to production after approval |
+| [`deploy.yml`](../../.github/workflows/deploy.yml) | Called by the two above; "Run workflow" (environment, image tag) | VM | Pulls the images, recreates the stack, waits for every health check, runs [`configure-realm.sh`](configure-realm.sh), checks `/api/v1/health` and `/auth/realms/riaride` through the edge proxy, removes unused images. Run by hand to redeploy or roll back |
+| [`logs.yml`](../../.github/workflows/logs.yml) | "Run workflow" (environment, lines) | VM | Prints each container's recent logs. The repository is public, so the logs are too |
+| [`clean.yml`](../../.github/workflows/clean.yml) | "Run workflow" (environment, confirmation, keep data) | VM | `docker compose down`, optionally with the volumes. Production needs approval |
+
+Build and scan run on GitHub-hosted runners, so the VM never holds a token that can write packages.
+
+## Settings: GitHub environments
+
+Nothing secret is stored on the VM or in the repository. Each GitHub environment (*repository Settings → Environments*) holds its own values under the same names, and [`deploy.yml`](../../.github/workflows/deploy.yml) maps them into the job, where [`deploy.sh`](deploy.sh) and Compose read them.
+
+| Name | Kind | Staging | Production |
+|---|---|---|---|
+| `PUBLIC_URL` | variable | `https://<vm-hostname>:8443` | `https://<vm-hostname>` |
+| `HTTPS_PORT` | variable | `8443` | `443` |
+| `POSTGRES_PASSWORD` | secret | `openssl rand -hex 24` | another one |
+| `KEYCLOAK_DB_PASSWORD` | secret | `openssl rand -hex 24` | another one |
+| `KEYCLOAK_ADMIN_PASSWORD` | secret | `openssl rand -hex 24` | another one |
+| `KEYCLOAK_BACKEND_CLIENT_SECRET` | secret | `openssl rand -hex 24` | another one |
+| `STRIPE_SECRET_KEY` | secret | Stripe **test mode** key (`sk_test_...`) | same or another test key |
+
+PostgreSQL keeps the passwords it was first started with. To change `POSTGRES_PASSWORD` or `KEYCLOAK_DB_PASSWORD` later, run Clean without keeping the data, then redeploy.
+
+Environment protection rules, required because the repository is public:
+
+- `staging`: deployment branches limited to `main`.
+- `production`: deployment branches and tags `main`, `iter*` and `final_v*` (`main` for a rollback with "Run workflow"); required reviewers (at least one member other than the author of the release); no self-review.
+
+## Stack
+
+[`compose.deploy.yaml`](../compose.deploy.yaml) applies on top of [`compose.yaml`](../compose.yaml), so the same services run locally and on the VM. Its changes:
+
+- the backend, frontend, simulator and Keycloak run the GHCR images tagged `IMAGE_TAG`;
+- only the edge proxy ([`proxy/nginx.conf`](../proxy/nginx.conf)) publishes a port. It serves HTTPS and routes `/auth/` to Keycloak and the rest to the frontend, whose nginx forwards `/api/v1` to the backend;
+- Keycloak runs in production mode under `/auth`, with `PUBLIC_URL` as its hostname;
+- PostgreSQL, Keycloak, Mosquitto and the backend are reachable only on each stack's Compose network. Mosquitto still allows anonymous clients, which are only the backend and the simulator of the same stack.
+
+The realm file allows redirects to `localhost` only and is imported only on the first start. On every deploy, `configure-realm.sh` points `riaride-spa` at `PUBLIC_URL` and sets the `riaride-backend` secret to `KEYCLOAK_BACKEND_CLIENT_SECRET`, so no generated secret has to be copied by hand.
+
+Each environment's certificate is on the VM in `/srv/riaride/<env>/tls/`.
+
+## One-time setup of the VM
+
+Over SSH (eduroam or the university VPN), as a user with sudo, from a clone of this repository:
+
+```sh
+git clone https://github.com/TQS-RiaRide/RIARide.git && cd RIARide
+sudo infra/deploy/bootstrap-vm.sh <vm-hostname>
+```
+
+[`bootstrap-vm.sh`](bootstrap-vm.sh) does the following, and skips any step that is already done:
+
+- installs Docker Engine and the Compose plugin from Docker's apt repository;
+- creates the user `riaride-deploy`, with no sudo, and runs **rootless Docker** for it. It also disables the root daemon, so neither the runner nor its jobs are root-equivalent;
+- allows unprivileged ports from 443 (`net.ipv4.ip_unprivileged_port_start=443`);
+- creates `/srv/riaride/{staging,production}/tls` (mode 700) with a self-signed certificate for the hostname;
+- installs the GitHub Actions runner (checksum verified) as a service running as `riaride-deploy`, in the organization's runner group `RUNNER_GROUP` (default `Default`) with the label `riaride-deploy`;
+- checks memory and outbound HTTPS to GitHub and GHCR.
+
+The script asks for a runner registration token. Get it from the organization's *Settings → Actions → Runners → New runner*. It expires after an hour.
+
+Then:
+
+1. Create the environments `staging` and `production` with the values and protection rules above.
+2. Make the organization settings below.
+3. Merge to `main`, or run Publish on `main`.
+
+Browsers show a warning for the self-signed certificate. To trust it, import `/srv/riaride/<env>/tls/cert.pem`. Ask the STIC whether ports 443 and 8443 of the VM are open to the university network.
+
+## Organization settings (organization admin)
+
+A self-hosted runner would run any workflow that reaches it, so these settings are required. They are not in the repository:
+
+- **Runner group** of the VM's runner, `Default` unless `RUNNER_GROUP` named another (*organization Settings → Actions → Runner groups*): available to this repository only and, if the plan allows it, to selected workflows only: `deploy.yml`, `logs.yml` and `clean.yml` of `TQS-RiaRide/RIARide` on `refs/heads/main` and `refs/tags/*`. If the plan does not allow selected workflows, QA Manual 4.2 records the residual risk.
+- **Fork pull requests** (*Settings → Actions → General*): "Require approval for all external contributors".
+- **Packages**: the first push creates `riaride-backend`, `riaride-frontend`, `riaride-simulator` and `riaride-keycloak` in the organization. The `org.opencontainers.image.source` label links each package to this repository, so the workflow's `GITHUB_TOKEN` can read them.
+
+## Operations
+
+Most tasks need no SSH: "Run workflow" on Deploy (redeploy or roll back to an image tag), Logs or Clean. On the VM, as `riaride-deploy` (`sudo -iu riaride-deploy`; set `DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock` if the login shell does not):
+
+| Task | Command |
+|---|---|
+| Status | `docker compose -p riaride-staging ps` |
+| Follow logs | `docker compose -p riaride-staging logs -f backend` |
+| Stop staging to free memory | `docker compose -p riaride-staging stop` |
+| Runner status | `cd ~riaride-deploy/actions-runner && sudo ./svc.sh status` (as the sudo user) |
+| Renew a certificate | Remove `/srv/riaride/<env>/tls/*.pem`, rerun `bootstrap-vm.sh`, then redeploy |
+
+The VM (`deti-tqs-10.ua.pt`) has 3.7 GB of memory and 2 vCPUs. To fit both stacks, `compose.deploy.yaml` caps the JVM heaps (backend 384 MB, Keycloak 448 MB), `bootstrap-vm.sh` adds 4 GB of swap, and Release stops staging once production is deployed; the next commit on `main` starts it again (ADR 0011).
