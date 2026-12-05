@@ -1,0 +1,106 @@
+import { expect, test, type Page } from '@playwright/test';
+import { tokenFor } from '../support/api';
+import { MANAGER_PRAIA, MANAGER_SALINAS, OPERATOR } from '../support/env';
+import { HOTELS, buyPass, currentPass, guestToken, guestWithStay } from '../support/guests';
+import { expectNoSeriousAccessibilityViolations, logIn, switchLanguage } from '../support/pages';
+
+// RIA-121: the hotel manager sets the base price of each pass type in the backoffice, one price
+// for the three hotels (BR3). Acceptance criteria (Jira): a new price for the 1-day pass is used
+// by new purchases at the three hotels; a pass already bought keeps its original price. Labels
+// from the story's locale (hotel.json "prices"). The price is a group-wide setting, so each test
+// puts the original price back (tests in a file run one after another, playwright.config.ts). The "requirements" annotation links each
+// result to the story in Xray.
+const STORY = { type: 'requirements', description: 'RIA-121' };
+
+const ONE_DAY = '1-day pass';
+
+function prices(page: Page) {
+  return page.getByRole('region', { name: 'Base prices of the passes' });
+}
+
+async function setPrice(page: Page, pass: string, euros: string): Promise<void> {
+  await prices(page).getByLabel(`Price of the ${pass} (€)`).fill(euros);
+  await prices(page)
+    .getByRole('button', { name: `Save the price of the ${pass}` })
+    .click();
+}
+
+test.describe('Set the base pass prices @RIA-121', { annotation: STORY }, () => {
+  let original = '';
+
+  test.beforeEach(async ({ page }) => {
+    await logIn(page, MANAGER_PRAIA);
+    original = await prices(page).getByLabel(`Price of the ${ONE_DAY} (€)`).inputValue();
+  });
+
+  test.afterEach(async ({ page }) => {
+    if (!original) return;
+    await setPrice(page, ONE_DAY, original);
+    await expect(prices(page).getByText(new RegExp(`^The ${ONE_DAY} now costs`))).toBeVisible();
+  });
+
+  test('a new 1-day price is used by new purchases at the three hotels @BR3', async ({ page }) => {
+    const changed = Number(original) === 13 ? '14.00' : '13.00';
+
+    await setPrice(page, ONE_DAY, changed);
+
+    await expect(
+      prices(page).getByText(
+        `The ${ONE_DAY} now costs €${changed} at the three hotels. Passes already bought keep their price.`,
+      ),
+    ).toBeVisible();
+    for (const [hotel, manager] of [
+      [HOTELS.praia, MANAGER_PRAIA],
+      [HOTELS.salinas, MANAGER_SALINAS],
+    ] as const) {
+      const guest = await guestWithStay(await tokenFor(manager), hotel.id);
+      const pass = await buyPass(await guestToken(guest), 'ONE_DAY');
+      expect(pass.priceCents).toBe(Math.round(Number(changed) * 100));
+    }
+  });
+
+  test('a pass already bought keeps its original price', async ({ page }) => {
+    const guest = await guestWithStay(await tokenFor(MANAGER_PRAIA), HOTELS.praia.id);
+    const bought = await buyPass(await guestToken(guest), 'ONE_DAY');
+    const changed = Number(original) === 13 ? '14.00' : '13.00';
+
+    await setPrice(page, ONE_DAY, changed);
+    await expect(prices(page).getByText(new RegExp(`^The ${ONE_DAY} now costs`))).toBeVisible();
+
+    expect((await currentPass(await guestToken(guest)))?.priceCents).toBe(bought.priceCents);
+  });
+
+  for (const price of ['0', '-5', '500.01']) {
+    test(`a price of ${price} is refused`, async ({ page }) => {
+      await setPrice(page, ONE_DAY, price);
+
+      await expect(prices(page).getByText('Enter a price from €0.01 to €500.00.')).toBeVisible();
+      await expect(prices(page).getByLabel(`Price of the ${ONE_DAY} (€)`)).toHaveAttribute(
+        'aria-invalid',
+        'true',
+      );
+    });
+  }
+
+  test('the prices form has no serious accessibility violation, in English and Portuguese', async ({
+    page,
+  }) => {
+    await expect(prices(page)).toBeVisible();
+    await expectNoSeriousAccessibilityViolations(page);
+
+    await switchLanguage(page, 'pt');
+    await expect(page.getByRole('region', { name: 'Preço base dos passes' })).toBeVisible();
+    await expectNoSeriousAccessibilityViolations(page);
+    await switchLanguage(page, 'en');
+  });
+});
+
+test.describe('Set the base pass prices, other roles @RIA-121', { annotation: STORY }, () => {
+  test('an operator cannot change the prices', async ({ page }) => {
+    await logIn(page, OPERATOR);
+
+    await page.goto('/hotel');
+
+    await expect(page.getByText('This area is not part of your role')).toBeVisible();
+  });
+});

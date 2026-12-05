@@ -20,3 +20,4 @@ export const MANAGER_PRAIA = 'manager.praia';
 export const GUEST = 'guest.demo';
 export const MANAGER_CENTRO = 'manager.centro';
 export const ADMIN = 'admin.riaride';
+export const MANAGER_SALINAS = 'manager.salinas';
