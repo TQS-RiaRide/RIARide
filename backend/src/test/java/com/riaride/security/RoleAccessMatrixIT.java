@@ -133,6 +133,20 @@ class RoleAccessMatrixIT {
               "/api/v1/pass-prices/{passType}",
               "/api/v1/pass-prices/ONE_DAY",
               Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
+          // Suggested routes (RIA-115, RIA-116): the empty body is refused with 400, and an
+          // unknown route is a 404, so nothing changes.
+          new Endpoint(
+              "POST", "/api/v1/routes", "/api/v1/routes", Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
+          new Endpoint(
+              "GET",
+              "/api/v1/routes",
+              "/api/v1/routes",
+              Set.of(Role.GUEST, Role.HOTEL_MANAGER, Role.ADMIN)),
+          new Endpoint(
+              "GET",
+              "/api/v1/routes/{id}",
+              "/api/v1/routes/" + ANY_ID,
+              Set.of(Role.GUEST, Role.HOTEL_MANAGER, Role.ADMIN)),
           new Endpoint("POST", "/api/v1/passes", "/api/v1/passes", Set.of(Role.GUEST)),
           new Endpoint(
               "GET", "/api/v1/passes/current", "/api/v1/passes/current", Set.of(Role.GUEST)),
@@ -224,7 +238,12 @@ class RoleAccessMatrixIT {
               "PUT",
               "/api/v1/pass-prices/{passType}",
               "/api/v1/pass-prices/NOT_A_PASS_TYPE",
-              Set.of(Role.HOTEL_MANAGER, Role.ADMIN)));
+              Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
+          new Endpoint(
+              "GET",
+              "/api/v1/routes/{id}",
+              "/api/v1/routes/not-a-uuid",
+              Set.of(Role.GUEST, Role.HOTEL_MANAGER, Role.ADMIN)));
 
   // Open to everyone, with or without a token.
   private static final List<Endpoint> PUBLIC_ENDPOINTS =

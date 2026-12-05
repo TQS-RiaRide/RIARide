@@ -125,3 +125,32 @@ export async function setPassPrice(
 ): Promise<void> {
   await call(token, 'PUT', `/api/v1/pass-prices/${passType}`, { priceCents });
 }
+
+export interface Route {
+  id: string;
+  name: string;
+  stops: { hubId: string; name: string }[];
+  bookableBikesAtStart: number;
+}
+
+// RIA-115: a hub at Marés Praia unique to this run, and a route a Marés Praia manager publishes
+// from it, through the given tourist spot, back to it.
+export async function routeFromMaresPraia(
+  operatorToken: string,
+  managerToken: string,
+  run: string,
+  throughHubId: string,
+): Promise<Route> {
+  const hotelHub = (await call(operatorToken, 'POST', '/api/v1/hubs', {
+    name: `E2E Marés Praia ${run}`,
+    kind: 'HOTEL',
+    hotel: 'Marés Praia',
+    latitude: 40.6434,
+    longitude: -8.7466,
+    capacity: 10,
+  })) as { id: string };
+  return (await call(managerToken, 'POST', '/api/v1/routes', {
+    name: `E2E route ${run}`,
+    hubIds: [hotelHub.id, throughHubId, hotelHub.id],
+  })) as Route;
+}

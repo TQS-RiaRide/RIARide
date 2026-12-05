@@ -5,6 +5,7 @@ import { EmptyState, Panel, Skeleton } from '../../components/ui/ui';
 import { formatDay } from '../../lib/format';
 import KpiPanel from './KpiPanel';
 import PassPricesPanel from './PassPricesPanel';
+import RoutesPanel from './RoutesPanel';
 import RegisterStayForm from './RegisterStayForm';
 import './hotel.css';
 import Pagination from '../../components/ui/Pagination';
@@ -68,6 +69,8 @@ export default function BackofficePage() {
       </div>
 
       <KpiPanel />
+
+      <RoutesPanel />
 
       <PassPricesPanel />
     </div>

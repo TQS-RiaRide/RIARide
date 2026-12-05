@@ -154,5 +154,19 @@
     "charges": "Pagamentos",
     "depositHeld": "Retida",
     "noChargesTitle": "Sem pagamentos"
+  },
+  "routes": {
+    "title": "Rotas sugeridas",
+    "intro": "Passeios sugeridos pelo grupo hoteleiro, cada um de volta ao hotel onde começa. O seu passe vale em todos os hubs.",
+    "emptyTitle": "Ainda não há rotas",
+    "emptyBody": "As rotas que os hotéis publicam aparecem aqui.",
+    "back": "Todas as rotas",
+    "start": "Partida",
+    "stops": "Hubs da rota, por ordem",
+    "bikes_one": "{{count}} bicicleta para reservar em {{hub}} agora",
+    "bikes_other": "{{count}} bicicletas para reservar em {{hub}} agora",
+    "noBikes": "Não há bicicletas para reservar em {{hub}} neste momento",
+    "seeBikes": "Ver as bicicletas em {{hub}}",
+    "notFound": "Esta rota já não existe."
   }
 }

@@ -7,6 +7,7 @@ import {
   parseHubVehicle,
   parsePass,
   parsePassPrice,
+  parseRoute,
   parseStay,
   parseTechnician,
   parseTicket,
@@ -223,6 +224,18 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
         tickets: current.tickets.filter((t) => t.id !== ticket.id),
       }));
       return ticket;
+    },
+
+    async routes() {
+      return list(await call('/api/v1/routes'), parseRoute, 'routes');
+    },
+
+    async route(id) {
+      return parseRoute(await call(`/api/v1/routes/${encodeURIComponent(id)}`));
+    },
+
+    async publishRoute(request) {
+      return parseRoute(await call('/api/v1/routes', { method: 'POST', body: request }));
     },
 
     async stays() {
