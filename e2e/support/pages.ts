@@ -30,7 +30,7 @@ export async function expectNoSeriousAccessibilityViolations(page: Page): Promis
       document
         .getAnimations()
         .filter((a) => a.effect?.getTiming().iterations !== Infinity)
-        .map((a) => a.finished),
+        .map((a) => a.finished.catch(() => undefined)),
     ),
   );
   const results = await new AxeBuilder({ page })
