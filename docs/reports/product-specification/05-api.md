@@ -28,6 +28,9 @@ Implemented so far, on `dev`:
 | `GET /api/v1/trips/{id}` | Guest | Reads one of the guest's own trips | 3.2 (RIA-54) |
 | `POST /api/v1/trips/{id}/end` | Guest | Ends the guest's trip at a hub with a free slot | 3.4 (RIA-55) |
 | `GET /api/v1/me` | Any logged-in user | Returns the user, their roles and the workspaces of the web app their roles may open | 1.3 (RIA-86) |
+| `GET /api/v1/admin/accounts?search=&first=&max=` | Admin | Lists the Keycloak accounts whose username, name or email contains `search` (all when blank), in pages of `max` (1 to 100, default 50) from `first`; each with its id, username, name, email, whether it is active, and its direct platform roles. A page out of bounds is 400, Keycloak unavailable 503 | RIA-113 |
+| `PUT /api/v1/admin/accounts/{id}/roles` | Admin | Sets the staff roles (`OPERATOR`, `TECHNICIAN`, `ADMIN`) the account has, given as `roles`; `GUEST` and `HOTEL_MANAGER` are kept as they are and cannot be given here (400). The change counts at the user's next login. An admin removing their own `ADMIN` role is a 409; unknown account 404, Keycloak unavailable 503 | RIA-113 |
+| `PUT /api/v1/admin/accounts/{id}/status` | Admin | Deactivates (`active: false`) or reactivates an account: a deactivated account is disabled in Keycloak and its sessions are ended, so it can no longer log in. An admin deactivating their own account is a 409; unknown account 404, Keycloak unavailable 503 | RIA-113 |
 
 Every endpoint except guest sign-up needs an access token from Keycloak. A request without a valid token gets 401, and a role that may not call an endpoint gets 403, before the request body is read; both are problem details. `RoleAccessMatrixIT` checks every endpoint against every role with real Keycloak tokens, and fails when a new endpoint is not in its matrix.
 
