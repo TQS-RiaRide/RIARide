@@ -142,13 +142,6 @@ public class TripSteps {
             .post(tripLocation + "/end"));
   }
 
-  // RIA-118: a trip already ended, so the scenario can start the next one.
-  @Given("the guest has ended the trip at hub {string}")
-  public void theGuestHasEndedTheTripAtHub(String hubName) {
-    theGuestEndsTheTripAtHub(hubName);
-    assertThat(context.lastResponse().statusCode()).isEqualTo(200);
-  }
-
   // Read through the API, as the guest's app follows the trip.
   @Then("the trip is {string}")
   public void theTripIs(String status) {
