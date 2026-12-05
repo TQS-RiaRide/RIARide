@@ -102,15 +102,14 @@ class KpiServiceTest {
     assertThat(kpis.slaTargetPct()).isEqualByComparingTo("95");
     assertThat(kpis.hotels())
         .singleElement()
-        .satisfies(
-            hotel -> {
-              assertThat(hotel.hotelId()).isEqualTo(SALINAS);
-              assertThat(hotel.hotelName()).isEqualTo("Marés Salinas");
-              assertThat(hotel.kpis().utilizationPct()).isEqualByComparingTo("4.2");
-              assertThat(hotel.kpis().availabilityPct()).isEqualByComparingTo("95.2");
-              assertThat(hotel.kpis().tripsPerDay()).isEqualByComparingTo("2.0");
-              assertThat(hotel.kpis().avgHoursToRepair()).isEqualByComparingTo("72.0");
-            });
+        .satisfies(hotel -> {
+          assertThat(hotel.hotelId()).isEqualTo(SALINAS);
+          assertThat(hotel.hotelName()).isEqualTo("Marés Salinas");
+          assertThat(hotel.kpis().utilizationPct()).isEqualByComparingTo("4.2");
+          assertThat(hotel.kpis().availabilityPct()).isEqualByComparingTo("95.2");
+          assertThat(hotel.kpis().tripsPerDay()).isEqualByComparingTo("2.0");
+          assertThat(hotel.kpis().avgHoursToRepair()).isEqualByComparingTo("72.0");
+        });
   }
 
   @Test

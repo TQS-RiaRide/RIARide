@@ -81,6 +81,9 @@ riaride:
       client-id: ${MQTT_CLIENT_ID:riaride-backend}
       username: ${MQTT_USERNAME:}
       password: ${MQTT_PASSWORD:}
+  backoffice:
+    # RIA-122: the availability the operator commits to; a hotel below it is flagged below the SLA.
+    availability-target-pct: 95
   fleet:
     # BR12: a vehicle below this battery cannot be booked. Moves to the backoffice usage rule later.
     min-booking-battery-pct: 20
