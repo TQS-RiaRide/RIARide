@@ -1,9 +1,9 @@
 # RiaRide: quality manual
 
 Maria Mané (125102), Inês Lourenço (125895), Martim Gil (124833), Tomás Xavier (125438)  
-v2026-12-03
+v2026-12-05
 
-> Version 2 (iteration I3, RIA-112); version 1 was released with I2 (RIA-70). This manual tells a new team member which QA practices the team follows and why, and links each one to its evidence. The practices are decided from the start; the evidence links are added as each practice starts working.
+> Version 2 (iteration I3, RIA-112), with the evidence added during I4 (RIA-111); version 1 was released with I2 (RIA-70). This manual tells a new team member which QA practices the team follows and why, and links each one to its evidence. The practices are decided from the start; the evidence links are added as each practice starts working.
 
 ## 1. Practices compliance analysis
 
@@ -35,11 +35,11 @@ A practice counts only when its evidence link shows it working. Expected (E) pra
 | T10 | Further non-functional tests | V | Decided (I5) | Section 5.4 |
 | Q1 | Static analysis and coverage dashboard | E | Done | Section 3.3. [SonarQube Cloud dashboard](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide), analysed by the SonarQube job of [`ci.yml`](../../../.github/workflows/ci.yml) on every push and pull request, with the coverage exclusions in [`sonar-project.properties`](../../../sonar-project.properties); linked from the [README](../../../README.md). Agents read its results (section 6.4) |
 | Q2 | Blocking quality gate on new code | E | Done | Section 3.3. The gate result is part of the required `CI result` check (RIA-160, [PR #51](https://github.com/TQS-RiaRide/RIARide/pull/51)); [PR #37](https://github.com/TQS-RiaRide/RIARide/pull/37) was blocked by a security rating of C until its dependencies were installed as hashed wheels |
-| Q3 | Dependency vulnerability scanning | E | Partial | [`dependabot.yml`](https://github.com/TQS-RiaRide/RIARide/blob/main/.github/dependabot.yml) on `main` for Maven, npm, pip and GitHub Actions. Updates for a component fail until its manifest exists. Per-build scan: section 3.4 |
+| Q3 | Dependency vulnerability scanning | E | Partial | [`dependabot.yml`](https://github.com/TQS-RiaRide/RIARide/blob/main/.github/dependabot.yml) on `main` for Maven, npm, pip and GitHub Actions. Updates for a component fail until its manifest exists. Per-build scan (section 3.4): only the simulator's `pip-audit` runs in [`ci.yml`](../../../.github/workflows/ci.yml) so far; OWASP Dependency-Check for the backend and `npm audit` for the frontend are planned for I4 |
 | Q4 | Peer code review | E | Done | [PR template](../../../.github/pull_request_template.md), section 3.2; branch protection on `dev` and `main` requires one approval (section 4.1) |
 | Q5 | Contributor guidelines | E | Done | Section 3.1 |
 | Q6 | Container image scanning or added security testing | V | Decided (I4) | Section 3.4 |
-| D1 | Feature branches, protected main, merge by pull request | E | Partial | Branch per story in use, merged into `dev` by pull request; `main` and `dev` protected; branch name and Jira key enforced by [`pr-rules.yml`](../../../.github/workflows/pr-rules.yml) (section 4.1). *Link to a blocked pull request to be added.* |
+| D1 | Feature branches, protected main, merge by pull request | E | Partial | Branch per story in use, merged into `dev` by pull request; `main` and `dev` protected; branch name and Jira key checked by [`pr-rules.yml`](../../../.github/workflows/pr-rules.yml), which [failed](https://github.com/TQS-RiaRide/RIARide/actions/runs/46535695494) on [PR #114](https://github.com/TQS-RiaRide/RIARide/pull/114) until its title carried the key (section 4.1). Blocked merges: [PR #37](https://github.com/TQS-RiaRide/RIARide/pull/37) by the required `CI result` check (Q2), and [PR #128](https://github.com/TQS-RiaRide/RIARide/pull/128), still blocked on 5 December by a failing `CI result`. `PR rules` is not a required check yet |
 | D2 | CI with quality gate, badge and failure notification | E | Done | [`ci.yml`](../../../.github/workflows/ci.yml) runs the backend, frontend, simulator and SonarQube jobs and a summary job on every push and pull request; the CI badge is in the [README](../../../README.md); GitHub emails the author when a run fails. Section 4.2 |
 | D3 | Infrastructure as code | E | Partial | Section 4.2. [`infra/compose.yaml`](../../../infra/compose.yaml) describes the whole stack (PostgreSQL, Keycloak, Mosquitto, backend, frontend and simulator), used locally and by the end-to-end workflow; the staging and production stacks come with continuous delivery, moved to I4 (RIA-98 to RIA-100) |
 | D4 | Continuous delivery with representative data | E | Decided (I4) | Section 4.2. Planned for I3 and moved to I4 (RIA-98 to RIA-100, representative data RIA-124) |
@@ -51,7 +51,7 @@ A practice counts only when its evidence link shows it working. Expected (E) pra
 | AI4 | Specification-driven generation (≥ 2 stories) | E | Done | Section 6.5. Story 1, RIA-56 Register a hub ([PR #35](https://github.com/TQS-RiaRide/RIARide/pull/35)), generated from its approved Gherkin scenarios; story 2, RIA-93 Assign a ticket to a technician ([PR #98](https://github.com/TQS-RiaRide/RIARide/pull/98)), generated from an OpenSpec change proposal reviewed by the team. Both through the agent flow of section 6.3, with the human review's corrections recorded in section 6.5 |
 | AI5 | Critical analysis of AI's contribution | E | Decided (I5) | Section 6.7; data collected from every PR from now on |
 | AI6 | Coordination of several agents | V | Done | Section 6.3: the agents are defined in [`.claude/agents/`](../../../.claude/agents/), first used for RIA-56 ([PR #35](https://github.com/TQS-RiaRide/RIARide/pull/35)), and the `Agent boundaries` CI check enforces their roles |
-| AI7 | Agents in the CI pipeline | V | Partial | Section 6.6: [`ai-pr-summary.yml`](../../../.github/workflows/ai-pr-summary.yml) and [`ai-failure-triage.yml`](../../../.github/workflows/ai-failure-triage.yml) (RIA-140). They only run once released to `main`; a summary and a triage comment will be linked as evidence after the I3 release. The AI review job counts as AI3, not here |
+| AI7 | Agents in the CI pipeline | V | Partial | Section 6.6: [`ai-pr-summary.yml`](../../../.github/workflows/ai-pr-summary.yml) and [`ai-failure-triage.yml`](../../../.github/workflows/ai-failure-triage.yml) (RIA-140). They only run once released to `main`, so they started with the I3 release. Triage: [comment on PR #128](https://github.com/TQS-RiaRide/RIARide/pull/128#issuecomment-7424110091), which reads the failed CI jobs' logs. Summary: no comment yet, as the action skips itself while the workflow on the pull request's branch differs from `main` and the only pull requests opened since the release are Dependabot's, which it skips; one will be linked from the first story pull request of I4. The AI review job counts as AI3, not here |
 
 ## 2. Project management
 
@@ -181,8 +181,8 @@ Coverage says which lines ran, not whether a test would catch a bug, and AI-gene
 | Check | Tool | When | Fails on |
 |---|---|---|---|
 | Code issues and hotspots | SonarQube | Every PR and push | Quality gate (section 3.3) |
-| Backend dependencies | OWASP Dependency-Check | Every build | CVSS ≥ 7 |
-| Frontend dependencies | `npm audit --audit-level=high` | Every build | High or critical |
+| Backend dependencies | OWASP Dependency-Check | Every build (planned for I4, not yet in `ci.yml`) | CVSS ≥ 7 |
+| Frontend dependencies | `npm audit --audit-level=high` | Every build (planned for I4, not yet in `ci.yml`) | High or critical |
 | Simulator dependencies | `pip-audit` | Every build | Any known vulnerability (pip-audit has no severity filter; the simulator has few dependencies, so this stays manageable) |
 | Dependency updates | Dependabot (Maven, npm, pip, GitHub Actions) | Weekly | Opens PRs |
 | Container images (Q6) | Trivy | Before each image push | HIGH or CRITICAL with a fix available |
@@ -258,8 +258,8 @@ A story is done when all of the following hold:
 
 | Job | Steps |
 |---|---|
-| Backend | Spotless check → unit tests (Surefire) → integration and Cucumber tests (Failsafe, Testcontainers) → JaCoCo → OWASP Dependency-Check → SonarQube |
-| Frontend | ESLint and Prettier check → Vitest with coverage → build → `npm audit` → SonarQube |
+| Backend | Spotless check → unit tests (Surefire) → integration and Cucumber tests (Failsafe, Testcontainers) → JaCoCo → SonarQube; OWASP Dependency-Check is planned for I4 |
+| Frontend | ESLint and Prettier check → Vitest with coverage → build → SonarQube; `npm audit` is planned for I4 |
 | Simulator | ruff → pytest with coverage → `pip-audit` → SonarQube |
 | Tools | ruff → pytest with coverage → SonarQube, for the AI review findings script (section 6.7); it has no runtime dependencies to audit |
 | AI review | Advisory review of non-draft pull requests from this repository, when opened, reopened or marked ready (section 6.6) |
