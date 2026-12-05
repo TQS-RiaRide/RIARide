@@ -5,102 +5,69 @@ import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
-import java.util.stream.Collectors;
 
-// Computes a hotel's service KPIs for a month (RIA-122, story 8.3):
-// - utilization: ride time of the trips ended at the hotel's hubs over its bike hours;
-// - availability: bike hours not lost to open maintenance tickets over its bike hours, below the
-//   SLA when under the target (overlapping tickets of one bike count once);
-// - trips per day: trips ended at the hotel's hubs over the days of the month;
-// - time to repair: mean of resolvedAt - openedAt of the tickets resolved in the month.
-// A month with nothing in it gives zero, never an error; a hotel with no bikes is not flagged.
+// Computes a hotel's service KPIs for a month (RIA-122), as the Product Owner defined them
+// (RIA-127):
+// - utilization: trip time of the trips started at the hotel's hubs over the time its bikes were
+//   in the fleet during the month (a bike registered during the month counts from then);
+// - availability against the SLA: the share of the tickets closed in the month that were closed by
+//   their deadline;
+// - trips per day: the trips started at the hotel's hubs over the days of the month;
+// - time to repair: the mean time from opening to closing of the tickets closed in the month.
+// A month with nothing in it gives zero, never an error.
 public final class KpiCalculator {
 
   private static final MathContext PRECISION = MathContext.DECIMAL64;
   private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
   private static final BigDecimal SECONDS_PER_HOUR = BigDecimal.valueOf(3600);
 
-  private final BigDecimal availabilityTargetPct;
-
-  public KpiCalculator(BigDecimal availabilityTargetPct) {
-    this.availabilityTargetPct = Objects.requireNonNull(availabilityTargetPct);
-  }
-
-  public BigDecimal availabilityTargetPct() {
-    return availabilityTargetPct;
-  }
-
   public HotelKpis calculate(ReportingMonth month, HotelActivity activity) {
-    BigDecimal bikeSeconds = seconds(month.length()).multiply(BigDecimal.valueOf(activity.bikes()));
     BigDecimal tripsPerDay =
         BigDecimal.valueOf(activity.trips()).divide(BigDecimal.valueOf(month.days()), PRECISION);
-    if (bikeSeconds.signum() == 0) {
-      return new HotelKpis(
-          BigDecimal.ZERO,
-          BigDecimal.ZERO,
-          false,
-          rounded(tripsPerDay),
-          averageRepair(month, activity));
-    }
-    BigDecimal utilization = percentOf(seconds(activity.rideTime()), bikeSeconds);
-    BigDecimal downtime = seconds(downtimeInside(month, activity.tickets()));
-    BigDecimal availability = HUNDRED.subtract(percentOf(downtime, bikeSeconds));
     return new HotelKpis(
-        rounded(utilization),
-        rounded(availability),
-        availability.compareTo(availabilityTargetPct) < 0,
+        activity.trips(),
+        rounded(utilization(month, activity)),
+        rounded(availability(activity.tickets())),
         rounded(tripsPerDay),
-        averageRepair(month, activity));
+        rounded(averageRepairHours(activity.tickets())));
   }
 
-  private static BigDecimal averageRepair(ReportingMonth month, HotelActivity activity) {
-    List<Duration> repairs =
-        activity.tickets().stream()
-            .filter(ticket -> ticket.isResolvedDuring(month))
-            .map(ticket -> Duration.between(ticket.openedAt(), ticket.resolvedAt()))
-            .toList();
-    if (repairs.isEmpty()) {
-      return rounded(BigDecimal.ZERO);
+  private static BigDecimal utilization(ReportingMonth month, HotelActivity activity) {
+    Duration fleetTime =
+        activity.bikesRegisteredAt().stream()
+            .map(registeredAt -> timeInFleet(month, registeredAt))
+            .reduce(Duration.ZERO, Duration::plus);
+    return percent(seconds(activity.tripTime()), seconds(fleetTime));
+  }
+
+  // The part of the month after the bike was registered.
+  private static Duration timeInFleet(ReportingMonth month, Instant registeredAt) {
+    Instant from = registeredAt.isAfter(month.from()) ? registeredAt : month.from();
+    return from.isBefore(month.to()) ? Duration.between(from, month.to()) : Duration.ZERO;
+  }
+
+  private static BigDecimal availability(List<ClosedTicket> tickets) {
+    long onTime = tickets.stream().filter(ClosedTicket::isWithinSla).count();
+    return percent(BigDecimal.valueOf(onTime), BigDecimal.valueOf(tickets.size()));
+  }
+
+  private static BigDecimal averageRepairHours(List<ClosedTicket> tickets) {
+    if (tickets.isEmpty()) {
+      return BigDecimal.ZERO;
     }
-    BigDecimal total = seconds(repairs.stream().reduce(Duration.ZERO, Duration::plus));
-    BigDecimal hours = total.divide(SECONDS_PER_HOUR, PRECISION);
-    return rounded(hours.divide(BigDecimal.valueOf(repairs.size()), PRECISION));
+    Duration total =
+        tickets.stream().map(ClosedTicket::repairTime).reduce(Duration.ZERO, Duration::plus);
+    return seconds(total)
+        .divide(SECONDS_PER_HOUR, PRECISION)
+        .divide(BigDecimal.valueOf(tickets.size()), PRECISION);
   }
 
-  // The time each bike was out of service inside the month, its overlapping tickets merged.
-  private static Duration downtimeInside(ReportingMonth month, List<Downtime> tickets) {
-    Map<UUID, List<Downtime>> byBike =
-        tickets.stream().collect(Collectors.groupingBy(Downtime::vehicleId));
-    return byBike.values().stream()
-        .map(bikeTickets -> mergedDowntime(month, bikeTickets))
-        .reduce(Duration.ZERO, Duration::plus);
-  }
-
-  private static Duration mergedDowntime(ReportingMonth month, List<Downtime> tickets) {
-    List<Period> periods =
-        tickets.stream()
-            .map(ticket -> Period.clipped(ticket, month))
-            .filter(Period::isNotEmpty)
-            .sorted(Comparator.comparing(Period::start))
-            .toList();
-    Duration total = Duration.ZERO;
-    Instant coveredUntil = month.from();
-    for (Period period : periods) {
-      Instant start = latest(period.start(), coveredUntil);
-      if (start.isBefore(period.end())) {
-        total = total.plus(Duration.between(start, period.end()));
-        coveredUntil = period.end();
-      }
+  // part / whole in percent; zero when there is no whole to divide by.
+  private static BigDecimal percent(BigDecimal part, BigDecimal whole) {
+    if (whole.signum() == 0) {
+      return BigDecimal.ZERO;
     }
-    return total;
-  }
-
-  private static BigDecimal percentOf(BigDecimal part, BigDecimal whole) {
     return part.multiply(HUNDRED).divide(whole, PRECISION);
   }
 
@@ -110,27 +77,5 @@ public final class KpiCalculator {
 
   private static BigDecimal rounded(BigDecimal value) {
     return value.setScale(1, RoundingMode.HALF_UP);
-  }
-
-  private static Instant latest(Instant a, Instant b) {
-    return a.isAfter(b) ? a : b;
-  }
-
-  private static Instant earliest(Instant a, Instant b) {
-    return a.isBefore(b) ? a : b;
-  }
-
-  // A ticket's time out of service, cut to the month; an open ticket runs to the month's end.
-  private record Period(Instant start, Instant end) {
-
-    static Period clipped(Downtime ticket, ReportingMonth month) {
-      Instant end =
-          ticket.resolvedAt() == null ? month.to() : earliest(ticket.resolvedAt(), month.to());
-      return new Period(latest(ticket.openedAt(), month.from()), end);
-    }
-
-    boolean isNotEmpty() {
-      return start.isBefore(end);
-    }
   }
 }

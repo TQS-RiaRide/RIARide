@@ -9,7 +9,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// Reads the ended trips for the backoffice's service KPIs (RIA-122).
+// Reads the trips started in a month for the backoffice's service KPIs (RIA-122).
 @Service
 class TripStatisticsService implements TripStatistics {
 
@@ -21,11 +21,11 @@ class TripStatisticsService implements TripStatistics {
 
   @Override
   @Transactional(readOnly = true)
-  public List<HubTripTotals> endedTripsByEndHub(Instant from, Instant to) {
-    return trips.totalsOfTripsEndedBetween(from, to).stream()
+  public List<HubTripTotals> tripsStartedByStartHub(Instant from, Instant to) {
+    return trips.totalsOfTripsStartedBetween(from, to).stream()
         .map(total ->
             new HubTripTotals(
-                total.getHubId(), total.getTrips(), Duration.ofSeconds(total.getRideSeconds())))
+                total.getHubId(), total.getTrips(), Duration.ofSeconds(total.getTripSeconds())))
         .toList();
   }
 }

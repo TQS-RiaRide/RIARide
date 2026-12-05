@@ -48,13 +48,15 @@ public interface VehicleRepository extends JpaRepository<Vehicle, UUID> {
   @Query("select v from Vehicle v where v.id = :id")
   Optional<Vehicle> findByIdForUpdate(@Param("id") UUID id);
 
-  // The bikes docked at a hotel's hub, retired ones left out, for the service KPIs (RIA-122).
+  // The bikes of the hotels' fleets, for the service KPIs (RIA-122): docked at a hotel's hub, and
+  // neither retired nor deactivated by an operator.
   @Query(
       """
-      select new com.riaride.fleet.HotelBike(v.id, h.hotelId)
+      select new com.riaride.fleet.HotelBike(v.id, h.hotelId, v.createdAt)
       from Vehicle v join Hub h on h.id = v.hubId
       where h.hotelId is not null
         and v.status <> com.riaride.fleet.internal.domain.VehicleStatus.RETIRED
+        and v.deactivatedByOperator = false
       """)
   List<HotelBike> findBikesAtHotelHubs();
 }

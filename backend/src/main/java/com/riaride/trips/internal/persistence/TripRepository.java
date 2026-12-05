@@ -47,20 +47,20 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
           + " where t.id = :id and t.guestId = :guestId")
   Optional<TripState> findStateByIdAndGuestId(@Param("id") UUID id, @Param("guestId") UUID guestId);
 
-  // The trips ended in [from, to), per end hub, for the service KPIs (RIA-122). The ride time is
-  // counted from from at the earliest, so a trip that started in the previous period adds only its
-  // time in this one.
+  // The trips started in [from, to), per start hub, for the service KPIs (RIA-122, Product Owner
+  // decision in RIA-127). An ended trip adds its whole trip time, even past to; a trip still in
+  // use counts with no trip time yet.
   @Query(
       value =
           """
-          select end_hub_id as hubId, count(*) as trips,
-                 cast(coalesce(sum(extract(epoch from ended_at - greatest(started_at, :from))), 0)
-                      as bigint) as rideSeconds
+          select hub_id as hubId, count(*) as trips,
+                 cast(coalesce(sum(extract(epoch from ended_at - started_at)), 0) as bigint)
+                     as tripSeconds
           from trip
-          where status = 'ENDED' and ended_at >= :from and ended_at < :to
-          group by end_hub_id
+          where status in ('IN_USE', 'ENDED') and started_at >= :from and started_at < :to
+          group by hub_id
           """,
       nativeQuery = true)
-  List<EndedTripTotals> totalsOfTripsEndedBetween(
+  List<StartedTripTotals> totalsOfTripsStartedBetween(
       @Param("from") Instant from, @Param("to") Instant to);
 }

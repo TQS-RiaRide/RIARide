@@ -1,7 +1,7 @@
 package com.riaride.maintenance.internal.application;
 
 import com.riaride.maintenance.RepairHistory;
-import com.riaride.maintenance.TicketPeriod;
+import com.riaride.maintenance.RepairedTicket;
 import com.riaride.maintenance.internal.persistence.MaintenanceTicketRepository;
 import java.time.Instant;
 import java.util.List;
@@ -20,7 +20,7 @@ class RepairHistoryService implements RepairHistory {
 
   @Override
   @Transactional(readOnly = true)
-  public List<TicketPeriod> ticketsOverlapping(Instant from, Instant to) {
-    return tickets.periodsOverlapping(from, to);
+  public List<RepairedTicket> repairedBetween(Instant from, Instant to) {
+    return tickets.repairedBetween(from, to);
   }
 }
