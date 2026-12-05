@@ -28,13 +28,15 @@ export default function AccountRow({
 
   return (
     <tr className={account.active ? undefined : 'is-inactive'} aria-busy={pending || undefined}>
-      <th scope="row" className="account-cell">
-        <span className="account-name">
-          <span>{account.name}</span>
-          {isSelf && <span className="pill pill-action">{t('you')}</span>}
-        </span>
-        <span className="account-sub">
-          {account.username} · {account.email ?? t('noEmail')}
+      <th scope="row">
+        <span className="account-cell">
+          <span className="account-name">
+            <span>{account.name}</span>
+            {isSelf && <span className="pill pill-action">{t('you')}</span>}
+          </span>
+          <span className="account-sub">
+            {account.username} · {account.email ?? t('noEmail')}
+          </span>
         </span>
       </th>
       <td>
