@@ -14,3 +14,4 @@ export function devUserPassword(): string {
 
 export const OPERATOR = 'operator.rodaleve';
 export const TECHNICIAN = 'technician.rodaleve';
+export const SALINAS_MANAGER = 'manager.salinas';
