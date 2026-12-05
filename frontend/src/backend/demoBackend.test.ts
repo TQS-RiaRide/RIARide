@@ -685,3 +685,71 @@ describe('demo backend: latency', () => {
     expect(createDemoBackend().mode).toBe('demo');
   });
 });
+
+describe('demo backend: suggested routes (RIA-115, RIA-116)', () => {
+  it('has routes from the hotels, each with the bikes to book at its first hub', async () => {
+    const routes = await backend.routes();
+
+    expect(routes.length).toBeGreaterThan(0);
+    for (const route of routes) {
+      expect(route.stops[0].hubId).toBe(route.stops[route.stops.length - 1].hubId);
+      expect(route.bookableBikesAtStart).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('publishes a route that comes back to its hotel and opens it', async () => {
+    const published = await backend.publishRoute({
+      name: 'Volta curta',
+      hubIds: ['h-praia', 'h-historico', 'h-praia'],
+    });
+
+    expect(published.stops.map((s) => s.name)).toEqual([
+      'Marés Praia',
+      expect.any(String),
+      'Marés Praia',
+    ]);
+    expect((await backend.route(published.id)).name).toBe('Volta curta');
+    expect((await backend.routes()).map((r) => r.id)).toContain(published.id);
+  });
+
+  it.each([
+    ['does not come back to its hotel', ['h-praia', 'h-historico', 'h-centro']],
+    ['does not start at a hotel', ['h-historico', 'h-praia', 'h-historico']],
+    ['has too few stops', ['h-praia', 'h-praia']],
+    ['visits the same hub twice in a row', ['h-praia', 'h-historico', 'h-historico', 'h-praia']],
+  ])('refuses a route that %s, as the platform does', async (_reason, hubIds) => {
+    const error = await problemOf(backend.publishRoute({ name: 'Volta', hubIds }));
+
+    expect(error.status).toBe(400);
+    expect(error.fields).toEqual(['hubIds']);
+  });
+
+  // AI review of #129: a hotel hub registered during the session counts as its hotel's.
+  it('publishes a route from a hotel hub registered during the session', async () => {
+    const hub = await backend.registerHub({
+      ...HUB_REQUEST,
+      name: 'Marés Praia Norte',
+      kind: 'HOTEL',
+      hotel: 'Marés Praia',
+    });
+
+    const published = await backend.publishRoute({
+      name: 'Volta norte',
+      hubIds: [hub.id, 'h-historico', 'h-praia'],
+    });
+
+    expect(published.hotelId).toBe(HOTELS.find((h) => h.name === 'Marés Praia')?.id);
+  });
+
+  it('refuses a route without a name', async () => {
+    const error = await problemOf(
+      backend.publishRoute({ name: ' ', hubIds: ['h-praia', 'h-historico', 'h-praia'] }),
+    );
+
+    expect(error.fields).toEqual(['name']);
+  });
+
+  it('answers 404 for a route that does not exist', async () => {
+    expect((await problemOf(backend.route('missing'))).status).toBe(404);
+  });
+});
