@@ -66,6 +66,10 @@ test.describe('Find available bikes @RIA-53', { annotation: FIND }, () => {
 
   test.beforeAll(async () => {
     bikes = await FakeBikes.connect();
+  });
+
+  // Fresh for each test: an access token lasts 5 minutes (riaride-realm.json).
+  test.beforeEach(async () => {
     operator = await tokenFor(OPERATOR);
     guest = await guestWithStay(await tokenFor(MANAGER_PRAIA), HOTELS.praia.id);
   });

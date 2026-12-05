@@ -51,7 +51,8 @@ function cents(text: string): number {
 test.describe('Buy a pass @RIA-52', { annotation: STORY }, () => {
   let manager: string;
 
-  test.beforeAll(async () => {
+  // Fresh for each test: an access token lasts 5 minutes (riaride-realm.json).
+  test.beforeEach(async () => {
     manager = await tokenFor(MANAGER_PRAIA);
   });
 

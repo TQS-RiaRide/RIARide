@@ -45,9 +45,15 @@ test.describe('Book a bike in advance @RIA-90', { annotation: STORY }, () => {
     await logIn(page, rider.guest.email, rider.guest.password);
     await page.getByRole('tab', { name: new RegExp(`^${hub.name}`) }).click();
     await page.getByRole('button', { name: new RegExp(`^Book ${codes[0]}`) }).click();
+    const operator = await tokenFor(OPERATOR);
+    const statusOf = async () =>
+      (await vehiclesAt(operator, hub.id)).find((v) => v.code === codes[0])?.status;
+    await expect.poll(statusOf).toBe('RESERVED');
 
     await page.getByRole('button', { name: `Unlock ${codes[0]}` }).click();
 
     await expect(page.getByRole('heading', { level: 1, name: `Riding ${codes[0]}` })).toBeVisible();
+    // The booking was used: the bike left the hub on the trip instead of staying held.
+    await expect.poll(statusOf).toBeUndefined();
   });
 });

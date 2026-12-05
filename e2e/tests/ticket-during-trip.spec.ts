@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { bikeStatus, tokenFor } from '../support/api';
 import { FakeBikes } from '../support/bikes';
 import { OPERATOR } from '../support/env';
-import { endTrip } from '../support/guests';
+import { endTrip, trip as tripOf, vehiclesAt } from '../support/guests';
 import { logIn } from '../support/pages';
 import { riderWithPass, stationWithBikes, tripInProgress } from '../support/trips';
 
@@ -34,6 +34,11 @@ test.describe('Open a maintenance ticket for a bike in use @RIA-92', { annotatio
       await expect(status).toContainText(
         'The bike is on a trip: it moves to maintenance when the trip ends.',
       );
+      // Still on its trip: the ticket does not take the bike from the guest.
+      const operator = await tokenFor(OPERATOR);
+      expect((await vehiclesAt(operator, hub.id)).map((v) => v.code)).not.toContain(code);
+      expect((await tripOf(rider.token, trip.id)).status).toBe('IN_USE');
+
       await endTrip(rider.token, trip.id, hub.id);
       await expect
         .poll(async () => bikeStatus(await tokenFor(OPERATOR), hub.id, code))

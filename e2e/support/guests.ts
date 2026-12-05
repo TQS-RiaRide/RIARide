@@ -12,8 +12,8 @@ export const HOTELS = {
   salinas: { id: '00000000-0000-0000-0000-000000000003', name: 'Marés Salinas' },
 } as const;
 
-/** A synthetic password the sign-up accepts; only for the throwaway guests of a run. */
-export const GUEST_PASSWORD = 'Sunny-Ria-2026';
+/** A password for the throwaway guests of this run, new each run, so none is known in advance. */
+export const GUEST_PASSWORD = `Ria-${randomUUID()}`;
 
 export interface Stay {
   id: string;

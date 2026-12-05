@@ -33,7 +33,8 @@ function openTickets(page: Page) {
 test.describe('Assign a ticket to a technician @RIA-93', { annotation: STORY }, () => {
   let operator: string;
 
-  test.beforeAll(async () => {
+  // Fresh for each test: an access token lasts 5 minutes (riaride-realm.json).
+  test.beforeEach(async () => {
     operator = await tokenFor(OPERATOR);
   });
 

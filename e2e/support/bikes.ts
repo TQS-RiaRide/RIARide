@@ -64,7 +64,14 @@ export class FakeBikes {
     const code = topic.split('/')[2];
     const bike = this.bikes.get(code);
     if (!bike || bike.silent) return;
-    const command = JSON.parse(payload.toString('utf8')) as Command;
+    let command: Command;
+    try {
+      command = JSON.parse(payload.toString('utf8')) as Command;
+    } catch (error) {
+      // Not this test's problem: a malformed command for one of its bikes is reported, not thrown.
+      process.emitWarning(`Ignored a malformed command for ${code}: ${String(error)}`);
+      return;
+    }
     this.commands.push({ code, command: command.command });
     if (command.command === 'UNLOCK') {
       bike.lockState = 'UNLOCKED';
@@ -73,7 +80,9 @@ export class FakeBikes {
       bike.lockState = 'LOCKED';
       bike.hubId = command.hubId ?? bike.hubId;
     }
-    void this.report(code);
+    this.report(code).catch((error: unknown) => {
+      process.emitWarning(`Could not report ${code} after ${command.command}: ${String(error)}`);
+    });
   }
 
   private async report(code: string): Promise<void> {

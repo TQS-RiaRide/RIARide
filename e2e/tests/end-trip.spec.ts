@@ -70,7 +70,9 @@ test.describe('End a trip at a hub @RIA-55', { annotation: STORY }, () => {
       .click();
 
     await expect(page.getByText(`Trip ended at ${destination.hub.name}.`)).toBeVisible();
-    expect(bikes.commands).toContainEqual({ code: start.codes[0], command: 'LOCK' });
+    await expect
+      .poll(() => bikes.commands)
+      .toContainEqual({ code: start.codes[0], command: 'LOCK' });
     const operator = await tokenFor(OPERATOR);
     await expect
       .poll(

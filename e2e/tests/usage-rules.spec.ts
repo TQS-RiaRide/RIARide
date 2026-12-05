@@ -9,7 +9,8 @@ import { logIn } from '../support/pages';
 // overtime and capacity rules themselves are in RIA-96-usage-rules.feature (Cucumber, fixed
 // clock). The UI text is not in the locales yet, so the controls are found by what they set; the
 // values are read back through GET /api/v1/usage-rules and GET /api/v1/hubs. The rules are shared
-// by every test, so the test puts the original duration back. The "requirements" annotation
+// by every test, so the test puts the original duration back, and runs alone, after the others
+// (playwright.config.ts). The "requirements" annotation
 // links each result to the story in Xray.
 const STORY = { type: 'requirements', description: 'RIA-96' };
 
@@ -21,6 +22,10 @@ function backoffice(page: Page) {
   return page.getByRole('main');
 }
 
+function rulesOfUse(page: Page) {
+  return page.getByRole('region', { name: /rules of use/i });
+}
+
 test.describe('Set the rules of use @RIA-96', { annotation: STORY }, () => {
   test('the manager sets the maximum trip duration to 2 hours @BR7', async ({ page }) => {
     const manager = await tokenFor(MANAGER_PRAIA);
@@ -28,10 +33,10 @@ test.describe('Set the rules of use @RIA-96', { annotation: STORY }, () => {
     await logIn(page, MANAGER_PRAIA);
 
     try {
-      await backoffice(page)
+      await rulesOfUse(page)
         .getByLabel(/maximum trip duration/i)
         .fill('2');
-      await backoffice(page).getByRole('button', { name: /save/i }).first().click();
+      await rulesOfUse(page).getByRole('button', { name: /save/i }).click();
 
       await expect
         .poll(

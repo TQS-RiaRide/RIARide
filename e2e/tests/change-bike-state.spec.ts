@@ -34,6 +34,10 @@ test.describe("Change a bike's state @RIA-91", { annotation: STORY }, () => {
 
   test.beforeAll(async () => {
     bikes = await FakeBikes.connect();
+  });
+
+  // Fresh for each test: an access token lasts 5 minutes (riaride-realm.json).
+  test.beforeEach(async () => {
     operator = await tokenFor(OPERATOR);
   });
 

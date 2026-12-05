@@ -30,7 +30,8 @@ function hubOccupancy(page: Page, hub: Hub) {
 test.describe('Fleet dashboard @RIA-120', { annotation: STORY }, () => {
   let operator: string;
 
-  test.beforeAll(async () => {
+  // Fresh for each test: an access token lasts 5 minutes (riaride-realm.json).
+  test.beforeEach(async () => {
     operator = await tokenFor(OPERATOR);
   });
 

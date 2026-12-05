@@ -52,13 +52,17 @@ test.describe('Manage accounts and roles @RIA-113', { annotation: STORY }, () =>
     const account = await openAccount(page, guest.email);
 
     await account.getByRole('button', { name: /Deactivate/ }).click();
+    await expect(account).toContainText(/deactivated|disabled/i);
 
     const context = await browser.newContext();
     const userPage = await context.newPage();
     await userPage.goto('/');
     await userPage.getByRole('button', { name: 'Log in', exact: true }).click();
     await fillKeycloakLogin(userPage, guest.email, guest.password);
-    await expect(userPage.getByRole('heading', { level: 1, name: 'Log in' })).toBeVisible();
+
+    // Keycloak answers on its own page with an error; waiting for it rules out a late redirect.
+    await expect(userPage.getByRole('alert')).toBeVisible();
+    await expect(userPage).toHaveURL(/\/realms\/riaride\//);
     await expect(userPage.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
     await context.close();
   });

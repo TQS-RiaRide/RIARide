@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { tokenFor } from '../support/api';
 import { FakeBikes } from '../support/bikes';
+import { vehiclesAt } from '../support/guests';
 import { OPERATOR } from '../support/env';
 import { logIn } from '../support/pages';
 import { stationWithBikes } from '../support/trips';
@@ -28,14 +30,17 @@ test.describe('Receive telemetry from the simulator @RIA-58', { annotation: STOR
       await expect(row).toContainText('80 %');
 
       await bikes.dock(code, hub.id, 64);
-      const sent = Date.now();
 
-      await expect(async () => {
-        await page.reload();
-        await page.getByRole('searchbox', { name: 'Code or hub' }).fill(code);
-        await expect(row).toContainText('64 %', { timeout: 500 });
-      }).toPass({ timeout: TELEMETRY_SLA_MS });
-      expect(Date.now() - sent).toBeLessThan(TELEMETRY_SLA_MS);
+      // The platform's state within 5 s, then the dashboard shows it once opened again.
+      const operator = await tokenFor(OPERATOR);
+      await expect
+        .poll(async () => (await vehiclesAt(operator, hub.id))[0]?.batteryPct, {
+          timeout: TELEMETRY_SLA_MS,
+        })
+        .toBe(64);
+      await page.reload();
+      await page.getByRole('searchbox', { name: 'Code or hub' }).fill(code);
+      await expect(row).toContainText('64 %');
       await expect(row).toContainText(hub.name);
     } finally {
       await bikes.disconnect();

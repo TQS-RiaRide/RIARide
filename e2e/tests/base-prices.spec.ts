@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { tokenFor } from '../support/api';
-import { MANAGER_PRAIA, MANAGER_SALINAS, OPERATOR } from '../support/env';
+import { MANAGER_CENTRO, MANAGER_PRAIA, MANAGER_SALINAS, OPERATOR } from '../support/env';
 import { HOTELS, buyPass, currentPass, guestToken, guestWithStay } from '../support/guests';
 import { expectNoSeriousAccessibilityViolations, logIn, switchLanguage } from '../support/pages';
 
@@ -8,7 +8,7 @@ import { expectNoSeriousAccessibilityViolations, logIn, switchLanguage } from '.
 // for the three hotels (BR3). Acceptance criteria (Jira): a new price for the 1-day pass is used
 // by new purchases at the three hotels; a pass already bought keeps its original price. Labels
 // from the story's locale (hotel.json "prices"). The price is a group-wide setting, so each test
-// puts the original price back (tests in a file run one after another, playwright.config.ts). The "requirements" annotation links each
+// puts the original price back, and these tests run alone, after the others (playwright.config.ts). The "requirements" annotation links each
 // result to the story in Xray.
 const STORY = { type: 'requirements', description: 'RIA-121' };
 
@@ -28,9 +28,16 @@ async function setPrice(page: Page, pass: string, euros: string): Promise<void> 
 test.describe('Set the base pass prices @RIA-121', { annotation: STORY }, () => {
   let original = '';
 
-  test.beforeEach(async ({ page }) => {
+  // Read once, so a retry after a failed restore never takes a changed price as the original.
+  test.beforeAll(async ({ browser }) => {
+    const page = await browser.newPage();
     await logIn(page, MANAGER_PRAIA);
     original = await prices(page).getByLabel(`Price of the ${ONE_DAY} (€)`).inputValue();
+    await page.close();
+  });
+
+  test.beforeEach(async ({ page }) => {
+    await logIn(page, MANAGER_PRAIA);
   });
 
   test.afterEach(async ({ page }) => {
@@ -52,6 +59,7 @@ test.describe('Set the base pass prices @RIA-121', { annotation: STORY }, () => 
     for (const [hotel, manager] of [
       [HOTELS.praia, MANAGER_PRAIA],
       [HOTELS.salinas, MANAGER_SALINAS],
+      [HOTELS.centro, MANAGER_CENTRO],
     ] as const) {
       const guest = await guestWithStay(await tokenFor(manager), hotel.id);
       const pass = await buyPass(await guestToken(guest), 'ONE_DAY');

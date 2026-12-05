@@ -26,6 +26,11 @@ import {
 const PASS = { type: 'requirements', description: 'RIA-117' };
 const TRIPS = { type: 'requirements', description: 'RIA-118' };
 
+/** 4000 → "€40.00", as the UI writes amounts in English. */
+function euros(cents: number): string {
+  return `€${(cents / 100).toFixed(2)}`;
+}
+
 /** The check-out day as the UI may write it in English: "8 Dec", "Dec 8", "08/12/2026"… */
 function dayPattern(isoDate: string): RegExp {
   const date = new Date(`${isoDate}T12:00:00Z`);
@@ -106,7 +111,8 @@ test.describe('View trips and charges @RIA-118', { annotation: TRIPS }, () => {
     }
     const charges = page.getByRole('region', { name: 'Charges' });
     await expect(charges).toContainText('Stay pass');
-    await expect(charges).toContainText('€50.00');
+    await expect(charges).toContainText(euros(rider.pass.priceCents));
+    await expect(charges).toContainText(euros(rider.pass.depositCents));
   });
 
   test("a guest never sees another guest's trips", async ({ page }) => {

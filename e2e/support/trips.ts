@@ -15,6 +15,7 @@ import {
   vehiclesAt,
   type Guest,
   type Hub,
+  type Pass,
   type PassType,
   type Trip,
 } from './guests';
@@ -25,13 +26,14 @@ import {
 export interface Rider {
   guest: Guest;
   token: string;
+  pass: Pass;
 }
 
 export async function riderWithPass(passType: PassType = 'STAY'): Promise<Rider> {
   const guest = await guestWithStay(await tokenFor(MANAGER_PRAIA), HOTELS.praia.id);
   const token = await guestToken(guest);
-  await buyPass(token, passType);
-  return { guest, token };
+  const pass = await buyPass(token, passType);
+  return { guest, token, pass };
 }
 
 export interface Station {

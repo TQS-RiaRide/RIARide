@@ -51,7 +51,8 @@ async function fillSignUp(
 test.describe('Guest sign-up with a stay code @RIA-51', { annotation: STORY }, () => {
   let manager: string;
 
-  test.beforeAll(async () => {
+  // Fresh for each test: an access token lasts 5 minutes (riaride-realm.json).
+  test.beforeEach(async () => {
     manager = await tokenFor(MANAGER_CENTRO);
   });
 
