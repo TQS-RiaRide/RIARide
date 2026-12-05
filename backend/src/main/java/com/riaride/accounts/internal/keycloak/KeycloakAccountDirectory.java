@@ -7,8 +7,6 @@ import com.riaride.accounts.internal.application.IdentityProviderUnavailableExce
 import com.riaride.accounts.internal.domain.Role;
 import com.riaride.accounts.internal.domain.RoleChange;
 import java.util.Collection;
-import java.util.EnumSet;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -26,9 +24,6 @@ import org.springframework.web.client.RestClientException;
 // the user's direct realm role mappings: those are the ones that can be given or taken away here.
 // A new token is requested for every operation, and nothing is cached.
 class KeycloakAccountDirectory implements AccountDirectory {
-
-  // Far more users per role than the group and RodaLeve will have.
-  private static final int MAX_ROLE_USERS = 1000;
 
   // A Keycloak user id: a canonical lowercase UUID. The id goes into the request path, so anything
   // else never reaches Keycloak.
@@ -49,19 +44,15 @@ class KeycloakAccountDirectory implements AccountDirectory {
     this.properties = properties;
   }
 
-  // One call for the page of users and one per platform role for its users: far fewer calls than
-  // reading the roles of each user.
+  // One call for the page of users, then one per user for their own role mappings. A role's
+  // member list is never read: GUEST grows with every stay, and a capped list would show guests
+  // with no role. The page is at most 100 users, so the calls stay bounded.
   @Override
   public List<Account> search(String search, int first, int max) {
     return call(() -> {
       var token = token();
-      var users = searchUsers(token, search, first, max);
-      if (users.isEmpty()) {
-        return List.of();
-      }
-      var rolesById = rolesByUserId(token);
-      return users.stream()
-          .map(user -> toAccount(user, rolesById.getOrDefault(idOf(user), Set.of())))
+      return searchUsers(token, search, first, max).stream()
+          .map(user -> toAccount(user, directRoles(token, idOf(user))))
           .toList();
     });
   }
@@ -75,8 +66,7 @@ class KeycloakAccountDirectory implements AccountDirectory {
       var token = token();
       try {
         var user = get(token, usersPath() + "/{id}", OBJECT, id);
-        var roles = get(token, usersPath() + "/{id}/role-mappings/realm", LIST_OF_OBJECTS, id);
-        return Optional.of(toAccount(user, Role.fromRealmRoles(namesOf(roles))));
+        return Optional.of(toAccount(user, directRoles(token, id)));
       } catch (HttpClientErrorException.NotFound noSuchUser) {
         return Optional.empty();
       }
@@ -138,20 +128,9 @@ class KeycloakAccountDirectory implements AccountDirectory {
     return get(token, template + "&search={search}", LIST_OF_OBJECTS, first, max, search.strip());
   }
 
-  private Map<String, Set<Role>> rolesByUserId(String token) {
-    var rolesById = new HashMap<String, Set<Role>>();
-    for (var role : Role.values()) {
-      var users =
-          get(
-              token,
-              rolesPath() + "/{role}/users?briefRepresentation=true&first=0&max={max}",
-              LIST_OF_OBJECTS,
-              role.name(),
-              MAX_ROLE_USERS);
-      users.forEach(user ->
-          rolesById.computeIfAbsent(idOf(user), ignored -> EnumSet.noneOf(Role.class)).add(role));
-    }
-    return rolesById;
+  private Set<Role> directRoles(String token, String id) {
+    return Role.fromRealmRoles(
+        namesOf(get(token, usersPath() + "/{id}/role-mappings/realm", LIST_OF_OBJECTS, id)));
   }
 
   // The role representations Keycloak needs to add or remove a mapping: id and name.
