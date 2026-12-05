@@ -1,0 +1,55 @@
+name: Clean
+
+# Takes an environment's stack down on the VM, optionally deleting its data (PostgreSQL volume,
+# so the Keycloak realm is imported again on the next deploy). By Compose project name, so it
+# needs no compose file and no secrets. Runs in the target environment: production needs approval.
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment
+        required: true
+        type: choice
+        options: [staging, production]
+      confirmation:
+        description: Type the environment's name to confirm
+        required: true
+        type: string
+      keep_volumes:
+        description: Keep the database volume (stops the containers only)
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  clean:
+    name: Down ${{ inputs.environment }}
+    runs-on: [self-hosted, riaride-deploy]
+    timeout-minutes: 10
+    environment: ${{ inputs.environment }}
+    env:
+      DEPLOY_ENV: ${{ inputs.environment }}
+      PROJECT: riaride-${{ inputs.environment }}
+      CONFIRMATION: ${{ inputs.confirmation }}
+    steps:
+      - name: Check the confirmation
+        run: |
+          if [ "$CONFIRMATION" != "$DEPLOY_ENV" ]; then
+            echo "::error::Confirmation did not match. Type $DEPLOY_ENV exactly to proceed."
+            exit 1
+          fi
+
+      - name: Down (keeping data)
+        if: ${{ inputs.keep_volumes }}
+        run: docker compose -p "$PROJECT" down --remove-orphans
+
+      - name: Down (DELETING ALL DATA)
+        if: ${{ !inputs.keep_volumes }}
+        run: docker compose -p "$PROJECT" down --volumes --remove-orphans
+
+      - name: Remove unused images
+        run: docker image prune -f
