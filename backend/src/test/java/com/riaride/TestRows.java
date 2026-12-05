@@ -93,6 +93,14 @@ public final class TestRows {
     return id;
   }
 
+  // A vehicle registered at a given time: it is in the fleet from then on (RIA-122).
+  public static UUID vehicle(
+      JdbcTemplate jdbc, String code, String status, UUID hubId, Instant registeredAt) {
+    var id = vehicle(jdbc, code, status, hubId);
+    jdbc.update("update vehicle set created_at = ? where id = ?", Timestamp.from(registeredAt), id);
+    return id;
+  }
+
   // A hub of a hotel of the group (V1 seeds the hotels with fixed ids, such as MARES_CENTRO).
   public static UUID hotelHub(JdbcTemplate jdbc, String name, String hotelId) {
     var id = UUID.randomUUID();
