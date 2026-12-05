@@ -20,16 +20,21 @@ npm test
 
 The tests open the frontend container at `http://localhost:8081`, the only address besides the dev server that Keycloak lets the SPA return to, and Keycloak at `http://localhost:8180`. `E2E_BASE_URL` and `E2E_KEYCLOAK_URL` override them. The HTML report is in `playwright-report/` (`npx playwright show-report`).
 
-| Command                                   | What it does                           |
-| ----------------------------------------- | -------------------------------------- |
-| `npm test`                                | Runs every test                        |
-| `npx playwright test -g "retired"`        | Runs the tests whose title matches     |
-| `npm run typecheck`                       | Type checks the tests                  |
-| `npm run format` / `npm run format:check` | Formats / checks formatting (Prettier) |
+| Command                                   | What it does                                                        |
+| ----------------------------------------- | ------------------------------------------------------------------- |
+| `npm test`                                | Generates the specs from the Gherkin features, then runs every test |
+| `npx playwright test -g "retired"`        | Runs the tests whose title matches                                  |
+| `npm run typecheck`                       | Type checks the tests                                               |
+| `npm run format` / `npm run format:check` | Formats / checks formatting (Prettier)                              |
 
 ## Tests
 
-| File                                     | Story  | What it covers                                                                                                                     |
-| ---------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `tests/open-maintenance-ticket.spec.ts`  | RIA-92 | An operator opens a ticket; a retired bike and an empty fault are refused; a technician has no form; axe in English and Portuguese |
-| `tests/close-maintenance-ticket.spec.ts` | RIA-94 | The technician closes their ticket and the bike is available again; axe on the technician's tickets in English and Portuguese      |
+| File                                                                            | Story   | What it covers                                                                                                                                                                  |
+| ------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/open-maintenance-ticket.spec.ts`                                         | RIA-92  | An operator opens a ticket; a retired bike and an empty fault are refused; a technician has no form; axe in English and Portuguese                                              |
+| `tests/close-maintenance-ticket.spec.ts`                                        | RIA-94  | The technician closes their ticket and the bike is available again; axe on the technician's tickets in English and Portuguese                                                   |
+| `features/RIA-119-switch-language.feature` and `steps/switch-language.steps.ts` | RIA-119 | A guest with a Portuguese browser chooses English on the home page: every text is in English, no translation key is shown, axe in both languages. Gherkin run by playwright-bdd |
+
+## Gherkin features
+
+The scenarios of web UI stories live in `features/` and their steps in `steps/`. `playwright-bdd` generates a spec for each feature into `.features-gen/` (not committed) before every run (`npm test` and `npm run typecheck` run `bddgen` first), and the `bdd` project of `playwright.config.ts` runs them. Tag the feature with the story key (`@RIA-119`): the `Before` hook of the steps file turns the tag into the `requirements` annotation that Xray reads. These features are separate from the REST ones in `backend/src/test/resources/features`, which `CucumberIT` runs.
