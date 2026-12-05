@@ -12,7 +12,7 @@
 # - /srv/riaride/{staging,production}/tls with a self-signed certificate (the secrets are not
 #   on the VM: they are GitHub environment secrets, passed to each deploy job);
 # - the GitHub Actions runner, as a service running as riaride-deploy, in the runner group
-#   RUNNER_GROUP (default Default; restrict it to this repository) with the label riaride-deploy.
+#   RUNNER_GROUP (default riaride-deploy; see infra/deploy/README.md) with the label riaride-deploy.
 # Idempotent: steps already done are skipped.
 set -euo pipefail
 
@@ -20,7 +20,7 @@ VM_HOSTNAME="${1:?usage: sudo bootstrap-vm.sh <vm-hostname>}"
 DEPLOY_USER=riaride-deploy
 RIARIDE_ROOT=/srv/riaride
 GITHUB_ORG_URL=https://github.com/TQS-RiaRide
-RUNNER_GROUP="${RUNNER_GROUP:-Default}"
+RUNNER_GROUP="${RUNNER_GROUP:-riaride-deploy}"
 RUNNER_LABEL=riaride-deploy
 RUNNER_VERSION=2.338.2
 RUNNER_SHA256=baebf204307bac6193480852732f0aba2ae97b6c5597c244f4d5558390147c40

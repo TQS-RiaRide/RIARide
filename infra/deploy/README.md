@@ -68,7 +68,7 @@ sudo infra/deploy/bootstrap-vm.sh <vm-hostname>
 - creates the user `riaride-deploy`, with no sudo, and runs **rootless Docker** for it. It also disables the root daemon, so neither the runner nor its jobs are root-equivalent;
 - allows unprivileged ports from 443 (`net.ipv4.ip_unprivileged_port_start=443`);
 - creates `/srv/riaride/{staging,production}/tls` (mode 700) with a self-signed certificate for the hostname;
-- installs the GitHub Actions runner (checksum verified) as a service running as `riaride-deploy`, in the organization's runner group `RUNNER_GROUP` (default `Default`) with the label `riaride-deploy`;
+- installs the GitHub Actions runner (checksum verified) as a service running as `riaride-deploy`, in the organization's runner group `riaride-deploy` (`RUNNER_GROUP`) with the label `riaride-deploy`;
 - checks memory and outbound HTTPS to GitHub and GHCR.
 
 The script asks for a runner registration token. Get it from the organization's *Settings → Actions → Runners → New runner*. It expires after an hour.
@@ -85,7 +85,9 @@ Browsers show a warning for the self-signed certificate. To trust it, import `/s
 
 A self-hosted runner would run any workflow that reaches it, so these settings are required. They are not in the repository:
 
-- **Runner group** of the VM's runner, `Default` unless `RUNNER_GROUP` named another (*organization Settings → Actions → Runner groups*): available to this repository only and, if the plan allows it, to selected workflows only: `deploy.yml`, `logs.yml` and `clean.yml` of `TQS-RiaRide/RIARide` on `refs/heads/main` and `refs/tags/*`. If the plan does not allow selected workflows, QA Manual 4.2 records the residual risk.
+- **Runner group** `riaride-deploy` (*organization Settings → Actions → Runner groups*):
+  - *Repository access*: selected repositories, only `RIARide`; *Allow public repositories* on, since the repository is public (the environments' rules and the workflow list below are what keep other code off the runner).
+  - *Workflow access*: selected workflows, each as `TQS-RiaRide/RIARide/.github/workflows/<file>@<ref>`: `publish.yml`, `deploy.yml`, `logs.yml` and `clean.yml` at `refs/heads/main`, and `release.yml` and `deploy.yml` at each release tag (`refs/tags/iter4`, `iter5`, `final_v1`). References cannot be patterns: **add the next tag's two entries before pushing a tag** that is not listed.
 - **Fork pull requests** (*Settings → Actions → General*): "Require approval for all external contributors".
 - **Packages**: the first push creates `riaride-backend`, `riaride-frontend`, `riaride-simulator` and `riaride-keycloak` in the organization. The `org.opencontainers.image.source` label links each package to this repository, so the workflow's `GITHUB_TOKEN` can read them.
 
