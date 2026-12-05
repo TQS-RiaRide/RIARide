@@ -23,13 +23,35 @@ export async function logIn(
 
 // QA Manual 5.4 (T8): no serious or critical WCAG 2.1 AA violation on a core page.
 export async function expectNoSeriousAccessibilityViolations(page: Page): Promise<void> {
+  // The page at rest: no hover state left by the last click, no transition half-way.
+  await page.mouse.move(0, 0);
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished),
+    ),
+  );
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
   const serious = results.violations.filter(
     (violation) => violation.impact === 'serious' || violation.impact === 'critical',
   );
-  expect(serious.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
+  // Each violation names the elements it fails on, so a red run says where to look.
+  expect(
+    serious.map(
+      (violation) =>
+        `${violation.id}: ${violation.help} on ${violation.nodes
+          .slice(0, 3)
+          .map(
+            (node) =>
+              `${node.target.join(' ')} (${node.failureSummary?.split('\n')[1]?.trim() ?? ''})`,
+          )
+          .join('; ')}`,
+    ),
+  ).toEqual([]);
 }
 
 // The RiaRide login theme on Keycloak's page (frontend/src/locales/en/login.json).
