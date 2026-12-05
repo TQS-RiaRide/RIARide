@@ -1,0 +1,68 @@
+import { expect } from '@playwright/test';
+import { tokenFor } from './api';
+import { FakeBikes } from './bikes';
+import { MANAGER_PRAIA, OPERATOR } from './env';
+import {
+  HOTELS,
+  buyPass,
+  guestToken,
+  guestWithStay,
+  newHub,
+  registerBike,
+  startTrip,
+  trip,
+  unique,
+  vehiclesAt,
+  type Guest,
+  type Hub,
+  type PassType,
+  type Trip,
+} from './guests';
+
+// Arrange steps shared by the trip specs (RIA-54, RIA-55, RIA-87, RIA-118): a guest with a pass,
+// a hub with bikes the tests answer for over MQTT (support/bikes.ts), and trips in progress.
+
+export interface Rider {
+  guest: Guest;
+  token: string;
+}
+
+export async function riderWithPass(passType: PassType = 'STAY'): Promise<Rider> {
+  const guest = await guestWithStay(await tokenFor(MANAGER_PRAIA), HOTELS.praia.id);
+  const token = await guestToken(guest);
+  await buyPass(token, passType);
+  return { guest, token };
+}
+
+export interface Station {
+  hub: Hub;
+  codes: string[];
+}
+
+/** A hub of the run with docked bikes at the given batteries, reported over MQTT. */
+export async function stationWithBikes(
+  bikes: FakeBikes,
+  capacity: number,
+  batteries: number[],
+  position?: { latitude: number; longitude: number },
+): Promise<Station> {
+  const operator = await tokenFor(OPERATOR);
+  const hub = await newHub(operator, unique('E2E station'), capacity, position);
+  const codes: string[] = [];
+  for (const battery of batteries) {
+    const { code } = await registerBike(operator, hub.id, unique('EB'));
+    await bikes.dock(code, hub.id, battery);
+    codes.push(code);
+  }
+  await expect
+    .poll(async () => (await vehiclesAt(operator, hub.id)).filter((v) => v.bookable).length)
+    .toBe(batteries.filter((b) => b >= 20).length);
+  return { hub, codes };
+}
+
+/** Starts a trip through the API and waits until telemetry confirmed the unlock. */
+export async function tripInProgress(rider: Rider, code: string): Promise<Trip> {
+  const started = await startTrip(rider.token, code);
+  await expect.poll(async () => (await trip(rider.token, started.id)).status).toBe('IN_USE');
+  return started;
+}
