@@ -1,6 +1,6 @@
 # End-to-end tests
 
-Playwright (TypeScript) drives the web UI in Chromium against the Compose stack, with axe checking accessibility (QA Manual 5.3 and 5.4). These tests cover the UI path of the core use cases; Cucumber covers the business rules. They run outside the regular build: nightly on `main`, on demand (the label `e2e` on a pull request, or _Run workflow_ on a branch), and before each tag (`.github/workflows/e2e.yml`). On `main`, the workflow imports the results into Xray (QA Manual 2.3): each test names its story with the annotation `{ type: 'requirements', description: 'RIA-n' }`, which the JUnit report writes as a property.
+Playwright (TypeScript) drives the web UI in Chromium against the Compose stack, with axe checking accessibility (QA Manual 5.3 and 5.4). These tests cover the UI path of the core use cases; Cucumber covers the business rules. They run outside the regular build: nightly on `main`, on demand (the label `e2e` on a pull request, or _Run workflow_ on a branch), and on each iteration tag (`.github/workflows/e2e.yml`). On `main`, the workflow imports the results into Xray (QA Manual 2.3): each test names its story with the annotation `{ type: 'requirements', description: 'RIA-n' }`, which the JUnit report writes as a property.
 
 The tests are black box. They arrange data only through the public API (stays, guests, passes, hubs, bikes, tickets), with names unique to the run, so runs never depend on each other or on the demo data. They also stand in for the bikes they create, over MQTT with the formats in [`contracts/mqtt/`](../contracts/mqtt/) (`support/bikes.ts`): each bike reports its battery and answers the platform's unlock and lock commands, and a silenced bike never confirms an unlock (BR13). So the simulator is not needed.
 
@@ -23,6 +23,8 @@ npm test
 ```
 
 The tests that buy a pass need a Stripe test mode key: add `STRIPE_SECRET_KEY=sk_test_...` to `infra/.env` before starting the backend (CI reads the repository secret of the same name). Without it they fail with "The payment could not be completed".
+
+Run the suite only against a local or end-to-end stack, never against staging or production: it creates hubs, bikes, guests and tickets and never deletes them.
 
 If another program listens on port 8080 or 8081 on IPv6, `localhost` reaches it instead of the stack, and every call fails: stop it first (`lsof -nP -iTCP:8081 -sTCP:LISTEN`).
 
