@@ -64,13 +64,13 @@ Run from `frontend/`, with Node.js 22.22.2 or later in the 22 line, or 24.15.0 o
 
 ### End-to-end tests
 
-Run from `e2e/` against the Compose stack started with the `app` profile, after `infra/keycloak/create-dev-users.sh`, with `DEV_USER_PASSWORD` from `infra/.env` in the environment. Details in [`e2e/README.md`](e2e/README.md).
+Run from `e2e/` against the Compose stack started with the `app` profile, after `infra/keycloak/create-dev-users.sh` and `infra/keycloak/backend-client-secret.sh` (then restart the backend), with `DEV_USER_PASSWORD` from `infra/.env` in the environment. The tests that buy a pass need `STRIPE_SECRET_KEY=sk_test_...` in `infra/.env`; the tests answer for their bikes over MQTT, so the simulator is not needed. Details in [`e2e/README.md`](e2e/README.md).
 
 | Task | Command |
 |---|---|
 | Install | `npm ci` then `npx playwright install chromium` |
 | Run (Playwright and axe) | `npm test` |
-| On demand in CI | Add the label `e2e` to the pull request, or `gh workflow run e2e.yml --ref <branch>` once the workflow is on `main` |
+| On demand in CI | Add the label `e2e` to the pull request, or `gh workflow run e2e.yml --ref <branch>` once the workflow is on `main`; it also runs on each iteration tag. It reads the repository secret `STRIPE_SECRET_KEY` (test mode) |
 
 ### Simulator commands
 
