@@ -38,7 +38,7 @@ class TripTotalsRepositoryIT {
   @BeforeEach
   void hubsBikeAndPass() {
     passId =
-        TestRows.pass(jdbc, TestRows.guest(jdbc, "KPIT1234", "kpi.trips@example.test"), "ACTIVE");
+        TestRows.pass(jdbc, TestRows.guest(jdbc, "KPIT1234", "kpi.trips@example.test"), "INACTIVE");
     centro = TestRows.hotelHub(jdbc, "Centro KPI", TestRows.MARES_CENTRO);
     praia = TestRows.touristSpot(jdbc, "Praia KPI", 10);
     bike = TestRows.vehicle(jdbc, "EB-KPI1", "AVAILABLE", centro);

@@ -73,7 +73,7 @@ class KpiApiIT {
     TestRows.vehicle(jdbc, "EB-402", "AVAILABLE", salinas);
     TestRows.vehicle(jdbc, "EB-101", "AVAILABLE", centro);
     UUID pass =
-        TestRows.pass(jdbc, TestRows.guest(jdbc, "KPIAPI12", "kpi.api@example.test"), "ACTIVE");
+        TestRows.pass(jdbc, TestRows.guest(jdbc, "KPIAPI12", "kpi.api@example.test"), "INACTIVE");
     for (var day = 0; day < 31; day++) {
       Instant morning = OCT_1.plus(Duration.ofDays(day));
       for (var trip = 0; trip < 2; trip++) {
