@@ -3,7 +3,7 @@ import { APP_URL, KEYCLOAK_URL, devUserPassword } from './env';
 // Test data goes in through the public API, as an operator would enter it, never straight into
 // the database. Tokens come from riaride-dev-cli, the dev-only client that allows the password
 // grant (infra/keycloak/create-dev-users.sh).
-export async function tokenFor(username: string): Promise<string> {
+export async function tokenFor(username: string, password = devUserPassword()): Promise<string> {
   const response = await fetch(`${KEYCLOAK_URL}/realms/riaride/protocol/openid-connect/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -11,7 +11,7 @@ export async function tokenFor(username: string): Promise<string> {
       grant_type: 'password',
       client_id: 'riaride-dev-cli',
       username,
-      password: devUserPassword(),
+      password,
     }),
   });
   if (!response.ok) {
@@ -21,13 +21,20 @@ export async function tokenFor(username: string): Promise<string> {
   return body.access_token;
 }
 
-async function call(token: string, method: string, path: string, body?: unknown): Promise<unknown> {
+export async function call(
+  token: string,
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+): Promise<unknown> {
   const response = await fetch(`${APP_URL}${path}`, {
     method,
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/json',
       'Content-Type': 'application/json',
+      ...headers,
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
