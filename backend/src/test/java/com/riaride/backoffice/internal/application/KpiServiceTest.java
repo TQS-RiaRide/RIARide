@@ -66,7 +66,10 @@ class KpiServiceTest {
 
   private static RepairedTicket repaired(UUID bike, Instant openedAt, int hours) {
     return new RepairedTicket(
-        bike, openedAt, openedAt.plus(Duration.ofHours(hours)), openedAt.plus(Duration.ofHours(24)));
+        bike,
+        openedAt,
+        openedAt.plus(Duration.ofHours(hours)),
+        openedAt.plus(Duration.ofHours(24)));
   }
 
   @BeforeEach
@@ -109,16 +112,15 @@ class KpiServiceTest {
     assertThat(kpis.month()).isEqualTo(YearMonth.of(2026, 11));
     assertThat(kpis.hotels())
         .singleElement()
-        .satisfies(
-            hotel -> {
-              assertThat(hotel.hotelId()).isEqualTo(SALINAS);
-              assertThat(hotel.hotelName()).isEqualTo("Marés Salinas");
-              assertThat(hotel.kpis().trips()).isEqualTo(72);
-              assertThat(hotel.kpis().utilizationPct()).isEqualByComparingTo("10.0");
-              assertThat(hotel.kpis().availabilityPct()).isEqualByComparingTo("75.0");
-              assertThat(hotel.kpis().tripsPerDay()).isEqualByComparingTo("2.4");
-              assertThat(hotel.kpis().avgHoursToRepair()).isEqualByComparingTo("10.5");
-            });
+        .satisfies(hotel -> {
+          assertThat(hotel.hotelId()).isEqualTo(SALINAS);
+          assertThat(hotel.hotelName()).isEqualTo("Marés Salinas");
+          assertThat(hotel.kpis().trips()).isEqualTo(72);
+          assertThat(hotel.kpis().utilizationPct()).isEqualByComparingTo("10.0");
+          assertThat(hotel.kpis().availabilityPct()).isEqualByComparingTo("75.0");
+          assertThat(hotel.kpis().tripsPerDay()).isEqualByComparingTo("2.4");
+          assertThat(hotel.kpis().avgHoursToRepair()).isEqualByComparingTo("10.5");
+        });
   }
 
   @Test

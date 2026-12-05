@@ -36,8 +36,7 @@ class KpiCalculatorTest {
   }
 
   private static HotelActivity tickets(ClosedTicket... tickets) {
-    return new HotelActivity(
-        bikesSince(BEFORE_NOVEMBER, 3), 0, Duration.ZERO, List.of(tickets));
+    return new HotelActivity(bikesSince(BEFORE_NOVEMBER, 3), 0, Duration.ZERO, List.of(tickets));
   }
 
   @Test
@@ -101,8 +100,7 @@ class KpiCalculatorTest {
   void shouldNotCountABikeRegisteredAfterTheMonth() {
     Instant december = Instant.parse("2026-12-01T10:00:00Z");
     HotelActivity activity =
-        new HotelActivity(
-            List.of(BEFORE_NOVEMBER, december), 1, Duration.ofHours(72), List.of());
+        new HotelActivity(List.of(BEFORE_NOVEMBER, december), 1, Duration.ofHours(72), List.of());
 
     HotelKpis kpis = calculator.calculate(NOVEMBER, activity);
 

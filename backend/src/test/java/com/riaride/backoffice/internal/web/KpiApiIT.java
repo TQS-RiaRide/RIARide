@@ -34,9 +34,10 @@ import org.springframework.test.web.servlet.ResultActions;
 
 // Integration test (Failsafe): GET /api/v1/kpis (RIA-122) through the real security filter chain,
 // on a representative October 2026 in PostgreSQL (Testcontainers). The fixed clock is 30 November,
-// so last month is October, which has 745 hours in Lisbon. Marés Salinas has 2 bikes, 62 one-hour
-// trips ended at its hub and one 72-hour repair; Marés Centro has 1 idle bike. A trip ended at a
-// tourist spot counts for no hotel.
+// so last month is October, which has 745 hours in Lisbon. Marés Salinas has 2 bikes in its fleet
+// all month, 62 one-hour trips started at its hub (ended at a tourist spot), one repair within the
+// 24-hour deadline (4 h) and one late (72 h); Marés Centro has 1 idle bike. A trip started at a
+// tourist spot counts for no hotel, even when it ends at a hotel's hub.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import({TestcontainersConfiguration.class, FixedClockConfiguration.class})
@@ -49,6 +50,7 @@ class KpiApiIT {
   private static final String MANAGER_WITHOUT_HOTEL = "manager-without-hotel-token";
   private static final String ADMIN = "admin-token";
   private static final Instant OCT_1 = Instant.parse("2026-10-01T08:00:00Z");
+  private static final Instant REGISTERED = Instant.parse("2026-09-01T08:00:00Z");
 
   @Autowired private MockMvc mvc;
 
@@ -69,22 +71,25 @@ class KpiApiIT {
     UUID salinas = TestRows.hotelHub(jdbc, "Marés Salinas", MARES_SALINAS);
     UUID centro = TestRows.hotelHub(jdbc, "Marés Centro", TestRows.MARES_CENTRO);
     UUID farol = TestRows.touristSpot(jdbc, "Farol da Barra", 10);
-    UUID bike401 = TestRows.vehicle(jdbc, "EB-401", "AVAILABLE", salinas);
-    TestRows.vehicle(jdbc, "EB-402", "AVAILABLE", salinas);
-    TestRows.vehicle(jdbc, "EB-101", "AVAILABLE", centro);
+    UUID bike401 = TestRows.vehicle(jdbc, "EB-401", "AVAILABLE", salinas, REGISTERED);
+    TestRows.vehicle(jdbc, "EB-402", "AVAILABLE", salinas, REGISTERED);
+    TestRows.vehicle(jdbc, "EB-101", "AVAILABLE", centro, REGISTERED);
     UUID pass =
         TestRows.pass(jdbc, TestRows.guest(jdbc, "KPIAPI12", "kpi.api@example.test"), "INACTIVE");
     for (var day = 0; day < 31; day++) {
       Instant morning = OCT_1.plus(Duration.ofDays(day));
       for (var trip = 0; trip < 2; trip++) {
         Instant start = morning.plus(Duration.ofHours(trip * 2L));
-        TestRows.endedTrip(jdbc, pass, bike401, salinas, start, start.plus(Duration.ofHours(1)));
+        TestRows.endedTrip(
+            jdbc, pass, bike401, salinas, farol, start, start.plus(Duration.ofHours(1)));
       }
     }
+    Instant oct20 = Instant.parse("2026-10-20T08:00:00Z");
     TestRows.endedTrip(
-        jdbc, pass, bike401, farol, OCT_1.minusSeconds(7200), OCT_1.minusSeconds(3600));
+        jdbc, pass, bike401, farol, salinas, oct20, oct20.plus(Duration.ofHours(1)));
     Instant oct10 = Instant.parse("2026-10-10T00:00:00Z");
     TestRows.ticket(jdbc, bike401, oct10, oct10.plus(Duration.ofHours(72)));
+    TestRows.ticket(jdbc, bike401, oct20, oct20.plus(Duration.ofHours(4)));
   }
 
   @AfterEach
@@ -131,15 +136,14 @@ class KpiApiIT {
     getKpis(SALINAS_MANAGER, "")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.month").value("2026-10"))
-        .andExpect(jsonPath("$.slaTargetPct").value(95))
         .andExpect(jsonPath("$.hotels.length()").value(1))
         .andExpect(jsonPath("$.hotels[0].hotelId").value(MARES_SALINAS))
         .andExpect(jsonPath("$.hotels[0].hotelName").value("Marés Salinas"))
+        .andExpect(jsonPath("$.hotels[0].trips").value(62))
         .andExpect(jsonPath("$.hotels[0].utilizationPct").value(4.2))
-        .andExpect(jsonPath("$.hotels[0].availabilityPct").value(95.2))
-        .andExpect(jsonPath("$.hotels[0].belowSla").value(false))
+        .andExpect(jsonPath("$.hotels[0].availabilityPct").value(50.0))
         .andExpect(jsonPath("$.hotels[0].tripsPerDay").value(2.0))
-        .andExpect(jsonPath("$.hotels[0].avgHoursToRepair").value(72.0));
+        .andExpect(jsonPath("$.hotels[0].avgHoursToRepair").value(38.0));
   }
 
   @Test
@@ -148,7 +152,8 @@ class KpiApiIT {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.hotels.length()").value(3))
         .andExpect(jsonPath("$.hotels[0].hotelName").value("Marés Centro"))
-        .andExpect(jsonPath("$.hotels[0].availabilityPct").value(100.0))
+        .andExpect(jsonPath("$.hotels[0].trips").value(0))
+        .andExpect(jsonPath("$.hotels[0].availabilityPct").value(0.0))
         .andExpect(jsonPath("$.hotels[0].tripsPerDay").value(0.0))
         .andExpect(jsonPath("$.hotels[1].hotelName").value("Marés Praia"))
         .andExpect(jsonPath("$.hotels[1].availabilityPct").value(0.0));
@@ -160,7 +165,8 @@ class KpiApiIT {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.month").value("2026-09"))
         .andExpect(jsonPath("$.hotels[0].utilizationPct").value(0.0))
-        .andExpect(jsonPath("$.hotels[0].availabilityPct").value(100.0))
+        .andExpect(jsonPath("$.hotels[0].trips").value(0))
+        .andExpect(jsonPath("$.hotels[0].availabilityPct").value(0.0))
         .andExpect(jsonPath("$.hotels[0].tripsPerDay").value(0.0))
         .andExpect(jsonPath("$.hotels[0].avgHoursToRepair").value(0.0));
   }
