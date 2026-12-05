@@ -2,6 +2,7 @@ package com.riaride.fleet.internal.persistence;
 
 import com.riaride.fleet.internal.domain.Vehicle;
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,6 +17,9 @@ public interface VehicleRepository extends JpaRepository<Vehicle, UUID> {
   Optional<Vehicle> findByCode(String code);
 
   List<Vehicle> findByHubIdOrderByCode(UUID hubId);
+
+  // The bikes docked at these hubs (RIA-116).
+  List<Vehicle> findByHubIdIn(Collection<UUID> hubIds);
 
   // Codes are unique regardless of case, so EB-401 and eb-401 cannot both exist (V6). Written
   // with lower() to match the V6 index; the derived query would use upper() and scan the table.
