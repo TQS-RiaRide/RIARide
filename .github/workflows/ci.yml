@@ -84,6 +84,10 @@ jobs:
   # download never holds up the tests. The NVD data is cached once a day and
   # updated incrementally from the newest cache. NVD_API_KEY is optional:
   # without it the NVD rate limit makes the first download take much longer.
+  # A pull request run only restores caches saved on its own merge ref, on
+  # its base branch or on main, so the push runs on dev and main are the ones
+  # that keep the cache warm for everyone; until a cache exists there, a pull
+  # request run downloads the whole NVD (about 40 min without a key).
   backend-dependencies:
     name: Backend dependency scan
     runs-on: ubuntu-latest
