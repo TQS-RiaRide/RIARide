@@ -12,4 +12,7 @@ public interface GuestDirectory {
 
   // The guest linked to this Keycloak user, whatever the state of their stay.
   Optional<UUID> findGuestId(String keycloakId);
+
+  // The hotel of the guest's stay, whatever its state (RIA-116: the guest's routes come first).
+  Optional<UUID> findStayHotelId(String keycloakId);
 }
