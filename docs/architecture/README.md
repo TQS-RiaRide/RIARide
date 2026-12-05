@@ -274,14 +274,14 @@ The `PaymentGateway` port reports a failed charge as transient (network error, S
 
 *Implemented so far (RIA-122):* `GET /api/v1/kpis` shows a hotel manager their hotel's KPIs for a calendar month in Lisbon time, last month by default, and an admin every hotel's. A month that is not over is refused, so the figures no longer change once shown. `backoffice` reads the other modules through read-only public queries and computes the KPIs in `KpiCalculator`, with no table of its own:
 
-| KPI | Per hotel, for the month |
+| KPI | Per hotel, for the month (Product Owner decision, RIA-127) |
 |---|---|
-| Utilization | Ride time of the trips that ended at the hotel's hubs, counted from the month's start at the earliest, over the hotel's bikes × the month's hours |
-| Availability against the SLA | 1 − the time the hotel's bikes spent on maintenance tickets, cut to the month and with overlapping tickets of a bike counted once, over the hotel's bikes × the month's hours. Below the SLA under `riaride.backoffice.availability-target-pct` (95 %) |
-| Trips per day | Trips that ended at the hotel's hubs over the month's days |
-| Average time to repair | Mean of `resolved_at − opened_at` of the tickets resolved in the month |
+| Utilization | Trip time of the trips that started at the hotel's hubs in the month (the whole trip, even past the month's end) over the time the hotel's bikes were in the fleet during the month: from the month's start, or from `vehicle.created_at` for a bike registered during it |
+| Availability against the SLA | Share of the tickets of the hotel's bikes closed in the month that were closed by their deadline (`resolved_at <= sla_due_at`, 24 h after opening; RIA-92) |
+| Trips per day | Trips that started at the hotel's hubs in the month (ended or still in use) over the month's days |
+| Average time to repair | Mean of `resolved_at − opened_at` of the tickets closed in the month |
 
-Each value is rounded to one decimal; an empty month gives zero, and a hotel with no bikes is not flagged. A trip counts for the hotel of the hub it ended at, so a trip that ends at a tourist spot counts for no hotel. A bike counts for the hotel of the hub it is docked at when the KPIs are read, the only link from a bike to a hotel: a bike being ridden or retired counts for none, and a bike moved to another hotel takes its tickets of the month with it. A history of vehicle states would remove this approximation, and would also count the time an operator deactivated a bike, which availability ignores today.
+Each value is rounded to one decimal, half up; an empty month gives zero for all four, never an error. The response also carries the number of trips. A trip counts for the hotel of the hub it started at (`trip.hub_id`), so a trip that starts at a tourist spot counts for no hotel, wherever it ends. A bike counts for the hotel of the hub it is docked at when the KPIs are read, the only link from a bike to a hotel: a bike being ridden, retired or deactivated by an operator is not in any hotel's fleet, and a bike moved to another hotel takes its tickets of the month with it. A history of vehicle states would remove this approximation.
 
 ## 8. Vehicle lifecycle
 
