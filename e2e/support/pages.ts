@@ -21,6 +21,7 @@ export async function logIn(page: Page, username: string): Promise<void> {
 
 // QA Manual 5.4 (T8): no serious or critical WCAG 2.1 AA violation on a core page.
 export async function expectNoSeriousAccessibilityViolations(page: Page): Promise<void> {
+  await waitForFiniteAnimations(page);
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
@@ -28,4 +29,18 @@ export async function expectNoSeriousAccessibilityViolations(page: Page): Promis
     (violation) => violation.impact === 'serious' || violation.impact === 'critical',
   );
   expect(serious.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
+}
+
+// Axe reads the colours of the frame it runs in, so a colour transition still running (the
+// sidebar link that just became active, for one) reads as a contrast failure that no one sees
+// once it settles. Waits for every finite animation and transition; endless ones never finish.
+async function waitForFiniteAnimations(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+        .map((animation) => animation.finished.catch(() => undefined)),
+    ),
+  );
 }
