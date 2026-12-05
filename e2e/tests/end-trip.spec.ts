@@ -22,9 +22,17 @@ import {
 // annotation links each result to the story in Xray.
 const STORY = { type: 'requirements', description: 'RIA-55' };
 
-const PRAIA = { latitude: 40.6405, longitude: -8.7538 };
-const SALINAS = { latitude: 40.651, longitude: -8.682 };
-const CENTRO = { latitude: 40.6443, longitude: -8.6455 };
+// The feature's three hubs, moved together to a spot of their own for each run (same distances
+// between them), so hubs that earlier runs left at the same place are never the nearest.
+function featureHubs() {
+  const lat = 37 + Math.random() * 3;
+  const lon = -9 + Math.random() * 2;
+  return {
+    praia: { latitude: lat, longitude: lon },
+    salinas: { latitude: lat + (40.651 - 40.6405), longitude: lon + (-8.682 + 8.7538) },
+    centro: { latitude: lat + (40.6443 - 40.6405), longitude: lon + (-8.6455 + 8.7538) },
+  };
+}
 
 function hubRadio(page: Page, station: Station) {
   return endDialog(page).getByRole('radio', { name: new RegExp(`^${station.hub.name} `) });
@@ -90,9 +98,10 @@ test.describe('End a trip at a hub @RIA-55', { annotation: STORY }, () => {
   }) => {
     const rider = await riderWithPass();
     const start = await stationWithBikes(bikes, 4, [80]);
-    const praia = await stationWithBikes(bikes, 10, [80, 80, 80, 80, 80, 80, 80, 80, 80], PRAIA);
-    const salinas = await stationWithBikes(bikes, 8, [80], SALINAS);
-    const centro = await stationWithBikes(bikes, 12, [80], CENTRO);
+    const at = featureHubs();
+    const praia = await stationWithBikes(bikes, 10, [80, 80, 80, 80, 80, 80, 80, 80, 80], at.praia);
+    const salinas = await stationWithBikes(bikes, 8, [80], at.salinas);
+    const centro = await stationWithBikes(bikes, 12, [80], at.centro);
     await ridingFrom(page, rider, start);
     await page.getByRole('button', { name: 'End trip' }).click();
     await hubRadio(page, praia).check();
@@ -106,9 +115,10 @@ test.describe('End a trip at a hub @RIA-55', { annotation: STORY }, () => {
       page.getByText('That hub filled up a moment ago. Choose one with a free slot.'),
     ).toBeVisible();
     await expect(page.getByText('Nearest hubs with a free slot')).toBeVisible();
-    await expect(page.getByRole('dialog', { name: 'End trip' })).toContainText(
-      new RegExp(`${salinas.hub.name}[\\s\\S]*${centro.hub.name}`),
-    );
+    const text = await endDialog(page).innerText();
+    const nearest = text.slice(text.indexOf('Nearest hubs with a free slot'));
+    expect(nearest.indexOf(salinas.hub.name)).toBeGreaterThan(-1);
+    expect(nearest.indexOf(centro.hub.name)).toBeGreaterThan(nearest.indexOf(salinas.hub.name));
     // The trip goes on: the bike is still out, not docked at any of the hubs.
     const operator = await tokenFor(OPERATOR);
     expect((await vehiclesAt(operator, praia.hub.id)).map((v) => v.code)).not.toContain(
