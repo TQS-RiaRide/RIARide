@@ -81,16 +81,26 @@ export function subjectOf(token: string): string {
   return (JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { sub: string }).sub;
 }
 
+// An operator opens a ticket for the bike (RIA-92).
+export async function openTicket(
+  operatorToken: string,
+  bikeCode: string,
+  description = 'Chain keeps slipping',
+): Promise<string> {
+  const ticket = (await call(operatorToken, 'POST', '/api/v1/tickets', {
+    vehicleCode: bikeCode,
+    description,
+  })) as { id: string };
+  return ticket.id;
+}
+
 // An operator opens a ticket for the bike and assigns it to the technician (RIA-92, RIA-93).
 export async function ticketAssignedTo(
   operatorToken: string,
   bikeCode: string,
   technicianId: string,
 ): Promise<string> {
-  const ticket = (await call(operatorToken, 'POST', '/api/v1/tickets', {
-    vehicleCode: bikeCode,
-    description: 'Chain keeps slipping',
-  })) as { id: string };
+  const ticket = { id: await openTicket(operatorToken, bikeCode) };
   await call(operatorToken, 'PUT', `/api/v1/tickets/${ticket.id}/technician`, { technicianId });
   return ticket.id;
 }
