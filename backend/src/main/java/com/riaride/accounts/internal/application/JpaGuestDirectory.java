@@ -42,4 +42,13 @@ class JpaGuestDirectory implements GuestDirectory {
   public Optional<UUID> findGuestId(String keycloakId) {
     return guests.findByKeycloakId(keycloakId).map(guest -> guest.getId());
   }
+
+  @Override
+  @Transactional(readOnly = true)
+  public Optional<UUID> findStayHotelId(String keycloakId) {
+    return guests
+        .findByKeycloakId(keycloakId)
+        .flatMap(guest -> stays.findById(guest.getStayId()))
+        .map(stay -> stay.getHotelId());
+  }
 }
