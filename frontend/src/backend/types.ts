@@ -134,18 +134,26 @@ export interface Stay {
   status: 'ACTIVE' | 'CHECKED_OUT';
 }
 
-export interface HotelKpi {
-  hotel: string;
+/** A hotel's four service indicators for a month, each to one decimal (RIA-122). */
+export interface HotelKpis {
+  hotelId: string;
+  hotelName: string;
+  utilizationPct: number;
   availabilityPct: number;
+  belowSla: boolean;
+  tripsPerDay: number;
+  avgHoursToRepair: number;
 }
 
+/** The service KPIs of a month (YYYY-MM) for the hotels the caller sees (RIA-122). */
 export interface Kpis {
+  month: string;
   slaTargetPct: number;
-  availability: HotelKpi[];
-  tripsPerDay: number[];
-  utilizationPct: number;
-  hoursToRepair: number;
-  passesSold: number;
+  hotels: HotelKpis[];
+}
+
+/** Technical metrics of the platform (RIA-123). */
+export interface TechMetrics {
   apiP95Ms: number;
   errorRatePct: number;
   telemetryLagSeconds: number;

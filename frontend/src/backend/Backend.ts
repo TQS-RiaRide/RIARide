@@ -11,6 +11,7 @@ import type {
   RegisterStayRequest,
   SignUpRequest,
   Stay,
+  TechMetrics,
   Technician,
   Ticket,
   Trip,
@@ -24,7 +25,7 @@ export type DataMode = 'live' | 'demo';
  * Everything the screens need from the platform: one port, two adapters.
  *
  * - live: the real REST API. Where the API has no read endpoint yet (trip
- *   history, ticket list, KPIs: RIA-118, RIA-120, RIA-122), it lists what this
+ *   history, ticket list, technical metrics: RIA-118, RIA-120, RIA-123), it lists what this
  *   browser created or read, and returns null where nothing can be known.
  * - demo: an in-memory Vila Ria with synthetic data, so the UI runs with no backend.
  *
@@ -68,6 +69,8 @@ export interface Backend {
   stays(): Promise<Stay[]>;
   registerStay(request: RegisterStayRequest): Promise<Stay>;
 
-  /** Null when the platform cannot compute them yet. */
+  /** Last month's service KPIs per hotel the caller sees (RIA-122); null when unavailable. */
   kpis(): Promise<Kpis | null>;
+  /** Null when the platform cannot report them yet (RIA-123). */
+  techMetrics(): Promise<TechMetrics | null>;
 }

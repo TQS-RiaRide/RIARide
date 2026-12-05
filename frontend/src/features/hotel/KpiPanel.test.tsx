@@ -41,9 +41,7 @@ describe('KpiPanel', () => {
   it('shows the four indicators of last month for each hotel', async () => {
     const panel = await kpiPanel();
 
-    expect(
-      await within(panel).findByRole('table', { name: 'October 2026' }),
-    ).toBeInTheDocument();
+    expect(await within(panel).findByRole('table', { name: 'October 2026' })).toBeInTheDocument();
     for (const header of [
       'Hotel',
       'Utilization',

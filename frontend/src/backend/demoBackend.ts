@@ -2,6 +2,7 @@ import type { Backend } from './Backend';
 import {
   DEMO_HUBS,
   DEMO_KPIS,
+  DEMO_TECH_METRICS,
   HOTELS,
   demoStays,
   DEMO_TECHNICIAN_ID,
@@ -510,5 +511,6 @@ export function createDemoBackend({
     },
 
     kpis: () => settle(() => DEMO_KPIS),
+    techMetrics: () => settle(() => DEMO_TECH_METRICS),
   };
 }

@@ -1,6 +1,8 @@
 import type {
+  HotelKpis,
   Hub,
   HubVehicle,
+  Kpis,
   Pass,
   PassStatus,
   PassType,
@@ -205,5 +207,33 @@ export function parseStay(value: unknown): Stay {
     checkIn: str(r, 'checkIn', 'stay'),
     checkOut: str(r, 'checkOut', 'stay'),
     status: oneOf(r, 'status', ['ACTIVE', 'CHECKED_OUT'] as const, 'stay'),
+  };
+}
+
+function bool(record: Json, key: string, what: string): boolean {
+  const value = record[key];
+  if (typeof value !== 'boolean') throw new InvalidResponseError(what);
+  return value;
+}
+
+function parseHotelKpis(value: unknown): HotelKpis {
+  const r = object(value, 'hotel KPIs');
+  return {
+    hotelId: str(r, 'hotelId', 'hotel KPIs'),
+    hotelName: str(r, 'hotelName', 'hotel KPIs'),
+    utilizationPct: num(r, 'utilizationPct', 'hotel KPIs'),
+    availabilityPct: num(r, 'availabilityPct', 'hotel KPIs'),
+    belowSla: bool(r, 'belowSla', 'hotel KPIs'),
+    tripsPerDay: num(r, 'tripsPerDay', 'hotel KPIs'),
+    avgHoursToRepair: num(r, 'avgHoursToRepair', 'hotel KPIs'),
+  };
+}
+
+export function parseKpis(value: unknown): Kpis {
+  const r = object(value, 'KPIs');
+  return {
+    month: str(r, 'month', 'KPIs'),
+    slaTargetPct: num(r, 'slaTargetPct', 'KPIs'),
+    hotels: list(r.hotels, parseHotelKpis, 'KPIs'),
   };
 }
