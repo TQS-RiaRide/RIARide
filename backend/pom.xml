@@ -26,7 +26,7 @@
 		<stripe-java.version>34.2.0</stripe-java.version>
 		<wiremock.version>3.13.2</wiremock.version>
 		<xray-junit-extensions.version>1.1.0</xray-junit-extensions.version>
-		<testcontainers-keycloak.version>4.4.0</testcontainers-keycloak.version>
+		<testcontainers-keycloak.version>4.4.1</testcontainers-keycloak.version>
 		<spotless.version>3.12.0</spotless.version>
 		<google-java-format.version>2.0.0</google-java-format.version>
 		<paho-mqttv3.version>1.2.5</paho-mqttv3.version>
