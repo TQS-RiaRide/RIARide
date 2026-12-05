@@ -13,10 +13,9 @@ import com.riaride.fleet.HotelBike;
 import com.riaride.fleet.HotelFleet;
 import com.riaride.fleet.HotelHub;
 import com.riaride.maintenance.RepairHistory;
-import com.riaride.maintenance.TicketPeriod;
+import com.riaride.maintenance.RepairedTicket;
 import com.riaride.trips.HubTripTotals;
 import com.riaride.trips.TripStatistics;
-import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -33,18 +32,19 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 // Unit test (Surefire): the service KPIs per hotel for a month (RIA-122). Trips count for the hotel
-// of their end hub, bikes and their tickets for the hotel of the hub they are docked at. A manager
-// sees their own hotel; an admin, every hotel. The month must be over.
+// of the hub they started at; bikes, and their tickets, for the hotel of the hub they are docked
+// at. A manager sees their own hotel; an admin, every hotel. The month must be over.
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 @Requirement("RIA-122")
 class KpiServiceTest {
 
   private static final ZoneId LISBON = ZoneId.of("Europe/Lisbon");
-  private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-15T10:00:00Z"), LISBON);
-  private static final Instant FROM = Instant.parse("2026-09-30T23:00:00Z");
-  private static final Instant TO = Instant.parse("2026-11-01T00:00:00Z");
-  private static final Instant OCT_10 = Instant.parse("2026-10-10T00:00:00Z");
+  private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-01T10:00:00Z"), LISBON);
+  private static final Instant FROM = Instant.parse("2026-11-01T00:00:00Z");
+  private static final Instant TO = Instant.parse("2026-12-01T00:00:00Z");
+  private static final Instant REGISTERED = Instant.parse("2026-10-15T00:00:00Z");
+  private static final Instant NOV_3 = Instant.parse("2026-11-03T09:00:00Z");
 
   private static final UUID CENTRO = UUID.randomUUID();
   private static final UUID SALINAS = UUID.randomUUID();
@@ -53,6 +53,7 @@ class KpiServiceTest {
   private static final UUID FAROL_SPOT = UUID.randomUUID();
   private static final UUID BIKE_401 = UUID.randomUUID();
   private static final UUID BIKE_402 = UUID.randomUUID();
+  private static final UUID BIKE_403 = UUID.randomUUID();
   private static final UUID BIKE_101 = UUID.randomUUID();
   private static final UUID RIDDEN_BIKE = UUID.randomUUID();
 
@@ -63,53 +64,61 @@ class KpiServiceTest {
 
   private KpiService service;
 
+  private static RepairedTicket repaired(UUID bike, Instant openedAt, int hours) {
+    return new RepairedTicket(
+        bike, openedAt, openedAt.plus(Duration.ofHours(hours)), openedAt.plus(Duration.ofHours(24)));
+  }
+
   @BeforeEach
-  void octoberAtTwoHotels() {
-    service =
-        new KpiService(
-            hotels, fleet, trips, repairs, new KpiCalculator(new BigDecimal("95")), CLOCK);
+  void novemberAtTwoHotels() {
+    service = new KpiService(hotels, fleet, trips, repairs, new KpiCalculator(), CLOCK);
     when(hotels.findAll())
         .thenReturn(
             List.of(
-                new HotelSummary(CENTRO, "Marés Centro"),
-                new HotelSummary(SALINAS, "Marés Salinas")));
+                new HotelSummary(SALINAS, "Marés Salinas"),
+                new HotelSummary(CENTRO, "Marés Centro")));
     when(fleet.hotelHubs())
         .thenReturn(List.of(new HotelHub(CENTRO_HUB, CENTRO), new HotelHub(SALINAS_HUB, SALINAS)));
     when(fleet.bikesAtHotelHubs())
         .thenReturn(
             List.of(
-                new HotelBike(BIKE_401, SALINAS),
-                new HotelBike(BIKE_402, SALINAS),
-                new HotelBike(BIKE_101, CENTRO)));
-    when(trips.endedTripsByEndHub(FROM, TO))
+                new HotelBike(BIKE_401, SALINAS, REGISTERED),
+                new HotelBike(BIKE_402, SALINAS, REGISTERED),
+                new HotelBike(BIKE_403, SALINAS, REGISTERED),
+                new HotelBike(BIKE_101, CENTRO, REGISTERED)));
+    when(trips.tripsStartedByStartHub(FROM, TO))
         .thenReturn(
             List.of(
-                new HubTripTotals(SALINAS_HUB, 62, Duration.ofHours(62)),
-                new HubTripTotals(CENTRO_HUB, 31, Duration.ofHours(10)),
+                new HubTripTotals(SALINAS_HUB, 72, Duration.ofHours(216)),
+                new HubTripTotals(CENTRO_HUB, 30, Duration.ofHours(30)),
                 new HubTripTotals(FAROL_SPOT, 5, Duration.ofHours(5))));
-    when(repairs.ticketsOverlapping(FROM, TO))
+    when(repairs.repairedBetween(FROM, TO))
         .thenReturn(
             List.of(
-                new TicketPeriod(BIKE_401, OCT_10, OCT_10.plus(Duration.ofHours(72))),
-                new TicketPeriod(RIDDEN_BIKE, OCT_10, OCT_10.plus(Duration.ofHours(10)))));
+                repaired(BIKE_401, NOV_3, 2),
+                repaired(BIKE_401, NOV_3.plus(Duration.ofDays(7)), 4),
+                repaired(BIKE_402, NOV_3.plus(Duration.ofDays(14)), 6),
+                repaired(BIKE_403, NOV_3.plus(Duration.ofDays(21)), 30),
+                repaired(RIDDEN_BIKE, NOV_3, 10)));
   }
 
   @Test
   void shouldShowAManagerLastMonthsKpisOfTheirHotelOnly() {
     ServiceKpis kpis = service.kpis(KpiViewer.managerOf(SALINAS), null);
 
-    assertThat(kpis.month()).isEqualTo(YearMonth.of(2026, 10));
-    assertThat(kpis.slaTargetPct()).isEqualByComparingTo("95");
+    assertThat(kpis.month()).isEqualTo(YearMonth.of(2026, 11));
     assertThat(kpis.hotels())
         .singleElement()
-        .satisfies(hotel -> {
-          assertThat(hotel.hotelId()).isEqualTo(SALINAS);
-          assertThat(hotel.hotelName()).isEqualTo("Marés Salinas");
-          assertThat(hotel.kpis().utilizationPct()).isEqualByComparingTo("4.2");
-          assertThat(hotel.kpis().availabilityPct()).isEqualByComparingTo("95.2");
-          assertThat(hotel.kpis().tripsPerDay()).isEqualByComparingTo("2.0");
-          assertThat(hotel.kpis().avgHoursToRepair()).isEqualByComparingTo("72.0");
-        });
+        .satisfies(
+            hotel -> {
+              assertThat(hotel.hotelId()).isEqualTo(SALINAS);
+              assertThat(hotel.hotelName()).isEqualTo("Marés Salinas");
+              assertThat(hotel.kpis().trips()).isEqualTo(72);
+              assertThat(hotel.kpis().utilizationPct()).isEqualByComparingTo("10.0");
+              assertThat(hotel.kpis().availabilityPct()).isEqualByComparingTo("75.0");
+              assertThat(hotel.kpis().tripsPerDay()).isEqualByComparingTo("2.4");
+              assertThat(hotel.kpis().avgHoursToRepair()).isEqualByComparingTo("10.5");
+            });
   }
 
   @Test
@@ -122,13 +131,16 @@ class KpiServiceTest {
   }
 
   @Test
-  void shouldNotCountTheTicketsOfBikesOfOtherHotelsOrNoHotel() {
-    ServiceKpis kpis = service.kpis(KpiViewer.admin(), null);
+  void shouldNotCountTheTripsOrTicketsOfOtherHotelsOrNoHotel() {
+    ServiceKpis kpis = service.kpis(KpiViewer.managerOf(CENTRO), null);
 
-    HotelServiceKpis centro = kpis.hotels().getFirst();
-    assertThat(centro.kpis().availabilityPct()).isEqualByComparingTo("100.0");
-    assertThat(centro.kpis().avgHoursToRepair()).isEqualByComparingTo("0");
-    assertThat(centro.kpis().tripsPerDay()).isEqualByComparingTo("1.0");
+    var centro = kpis.hotels().getFirst().kpis();
+    // 30 trip hours of one bike's 720; the ridden bike's ticket counts for no hotel.
+    assertThat(centro.trips()).isEqualTo(30);
+    assertThat(centro.utilizationPct()).isEqualByComparingTo("4.2");
+    assertThat(centro.tripsPerDay()).isEqualByComparingTo("1.0");
+    assertThat(centro.availabilityPct()).isEqualByComparingTo("0.0");
+    assertThat(centro.avgHoursToRepair()).isEqualByComparingTo("0.0");
   }
 
   @Test
@@ -136,26 +148,24 @@ class KpiServiceTest {
     ServiceKpis kpis = service.kpis(KpiViewer.managerOf(null), null);
 
     assertThat(kpis.hotels()).isEmpty();
+    verifyNoInteractions(trips, repairs);
   }
 
   @Test
   void shouldShowTheRequestedMonth() {
-    when(trips.endedTripsByEndHub(
-            Instant.parse("2026-08-31T23:00:00Z"), Instant.parse("2026-09-30T23:00:00Z")))
-        .thenReturn(List.of());
-    when(repairs.ticketsOverlapping(
-            Instant.parse("2026-08-31T23:00:00Z"), Instant.parse("2026-09-30T23:00:00Z")))
-        .thenReturn(List.of());
+    Instant octoberFrom = Instant.parse("2026-09-30T23:00:00Z");
+    when(trips.tripsStartedByStartHub(octoberFrom, FROM)).thenReturn(List.of());
+    when(repairs.repairedBetween(octoberFrom, FROM)).thenReturn(List.of());
 
-    ServiceKpis kpis = service.kpis(KpiViewer.managerOf(SALINAS), YearMonth.of(2026, 9));
+    ServiceKpis kpis = service.kpis(KpiViewer.managerOf(SALINAS), YearMonth.of(2026, 10));
 
-    assertThat(kpis.month()).isEqualTo(YearMonth.of(2026, 9));
-    assertThat(kpis.hotels().getFirst().kpis().tripsPerDay()).isEqualByComparingTo("0");
+    assertThat(kpis.month()).isEqualTo(YearMonth.of(2026, 10));
+    assertThat(kpis.hotels().getFirst().kpis().tripsPerDay()).isEqualByComparingTo("0.0");
   }
 
   @Test
   void shouldRefuseAMonthThatIsNotOverYet() {
-    assertThatThrownBy(() -> service.kpis(KpiViewer.admin(), YearMonth.of(2026, 11)))
+    assertThatThrownBy(() -> service.kpis(KpiViewer.admin(), YearMonth.of(2026, 12)))
         .isInstanceOf(MonthNotOverException.class);
     verifyNoInteractions(trips, repairs);
   }

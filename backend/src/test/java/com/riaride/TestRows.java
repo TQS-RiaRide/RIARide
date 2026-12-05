@@ -115,14 +115,48 @@ public final class TestRows {
     return id;
   }
 
-  // An ended trip with the used reservation it started from (RIA-122 reads them for the KPIs).
+  // An ended trip that started and ended at the same hub (RIA-122 reads them for the KPIs).
   public static UUID endedTrip(
       JdbcTemplate jdbc,
       UUID passId,
       UUID vehicleId,
+      UUID hubId,
+      Instant startedAt,
+      Instant endedAt) {
+    return endedTrip(jdbc, passId, vehicleId, hubId, hubId, startedAt, endedAt);
+  }
+
+  // An ended trip with the used reservation it started from.
+  public static UUID endedTrip(
+      JdbcTemplate jdbc,
+      UUID passId,
+      UUID vehicleId,
+      UUID startHubId,
       UUID endHubId,
       Instant startedAt,
       Instant endedAt) {
+    var id = trip(jdbc, passId, vehicleId, startHubId, startedAt, "IN_USE");
+    jdbc.update(
+        "update trip set status = 'ENDED', ended_at = ?, end_hub_id = ? where id = ?",
+        Timestamp.from(endedAt),
+        endHubId,
+        id);
+    return id;
+  }
+
+  // A trip still in use, started at the given hub.
+  public static UUID tripInUse(
+      JdbcTemplate jdbc, UUID passId, UUID vehicleId, UUID startHubId, Instant startedAt) {
+    return trip(jdbc, passId, vehicleId, startHubId, startedAt, "IN_USE");
+  }
+
+  private static UUID trip(
+      JdbcTemplate jdbc,
+      UUID passId,
+      UUID vehicleId,
+      UUID startHubId,
+      Instant startedAt,
+      String status) {
     var reservationId = UUID.randomUUID();
     jdbc.update(
         """
@@ -133,7 +167,7 @@ public final class TestRows {
         """,
         reservationId,
         passId,
-        endHubId,
+        startHubId,
         Timestamp.from(startedAt),
         Timestamp.from(startedAt.plusSeconds(900)),
         vehicleId);
@@ -141,17 +175,16 @@ public final class TestRows {
     jdbc.update(
         """
         insert into trip (id, guest_id, pass_id, reservation_id, vehicle_id, vehicle_code, hub_id,
-                          status, requested_at, started_at, ended_at, end_hub_id)
-        select ?, p.guest_id, p.id, ?, v.id, v.code, ?, 'ENDED', ?, ?, ?, ?
+                          status, requested_at, started_at)
+        select ?, p.guest_id, p.id, ?, v.id, v.code, ?, ?, ?, ?
         from pass p, vehicle v where p.id = ? and v.id = ?
         """,
         id,
         reservationId,
-        endHubId,
+        startHubId,
+        status,
         Timestamp.from(startedAt),
         Timestamp.from(startedAt),
-        Timestamp.from(endedAt),
-        endHubId,
         passId,
         vehicleId);
     return id;
