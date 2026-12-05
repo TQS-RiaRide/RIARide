@@ -60,6 +60,10 @@ function GuestFrame() {
           <Icon name="clock" size={22} />
           {t('tabs.trips')}
         </NavLink>
+        <NavLink to={PATHS.guestRoutes} viewTransition className="guest-tab">
+          <Icon name="route" size={22} />
+          {t('tabs.routes')}
+        </NavLink>
       </nav>
       <CommandMenu />
     </div>

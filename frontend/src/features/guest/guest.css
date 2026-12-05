@@ -593,3 +593,47 @@
     margin: 0 auto;
   }
 }
+
+/* RIA-116: suggested routes. */
+.route-intro {
+  margin: 0 0 var(--space-4);
+  color: var(--color-ink-3);
+}
+
+.route-start {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  margin-bottom: var(--space-5);
+  padding: var(--space-4);
+  border: 1px solid var(--color-line-soft);
+}
+
+.route-bikes {
+  margin: 0;
+  font-weight: 600;
+}
+
+.route-stops {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.route-stop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.route-stop-number {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--color-line-soft);
+  border-radius: 50%;
+  font-size: var(--text-sm);
+}
