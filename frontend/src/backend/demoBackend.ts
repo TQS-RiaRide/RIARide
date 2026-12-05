@@ -11,6 +11,7 @@ import {
   demoVehicles,
 } from './demoData';
 import { BASE_PASS_PRICES } from './liveBackend';
+import { VILA_RIA_TIME_ZONE } from '../lib/format';
 import { ProblemError, type NearbyHub } from './problem';
 import {
   MIN_BOOKABLE_BATTERY,
@@ -29,6 +30,41 @@ import {
 
 const UNLOCK_SECONDS = 2;
 const SLA_HOURS = 24;
+const HOUR_MS = 3_600_000;
+const PASS_HOURS: Record<Pass['passType'], number | null> = {
+  ONE_DAY: 24,
+  THREE_DAY: 72,
+  STAY: null,
+};
+
+/** Midnight in Vila Ria after the check-out day (BR9, RIA-87): when the stay and its pass end. */
+export function stayEndsAt(checkOut: string): string {
+  const [year, month, day] = checkOut.split('-').map(Number);
+  const utcMidnight = Date.UTC(year, month - 1, day + 1);
+  const localHour = Number(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: VILA_RIA_TIME_ZONE,
+      hour: '2-digit',
+      hourCycle: 'h23',
+    }).format(utcMidnight),
+  );
+  return new Date(utcMidnight - localHour * HOUR_MS).toISOString();
+}
+
+/** BR2 and BR4: the first trip activates the pass for its type's duration, never past the stay. */
+function activate(pass: Pass, at: string): Pass {
+  const hours = PASS_HOURS[pass.passType];
+  const typeEnd = hours === null ? null : Date.parse(at) + hours * HOUR_MS;
+  const stayEnd = pass.stayEndsAt ? Date.parse(pass.stayEndsAt) : null;
+  const end =
+    typeEnd !== null && (stayEnd === null || typeEnd < stayEnd) ? typeEnd : (stayEnd ?? typeEnd);
+  return {
+    ...pass,
+    status: 'ACTIVE',
+    activatedAt: at,
+    expiresAt: end === null ? undefined : new Date(end).toISOString(),
+  };
+}
 
 export interface DemoBackendOptions {
   /** Delay before each answer, so loading states can be seen (0 in tests). */
@@ -162,13 +198,10 @@ export function createDemoBackend({
     if (trip.status !== 'STARTING') return trip;
     const elapsed = (now() - Date.parse(trip.requestedAt)) / 1000;
     if (elapsed < UNLOCK_SECONDS) return trip;
-    const started: Trip = {
-      ...trip,
-      status: 'IN_USE',
-      startedAt: new Date(Date.parse(trip.requestedAt) + UNLOCK_SECONDS * 1000).toISOString(),
-    };
+    const startedAt = new Date(Date.parse(trip.requestedAt) + UNLOCK_SECONDS * 1000).toISOString();
+    const started: Trip = { ...trip, status: 'IN_USE', startedAt };
     state.trips = state.trips.map((t) => (t.id === trip.id ? started : t));
-    if (state.pass?.status === 'INACTIVE') state.pass = { ...state.pass, status: 'ACTIVE' };
+    if (state.pass?.status === 'INACTIVE') state.pass = activate(state.pass, startedAt);
     return started;
   };
 
@@ -211,6 +244,8 @@ export function createDemoBackend({
           priceCents: price.priceCents,
           depositCents: price.depositCents,
           currency: price.currency,
+          // The demo guest is the first demo stay's (Sophie Laurent at Marés Praia).
+          stayEndsAt: state.stays[0] ? stayEndsAt(state.stays[0].checkOut) : undefined,
         };
         state.purchases.set(idempotencyKey, pass);
         state.pass = pass;
