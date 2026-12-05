@@ -85,8 +85,7 @@ class KpiApiIT {
       }
     }
     Instant oct20 = Instant.parse("2026-10-20T08:00:00Z");
-    TestRows.endedTrip(
-        jdbc, pass, bike401, farol, salinas, oct20, oct20.plus(Duration.ofHours(1)));
+    TestRows.endedTrip(jdbc, pass, bike401, farol, salinas, oct20, oct20.plus(Duration.ofHours(1)));
     Instant oct10 = Instant.parse("2026-10-10T00:00:00Z");
     TestRows.ticket(jdbc, bike401, oct10, oct10.plus(Duration.ofHours(72)));
     TestRows.ticket(jdbc, bike401, oct20, oct20.plus(Duration.ofHours(4)));
