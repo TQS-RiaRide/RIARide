@@ -1,8 +1,10 @@
 package com.riaride.maintenance.internal.persistence;
 
+import com.riaride.maintenance.TicketPeriod;
 import com.riaride.maintenance.internal.domain.MaintenanceTicket;
 import com.riaride.maintenance.internal.domain.TicketStatus;
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -39,4 +41,14 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
   // Whether another ticket of the bike has this status (RIA-94): a bike returns to service only
   // when the ticket being closed was its last open one.
   boolean existsByVehicleIdAndStatusAndIdNot(UUID vehicleId, TicketStatus status, UUID id);
+
+  // The tickets that kept a bike out of service at some time in [from, to), for availability and
+  // time to repair (RIA-122).
+  @Query(
+      """
+      select new com.riaride.maintenance.TicketPeriod(t.vehicleId, t.openedAt, t.resolvedAt)
+      from MaintenanceTicket t
+      where t.openedAt < :to and (t.resolvedAt is null or t.resolvedAt >= :from)
+      """)
+  List<TicketPeriod> periodsOverlapping(@Param("from") Instant from, @Param("to") Instant to);
 }
