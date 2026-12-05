@@ -100,6 +100,8 @@ services:
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-sk_test_placeholder_local_only}
       # The backend's telemetry adapter subscribes here (RIA-59).
       MQTT_URL: tcp://mosquitto:1883
+      # SPRING_PROFILES_ACTIVE=demo in .env loads the representative demo data (RIA-124).
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
     depends_on:

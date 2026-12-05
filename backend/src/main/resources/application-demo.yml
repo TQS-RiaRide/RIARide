@@ -1,0 +1,5 @@
+# The `demo` profile (RIA-124): the representative demo data in db/demo is applied after the
+# migrations. Synthetic data only; never for production. See infra/README.md, "Demo data".
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/demo

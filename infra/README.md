@@ -34,6 +34,18 @@ In the `app` profile the backend reaches the other services through the Compose 
 
 The backend subscribes to vehicle telemetry from the Mosquitto broker in this stack (ADR 0006). A backend run from the IDE uses the default `MQTT_URL`, `tcp://localhost:1883`; in the `app` profile Compose sets it to `tcp://mosquitto:1883`. `MQTT_USERNAME` and `MQTT_PASSWORD` are for a broker that requires them, and `MQTT_ENABLED=false` turns the adapter off. Without a reachable broker the backend still starts and retries every 5 seconds. The session is kept per `MQTT_CLIENT_ID` (default `riaride-backend`), so run one backend per client id.
 
+## Demo data
+
+Set `SPRING_PROFILES_ACTIVE=demo` in `.env` before starting the `app` profile, then run `infra/keycloak/create-dev-users.sh`. The backend applies [`db/demo/R__demo_data.sql`](../backend/src/main/resources/db/demo/R__demo_data.sql) after the migrations (RIA-124), on an empty database: start from `docker compose -f infra/compose.yaml --profile app down -v` if the stack already has data. Everything is synthetic:
+
+- 8 hubs: the three Marés hotels and five tourist spots. Mercado do Peixe is full and Salinas de Vila Ria almost empty.
+- 45 e-bikes (`EB-101` to `EB-145`): available ones at every battery level, some below 20 %, four in maintenance (three with an open ticket, one deactivated by the operator) and two retired. The hub ids and codes match the simulator's [`fleet.json`](../simulator/src/riaride_simulator/fleet.json), so with the `sim` profile the bikes report telemetry.
+- Maintenance tickets: three open (one past its deadline and assigned to nobody) and six closed over the last week.
+- Stays: `DMGUEST5` (Marés Praia) belongs to `guest.demo`; `DMCENTR2`, `DMPRAYA3` and `DMSALNS4` are free for signing up a new guest during a demo; `DMCENTR6` has ended.
+- Three suggested routes, one per hotel.
+
+The seed cannot know Keycloak's ids, so `guest.demo` and `technician.rodaleve` appear as placeholders until `create-dev-users.sh` links them. Dates are relative to the day the data was loaded: after a few days the stays end, and `down -v` reloads them. The demo data is never applied without the `demo` profile, so the backend's tests and a production database do not see it; `DemoDataIT` checks it on a database of its own.
+
 ## Keycloak
 
 - `keycloak/riaride-realm.json` is the realm: roles `GUEST`, `OPERATOR`, `TECHNICIAN`, `HOTEL_MANAGER`, `ADMIN`; the public client `riaride-spa` (Authorization Code with PKCE), which may redirect back to `http://localhost:5173` (dev server) and `http://localhost:8081` (frontend container, so keep `FRONTEND_PORT` at 8081 to log in there); a user profile with the admin-only attribute `hotel_id`, which the token carries as the `hotel_id` claim. It contains no users and no secrets, except the service account of `riaride-backend` (below). Keycloak imports it on start only if the realm does not exist; to re-import, remove the volume (`docker compose -f infra/compose.yaml down -v`). A realm imported before a later change to this file keeps the old settings: for example, without the client's `post.logout.redirect.uris`, logging out ends on Keycloak's "Invalid redirect uri" page. Re-import, or set the value by hand (*Clients → riaride-spa → Settings → Valid post logout redirect URIs*).
