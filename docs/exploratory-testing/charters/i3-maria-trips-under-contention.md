@@ -37,7 +37,7 @@
 
 | Field | Value |
 |---|---|
-| Session notes | Below, under *Session notes*. To be posted on [RIA-142](https://riaride.atlassian.net/browse/RIA-142) |
+| Session notes | [RIA-142, comment of 5 December](https://riaride.atlassian.net/browse/RIA-142?focusedCommentId=10157); details below, under *Session notes* |
 | Time spent on the charter / off it / on setup | About 2 minutes per run of the driver on the charter, most of it waiting for the 30 s unlock timeout and the expiry job; the script was run twice. About 30 minutes on setup: writing the driver, the missing Keycloak client secret and the passes (see *Setup notes*) |
 | Bugs | None. Every race tried ended with one winner and a clear 409 for the loser, and no bike was left reserved or in use |
 | New automated tests | None. The races found no gap: `BookBikeApiIT`, `StartTripApiIT` and `EndTripApiIT` already run the parallel booking, start and end cases |
