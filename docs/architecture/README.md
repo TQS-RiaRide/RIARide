@@ -106,7 +106,7 @@ Dashboards poll the REST API. A push channel is not justified by the MVP.
 | `maintenance` | Tickets, SLA deadlines, technician assignment | `accounts` (`TechnicianDirectory`, to check a technician), `fleet`, `telemetry` |
 | `passes` | Pass types, base price, usage rules, activation, deposit | `accounts`, `payments`, `maintenance` |
 | `trips` | Reservations, trips, overtime | `passes`, `fleet`, `maintenance`, `telemetry`, `payments` |
-| `backoffice` | Suggested routes, KPIs, technical metrics | read access to all of the above |
+| `backoffice` | Suggested routes, KPIs, technical metrics | `accounts` (`HotelDirectory`), `fleet` (`HotelFleet`), `trips` (`TripStatistics`), `maintenance` (`RepairHistory`): read-only queries |
 
 The Java code of a module reaches another module only through its public API, but some tables keep a database foreign key across modules for integrity: `hub.hotel_id` (fleet) references `hotel.id` (accounts). Changing or dropping a referenced table therefore needs a migration in the referencing module too.
 
@@ -267,6 +267,19 @@ A hub without a free slot rejects the end of the trip. The response lists the ne
 Overtime is the time beyond the earliest of three limits: maximum trip duration, pass expiry, and check-out. The time beyond the grace period is charged per started 15-minute block: 2.00 EUR per block, with no grace period (Product Owner decisions, RIA-88), so 3 h 20 min is 2 blocks. Charging happens after commit, so a Stripe outage does not block the guest from ending a trip.
 
 The `PaymentGateway` port reports a failed charge as transient (network error, Stripe 5xx, rate limit, or Stripe refusing the backend's own API key) or permanent (card declined, `authentication_required`). Spring Modulith keeps a failed publication as incomplete but does not retry it on its own, so a scheduled job in `trips` resubmits incomplete overtime publications with backoff, up to a maximum number of attempts. A permanent failure, or the last failed attempt, is final: the `payment` row is `FAILED`, `trips` asks `passes` to take the overtime from the deposit, which is still held because the trip is not settled yet, and the case appears on the operator dashboard. Only then is the trip settled.
+
+### Service KPIs
+
+*Implemented so far (RIA-122):* `GET /api/v1/kpis` shows a hotel manager their hotel's KPIs for a calendar month in Lisbon time, last month by default, and an admin every hotel's. A month that is not over is refused, so the figures no longer change once shown. `backoffice` reads the other modules through read-only public queries and computes the KPIs in `KpiCalculator`, with no table of its own:
+
+| KPI | Per hotel, for the month |
+|---|---|
+| Utilization | Ride time of the trips that ended at the hotel's hubs, counted from the month's start at the earliest, over the hotel's bikes × the month's hours |
+| Availability against the SLA | 1 − the time the hotel's bikes spent on maintenance tickets, cut to the month and with overlapping tickets of a bike counted once, over the hotel's bikes × the month's hours. Below the SLA under `riaride.backoffice.availability-target-pct` (95 %) |
+| Trips per day | Trips that ended at the hotel's hubs over the month's days |
+| Average time to repair | Mean of `resolved_at − opened_at` of the tickets resolved in the month |
+
+Each value is rounded to one decimal; an empty month gives zero, and a hotel with no bikes is not flagged. A trip counts for the hotel of the hub it ended at, so a trip that ends at a tourist spot counts for no hotel. A bike counts for the hotel of the hub it is docked at when the KPIs are read, the only link from a bike to a hotel: a bike being ridden or retired counts for none, and a bike moved to another hotel takes its tickets of the month with it. A history of vehicle states would remove this approximation, and would also count the time an operator deactivated a bike, which availability ignores today.
 
 ## 8. Vehicle lifecycle
 
