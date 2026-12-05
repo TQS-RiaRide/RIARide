@@ -82,6 +82,81 @@ describe('PassCard', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
+  // RIA-117: an active pass shows when it ends; for a stay pass, the end of the stay (BR2, BR9).
+  it('shows until when an active pass is valid', () => {
+    render(
+      <PassCard
+        pass={{
+          ...pass,
+          passType: 'STAY',
+          status: 'ACTIVE',
+          activatedAt: '2026-11-25T10:00:00Z',
+          expiresAt: '2026-11-29T00:00:00Z',
+          stayEndsAt: '2026-11-29T00:00:00Z',
+        }}
+        loading={false}
+        onBuy={vi.fn()}
+        fromPrice="€10.00"
+      />,
+    );
+
+    expect(screen.getByText('Valid until')).toBeInTheDocument();
+    expect(screen.getByText('Nov 29, 2026, 12:00 AM')).toHaveAttribute(
+      'datetime',
+      '2026-11-29T00:00:00Z',
+    );
+  });
+
+  it('shows an unused stay pass as valid until the end of the stay', () => {
+    render(
+      <PassCard
+        pass={{ ...pass, passType: 'STAY', stayEndsAt: '2026-11-29T00:00:00Z' }}
+        loading={false}
+        onBuy={vi.fn()}
+        fromPrice="€10.00"
+      />,
+    );
+
+    expect(screen.getByText('Valid until')).toBeInTheDocument();
+    expect(screen.getByText('Nov 29, 2026, 12:00 AM')).toBeInTheDocument();
+  });
+
+  // BR4: an unused 3-day pass has not started its 72 hours, but cannot outlast the stay.
+  it('shows an unused 3-day pass as valid at the latest until the end of the stay', () => {
+    render(
+      <PassCard
+        pass={{ ...pass, stayEndsAt: '2026-11-29T00:00:00Z' }}
+        loading={false}
+        onBuy={vi.fn()}
+        fromPrice="€10.00"
+      />,
+    );
+
+    expect(screen.getByText('Valid at the latest until')).toBeInTheDocument();
+    expect(screen.getByText('Nov 29, 2026, 12:00 AM')).toBeInTheDocument();
+  });
+
+  it('shows the end of the pass in Portuguese', async () => {
+    await i18n.changeLanguage('pt');
+    render(
+      <PassCard
+        pass={{ ...pass, status: 'ACTIVE', expiresAt: '2026-11-28T10:00:00Z' }}
+        loading={false}
+        onBuy={vi.fn()}
+        fromPrice="10,00 €"
+      />,
+    );
+
+    expect(screen.getByText('Válido até')).toBeInTheDocument();
+    expect(screen.getByText(/28\/11\/2026.*10:00/u)).toBeInTheDocument();
+  });
+
+  it('shows no end while the dates are unknown', () => {
+    render(<PassCard pass={pass} loading={false} onBuy={vi.fn()} fromPrice="€10.00" />);
+
+    expect(screen.queryByText(/^Valid/u)).not.toBeInTheDocument();
+  });
+
   it('shows a pass whose payment is still being confirmed', () => {
     render(
       <PassCard
