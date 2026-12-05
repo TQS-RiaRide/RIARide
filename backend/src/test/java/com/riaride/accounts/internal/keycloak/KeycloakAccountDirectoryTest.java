@@ -62,13 +62,15 @@ class KeycloakAccountDirectoryTest {
         .andRespond(withSuccess("{\"access_token\": \"token\"}", MediaType.APPLICATION_JSON));
   }
 
-  private void givenRoleUsers(String role, String usersJson) {
+  private void givenDirectRealmRoles(String userId, String rolesJson) {
     keycloak
-        .expect(requestTo(ROLES + "/" + role + "/users?briefRepresentation=true&first=0&max=1000"))
+        .expect(requestTo(USERS + "/" + userId + "/role-mappings/realm"))
         .andExpect(method(HttpMethod.GET))
-        .andRespond(withSuccess(usersJson, MediaType.APPLICATION_JSON));
+        .andRespond(withSuccess(rolesJson, MediaType.APPLICATION_JSON));
   }
 
+  // Each listed user's own role mappings, never a role's member list: a role such as GUEST grows
+  // with every stay, and a capped member list would show real guests with no role (review).
   @Requirement("RIA-113")
   @Test
   void shouldListTheMatchingUsersWithTheirPlatformRoles() {
@@ -78,11 +80,10 @@ class KeycloakAccountDirectoryTest {
         .andExpect(method(HttpMethod.GET))
         .andExpect(header("Authorization", "Bearer token"))
         .andRespond(withSuccess("[" + BRUNO_JSON + "]", MediaType.APPLICATION_JSON));
-    givenRoleUsers("GUEST", "[]");
-    givenRoleUsers("OPERATOR", "[{\"id\": \"" + BRUNO + "\"}]");
-    givenRoleUsers("TECHNICIAN", "[{\"id\": \"" + BRUNO + "\"}]");
-    givenRoleUsers("HOTEL_MANAGER", "[]");
-    givenRoleUsers("ADMIN", "[{\"id\": \"someone-else\"}]");
+    givenDirectRealmRoles(
+        BRUNO,
+        "[{\"name\": \"default-roles-riaride\"}, {\"name\": \"OPERATOR\"},"
+            + " {\"name\": \"TECHNICIAN\"}]");
 
     var accounts = directory.search("bruno", 0, 50);
 

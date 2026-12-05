@@ -8,6 +8,7 @@ import com.riaride.accounts.internal.domain.Role;
 import com.riaride.accounts.internal.domain.RoleChange;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -23,6 +24,8 @@ import org.springframework.web.client.RestClient;
 // the realm from infra/keycloak, through the backend's own service client, so it also proves that
 // the client's realm-management roles are enough to change role mappings and disable users.
 class KeycloakAccountDirectoryIT {
+
+  private static final String MARES_CENTRO = "00000000-0000-0000-0000-000000000001";
 
   private final List<String> users = new ArrayList<>();
 
@@ -101,6 +104,28 @@ class KeycloakAccountDirectoryIT {
     directory.setActive(user.id(), true);
 
     assertThat(TestKeycloak.canLogIn(user.username(), user.password())).isTrue();
+  }
+
+  // Disabling sends only "enabled": the user's names, email and hotel_id must survive it, or a
+  // hotel manager would come back without their hotel (review of RIA-113).
+  @Requirement("RIA-113")
+  @Test
+  void shouldKeepTheNamesEmailAndHotelOfADeactivatedAndReactivatedUser() {
+    var user = user("Joana", "HOTEL_MANAGER");
+    var resource = TestKeycloak.realm().users().get(user.id());
+    var representation = resource.toRepresentation();
+    representation.setAttributes(Map.of("hotel_id", List.of(MARES_CENTRO)));
+    resource.update(representation);
+
+    directory.setActive(user.id(), false);
+    directory.setActive(user.id(), true);
+
+    var after = resource.toRepresentation();
+    assertThat(after.isEnabled()).isTrue();
+    assertThat(after.getFirstName()).isEqualTo("Joana");
+    assertThat(after.getLastName()).isEqualTo("RodaLeve");
+    assertThat(after.getEmail()).isEqualTo(user.username() + "@example.test");
+    assertThat(after.getAttributes()).containsEntry("hotel_id", List.of(MARES_CENTRO));
   }
 
   @Requirement("RIA-113")
