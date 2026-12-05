@@ -67,6 +67,9 @@ class SecurityConfiguration {
                 .hasAnyRole("HOTEL_MANAGER", "ADMIN")
                 .requestMatchers("/api/v1/usage-rules")
                 .hasAnyRole("HOTEL_MANAGER", "ADMIN")
+                // Service KPIs (RIA-122): hotel managers see their hotel's, admins every hotel's.
+                .requestMatchers(HttpMethod.GET, "/api/v1/kpis")
+                .hasAnyRole("HOTEL_MANAGER", "ADMIN")
                 // The hub list (RIA-107): every platform role.
                 .requestMatchers(HttpMethod.GET, "/api/v1/hubs")
                 .hasAnyRole("GUEST", "OPERATOR", "TECHNICIAN", "HOTEL_MANAGER", "ADMIN")
