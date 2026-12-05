@@ -200,8 +200,8 @@ The diagram above is the target model. This is what the migrations on `dev` crea
 | `guest` | `accounts` | V2 | One account per stay, per email and per Keycloak id; locale `pt` or `en` |
 | `hub` | `fleet` | V3 | Unique name; a hotel hub has a hotel and a tourist spot none; capacity at least 1 |
 | `pass_price` | `passes` | V4 | One row per pass type, seeded; positive amounts |
-| `pass` | `passes` | V4, V11, V23 | One open pass per guest (partial unique index); an active pass has an expiry; `stay_ends_at` kept at purchase; `deposit_status` `HELD`, `REFUNDED`, `WITHHELD` or `REFUND_FAILED`, and `deposit_refunded_cents` once settled (RIA-114) |
-| `payment` | `payments` | V4, V12, V22 | Unique idempotency key; kind `PURCHASE`, `OVERTIME` or `DEPOSIT_REFUND`; status `SUCCEEDED` or `FAILED`; a provider reference unless the charge or refund failed |
+| `pass` | `passes` | V4, V11, V25 | One open pass per guest (partial unique index); an active pass has an expiry; `stay_ends_at` kept at purchase; `deposit_status` `HELD`, `REFUNDED`, `WITHHELD` or `REFUND_FAILED`, and `deposit_refunded_cents` once settled (RIA-114) |
+| `payment` | `payments` | V4, V12, V24 | Unique idempotency key; kind `PURCHASE`, `OVERTIME` or `DEPOSIT_REFUND`; status `SUCCEEDED` or `FAILED`; a provider reference unless the charge or refund failed |
 | `vehicle` | `fleet` | V5, V6, V15, V21 | Code unique regardless of case; battery 0 to 100; only a vehicle in use can be flagged `maintenance_pending`; only a vehicle in maintenance can be flagged `deactivated_by_operator` |
 | `reservation` | `trips` | V7, V8, V16 | One active reservation per vehicle and per pass (partial unique indexes); status `ACTIVE`, `USED`, `EXPIRED` or `CANCELLED` |
 | `trip` | `trips` | V7, V10 | One trip in progress per pass (partial unique index); an ended trip has an end time and an end hub |
