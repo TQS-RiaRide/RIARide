@@ -67,7 +67,7 @@ export async function fillKeycloakLogin(
 
 /** Switches the UI language with the language picker every page has. */
 export async function switchLanguage(page: Page, language: 'en' | 'pt'): Promise<void> {
-  await page.getByLabel(/^(Language|Idioma)$/).selectOption(language);
+  await page.getByLabel(/^(Language|Língua)$/).selectOption(language);
   await expect(page.locator('html')).toHaveAttribute('lang', new RegExp(`^${language}`));
 }
 
