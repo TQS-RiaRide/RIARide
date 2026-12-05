@@ -5,6 +5,7 @@ import type {
   PassStatus,
   PassType,
   Stay,
+  SuggestedRoute,
   Technician,
   Ticket,
   Trip,
@@ -193,6 +194,25 @@ function resolutionOf(r: Json): Pick<Ticket, 'resolvedAt'> {
 export function parseTechnician(value: unknown): Technician {
   const r = object(value, 'technician');
   return { id: str(r, 'id', 'technician'), name: str(r, 'name', 'technician') };
+}
+
+export function parseRoute(value: unknown): SuggestedRoute {
+  const r = object(value, 'route');
+  return {
+    id: str(r, 'id', 'route'),
+    name: str(r, 'name', 'route'),
+    hotelId: str(r, 'hotelId', 'route'),
+    publishedAt: str(r, 'publishedAt', 'route'),
+    stops: list(
+      r.stops,
+      (stop) => {
+        const s = object(stop, 'route stop');
+        return { hubId: str(s, 'hubId', 'route stop'), name: str(s, 'name', 'route stop') };
+      },
+      'route',
+    ),
+    bookableBikesAtStart: num(r, 'bookableBikesAtStart', 'route'),
+  };
 }
 
 export function parseStay(value: unknown): Stay {
