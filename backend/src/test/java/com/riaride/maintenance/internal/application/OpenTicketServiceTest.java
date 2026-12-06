@@ -58,10 +58,8 @@ class OpenTicketServiceTest {
     service =
         new OpenTicketService(
             fleet,
-            tickets,
-            events,
-            new MaintenanceProperties(SLA),
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            new TicketOpener(
+                tickets, events, new MaintenanceProperties(SLA), Clock.fixed(NOW, ZoneOffset.UTC)));
   }
 
   private void givenFaultHandled(FaultHandling handling) {
@@ -94,10 +92,11 @@ class OpenTicketServiceTest {
     var service =
         new OpenTicketService(
             fleet,
-            tickets,
-            events,
-            new MaintenanceProperties(SLA),
-            Clock.fixed(nanos, ZoneOffset.UTC));
+            new TicketOpener(
+                tickets,
+                events,
+                new MaintenanceProperties(SLA),
+                Clock.fixed(nanos, ZoneOffset.UTC)));
     givenFaultHandled(FaultHandling.OUT_OF_SERVICE);
 
     var opened = service.open("EB-901", "Rear brake does not work");

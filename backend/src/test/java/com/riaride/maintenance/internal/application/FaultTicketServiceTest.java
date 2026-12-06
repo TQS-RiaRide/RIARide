@@ -56,7 +56,10 @@ class FaultTicketServiceTest {
 
   private FaultTicketService serviceAt(Instant now) {
     return new FaultTicketService(
-        fleet, tickets, events, new MaintenanceProperties(SLA), Clock.fixed(now, ZoneOffset.UTC));
+        fleet,
+        tickets,
+        new TicketOpener(
+            tickets, events, new MaintenanceProperties(SLA), Clock.fixed(now, ZoneOffset.UTC)));
   }
 
   private void givenFaultHandled(FaultHandling handling) {

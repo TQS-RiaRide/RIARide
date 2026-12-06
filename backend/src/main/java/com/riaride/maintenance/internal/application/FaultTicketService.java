@@ -4,16 +4,12 @@ import com.riaride.fleet.FaultyVehicle;
 import com.riaride.fleet.VehicleMaintenance;
 import com.riaride.fleet.VehicleNotFoundException;
 import com.riaride.fleet.VehicleRetiredException;
-import com.riaride.maintenance.MaintenanceTicketOpened;
 import com.riaride.maintenance.internal.domain.MaintenanceTicket;
 import com.riaride.maintenance.internal.persistence.MaintenanceTicketRepository;
-import java.time.Clock;
-import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,21 +27,13 @@ public class FaultTicketService {
 
   private final VehicleMaintenance fleet;
   private final MaintenanceTicketRepository tickets;
-  private final ApplicationEventPublisher events;
-  private final MaintenanceProperties properties;
-  private final Clock clock;
+  private final TicketOpener opener;
 
   public FaultTicketService(
-      VehicleMaintenance fleet,
-      MaintenanceTicketRepository tickets,
-      ApplicationEventPublisher events,
-      MaintenanceProperties properties,
-      Clock clock) {
+      VehicleMaintenance fleet, MaintenanceTicketRepository tickets, TicketOpener opener) {
     this.fleet = fleet;
     this.tickets = tickets;
-    this.events = events;
-    this.properties = properties;
-    this.clock = clock;
+    this.opener = opener;
   }
 
   @Transactional
@@ -65,19 +53,11 @@ public class FaultTicketService {
           vehicleCode);
       return Optional.empty();
     }
-    // timestamptz keeps microseconds: the ticket holds the times as they are stored.
-    var now = clock.instant().truncatedTo(ChronoUnit.MICROS);
-    var ticket =
-        tickets.save(
-            MaintenanceTicket.openFromTelemetry(
-                vehicle.vehicleId(),
-                faultMessageId,
-                faultCode,
-                description,
-                now,
-                properties.sla()));
-    events.publishEvent(
-        new MaintenanceTicketOpened(ticket.getId(), vehicle.vehicleId(), ticket.getOpenedAt()));
-    return Optional.of(new OpenedTicket(ticket, vehicle.code(), vehicle.handling()));
+    return Optional.of(
+        opener.open(
+            vehicle,
+            (now, sla) ->
+                MaintenanceTicket.openFromTelemetry(
+                    vehicle.vehicleId(), faultMessageId, faultCode, description, now, sla)));
   }
 }
