@@ -17,7 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 // ticket (OpenTicketService, RIA-92): the bike leaves service, or is flagged until its trip ends,
 // and the ticket is saved in the same transaction. One ticket per fault message id: a redelivered
 // message opens nothing. The check comes before the bike is touched, so a repeat does not lock it;
-// the unique constraint on the message id is the backstop if two instances race. A fault for an
+// a second check after the bike's lock covers two instances that race, and the unique constraint on
+// the message id is the last backstop. A fault for an
 // unknown or retired bike is logged and dropped: the simulator's demo fleet reports bikes that no
 // operator has registered.
 @Service
@@ -51,6 +52,14 @@ public class FaultTicketService {
           "Fault message {} for vehicle {} ignored: the vehicle is unknown or retired",
           faultMessageId,
           vehicleCode);
+      return Optional.empty();
+    }
+    // Another instance may have stored this message's ticket while this one waited for the bike's
+    // lock. Read committed shows it now. reportFault may already have moved the bike to
+    // maintenance in this transaction, which is the same change the first instance made, so
+    // nothing needs undoing.
+    if (tickets.existsByFaultMessageId(faultMessageId)) {
+      log.debug("Fault message {} got a ticket from another instance", faultMessageId);
       return Optional.empty();
     }
     return Optional.of(
