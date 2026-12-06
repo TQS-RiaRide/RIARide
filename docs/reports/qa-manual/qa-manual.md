@@ -345,7 +345,7 @@ Failing tests fail the job, and the failed job blocks the merge through the requ
 - **Which stories:** every core story, that is, every story of the common MVP core.
 - **Who and when:** the developer drafts the Gherkin scenarios with the Product Owner at grooming; the Product Owner approves them before the story enters a sprint.
 - **Automation:** Cucumber JVM runs the scenarios against the REST API, with REST Assured, on the application started with Testcontainers. Scenarios are tagged with the story key and the business rules they cover (`@RIA-31 @BR1`).
-- **Web UI:** Playwright with TypeScript drives the core use cases in a browser against the Compose stack: register with a stay code, buy a pass, book and start a trip, end it at a hub, open a maintenance ticket, view the KPIs. These tests do not use Cucumber; they cover the UI path, while Cucumber covers the rules.
+- **Web UI:** Playwright with TypeScript drives the core use cases in a browser against the Compose stack: register with a stay code, buy a pass, book and start a trip, end it at a hub, open a maintenance ticket, view the KPIs. Most of these tests are plain Playwright specs and cover the UI path, while Cucumber with REST Assured covers the rules. When the acceptance criterion of a story is only visible in the UI (for example, RIA-119 Switch language), its Gherkin scenario lives in `e2e/features/` and runs in the same Playwright suite through `playwright-bdd`, tagged with the story key like the others.
 - **Xray:** see section 2.3.
 
 ### 5.4 Non-functional testing

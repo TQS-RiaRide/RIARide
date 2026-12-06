@@ -1,4 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
+import { defineBddConfig } from 'playwright-bdd';
+
+// Gherkin features (features/) become specs in .features-gen/ (`bddgen`, run by `npm test`).
+const bddTestDir = defineBddConfig({ features: 'features/**/*.feature', steps: 'steps/**/*.ts' });
 
 // End-to-end tests drive the web UI against the Compose stack (QA Manual 5.3): run them after
 // `docker compose -f infra/compose.yaml --profile app up -d --build` and
@@ -29,5 +33,8 @@ export default defineConfig({
     locale: 'en-GB',
     timezoneId: 'Europe/Lisbon',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'bdd', testDir: bddTestDir, use: { ...devices['Desktop Chrome'] } },
+  ],
 });
