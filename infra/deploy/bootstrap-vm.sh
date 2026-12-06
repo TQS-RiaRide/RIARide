@@ -49,7 +49,7 @@ if ! command -v dockerd-rootless-setuptool.sh >/dev/null; then
   apt-get update -q
   apt-get install -y -q ca-certificates curl gnupg openssl uidmap dbus-user-session git
   install -m 0755 -d /etc/apt/keyrings
-  curl -fsSL "https://download.docker.com/linux/$ID/gpg" -o /etc/apt/keyrings/docker.asc
+  curl --proto '=https' --tlsv1.2 -fsSL "https://download.docker.com/linux/$ID/gpg" -o /etc/apt/keyrings/docker.asc
   chmod a+r /etc/apt/keyrings/docker.asc
   echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/$ID $VERSION_CODENAME stable" \
     >/etc/apt/sources.list.d/docker.list
@@ -126,7 +126,7 @@ runner_dir="/home/$DEPLOY_USER/actions-runner"
 if [[ ! -f "$runner_dir/.runner" ]]; then
   archive="actions-runner-linux-x64-$RUNNER_VERSION.tar.gz"
   sudo -u "$DEPLOY_USER" mkdir -p "$runner_dir"
-  sudo -u "$DEPLOY_USER" curl -fsSL -o "$runner_dir/$archive" \
+  sudo -u "$DEPLOY_USER" curl --proto '=https' --tlsv1.2 -fsSL -o "$runner_dir/$archive" \
     "https://github.com/actions/runner/releases/download/v$RUNNER_VERSION/$archive"
   echo "$RUNNER_SHA256  $runner_dir/$archive" | sha256sum -c -
   sudo -u "$DEPLOY_USER" tar -xzf "$runner_dir/$archive" -C "$runner_dir"
