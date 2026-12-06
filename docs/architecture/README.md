@@ -203,7 +203,7 @@ The diagram above is the target model. This is what the migrations on `dev` crea
 | `pass_purchase_quote` | `passes` | V23 | The pass type and amounts quoted the first time a purchase key was used; id is the pass id the key gives; kept when a pending pass is released |
 | `pass` | `passes` | V4, V11 | One open pass per guest (partial unique index); an active pass has an expiry; `stay_ends_at` kept at purchase |
 | `payment` | `payments` | V4, V12 | Unique idempotency key; kind `PURCHASE` or `OVERTIME`; status `SUCCEEDED` or `FAILED`; a provider reference unless the charge failed |
-| `vehicle` | `fleet` | V5, V6, V15, V21, V23 | Code unique regardless of case; battery 0 to 100; only a vehicle in use can be flagged `maintenance_pending`; only a vehicle in maintenance can be flagged `deactivated_by_operator`; lock state `LOCKED` or `UNLOCKED`; latitude -90 to 90 and longitude -180 to 180 |
+| `vehicle` | `fleet` | V5, V6, V15, V21, V24 | Code unique regardless of case; battery 0 to 100; only a vehicle in use can be flagged `maintenance_pending`; only a vehicle in maintenance can be flagged `deactivated_by_operator`; lock state `LOCKED` or `UNLOCKED`; latitude -90 to 90 and longitude -180 to 180 |
 | `reservation` | `trips` | V7, V8, V16 | One active reservation per vehicle and per pass (partial unique indexes); status `ACTIVE`, `USED`, `EXPIRED` or `CANCELLED` |
 | `trip` | `trips` | V7, V10 | One trip in progress per pass (partial unique index); an ended trip has an end time and an end hub |
 | `event_publication` | Spring Modulith | V13 | The library's own table: each event until its listener succeeds (the overtime charge, RIA-88) |
