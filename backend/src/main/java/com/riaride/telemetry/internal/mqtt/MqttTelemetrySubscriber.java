@@ -9,7 +9,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
 
-// The MQTT adapter (ADR 0006): subscribes to every vehicle's telemetry topic with QoS 1 and hands
+// The MQTT adapter (ADR 0006): subscribes to every vehicle's telemetry and events topics with QoS 1
+// and hands
 // each message to the handler. A broker that is down at startup does not stop the application: the
 // subscriber retries until it connects and subscribes, and Paho reconnects after a lost connection.
 // The session is kept (clean session off), so the broker queues QoS 1 messages while the platform
@@ -20,7 +21,9 @@ import org.springframework.context.SmartLifecycle;
 class MqttTelemetrySubscriber implements SmartLifecycle, MqttCallbackExtended {
 
   static final String TELEMETRY_TOPICS = "riaride/vehicles/+/telemetry";
-  private static final int QOS = 1;
+  static final String EVENT_TOPICS = "riaride/vehicles/+/events";
+  private static final String[] TOPICS = {TELEMETRY_TOPICS, EVENT_TOPICS};
+  private static final int[] QOS = {1, 1};
 
   private static final Logger log = LoggerFactory.getLogger(MqttTelemetrySubscriber.class);
 
@@ -28,11 +31,18 @@ class MqttTelemetrySubscriber implements SmartLifecycle, MqttCallbackExtended {
   private final MqttConnection connection;
 
   MqttTelemetrySubscriber(TelemetryMqttProperties properties, TelemetryMessageHandler handler) {
+    this(connection(properties), handler);
+  }
+
+  MqttTelemetrySubscriber(MqttConnection connection, TelemetryMessageHandler handler) {
     this.handler = handler;
+    this.connection = connection;
+  }
+
+  private static MqttConnection connection(TelemetryMqttProperties properties) {
     var options = new MqttConnectOptions();
     options.setCleanSession(false);
-    this.connection =
-        new MqttConnection(properties, properties.clientId(), "mqtt-telemetry-connect", options);
+    return new MqttConnection(properties, properties.clientId(), "mqtt-telemetry-connect", options);
   }
 
   @Override
@@ -55,17 +65,17 @@ class MqttTelemetrySubscriber implements SmartLifecycle, MqttCallbackExtended {
 
   // Paho does not retry a failed subscription, so this does: a connected but unsubscribed adapter
   // would otherwise stay silent.
-  private void subscribe() {
+  void subscribe() {
     if (!connection.isRunning()) {
       return;
     }
     try {
-      connection.client().subscribe(TELEMETRY_TOPICS, QOS);
-      log.info("Subscribed to {}", TELEMETRY_TOPICS);
+      connection.client().subscribe(TOPICS, QOS);
+      log.info("Subscribed to {}", String.join(", ", TOPICS));
     } catch (MqttException failed) {
       log.error(
           "Could not subscribe to {} (reason {}); retrying in {} s",
-          TELEMETRY_TOPICS,
+          String.join(", ", TOPICS),
           failed.getReasonCode(),
           MqttConnection.RETRY_SECONDS);
       connection.retryLater(this::subscribe);
