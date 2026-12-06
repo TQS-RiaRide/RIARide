@@ -75,13 +75,18 @@ class MaintenanceTicketFaultRepositoryIT {
   }
 
   // ck_maintenance_ticket_fault_message: a ticket has a fault message exactly when it is from
-  // telemetry.
+  // telemetry. Two tests, because a failed statement aborts the test's transaction.
   @Requirement("RIA-97")
   @Test
-  void shouldRejectTelemetryTicketWithoutMessageIdAndOperatorTicketWithOne() {
+  void shouldRejectTelemetryTicketWithoutMessageId() {
     assertThatThrownBy(() -> insertTicket("TELEMETRY", null))
         .isInstanceOf(DataIntegrityViolationException.class)
         .hasMessageContaining("ck_maintenance_ticket_fault_message");
+  }
+
+  @Requirement("RIA-97")
+  @Test
+  void shouldRejectOperatorTicketWithMessageId() {
     assertThatThrownBy(() -> insertTicket("OPERATOR", UUID.randomUUID()))
         .isInstanceOf(DataIntegrityViolationException.class)
         .hasMessageContaining("ck_maintenance_ticket_fault_message");
@@ -103,7 +108,7 @@ class MaintenanceTicketFaultRepositoryIT {
         """
         insert into maintenance_ticket
             (id, vehicle_id, source, status, description, opened_at, sla_due_at, fault_message_id)
-        values (?, ?, ?, 'OPEN', 'Flat tyre', ?, ?, ?)
+        values (?, ?, ?, 'OPEN', 'Flat tyre', ?, ?, cast(? as uuid))
         """,
         UUID.randomUUID(),
         vehicleId,
