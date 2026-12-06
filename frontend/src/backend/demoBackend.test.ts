@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Backend } from './Backend';
 import { createDemoBackend } from './demoBackend';
-import { DEMO_KPIS, HOTELS } from './demoData';
+import { DEMO_KPIS, DEMO_TECH_METRICS, HOTELS } from './demoData';
 import { BASE_PASS_PRICES } from './liveBackend';
 import { ProblemError, nearbyHubsOf } from './problem';
 import type { RegisterHubRequest } from './types';
@@ -55,6 +55,7 @@ describe('demo backend: catalogue', () => {
     expect(backend.mode).toBe('demo');
     expect(await backend.passPrices()).toEqual(BASE_PASS_PRICES);
     expect(await backend.kpis()).toEqual(DEMO_KPIS);
+    expect(await backend.techMetrics()).toEqual(DEMO_TECH_METRICS);
   });
 
   it('lists hubs with occupancy from their docked bikes', async () => {
@@ -514,6 +515,61 @@ describe('demo backend: ticket assignment (RIA-93)', () => {
   });
 });
 
+describe('demo backend: closing a ticket (RIA-94)', () => {
+  async function ticketAssignedToTheDemoTechnician() {
+    const [first] = await backend.tickets();
+    if (!first) throw new Error('No demo ticket');
+    await backend.assignTicket(first.id, 'technician');
+    return first;
+  }
+
+  it("closes the demo technician's ticket, records when, and makes the bike available", async () => {
+    const ticket = await ticketAssignedToTheDemoTechnician();
+    advance(3_600_000);
+
+    const closed = await backend.closeTicket(ticket.id);
+
+    expect(closed).toMatchObject({
+      id: ticket.id,
+      status: 'CLOSED',
+      vehicleStatus: 'AVAILABLE',
+      resolvedAt: new Date(START + 3_600_000).toISOString(),
+    });
+    expect((await backend.myTickets()).map((t) => t.id)).not.toContain(ticket.id);
+    expect((await backend.tickets()).map((t) => t.id)).not.toContain(ticket.id);
+    expect((await backend.fleet()).find((v) => v.code === ticket.vehicleCode)?.status).toBe(
+      'AVAILABLE',
+    );
+  });
+
+  it('keeps the bike in maintenance while another of its tickets is open', async () => {
+    const ticket = await ticketAssignedToTheDemoTechnician();
+    await backend.openTicket({ vehicleCode: ticket.vehicleCode, description: 'Bell is loose.' });
+
+    const closed = await backend.closeTicket(ticket.id);
+
+    expect(closed.vehicleStatus).toBe('MAINTENANCE');
+  });
+
+  it('refuses a ticket that is not assigned to the demo technician', async () => {
+    const [first] = await backend.tickets();
+    if (!first) throw new Error('No demo ticket');
+
+    expect((await problemOf(backend.closeTicket(first.id))).status).toBe(403);
+  });
+
+  it('refuses a second close', async () => {
+    const ticket = await ticketAssignedToTheDemoTechnician();
+    await backend.closeTicket(ticket.id);
+
+    expect((await problemOf(backend.closeTicket(ticket.id))).status).toBe(409);
+  });
+
+  it('refuses an unknown ticket', async () => {
+    expect((await problemOf(backend.closeTicket('t-none'))).status).toBe(404);
+  });
+});
+
 describe('demo backend: stays', () => {
   const praia = HOTELS[1];
 
@@ -627,5 +683,73 @@ describe('demo backend: latency', () => {
 
   it('uses the real clock and a visible delay by default', () => {
     expect(createDemoBackend().mode).toBe('demo');
+  });
+});
+
+describe('demo backend: suggested routes (RIA-115, RIA-116)', () => {
+  it('has routes from the hotels, each with the bikes to book at its first hub', async () => {
+    const routes = await backend.routes();
+
+    expect(routes.length).toBeGreaterThan(0);
+    for (const route of routes) {
+      expect(route.stops[0].hubId).toBe(route.stops[route.stops.length - 1].hubId);
+      expect(route.bookableBikesAtStart).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('publishes a route that comes back to its hotel and opens it', async () => {
+    const published = await backend.publishRoute({
+      name: 'Volta curta',
+      hubIds: ['h-praia', 'h-historico', 'h-praia'],
+    });
+
+    expect(published.stops.map((s) => s.name)).toEqual([
+      'Marés Praia',
+      expect.any(String),
+      'Marés Praia',
+    ]);
+    expect((await backend.route(published.id)).name).toBe('Volta curta');
+    expect((await backend.routes()).map((r) => r.id)).toContain(published.id);
+  });
+
+  it.each([
+    ['does not come back to its hotel', ['h-praia', 'h-historico', 'h-centro']],
+    ['does not start at a hotel', ['h-historico', 'h-praia', 'h-historico']],
+    ['has too few stops', ['h-praia', 'h-praia']],
+    ['visits the same hub twice in a row', ['h-praia', 'h-historico', 'h-historico', 'h-praia']],
+  ])('refuses a route that %s, as the platform does', async (_reason, hubIds) => {
+    const error = await problemOf(backend.publishRoute({ name: 'Volta', hubIds }));
+
+    expect(error.status).toBe(400);
+    expect(error.fields).toEqual(['hubIds']);
+  });
+
+  // AI review of #129: a hotel hub registered during the session counts as its hotel's.
+  it('publishes a route from a hotel hub registered during the session', async () => {
+    const hub = await backend.registerHub({
+      ...HUB_REQUEST,
+      name: 'Marés Praia Norte',
+      kind: 'HOTEL',
+      hotel: 'Marés Praia',
+    });
+
+    const published = await backend.publishRoute({
+      name: 'Volta norte',
+      hubIds: [hub.id, 'h-historico', 'h-praia'],
+    });
+
+    expect(published.hotelId).toBe(HOTELS.find((h) => h.name === 'Marés Praia')?.id);
+  });
+
+  it('refuses a route without a name', async () => {
+    const error = await problemOf(
+      backend.publishRoute({ name: ' ', hubIds: ['h-praia', 'h-historico', 'h-praia'] }),
+    );
+
+    expect(error.fields).toEqual(['name']);
+  });
+
+  it('answers 404 for a route that does not exist', async () => {
+    expect((await problemOf(backend.route('missing'))).status).toBe(404);
   });
 });

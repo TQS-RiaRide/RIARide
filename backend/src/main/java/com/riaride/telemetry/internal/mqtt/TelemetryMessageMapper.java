@@ -1,16 +1,16 @@
 package com.riaride.telemetry.internal.mqtt;
 
-import com.riaride.telemetry.VehicleTelemetryReceived;
+import com.riaride.telemetry.internal.application.LockState;
+import com.riaride.telemetry.internal.application.TelemetryReading;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
-import java.util.Set;
 import java.util.regex.Pattern;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-// Turns a simulator telemetry message into a VehicleTelemetryReceived event. The vehicle code is
-// only in the topic (riaride/vehicles/{code}/telemetry); the payload follows
+// Turns a simulator telemetry message into a TelemetryReading for the telemetry port. The vehicle
+// code is only in the topic (riaride/vehicles/{code}/telemetry); the payload follows
 // contracts/mqtt/telemetry.schema.json. This is the only class that knows the simulator's format.
 // Every field the fleet stores is checked, so a reading the database would refuse is dropped here
 // instead of being redelivered forever (QoS 1). The hub and message ids must be UUIDs, the
@@ -27,7 +27,6 @@ class TelemetryMessageMapper {
   private static final Pattern UUID_TEXT =
       Pattern.compile(
           "\\p{XDigit}{8}-\\p{XDigit}{4}-\\p{XDigit}{4}-\\p{XDigit}{4}-\\p{XDigit}{12}");
-  private static final Set<String> LOCK_STATES = Set.of("LOCKED", "UNLOCKED");
   private static final double MAX_LATITUDE = 90;
   private static final double MAX_LONGITUDE = 180;
 
@@ -37,7 +36,7 @@ class TelemetryMessageMapper {
     this.json = json;
   }
 
-  VehicleTelemetryReceived map(String topic, byte[] payload) {
+  TelemetryReading map(String topic, byte[] payload) {
     var match = TOPIC.matcher(topic == null ? "" : topic);
     if (!match.matches()) {
       throw new InvalidTelemetryMessageException("Not a vehicle telemetry topic.");
@@ -47,7 +46,7 @@ class TelemetryMessageMapper {
     if (position == null || !position.isObject()) {
       throw new InvalidTelemetryMessageException("Missing or invalid field position.");
     }
-    return new VehicleTelemetryReceived(
+    return new TelemetryReading(
         match.group(1),
         uuid(requiredText(reading, "messageId"), "messageId"),
         instant(requiredText(reading, "emittedAt")),
@@ -92,14 +91,6 @@ class TelemetryMessageMapper {
     return value;
   }
 
-  private static String lockState(JsonNode reading) {
-    var lockState = requiredText(reading, "lockState");
-    if (!LOCK_STATES.contains(lockState)) {
-      throw new InvalidTelemetryMessageException("Invalid field lockState.");
-    }
-    return lockState;
-  }
-
   private static double degrees(JsonNode position, String field, double max) {
     var node = position.get(field);
     if (node == null || !node.isNumber() || Math.abs(node.asDouble()) > max) {
@@ -114,6 +105,14 @@ class TelemetryMessageMapper {
       return Instant.parse(value);
     } catch (DateTimeParseException notATimestamp) {
       throw new InvalidTelemetryMessageException("Invalid field emittedAt.", notATimestamp);
+    }
+  }
+
+  private static LockState lockState(JsonNode reading) {
+    try {
+      return LockState.valueOf(requiredText(reading, "lockState"));
+    } catch (IllegalArgumentException | InvalidTelemetryMessageException notALockState) {
+      throw new InvalidTelemetryMessageException("Missing or invalid field lockState.");
     }
   }
 

@@ -1,10 +1,13 @@
 import type {
+  HotelKpis,
   Hub,
   HubVehicle,
+  Kpis,
   Pass,
   PassStatus,
   PassType,
   Stay,
+  SuggestedRoute,
   Technician,
   Ticket,
   Trip,
@@ -170,9 +173,10 @@ export function parseTicket(value: unknown): Ticket {
     description: str(r, 'description', 'ticket'),
     openedAt: str(r, 'openedAt', 'ticket'),
     slaDueAt: str(r, 'slaDueAt', 'ticket'),
-    vehicleStatus: oneOf(r, 'vehicleStatus', ['MAINTENANCE', 'IN_USE'] as const, 'ticket'),
+    vehicleStatus: oneOf<VehicleStatus>(r, 'vehicleStatus', VEHICLE_STATUSES, 'ticket'),
     maintenancePending: r.maintenancePending === true,
     ...assignmentOf(r),
+    ...resolutionOf(r),
   };
 }
 
@@ -183,9 +187,34 @@ function assignmentOf(r: Json): Pick<Ticket, 'technicianId' | 'assignedAt'> {
   return technicianId && assignedAt ? { technicianId, assignedAt } : {};
 }
 
+// Set once the technician closed the ticket (RIA-94).
+function resolutionOf(r: Json): Pick<Ticket, 'resolvedAt'> {
+  const resolvedAt = optStr(r, 'resolvedAt');
+  return resolvedAt ? { resolvedAt } : {};
+}
+
 export function parseTechnician(value: unknown): Technician {
   const r = object(value, 'technician');
   return { id: str(r, 'id', 'technician'), name: str(r, 'name', 'technician') };
+}
+
+export function parseRoute(value: unknown): SuggestedRoute {
+  const r = object(value, 'route');
+  return {
+    id: str(r, 'id', 'route'),
+    name: str(r, 'name', 'route'),
+    hotelId: str(r, 'hotelId', 'route'),
+    publishedAt: str(r, 'publishedAt', 'route'),
+    stops: list(
+      r.stops,
+      (stop) => {
+        const s = object(stop, 'route stop');
+        return { hubId: str(s, 'hubId', 'route stop'), name: str(s, 'name', 'route stop') };
+      },
+      'route',
+    ),
+    bookableBikesAtStart: num(r, 'bookableBikesAtStart', 'route'),
+  };
 }
 
 export function parseStay(value: unknown): Stay {
@@ -198,5 +227,26 @@ export function parseStay(value: unknown): Stay {
     checkIn: str(r, 'checkIn', 'stay'),
     checkOut: str(r, 'checkOut', 'stay'),
     status: oneOf(r, 'status', ['ACTIVE', 'CHECKED_OUT'] as const, 'stay'),
+  };
+}
+
+function parseHotelKpis(value: unknown): HotelKpis {
+  const r = object(value, 'hotel KPIs');
+  return {
+    hotelId: str(r, 'hotelId', 'hotel KPIs'),
+    hotelName: str(r, 'hotelName', 'hotel KPIs'),
+    trips: num(r, 'trips', 'hotel KPIs'),
+    utilizationPct: num(r, 'utilizationPct', 'hotel KPIs'),
+    availabilityPct: num(r, 'availabilityPct', 'hotel KPIs'),
+    tripsPerDay: num(r, 'tripsPerDay', 'hotel KPIs'),
+    avgHoursToRepair: num(r, 'avgHoursToRepair', 'hotel KPIs'),
+  };
+}
+
+export function parseKpis(value: unknown): Kpis {
+  const r = object(value, 'KPIs');
+  return {
+    month: str(r, 'month', 'KPIs'),
+    hotels: list(r.hotels, parseHotelKpis, 'KPIs'),
   };
 }

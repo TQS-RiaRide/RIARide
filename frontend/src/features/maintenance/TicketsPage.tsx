@@ -7,6 +7,7 @@ import { isProblem, NetworkError } from '../../backend/problem';
 import {
   keys,
   useAssignTicket,
+  useCloseTicket,
   useMyTickets,
   useTechnicians,
   useTickets,
@@ -15,9 +16,9 @@ import type { Ticket } from '../../backend/types';
 import { useShortcuts } from '../../lib/hooks';
 import { useAuth } from '../auth/useAuth';
 import { usePageCommands } from '../command/commands';
-import { TicketError, type OpenedTicket, type OpenTicketRequest } from './api';
+import { isBikeState, TicketError, type OpenedTicket, type OpenTicketRequest } from './api';
 import OpenTicketForm from './OpenTicketForm';
-import TicketList, { type TicketAssignment } from './TicketList';
+import TicketList, { type TicketAssignment, type TicketClosing } from './TicketList';
 import './maintenance.css';
 
 // The roles that may open a maintenance ticket (RIA-92) and assign one (RIA-93); the backend
@@ -46,6 +47,23 @@ function assignErrorOf(error: unknown): AssignError {
 
 type AssignOutcome =
   { kind: 'assigned'; code: string; name: string } | { kind: 'refused'; reason: AssignError };
+
+type CloseError =
+  'notAssigned' | 'notOpen' | 'notFound' | 'unavailable' | 'sessionExpired' | 'unexpected';
+
+// The reason a close was refused, in the words the page shows (RIA-94). The texts never name the
+// ticket's technician or id.
+function closeErrorOf(error: unknown): CloseError {
+  if (isProblem(error, 403)) return 'notAssigned';
+  if (isProblem(error, 409)) return 'notOpen';
+  if (isProblem(error, 404)) return 'notFound';
+  if (isProblem(error, 503) || error instanceof NetworkError) return 'unavailable';
+  if (isProblem(error, 401)) return 'sessionExpired';
+  return 'unexpected';
+}
+
+type CloseOutcome =
+  { kind: 'closed'; code: string; available: boolean } | { kind: 'refused'; reason: CloseError };
 
 // Maps the backend adapter's errors to the form's error kinds, so the form keeps one contract.
 function asTicketError(error: unknown): TicketError {
@@ -82,6 +100,9 @@ export default function TicketsPage() {
   const assign = useAssignTicket();
   const [pendingTicketId, setPendingTicketId] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<AssignOutcome | null>(null);
+  const close = useCloseTicket();
+  const [closingTicketId, setClosingTicketId] = useState<string | null>(null);
+  const [closeOutcome, setCloseOutcome] = useState<CloseOutcome | null>(null);
   const codeRef = useRef<HTMLInputElement>(null);
 
   const onAssign = (ticket: Ticket, technicianId: string) => {
@@ -100,6 +121,28 @@ export default function TicketsPage() {
     );
   };
 
+  const onClose = (ticket: Ticket) => {
+    // One close at a time: the buttons are disabled until the answer, but a fast second click may
+    // arrive before React renders them. A second mutate would also replace the first one's
+    // callbacks, so its answer would never be shown.
+    if (closingTicketId !== null) return;
+    setClosingTicketId(ticket.id);
+    setCloseOutcome(null);
+    close.mutate(ticket.id, {
+      onSuccess: (closed) => {
+        setCloseOutcome({
+          kind: 'closed',
+          code: closed.vehicleCode,
+          available: closed.vehicleStatus === 'AVAILABLE',
+        });
+      },
+      onError: (error) => setCloseOutcome({ kind: 'refused', reason: closeErrorOf(error) }),
+      onSettled: () => setClosingTicketId(null),
+    });
+  };
+
+  const closing: TicketClosing = { pendingTicketId: closingTicketId, onClose };
+
   const assignment: TicketAssignment | undefined = canOpen
     ? {
         technicians: technicians.data,
@@ -110,11 +153,17 @@ export default function TicketsPage() {
     : undefined;
 
   const submit = async (_token: string, request: OpenTicketRequest): Promise<OpenedTicket> => {
+    let opened;
     try {
-      return await backend.openTicket(request);
+      opened = await backend.openTicket(request);
     } catch (error) {
       throw asTicketError(error);
     }
+    // A ticket just opened leaves its bike in maintenance or on its trip (RIA-92); a closed
+    // ticket's states (RIA-94) cannot answer this request.
+    const { vehicleStatus } = opened;
+    if (!isBikeState(vehicleStatus)) throw new TicketError('unexpected');
+    return { ...opened, vehicleStatus };
   };
 
   // The form says the ticket was opened in its own status line; this only refreshes the lists.
@@ -149,9 +198,21 @@ export default function TicketsPage() {
         {/* The h1 already names the list, so the panel has no visible heading of its own. */}
         {ownTicketsOnly ? (
           <section aria-label={t('list.mineTitle')} className="panel sq tickets-panel">
+            {closeOutcome?.kind === 'closed' && (
+              <p role="status" className="ticket-assign-status">
+                {t('close.closed', { code: closeOutcome.code })}
+                {closeOutcome.available && ` ${t('close.available')}`}
+              </p>
+            )}
+            {closeOutcome?.kind === 'refused' && (
+              <p role="alert" className="ticket-assign-error">
+                {t(`close.errors.${closeOutcome.reason}`)}
+              </p>
+            )}
             <TicketList
               tickets={mine.data}
               loading={mine.isPending}
+              closing={closing}
               emptyTitle={t('list.mineEmptyTitle')}
               emptyBody={t('list.mineEmptyBody')}
             />

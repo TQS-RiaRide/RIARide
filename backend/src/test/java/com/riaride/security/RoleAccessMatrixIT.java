@@ -127,6 +127,22 @@ class RoleAccessMatrixIT {
               "/api/v1/usage-rules",
               "/api/v1/usage-rules",
               Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
+          new Endpoint(
+              "GET", "/api/v1/kpis", "/api/v1/kpis", Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
+          // Suggested routes (RIA-115, RIA-116): the empty body is refused with 400, and an
+          // unknown route is a 404, so nothing changes.
+          new Endpoint(
+              "POST", "/api/v1/routes", "/api/v1/routes", Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
+          new Endpoint(
+              "GET",
+              "/api/v1/routes",
+              "/api/v1/routes",
+              Set.of(Role.GUEST, Role.HOTEL_MANAGER, Role.ADMIN)),
+          new Endpoint(
+              "GET",
+              "/api/v1/routes/{id}",
+              "/api/v1/routes/" + ANY_ID,
+              Set.of(Role.GUEST, Role.HOTEL_MANAGER, Role.ADMIN)),
           new Endpoint("POST", "/api/v1/passes", "/api/v1/passes", Set.of(Role.GUEST)),
           new Endpoint(
               "GET", "/api/v1/passes/current", "/api/v1/passes/current", Set.of(Role.GUEST)),
@@ -161,6 +177,12 @@ class RoleAccessMatrixIT {
               "GET",
               "/api/v1/tickets/assigned-to-me",
               "/api/v1/tickets/assigned-to-me",
+              Set.of(Role.TECHNICIAN)),
+          // Closing a ticket after the repair (RIA-94): technicians only.
+          new Endpoint(
+              "POST",
+              "/api/v1/tickets/{id}/close",
+              "/api/v1/tickets/" + ANY_ID + "/close",
               Set.of(Role.TECHNICIAN)),
           new Endpoint(
               "GET",
@@ -199,10 +221,20 @@ class RoleAccessMatrixIT {
               "/api/v1/tickets/not-a-uuid/technician",
               Set.of(Role.OPERATOR, Role.ADMIN)),
           new Endpoint(
+              "POST",
+              "/api/v1/tickets/{id}/close",
+              "/api/v1/tickets/not-a-uuid/close",
+              Set.of(Role.TECHNICIAN)),
+          new Endpoint(
               "GET",
               "/api/v1/reservations/{id}",
               "/api/v1/reservations/not-a-uuid",
-              Set.of(Role.GUEST)));
+              Set.of(Role.GUEST)),
+          new Endpoint(
+              "GET",
+              "/api/v1/routes/{id}",
+              "/api/v1/routes/not-a-uuid",
+              Set.of(Role.GUEST, Role.HOTEL_MANAGER, Role.ADMIN)));
 
   // Open to everyone, with or without a token.
   private static final List<Endpoint> PUBLIC_ENDPOINTS =

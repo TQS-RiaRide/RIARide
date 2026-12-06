@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBackend } from './BackendContext';
+import { isProblem } from './problem';
 import type {
   FleetVehicle,
   OpenTicketRequest,
+  PublishRouteRequest,
   PassType,
   RegisterHubRequest,
   RegisterStayRequest,
@@ -26,7 +28,10 @@ export const keys = {
   myTickets: ['tickets', 'mine'] as const,
   technicians: ['technicians'] as const,
   stays: ['stays'] as const,
+  routes: ['routes'] as const,
+  route: (id: string) => ['routes', id] as const,
   kpis: ['kpis'] as const,
+  techMetrics: ['techMetrics'] as const,
 };
 
 /** Telemetry changes every few seconds; lists that show it refresh on this beat while visible. */
@@ -146,6 +151,23 @@ export function useAssignTicket() {
   });
 }
 
+/** The technician closes their ticket (RIA-94): it leaves their list, and the fleet changes. */
+export function useCloseTicket() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (ticketId: string) => backend.closeTicket(ticketId),
+    onSuccess: (ticket) => {
+      client.setQueryData<Ticket[]>(keys.myTickets, (current) =>
+        current?.filter((t) => t.id !== ticket.id),
+      );
+      void client.invalidateQueries({ queryKey: keys.myTickets });
+      void client.invalidateQueries({ queryKey: keys.tickets });
+      void client.invalidateQueries({ queryKey: keys.fleet });
+    },
+  });
+}
+
 export function useStays() {
   const backend = useBackend();
   return useQuery({ queryKey: keys.stays, queryFn: () => backend.stays() });
@@ -154,6 +176,11 @@ export function useStays() {
 export function useKpis() {
   const backend = useBackend();
   return useQuery({ queryKey: keys.kpis, queryFn: () => backend.kpis() });
+}
+
+export function useTechMetrics() {
+  const backend = useBackend();
+  return useQuery({ queryKey: keys.techMetrics, queryFn: () => backend.techMetrics() });
 }
 
 export interface BuyPassInput {
@@ -264,6 +291,37 @@ export function useOpenTicket() {
       void client.invalidateQueries({ queryKey: keys.tickets });
       void client.invalidateQueries({ queryKey: keys.fleet });
     },
+  });
+}
+
+/** The suggested routes (RIA-116). The bikes at each first hub change, so they are read again. */
+export function useRoutes() {
+  const backend = useBackend();
+  return useQuery({
+    queryKey: keys.routes,
+    queryFn: () => backend.routes(),
+    refetchInterval: LIVE_REFRESH_MS,
+  });
+}
+
+export function useRoute(id: string) {
+  const backend = useBackend();
+  return useQuery({
+    queryKey: keys.route(id),
+    queryFn: () => backend.route(id),
+    refetchInterval: LIVE_REFRESH_MS,
+    // A route that does not exist will not appear on a second try.
+    retry: (failures, error) => !isProblem(error, 404) && failures < 1,
+  });
+}
+
+/** A hotel manager or admin publishes a route (RIA-115); the route lists read it again. */
+export function usePublishRoute() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (request: PublishRouteRequest) => backend.publishRoute(request),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.routes }),
   });
 }
 

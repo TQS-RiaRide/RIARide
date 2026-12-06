@@ -2,11 +2,13 @@ package com.riaride.fleet.internal.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.fleet.FaultHandling;
 import com.riaride.fleet.FaultyVehicle;
+import com.riaride.fleet.ServiceReturn;
 import com.riaride.fleet.VehicleNotFoundException;
 import com.riaride.fleet.VehicleRetiredException;
 import com.riaride.fleet.internal.domain.Vehicle;
@@ -71,5 +73,53 @@ class VehicleMaintenanceServiceTest {
     assertThatThrownBy(() -> service.reportFault("EB-901"))
         .isInstanceOf(VehicleRetiredException.class);
     assertThat(bike.getStatus()).isEqualTo(VehicleStatus.RETIRED);
+  }
+
+  // RIA-94: the bike's last open ticket was closed. The bike is read with a lock, by id, since the
+  // ticket names its bike by id; the rules per lifecycle state are in VehicleReturnToServiceTest.
+  @Requirement("RIA-94")
+  @Test
+  void shouldReturnTheLockedBikeToServiceById() {
+    var bike = Vehicle.register("EB-901", VehicleType.E_BIKE, HUB);
+    bike.reportFault();
+    when(vehicles.findByIdForUpdate(bike.getId())).thenReturn(Optional.of(bike));
+
+    var result = service.returnToService(bike.getId());
+
+    assertThat(result).isEqualTo(ServiceReturn.BACK_IN_SERVICE);
+    assertThat(bike.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
+  }
+
+  // RIA-94: the maintenance module holds the bike's row while it decides whether the bike returns
+  // to service.
+  @Requirement("RIA-94")
+  @Test
+  void shouldLockTheBikeById() {
+    var bike = Vehicle.register("EB-901", VehicleType.E_BIKE, HUB);
+    when(vehicles.findByIdForUpdate(bike.getId())).thenReturn(Optional.of(bike));
+
+    service.lock(bike.getId());
+
+    verify(vehicles).findByIdForUpdate(bike.getId());
+    assertThat(bike.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
+  }
+
+  @Requirement("RIA-94")
+  @Test
+  void shouldThrowNotFoundWhenLockingAnUnknownBike() {
+    var unknown = UUID.fromString("00000000-0000-0000-0000-0000000e0998");
+    when(vehicles.findByIdForUpdate(unknown)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.lock(unknown)).isInstanceOf(VehicleNotFoundException.class);
+  }
+
+  @Requirement("RIA-94")
+  @Test
+  void shouldThrowNotFoundForAnUnknownBikeId() {
+    var unknown = UUID.fromString("00000000-0000-0000-0000-0000000e0999");
+    when(vehicles.findByIdForUpdate(unknown)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.returnToService(unknown))
+        .isInstanceOf(VehicleNotFoundException.class);
   }
 }

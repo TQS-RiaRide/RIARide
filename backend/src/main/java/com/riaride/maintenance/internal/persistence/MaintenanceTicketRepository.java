@@ -1,7 +1,10 @@
 package com.riaride.maintenance.internal.persistence;
 
+import com.riaride.maintenance.RepairedTicket;
 import com.riaride.maintenance.internal.domain.MaintenanceTicket;
+import com.riaride.maintenance.internal.domain.TicketStatus;
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,4 +32,24 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
       order by t.slaDueAt asc, t.id asc
       """)
   List<MaintenanceTicket> findOpenByTechnicianId(@Param("technicianId") String technicianId);
+
+  // The bike a ticket is for, read without loading or locking the ticket (RIA-94): the bike's row
+  // is locked before the ticket's.
+  @Query("select t.vehicleId from MaintenanceTicket t where t.id = :id")
+  Optional<UUID> findVehicleIdById(@Param("id") UUID id);
+
+  // Whether another ticket of the bike has this status (RIA-94): a bike returns to service only
+  // when the ticket being closed was its last open one.
+  boolean existsByVehicleIdAndStatusAndIdNot(UUID vehicleId, TicketStatus status, UUID id);
+
+  // The tickets closed in [from, to), for availability against the SLA and time to repair
+  // (RIA-122).
+  @Query(
+      """
+      select new com.riaride.maintenance.RepairedTicket(
+          t.vehicleId, t.openedAt, t.resolvedAt, t.slaDueAt)
+      from MaintenanceTicket t
+      where t.resolvedAt >= :from and t.resolvedAt < :to
+      """)
+  List<RepairedTicket> repairedBetween(@Param("from") Instant from, @Param("to") Instant to);
 }

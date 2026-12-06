@@ -67,6 +67,15 @@ class SecurityConfiguration {
                 .hasAnyRole("HOTEL_MANAGER", "ADMIN")
                 .requestMatchers("/api/v1/usage-rules")
                 .hasAnyRole("HOTEL_MANAGER", "ADMIN")
+                // Service KPIs (RIA-122): hotel managers see their hotel's, admins every hotel's.
+                .requestMatchers(HttpMethod.GET, "/api/v1/kpis")
+                .hasAnyRole("HOTEL_MANAGER", "ADMIN")
+                // Suggested routes (RIA-115, RIA-116): hotel managers and admins publish them;
+                // guests, hotel managers and admins read them.
+                .requestMatchers(HttpMethod.POST, "/api/v1/routes")
+                .hasAnyRole("HOTEL_MANAGER", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/v1/routes", "/api/v1/routes/*")
+                .hasAnyRole("GUEST", "HOTEL_MANAGER", "ADMIN")
                 // The hub list (RIA-107): every platform role.
                 .requestMatchers(HttpMethod.GET, "/api/v1/hubs")
                 .hasAnyRole("GUEST", "OPERATOR", "TECHNICIAN", "HOTEL_MANAGER", "ADMIN")
@@ -79,6 +88,10 @@ class SecurityConfiguration {
                 // Assigning a ticket to a technician (RIA-93): operators and admins only.
                 .requestMatchers(HttpMethod.PUT, "/api/v1/tickets/*/technician")
                 .hasAnyRole("OPERATOR", "ADMIN")
+                // Closing a ticket after the repair (RIA-94): technicians only; the service checks
+                // that the caller is the ticket's technician.
+                .requestMatchers(HttpMethod.POST, "/api/v1/tickets/*/close")
+                .hasRole("TECHNICIAN")
                 // A technician's own open tickets (RIA-93). Must stay before any later rule for
                 // GET /api/v1/tickets/*, which would also match this path.
                 .requestMatchers(HttpMethod.GET, "/api/v1/tickets/assigned-to-me")

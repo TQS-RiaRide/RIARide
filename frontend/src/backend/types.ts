@@ -39,6 +39,29 @@ export interface PassPrice {
   currency: string;
 }
 
+/** A stop of a suggested route, in the order the route visits it (RIA-115). */
+export interface RouteStop {
+  hubId: string;
+  name: string;
+}
+
+/** A route the hotel group suggests (RIA-115, RIA-116): it starts at a hotel's hub and comes back
+ * to the same hotel. bookableBikesAtStart counts the bikes a guest can book at the first hub now. */
+export interface SuggestedRoute {
+  id: string;
+  name: string;
+  hotelId: string;
+  publishedAt: string;
+  stops: RouteStop[];
+  bookableBikesAtStart: number;
+}
+
+export interface PublishRouteRequest {
+  name: string;
+  /** Every stop in order, the return to the hotel included. */
+  hubIds: string[];
+}
+
 export interface Hub {
   id: string;
   name: string;
@@ -107,11 +130,15 @@ export interface Ticket {
   description: string;
   openedAt: string;
   slaDueAt: string;
-  vehicleStatus: 'MAINTENANCE' | 'IN_USE';
+  /** The bike's current state: in maintenance or on a trip while the ticket is open, and back in
+   * service, or still out for another ticket, once it is closed (RIA-94). */
+  vehicleStatus: VehicleStatus;
   maintenancePending: boolean;
   /** The Keycloak user id of the technician the ticket is assigned to (RIA-93); absent if none. */
   technicianId?: string;
   assignedAt?: string;
+  /** When the technician closed the ticket (RIA-94); absent while it is open. */
+  resolvedAt?: string;
 }
 
 /** A technician a ticket can be given to (RIA-93): their Keycloak user id and name. */
@@ -130,18 +157,29 @@ export interface Stay {
   status: 'ACTIVE' | 'CHECKED_OUT';
 }
 
-export interface HotelKpi {
-  hotel: string;
+/**
+ * A hotel's four service indicators for a month, each to one decimal, and the trips that started
+ * at its hubs (RIA-122). Availability against the SLA is the share of the tickets closed in the
+ * month within their deadline.
+ */
+export interface HotelKpis {
+  hotelId: string;
+  hotelName: string;
+  trips: number;
+  utilizationPct: number;
   availabilityPct: number;
+  tripsPerDay: number;
+  avgHoursToRepair: number;
 }
 
+/** The service KPIs of a month (YYYY-MM) for the hotels the caller sees (RIA-122). */
 export interface Kpis {
-  slaTargetPct: number;
-  availability: HotelKpi[];
-  tripsPerDay: number[];
-  utilizationPct: number;
-  hoursToRepair: number;
-  passesSold: number;
+  month: string;
+  hotels: HotelKpis[];
+}
+
+/** Technical metrics of the platform (RIA-123). */
+export interface TechMetrics {
   apiP95Ms: number;
   errorRatePct: number;
   telemetryLagSeconds: number;
