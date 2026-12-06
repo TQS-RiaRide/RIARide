@@ -94,6 +94,70 @@ describe('TripsPage', () => {
     expect(within(charges).getByText('€50.00')).toBeInTheDocument();
   });
 
+  // RIA-118: the acceptance criterion. Two trips, one with 2 blocks of overtime (BR7).
+  it('shows both trips and the overtime amount, in the trip and in the charges', async () => {
+    const backend = createDemoBackend({ latencyMs: 0 });
+    await backend.buyPass('STAY', 'pm_card_visa', 'key-1');
+    const withTrips: Backend = {
+      ...backend,
+      myTrips: () => Promise.resolve([shortTrip, longTrip('CHARGED')]),
+    };
+    await renderApp({ path: '/guest/trips', user: 'guest', backend: withTrips });
+
+    const links = await within(section('Trips')).findAllByRole('link');
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveTextContent('EB-302');
+    expect(links[0]).toHaveTextContent('Overtime €4.00');
+    expect(links[1]).toHaveTextContent('EB-301');
+    expect(links[1]).not.toHaveTextContent('Overtime');
+    const charges = section('Charges');
+    expect(within(charges).getByText('Overtime, bike EB-302')).toBeInTheDocument();
+    expect(within(charges).getByText(/Charged$/)).toBeInTheDocument();
+    expect(within(charges).getByText('€4.00')).toBeInTheDocument();
+    expect(within(charges).getByText('Stay pass')).toBeInTheDocument();
+  });
+
+  // The pass closes at the end of the stay; what was charged for overtime is still shown.
+  it('lists the overtime as a charge when the guest no longer holds a pass', async () => {
+    const backend: Backend = {
+      ...createDemoBackend({ latencyMs: 0 }),
+      myTrips: () => Promise.resolve([longTrip('CHARGED')]),
+    };
+    await renderApp({ path: '/guest/trips', user: 'guest', backend });
+
+    const charges = section('Charges');
+    expect(await within(charges).findByText('Overtime, bike EB-302')).toBeInTheDocument();
+    expect(within(charges).getByText('€4.00')).toBeInTheDocument();
+    expect(within(charges).queryByText('No charges')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['PENDING', /Being charged$/],
+    ['UNPAID', /Could not be charged to your card$/],
+  ] as const)('says when overtime is %s', async (status, label) => {
+    const backend: Backend = {
+      ...createDemoBackend({ latencyMs: 0 }),
+      myTrips: () => Promise.resolve([longTrip(status)]),
+    };
+    await renderApp({ path: '/guest/trips', user: 'guest', backend });
+
+    expect(await within(section('Charges')).findByText(label)).toBeInTheDocument();
+  });
+
+  it('shows the overtime in Portuguese', async () => {
+    await i18n.changeLanguage('pt');
+    const backend: Backend = {
+      ...createDemoBackend({ latencyMs: 0 }),
+      myTrips: () => Promise.resolve([longTrip('CHARGED')]),
+    };
+    await renderApp({ path: '/guest/trips', user: 'guest', backend });
+
+    expect(
+      await within(section('Pagamentos')).findByText('Tempo extra, bicicleta EB-302'),
+    ).toBeInTheDocument();
+    expect(within(section('Viagens')).getByRole('link')).toHaveTextContent('Tempo extra 4,00 €');
+  });
+
   it('opens a trip from the history', async () => {
     await renderApp({ path: '/guest/trips', user: 'guest' });
 
@@ -102,6 +166,33 @@ describe('TripsPage', () => {
     expect(await screen.findByText(/^Returned at Centro Histórico at/)).toBeInTheDocument();
   });
 });
+
+// RIA-118: a 40-minute trip with no overtime, and a 3 h 20 min trip with 2 blocks (BR7).
+const shortTrip: Trip = {
+  id: 'trip-short',
+  status: 'ENDED',
+  vehicleCode: 'EB-301',
+  requestedAt: '2026-11-30T09:00:00Z',
+  startedAt: '2026-11-30T09:00:00Z',
+  endedAt: '2026-11-30T09:40:00Z',
+  endHubId: 'h-praia',
+  overtimeStartsAt: '2026-11-30T12:00:00Z',
+  overtime: { blocks: 0, amountCents: 0, status: 'NONE' },
+};
+
+function longTrip(status: 'CHARGED' | 'PENDING' | 'UNPAID'): Trip {
+  return {
+    id: 'trip-long',
+    status: 'ENDED',
+    vehicleCode: 'EB-302',
+    requestedAt: '2026-11-30T10:00:00Z',
+    startedAt: '2026-11-30T10:00:00Z',
+    endedAt: '2026-11-30T13:20:00Z',
+    endHubId: 'h-praia',
+    overtimeStartsAt: '2026-11-30T13:00:00Z',
+    overtime: { blocks: 2, amountCents: 400, status },
+  };
+}
 
 // Synthetic ended trips on fictional bikes EB-601, EB-602, ..., trip n on 1 November plus n hours.
 function endedTrips(count: number): Trip[] {
