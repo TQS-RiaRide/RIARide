@@ -73,6 +73,12 @@ class PurchasePassApiIT {
   private static final String GUEST_SUBJECT = "6a1e7f3b-4c2d-4e8f-9a0b-1c2d3e4f5a60";
   private static final String ENDED_GUEST_SUBJECT = "7b2f8a4c-5d3e-4f9a-8b1c-2d3e4f5a6b71";
 
+  // The read timeout must stay well above a normal answer from WireMock: the first call in a fresh
+  // Spring context is cold, and on a busy CI runner it took longer than 500 ms, which turned the
+  // first purchase into a 503. The stubbed delay of the timeout tests stays well above it.
+  private static final String STRIPE_READ_TIMEOUT = "3s";
+  private static final int LATER_THAN_THE_READ_TIMEOUT_MILLIS = 5_000;
+
   @RegisterExtension
   static WireMockExtension stripe =
       WireMockExtension.newInstance().options(wireMockConfig().dynamicPort()).build();
@@ -80,7 +86,7 @@ class PurchasePassApiIT {
   @DynamicPropertySource
   static void stripeProperties(DynamicPropertyRegistry registry) {
     registry.add("riaride.payments.stripe.api-base", stripe::baseUrl);
-    registry.add("riaride.payments.stripe.read-timeout", () -> "500ms");
+    registry.add("riaride.payments.stripe.read-timeout", () -> STRIPE_READ_TIMEOUT);
   }
 
   @Autowired private MockMvc mvc;
@@ -324,7 +330,9 @@ class PurchasePassApiIT {
     stripe.stubFor(
         post("/v1/customers")
             .willReturn(okJson("{\"id\": \"cus_rita\", \"object\": \"customer\"}")));
-    stripe.stubFor(post("/v1/payment_intents").willReturn(okJson("{}").withFixedDelay(2_000)));
+    stripe.stubFor(
+        post("/v1/payment_intents")
+            .willReturn(okJson("{}").withFixedDelay(LATER_THAN_THE_READ_TIMEOUT_MILLIS)));
 
     buy(GUEST_TOKEN, body("STAY"), "purchase-1")
         .andExpect(status().isServiceUnavailable())
@@ -511,7 +519,9 @@ class PurchasePassApiIT {
     stripe.stubFor(
         post("/v1/customers")
             .willReturn(okJson("{\"id\": \"cus_rita\", \"object\": \"customer\"}")));
-    stripe.stubFor(post("/v1/payment_intents").willReturn(okJson("{}").withFixedDelay(2_000)));
+    stripe.stubFor(
+        post("/v1/payment_intents")
+            .willReturn(okJson("{}").withFixedDelay(LATER_THAN_THE_READ_TIMEOUT_MILLIS)));
     buy(GUEST_TOKEN, body("STAY"), "purchase-1").andExpect(status().isServiceUnavailable());
     var firstReference = referencesSentToStripe().getFirst();
     stripe.resetAll();

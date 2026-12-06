@@ -153,7 +153,14 @@
     "emptyBody": "Your trips show here once you ride.",
     "charges": "Charges",
     "depositHeld": "Held",
-    "noChargesTitle": "No charges"
+    "noChargesTitle": "No charges",
+    "overtime": "Overtime {{amount}}",
+    "overtimeCharge": "Overtime, bike {{vehicle}}",
+    "overtimeStatus": {
+      "CHARGED": "Charged",
+      "PENDING": "Being charged",
+      "UNPAID": "Could not be charged to your card"
+    }
   },
   "routes": {
     "title": "Suggested routes",
