@@ -22,6 +22,7 @@
     "deposit": "Caução, devolvida no fim",
     "validUntil": "Válido até",
     "validUntilLatest": "Válido, no máximo, até",
+    "endOfDay": "{{date}}, fim do dia",
     "status": {
       "PENDING": {
         "title": "Quase pronto",
