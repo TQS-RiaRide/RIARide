@@ -5,6 +5,7 @@ import {
   list,
   parseHub,
   parseHubVehicle,
+  parseKpis,
   parsePass,
   parseRoute,
   parseStay,
@@ -245,6 +246,10 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
     },
 
     async kpis() {
+      return parseKpis(await call('/api/v1/kpis'));
+    },
+
+    async techMetrics() {
       return null;
     },
   };

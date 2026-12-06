@@ -1,20 +1,23 @@
 import { useTranslation } from 'react-i18next';
-import { useKpis } from '../../backend/queries';
-import { EmptyState, Icon, Panel, Skeleton } from '../../components/ui/ui';
+import { useKpis, useTechMetrics } from '../../backend/queries';
+import type { HotelKpis, TechMetrics } from '../../backend/types';
+import { EmptyState, Panel, Skeleton } from '../../components/ui/ui';
 import { formatPercent, intlLocale } from '../../lib/format';
 
-// Business KPIs and technical metrics for the hotel group (RIA-122, RIA-123). Availability is
-// drawn against the SLA target line; trips per day as plain bars with the latest day in orange.
+// Last month's four service indicators per hotel (RIA-122): utilization, availability against the
+// SLA (the share of repairs closed within their deadline; Product Owner, RIA-127), trips per day
+// and average time to repair. A hotel manager sees their hotel; an admin, every
+// hotel. The technical metrics (RIA-123) follow when the platform reports them.
 export default function KpiPanel() {
-  const { t, i18n } = useTranslation('hotel');
+  const { t } = useTranslation('hotel');
   const kpis = useKpis();
+  const techMetrics = useTechMetrics();
   const data = kpis.data;
 
   if (kpis.isPending) {
     return (
       <Panel title={t('kpis.title')} titleId="kpi-title">
-        <div className="kpi-grid" aria-busy="true">
-          <Skeleton width="100%" height={140} radius={12} />
+        <div aria-busy="true">
           <Skeleton width="100%" height={140} radius={12} />
         </div>
       </Panel>
@@ -31,101 +34,88 @@ export default function KpiPanel() {
     );
   }
 
-  const maxTrips = Math.max(...data.tripsPerDay, 1);
-  const average = Math.round(
-    data.tripsPerDay.reduce((sum, n) => sum + n, 0) / Math.max(data.tripsPerDay.length, 1),
-  );
-
   return (
     <Panel title={t('kpis.title')} titleId="kpi-title">
-      <div className="kpi-grid">
-        <div className="kpi-block">
-          <h3 className="kpi-heading">{t('kpis.availability')}</h3>
-          <ul className="sla-bars">
-            {data.availability.map((row) => {
-              const below = row.availabilityPct < data.slaTargetPct;
-              return (
-                <li key={row.hotel} className={`sla-row ${below ? 'sla-below' : ''}`}>
-                  <span>{row.hotel}</span>
-                  <span className="sla-track" aria-hidden="true">
-                    <span
-                      className="sla-fill"
-                      style={{ transform: `scaleX(${row.availabilityPct / 100})` }}
-                    />
-                    <span className="sla-target" style={{ left: `${data.slaTargetPct}%` }} />
-                  </span>
-                  <span className="num sla-value">
-                    {below && (
-                      <span className="sla-flag" title={t('kpis.belowSla')}>
-                        <Icon name="arrowDown" size={14} />
-                        <span className="visually-hidden">{t('kpis.belowSla')}: </span>
-                      </span>
-                    )}
-                    {formatPercent(row.availabilityPct, i18n.language)}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-        <div className="kpi-block">
-          <div className="kpi-heading-row">
-            <h3 className="kpi-heading">{t('kpis.tripsPerDay')}</h3>
-            <span className="num kpi-caption">{t('kpis.average', { count: average })}</span>
-          </div>
-          {data.tripsPerDay.length > 0 && (
-            <div
-              className="trip-bars"
-              role="img"
-              aria-label={t('kpis.tripsLabel', {
-                days: data.tripsPerDay.length,
-                min: Math.min(...data.tripsPerDay),
-                max: maxTrips,
-              })}
-            >
-              {data.tripsPerDay.map((value, index) => (
-                <span
-                  key={index}
-                  className={`trip-bar ${index === data.tripsPerDay.length - 1 ? 'trip-bar-today' : ''}`}
-                  style={{ transform: `scaleY(${value / maxTrips})` }}
-                />
-              ))}
-            </div>
-          )}
-          <dl className="kpi-stats">
-            <div>
-              <dt>{t('kpis.utilization')}</dt>
-              <dd className="num">{formatPercent(data.utilizationPct, i18n.language)}</dd>
-            </div>
-            <div>
-              <dt>{t('kpis.repair')}</dt>
-              <dd className="num">{t('kpis.hours', { count: data.hoursToRepair })}</dd>
-            </div>
-            <div>
-              <dt>{t('kpis.passes')}</dt>
-              <dd className="num">{data.passesSold}</dd>
-            </div>
-          </dl>
-        </div>
-      </div>
-      <dl className="tech-metrics">
-        <div>
-          <dt>{t('kpis.apiP95')}</dt>
-          <dd className="num">{data.apiP95Ms} ms</dd>
-        </div>
-        <div>
-          <dt>{t('kpis.errors')}</dt>
-          <dd className="num">{formatPercent(data.errorRatePct, i18n.language, 1)}</dd>
-        </div>
-        <div>
-          <dt>{t('kpis.telemetryLag')}</dt>
-          <dd className="num">
-            {t('kpis.seconds', {
-              value: data.telemetryLagSeconds.toLocaleString(intlLocale(i18n.language)),
-            })}
-          </dd>
-        </div>
-      </dl>
+      {data.hotels.length === 0 ? (
+        <EmptyState tone="note" title={t('kpis.noHotelsTitle')}>
+          {t('kpis.noHotelsBody')}
+        </EmptyState>
+      ) : (
+        <KpiTable month={data.month} hotels={data.hotels} />
+      )}
+      {techMetrics.data && <TechMetricList metrics={techMetrics.data} />}
     </Panel>
   );
+}
+
+function KpiTable({ month, hotels }: { month: string; hotels: HotelKpis[] }) {
+  const { t, i18n } = useTranslation('hotel');
+  const percent = (value: number) => formatPercent(value, i18n.language, 1);
+  const decimal = (value: number) =>
+    value.toLocaleString(intlLocale(i18n.language), {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    });
+
+  return (
+    <div className="table-scroll">
+      <table className="kpi-table">
+        <caption>{monthLabel(month, i18n.language)}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{t('kpis.hotel')}</th>
+            <th scope="col">{t('kpis.utilization')}</th>
+            <th scope="col">{t('kpis.availability')}</th>
+            <th scope="col">{t('kpis.tripsPerDay')}</th>
+            <th scope="col">{t('kpis.repair')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {hotels.map((hotel) => (
+            <tr key={hotel.hotelId}>
+              <th scope="row">{hotel.hotelName}</th>
+              <td className="num">{percent(hotel.utilizationPct)}</td>
+              <td className="num">{percent(hotel.availabilityPct)}</td>
+              <td className="num">{decimal(hotel.tripsPerDay)}</td>
+              <td className="num">{t('kpis.hours', { value: decimal(hotel.avgHoursToRepair) })}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="kpi-note">{t('kpis.availabilityNote')}</p>
+    </div>
+  );
+}
+
+function TechMetricList({ metrics }: { metrics: TechMetrics }) {
+  const { t, i18n } = useTranslation('hotel');
+  return (
+    <dl className="tech-metrics">
+      <div>
+        <dt>{t('kpis.apiP95')}</dt>
+        <dd className="num">{metrics.apiP95Ms} ms</dd>
+      </div>
+      <div>
+        <dt>{t('kpis.errors')}</dt>
+        <dd className="num">{formatPercent(metrics.errorRatePct, i18n.language, 1)}</dd>
+      </div>
+      <div>
+        <dt>{t('kpis.telemetryLag')}</dt>
+        <dd className="num">
+          {t('kpis.seconds', {
+            value: metrics.telemetryLagSeconds.toLocaleString(intlLocale(i18n.language)),
+          })}
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
+// "2026-10" as "October 2026" in the user's language; the month has no time zone.
+function monthLabel(month: string, language: string): string {
+  return new Intl.DateTimeFormat(intlLocale(language), {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${month}-01T00:00:00Z`));
 }
