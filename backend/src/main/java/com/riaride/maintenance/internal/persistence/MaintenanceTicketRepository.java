@@ -1,5 +1,6 @@
 package com.riaride.maintenance.internal.persistence;
 
+import com.riaride.maintenance.RepairedTicket;
 import com.riaride.maintenance.internal.domain.MaintenanceTicket;
 import com.riaride.maintenance.internal.domain.TicketStatus;
 import jakarta.persistence.LockModeType;
@@ -63,4 +64,15 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
       order by t.slaDueAt asc, t.id asc
       """)
   List<MaintenanceTicket> findOpen();
+
+  // The tickets closed in [from, to), for availability against the SLA and time to repair
+  // (RIA-122).
+  @Query(
+      """
+      select new com.riaride.maintenance.RepairedTicket(
+          t.vehicleId, t.openedAt, t.resolvedAt, t.slaDueAt)
+      from MaintenanceTicket t
+      where t.resolvedAt >= :from and t.resolvedAt < :to
+      """)
+  List<RepairedTicket> repairedBetween(@Param("from") Instant from, @Param("to") Instant to);
 }

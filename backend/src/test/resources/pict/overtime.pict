@@ -1,0 +1,17 @@
+# PICT model for the overtime calculation (RIA-128, QA Manual 5.5, practice T7).
+# Offsets are minutes after the trip started; the trip length is in seconds.
+# Regenerate the cases with generate.sh. See README.md.
+
+PassType:        ONE_DAY, THREE_DAY, STAY
+PassExpiry:      60, 240, 2000
+StayEnd:         60, 240, 2000
+TripSeconds:     7200, 10800, 10801, 11700, 11701, 18000
+
+# BR2, RIA-87: a pass never outlasts the stay.
+IF [PassType] <> "STAY" THEN [PassExpiry] <= [StayEnd];
+
+# BR2: a stay pass has no expiry of its own, it ends with the stay.
+IF [PassType] = "STAY" THEN [PassExpiry] = [StayEnd];
+
+# BR2: a 1-day pass lasts 24 h (1440 min) after activation, and activation is at or before the trip start.
+IF [PassType] = "ONE_DAY" THEN [PassExpiry] <= 1440;

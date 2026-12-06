@@ -1,5 +1,5 @@
 import { HOTELS } from './hotels';
-import type { Hub, Kpis, Stay, Technician, Ticket, Trip, Vehicle } from './types';
+import type { Hub, Kpis, Stay, TechMetrics, Technician, Ticket, Trip, Vehicle } from './types';
 
 // Synthetic Vila Ria for the demo adapter. Every name is fictional (Grupo Hoteleiro Marés,
 // RodaLeve); the hotel ids match the backend's seed (V1 migration).
@@ -82,6 +82,16 @@ export function demoVehicles(): Vehicle[] {
 function hoursFrom(now: number, hours: number): string {
   return new Date(now + hours * 3_600_000).toISOString();
 }
+
+// Suggested routes the hotel group published (RIA-115): each comes back to the hotel it starts at.
+export const DEMO_ROUTES: readonly { id: string; name: string; hubIds: string[] }[] = [
+  { id: 'r-praia-farol', name: 'Farol ao fim da tarde', hubIds: ['h-praia', 'h-farol', 'h-praia'] },
+  {
+    id: 'r-centro-historico',
+    name: 'Centro e salinas',
+    hubIds: ['h-centro', 'h-historico', 'h-salinas', 'h-centro'],
+  },
+];
 
 // RodaLeve's technicians in the demo (RIA-93). The first is the demo technician persona, so the
 // tickets assigned to her are the ones she sees when she logs in.
@@ -176,16 +186,39 @@ function stay(
 }
 
 export const DEMO_KPIS: Kpis = {
-  slaTargetPct: 95,
-  availability: [
-    { hotel: 'Marés Centro', availabilityPct: 97 },
-    { hotel: 'Marés Praia', availabilityPct: 96 },
-    { hotel: 'Marés Salinas', availabilityPct: 89 },
+  month: '2026-10',
+  hotels: [
+    {
+      hotelId: HOTELS[0].id,
+      hotelName: 'Marés Centro',
+      trips: 1804,
+      utilizationPct: 38,
+      availabilityPct: 97.4,
+      tripsPerDay: 58.2,
+      avgHoursToRepair: 14,
+    },
+    {
+      hotelId: HOTELS[1].id,
+      hotelName: 'Marés Praia',
+      trips: 1271,
+      utilizationPct: 31.5,
+      availabilityPct: 96.1,
+      tripsPerDay: 41,
+      avgHoursToRepair: 11.5,
+    },
+    {
+      hotelId: HOTELS[2].id,
+      hotelName: 'Marés Salinas',
+      trips: 601,
+      utilizationPct: 22.3,
+      availabilityPct: 89.1,
+      tripsPerDay: 19.4,
+      avgHoursToRepair: 26,
+    },
   ],
-  tripsPerDay: [38, 44, 52, 70, 84, 62, 40, 42, 48, 56, 76, 92, 66, 46],
-  utilizationPct: 38,
-  hoursToRepair: 14,
-  passesSold: 212,
+};
+
+export const DEMO_TECH_METRICS: TechMetrics = {
   apiP95Ms: 182,
   errorRatePct: 0.3,
   telemetryLagSeconds: 1.4,

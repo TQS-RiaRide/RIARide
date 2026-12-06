@@ -115,9 +115,34 @@ describe('live backend: requests', () => {
     expect((await backend.trip('a/b')).id).toBe('a/b');
   });
 
-  it('reports the mode and has no KPIs yet', async () => {
+  it('reports the mode and has no technical metrics yet', async () => {
     expect(backend.mode).toBe('live');
-    expect(await backend.kpis()).toBeNull();
+    expect(await backend.techMetrics()).toBeNull();
+  });
+
+  it("reads last month's service KPIs per hotel (RIA-122)", async () => {
+    const salinas = {
+      hotelId: '00000000-0000-0000-0000-000000000003',
+      hotelName: 'Marés Salinas',
+      trips: 62,
+      utilizationPct: 4.2,
+      availabilityPct: 50,
+      tripsPerDay: 2,
+      avgHoursToRepair: 38,
+    };
+    route('GET', '/api/v1/kpis', json({ month: '2026-10', hotels: [salinas] }));
+
+    expect(await backend.kpis()).toEqual({ month: '2026-10', hotels: [salinas] });
+  });
+
+  it('rejects KPIs whose hotel lacks an indicator', async () => {
+    route(
+      'GET',
+      '/api/v1/kpis',
+      json({ month: '2026-10', hotels: [{ hotelId: 'h', hotelName: 'X' }] }),
+    );
+
+    await expect(backend.kpis()).rejects.toBeInstanceOf(InvalidResponseError);
   });
 
   it('lists the seeded base prices as a copy', async () => {
@@ -597,5 +622,56 @@ describe('live backend: the dashboard tickets (RIA-95)', () => {
     await backend.openTicket({ vehicleCode: 'EB-911', description: 'Display does not turn on.' });
 
     expect((await backend.tickets()).map((ticket) => ticket.id)).toEqual(['t-7']);
+  });
+});
+
+describe('live backend: suggested routes (RIA-115, RIA-116)', () => {
+  const ROUTE = {
+    id: 'r-1',
+    name: 'Ria em família',
+    hotelId: '00000000-0000-0000-0000-000000000002',
+    publishedAt: '2026-12-02T10:00:00Z',
+    stops: [
+      { hubId: 'h-praia', name: 'Marés Praia' },
+      { hubId: 'h-historic', name: 'Centro Histórico' },
+      { hubId: 'h-praia', name: 'Marés Praia' },
+    ],
+    bookableBikesAtStart: 3,
+  };
+
+  it('lists the routes with the token', async () => {
+    route('GET', '/api/v1/routes', json([ROUTE]));
+
+    expect(await backend.routes()).toEqual([ROUTE]);
+    expect(requestTo('GET', '/api/v1/routes').headers).toMatchObject({
+      Authorization: 'Bearer guest-token',
+    });
+  });
+
+  it('opens a route by its id', async () => {
+    route('GET', '/api/v1/routes/r%2F1', json({ ...ROUTE, id: 'r/1' }));
+
+    expect((await backend.route('r/1')).bookableBikesAtStart).toBe(3);
+  });
+
+  it('refuses a route it cannot read', async () => {
+    route('GET', '/api/v1/routes', json([{ ...ROUTE, stops: 'none' }]));
+
+    await expect(backend.routes()).rejects.toBeInstanceOf(InvalidResponseError);
+  });
+
+  it('publishes a route with its hubs in order', async () => {
+    route('POST', '/api/v1/routes', json(ROUTE, 201));
+
+    const published = await backend.publishRoute({
+      name: 'Ria em família',
+      hubIds: ['h-praia', 'h-historic', 'h-praia'],
+    });
+
+    expect(published).toEqual(ROUTE);
+    expect(JSON.parse(String(requestTo('POST', '/api/v1/routes').body))).toEqual({
+      name: 'Ria em família',
+      hubIds: ['h-praia', 'h-historic', 'h-praia'],
+    });
   });
 });

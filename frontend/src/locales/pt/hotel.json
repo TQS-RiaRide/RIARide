@@ -25,25 +25,46 @@
   },
   "kpis": {
     "title": "Indicadores do serviço",
-    "availability": "Disponibilidade contra o SLA",
-    "tripsPerDay": "Viagens por dia",
-    "average": "média {{count}}",
-    "tripsLabel": "Viagens por dia nos últimos {{days}} dias, entre {{min}} e {{max}}.",
+    "hotel": "Hotel",
     "utilization": "Utilização",
-    "repair": "Tempo a reparar",
-    "hours_one": "{{count}} h",
-    "hours_other": "{{count}} h",
-    "passes": "Passes vendidos",
+    "availability": "Disponibilidade face ao SLA",
+    "tripsPerDay": "Viagens por dia",
+    "repair": "Tempo médio de reparação",
+    "hours": "{{value}} h",
+    "noHotelsTitle": "Nenhum hotel para mostrar",
+    "noHotelsBody": "A sua conta não gere nenhum hotel do grupo.",
     "apiP95": "Latência da API, p95",
     "errors": "Taxa de erros",
     "telemetryLag": "Atraso da telemetria",
     "seconds": "{{value}} s",
     "unavailableTitle": "Os indicadores ainda não estão disponíveis",
     "unavailableBody": "Aparecem aqui quando a plataforma os calcular.",
-    "belowSla": "Abaixo do SLA"
+    "availabilityNote": "Disponibilidade face ao SLA: percentagem dos tickets fechados no mês passado dentro do prazo de 24 horas."
   },
   "prices": {
     "title": "Preço base dos passes",
     "deposit": "Caução (reembolsável)"
+  },
+  "routes": {
+    "title": "Rotas sugeridas",
+    "name": "Nome da rota",
+    "start": "Começa e acaba em",
+    "chooseHotel": "Escolha um hotel",
+    "stop": "Paragem {{number}}",
+    "chooseHub": "Escolha um hub",
+    "addStop": "Adicionar paragem",
+    "removeStop": "Remover paragem {{number}}",
+    "publish": "Publicar rota",
+    "published": "Rota “{{name}}” publicada. Os hóspedes já a podem abrir.",
+    "list": "Rotas publicadas",
+    "emptyTitle": "Ainda não há rotas publicadas",
+    "errors": {
+      "name": "Dê à rota um nome com até 80 caracteres.",
+      "start": "Escolha o hotel onde a rota começa e acaba.",
+      "stops": "Adicione pelo menos uma paragem entre a partida e o regresso.",
+      "repeated": "Duas paragens seguidas não podem ser o mesmo hub.",
+      "refused": "A plataforma recusou esta rota. Confirme que começa e acaba no mesmo hotel.",
+      "otherHotel": "Só pode publicar rotas que começam no hotel que gere."
+    }
   }
 }
