@@ -33,13 +33,18 @@ export async function expectNoSeriousAccessibilityViolations(page: Page): Promis
 
 // Axe reads the colours of the frame it runs in, so a colour transition still running (the
 // sidebar link that just became active, for one) reads as a contrast failure that no one sees
-// once it settles. Waits for every finite animation and transition; endless ones never finish.
+// once it settles. Waits for every finite animation and transition that is running; endless and
+// paused ones never finish, so waiting for them would hang until the test times out.
 async function waitForFiniteAnimations(page: Page): Promise<void> {
   await page.evaluate(() =>
     Promise.all(
       document
         .getAnimations()
-        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+        .filter(
+          (animation) =>
+            animation.playState === 'running' &&
+            animation.effect?.getComputedTiming().endTime !== Infinity,
+        )
         .map((animation) => animation.finished.catch(() => undefined)),
     ),
   );
