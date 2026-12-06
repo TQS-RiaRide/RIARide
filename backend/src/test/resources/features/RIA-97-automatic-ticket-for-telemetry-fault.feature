@@ -1,12 +1,11 @@
-@RIA-97 @wip
+@RIA-97
 Feature: Automatic ticket for a fault reported by telemetry
   As an operator, I want a fault reported by a bike to open a maintenance ticket immediately,
   so that the repair starts without waiting for a guest to complain.
 
-  The scenarios have no step definitions yet (@wip, excluded from CI); RIA-97 adds them. The
-  simulator reports a fault as a fault event on MQTT (contracts/mqtt/fault-event.schema.json), with
-  a messageId and a faultCode (BRAKES, FLAT_TYRE, BATTERY, LOCK or LIGHTS). The ticket gets the
-  same 24-hour deadline as one an operator opens (RIA-92). One ticket is opened per fault message:
+  The simulator reports a fault as a fault event on MQTT (contracts/mqtt/fault-event.schema.json),
+  with a messageId and a faultCode (BRAKES, FLAT_TYRE, BATTERY, LOCK or LIGHTS). The ticket gets
+  the same 24-hour deadline as one an operator opens (RIA-92). One ticket is opened per fault message:
   a message received again opens no second ticket, and a different fault opens its own (Product
   Owner decision).
 
