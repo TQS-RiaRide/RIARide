@@ -1,23 +1,23 @@
 import { useTranslation } from 'react-i18next';
 import { HOTELS } from '../../backend/hotels';
-import { usePassPrices, useStays } from '../../backend/queries';
+import { useStays } from '../../backend/queries';
 import { EmptyState, Panel, Skeleton } from '../../components/ui/ui';
-import { formatDay, formatMoney } from '../../lib/format';
+import { formatDay } from '../../lib/format';
 import KpiPanel from './KpiPanel';
+import PassPricesPanel from './PassPricesPanel';
+import RoutesPanel from './RoutesPanel';
 import RegisterStayForm from './RegisterStayForm';
 import './hotel.css';
 import Pagination from '../../components/ui/Pagination';
 import { usePagination } from '../../lib/pagination';
 
 // The hotel group's backoffice (scenario 3): register stays at check-in, follow the service's KPIs
-// against the SLA, and see the base prices of the passes.
+// against the SLA, and set the base prices of the passes (RIA-121).
 export const STAYS_PAGE_SIZE = 6;
 
 export default function BackofficePage() {
   const { t, i18n } = useTranslation('hotel');
-  const { t: tg } = useTranslation('guest');
   const stays = useStays();
-  const prices = usePassPrices();
   const hotelName = (id: string) => HOTELS.find((h) => h.id === id)?.name ?? '—';
   const staysPage = usePagination(stays.data ?? [], STAYS_PAGE_SIZE);
 
@@ -70,29 +70,9 @@ export default function BackofficePage() {
 
       <KpiPanel />
 
-      <Panel title={t('prices.title')} titleId="prices-title">
-        <dl className="prices">
-          {prices.data?.map((price) => (
-            <div key={price.passType} className="price-row">
-              <dt>
-                {tg(`passTypes.${price.passType}.name`)}
-                <span className="price-rule">{tg(`passTypes.${price.passType}.rule`)}</span>
-              </dt>
-              <dd className="num">
-                {formatMoney(price.priceCents, price.currency, i18n.language)}
-              </dd>
-            </div>
-          ))}
-          {prices.data?.[0] && (
-            <div className="price-row">
-              <dt>{t('prices.deposit')}</dt>
-              <dd className="num">
-                {formatMoney(prices.data[0].depositCents, prices.data[0].currency, i18n.language)}
-              </dd>
-            </div>
-          )}
-        </dl>
-      </Panel>
+      <RoutesPanel />
+
+      <PassPricesPanel />
     </div>
   );
 }

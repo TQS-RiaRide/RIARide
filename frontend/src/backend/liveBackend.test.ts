@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Backend } from './Backend';
-import { BASE_PASS_PRICES, createLiveBackend, isActiveTrip } from './liveBackend';
+import { createLiveBackend, isActiveTrip } from './liveBackend';
 import { InvalidResponseError } from './parse';
 import { NetworkError, ProblemError } from './problem';
 import { createRegistryStore, type RegistryStore } from './registry';
@@ -114,16 +114,63 @@ describe('live backend: requests', () => {
     expect((await backend.trip('a/b')).id).toBe('a/b');
   });
 
-  it('reports the mode and has no KPIs yet', async () => {
+  it('reports the mode and has no technical metrics yet', async () => {
     expect(backend.mode).toBe('live');
-    expect(await backend.kpis()).toBeNull();
+    expect(await backend.techMetrics()).toBeNull();
   });
 
-  it('lists the seeded base prices as a copy', async () => {
-    const prices = await backend.passPrices();
+  it("reads last month's service KPIs per hotel (RIA-122)", async () => {
+    const salinas = {
+      hotelId: '00000000-0000-0000-0000-000000000003',
+      hotelName: 'Marés Salinas',
+      trips: 62,
+      utilizationPct: 4.2,
+      availabilityPct: 50,
+      tripsPerDay: 2,
+      avgHoursToRepair: 38,
+    };
+    route('GET', '/api/v1/kpis', json({ month: '2026-10', hotels: [salinas] }));
 
-    expect(prices).toEqual(BASE_PASS_PRICES);
-    expect(prices).not.toBe(BASE_PASS_PRICES);
+    expect(await backend.kpis()).toEqual({ month: '2026-10', hotels: [salinas] });
+  });
+
+  it('rejects KPIs whose hotel lacks an indicator', async () => {
+    route(
+      'GET',
+      '/api/v1/kpis',
+      json({ month: '2026-10', hotels: [{ hotelId: 'h', hotelName: 'X' }] }),
+    );
+
+    await expect(backend.kpis()).rejects.toBeInstanceOf(InvalidResponseError);
+  });
+});
+
+describe('live backend: pass prices (RIA-121)', () => {
+  const ONE_DAY = { passType: 'ONE_DAY', priceCents: 1000, depositCents: 5000, currency: 'EUR' };
+  const STAY = { passType: 'STAY', priceCents: 4000, depositCents: 5000, currency: 'EUR' };
+
+  it('reads the base prices from the platform without a token', async () => {
+    route('GET', '/api/v1/pass-prices', json([ONE_DAY, STAY]));
+
+    expect(await backend.passPrices()).toEqual([ONE_DAY, STAY]);
+    expect(requestTo('GET', '/api/v1/pass-prices').headers).not.toHaveProperty('Authorization');
+  });
+
+  it('refuses a price list it cannot read', async () => {
+    route('GET', '/api/v1/pass-prices', json([{ ...ONE_DAY, passType: 'WEEK' }]));
+
+    await expect(backend.passPrices()).rejects.toBeInstanceOf(InvalidResponseError);
+  });
+
+  it('changes the price of a pass type with the token and returns it', async () => {
+    route('PUT', '/api/v1/pass-prices/ONE_DAY', json({ ...ONE_DAY, priceCents: 1200 }));
+
+    const changed = await backend.changePassPrice('ONE_DAY', 1200);
+
+    expect(changed).toEqual({ ...ONE_DAY, priceCents: 1200 });
+    const request = requestTo('PUT', '/api/v1/pass-prices/ONE_DAY');
+    expect(JSON.parse(String(request.body))).toEqual({ priceCents: 1200 });
+    expect(request.headers).toMatchObject({ Authorization: 'Bearer guest-token' });
   });
 });
 
@@ -140,6 +187,19 @@ describe('live backend: passes', () => {
       paymentMethod: 'pm_card_visa',
     });
     expect(pass).toEqual(PASS);
+  });
+
+  // Review of #128: the platform refuses the purchase if the price changed since it was shown.
+  it('sends the total the guest was shown', async () => {
+    route('POST', '/api/v1/passes', json(PASS, 201));
+
+    await backend.buyPass('ONE_DAY', 'pm_card_visa', 'key-123', 6000);
+
+    expect(JSON.parse(String(requestTo('POST', '/api/v1/passes').body))).toEqual({
+      passType: 'ONE_DAY',
+      paymentMethod: 'pm_card_visa',
+      expectedTotalCents: 6000,
+    });
   });
 
   // RIA-117: the guest's pass comes from the API, so a pass bought in another browser, or
@@ -582,5 +642,56 @@ describe('live backend: closing a ticket (RIA-94)', () => {
     );
 
     await expect(backend.closeTicket('t-1')).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe('live backend: suggested routes (RIA-115, RIA-116)', () => {
+  const ROUTE = {
+    id: 'r-1',
+    name: 'Ria em família',
+    hotelId: '00000000-0000-0000-0000-000000000002',
+    publishedAt: '2026-12-02T10:00:00Z',
+    stops: [
+      { hubId: 'h-praia', name: 'Marés Praia' },
+      { hubId: 'h-historic', name: 'Centro Histórico' },
+      { hubId: 'h-praia', name: 'Marés Praia' },
+    ],
+    bookableBikesAtStart: 3,
+  };
+
+  it('lists the routes with the token', async () => {
+    route('GET', '/api/v1/routes', json([ROUTE]));
+
+    expect(await backend.routes()).toEqual([ROUTE]);
+    expect(requestTo('GET', '/api/v1/routes').headers).toMatchObject({
+      Authorization: 'Bearer guest-token',
+    });
+  });
+
+  it('opens a route by its id', async () => {
+    route('GET', '/api/v1/routes/r%2F1', json({ ...ROUTE, id: 'r/1' }));
+
+    expect((await backend.route('r/1')).bookableBikesAtStart).toBe(3);
+  });
+
+  it('refuses a route it cannot read', async () => {
+    route('GET', '/api/v1/routes', json([{ ...ROUTE, stops: 'none' }]));
+
+    await expect(backend.routes()).rejects.toBeInstanceOf(InvalidResponseError);
+  });
+
+  it('publishes a route with its hubs in order', async () => {
+    route('POST', '/api/v1/routes', json(ROUTE, 201));
+
+    const published = await backend.publishRoute({
+      name: 'Ria em família',
+      hubIds: ['h-praia', 'h-historic', 'h-praia'],
+    });
+
+    expect(published).toEqual(ROUTE);
+    expect(JSON.parse(String(requestTo('POST', '/api/v1/routes').body))).toEqual({
+      name: 'Ria em família',
+      hubIds: ['h-praia', 'h-historic', 'h-praia'],
+    });
   });
 });

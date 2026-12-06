@@ -1,10 +1,14 @@
 import type {
+  HotelKpis,
   Hub,
   HubVehicle,
+  Kpis,
   Pass,
+  PassPrice,
   PassStatus,
   PassType,
   Stay,
+  SuggestedRoute,
   Technician,
   Ticket,
   Trip,
@@ -87,6 +91,16 @@ export function parsePass(value: unknown): Pass {
     activatedAt: optStr(r, 'activatedAt') ?? undefined,
     expiresAt: optStr(r, 'expiresAt') ?? undefined,
     stayEndsAt: optStr(r, 'stayEndsAt') ?? undefined,
+  };
+}
+
+export function parsePassPrice(value: unknown): PassPrice {
+  const r = object(value, 'pass price');
+  return {
+    passType: oneOf<PassType>(r, 'passType', PASS_TYPES, 'pass price'),
+    priceCents: num(r, 'priceCents', 'pass price'),
+    depositCents: num(r, 'depositCents', 'pass price'),
+    currency: str(r, 'currency', 'pass price'),
   };
 }
 
@@ -198,6 +212,25 @@ export function parseTechnician(value: unknown): Technician {
   return { id: str(r, 'id', 'technician'), name: str(r, 'name', 'technician') };
 }
 
+export function parseRoute(value: unknown): SuggestedRoute {
+  const r = object(value, 'route');
+  return {
+    id: str(r, 'id', 'route'),
+    name: str(r, 'name', 'route'),
+    hotelId: str(r, 'hotelId', 'route'),
+    publishedAt: str(r, 'publishedAt', 'route'),
+    stops: list(
+      r.stops,
+      (stop) => {
+        const s = object(stop, 'route stop');
+        return { hubId: str(s, 'hubId', 'route stop'), name: str(s, 'name', 'route stop') };
+      },
+      'route',
+    ),
+    bookableBikesAtStart: num(r, 'bookableBikesAtStart', 'route'),
+  };
+}
+
 export function parseStay(value: unknown): Stay {
   const r = object(value, 'stay');
   return {
@@ -208,5 +241,26 @@ export function parseStay(value: unknown): Stay {
     checkIn: str(r, 'checkIn', 'stay'),
     checkOut: str(r, 'checkOut', 'stay'),
     status: oneOf(r, 'status', ['ACTIVE', 'CHECKED_OUT'] as const, 'stay'),
+  };
+}
+
+function parseHotelKpis(value: unknown): HotelKpis {
+  const r = object(value, 'hotel KPIs');
+  return {
+    hotelId: str(r, 'hotelId', 'hotel KPIs'),
+    hotelName: str(r, 'hotelName', 'hotel KPIs'),
+    trips: num(r, 'trips', 'hotel KPIs'),
+    utilizationPct: num(r, 'utilizationPct', 'hotel KPIs'),
+    availabilityPct: num(r, 'availabilityPct', 'hotel KPIs'),
+    tripsPerDay: num(r, 'tripsPerDay', 'hotel KPIs'),
+    avgHoursToRepair: num(r, 'avgHoursToRepair', 'hotel KPIs'),
+  };
+}
+
+export function parseKpis(value: unknown): Kpis {
+  const r = object(value, 'KPIs');
+  return {
+    month: str(r, 'month', 'KPIs'),
+    hotels: list(r.hotels, parseHotelKpis, 'KPIs'),
   };
 }

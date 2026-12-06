@@ -103,3 +103,54 @@ export async function bikeStatus(token: string, hubId: string, code: string): Pr
   if (!bike) throw new Error(`Bike ${code} is not listed at its hub`);
   return bike.status;
 }
+
+export interface PassPrice {
+  passType: string;
+  priceCents: number;
+}
+
+// RIA-121: the base prices are public, as the landing page shows them before login.
+export async function passPrices(): Promise<PassPrice[]> {
+  const response = await fetch(`${APP_URL}/api/v1/pass-prices`, {
+    headers: { Accept: 'application/json' },
+  });
+  if (!response.ok) throw new Error(`GET /api/v1/pass-prices failed with ${response.status}`);
+  return (await response.json()) as PassPrice[];
+}
+
+export async function setPassPrice(
+  token: string,
+  passType: string,
+  priceCents: number,
+): Promise<void> {
+  await call(token, 'PUT', `/api/v1/pass-prices/${passType}`, { priceCents });
+}
+
+export interface Route {
+  id: string;
+  name: string;
+  stops: { hubId: string; name: string }[];
+  bookableBikesAtStart: number;
+}
+
+// RIA-115: a hub at Marés Praia unique to this run, and a route a Marés Praia manager publishes
+// from it, through the given tourist spot, back to it.
+export async function routeFromMaresPraia(
+  operatorToken: string,
+  managerToken: string,
+  run: string,
+  throughHubId: string,
+): Promise<Route> {
+  const hotelHub = (await call(operatorToken, 'POST', '/api/v1/hubs', {
+    name: `E2E Marés Praia ${run}`,
+    kind: 'HOTEL',
+    hotel: 'Marés Praia',
+    latitude: 40.6434,
+    longitude: -8.7466,
+    capacity: 10,
+  })) as { id: string };
+  return (await call(managerToken, 'POST', '/api/v1/routes', {
+    name: `E2E route ${run}`,
+    hubIds: [hotelHub.id, throughHubId, hotelHub.id],
+  })) as Route;
+}

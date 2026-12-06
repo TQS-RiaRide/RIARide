@@ -106,7 +106,7 @@ Dashboards poll the REST API. A push channel is not justified by the MVP.
 | `maintenance` | Tickets, SLA deadlines, technician assignment | `accounts` (`TechnicianDirectory`, to check a technician), `fleet`, `telemetry` |
 | `passes` | Pass types, base price, usage rules, activation, deposit | `accounts`, `payments`, `maintenance` |
 | `trips` | Reservations, trips, overtime | `passes`, `fleet`, `maintenance`, `telemetry`, `payments` |
-| `backoffice` | Suggested routes, KPIs, technical metrics | read access to all of the above |
+| `backoffice` | Suggested routes, KPIs, technical metrics | `accounts` (`HotelDirectory`), `fleet` (`HotelFleet`), `trips` (`TripStatistics`), `maintenance` (`RepairHistory`): read-only queries |
 
 The Java code of a module reaches another module only through its public API, but some tables keep a database foreign key across modules for integrity: `hub.hotel_id` (fleet) references `hotel.id` (accounts). Changing or dropping a referenced table therefore needs a migration in the referencing module too.
 
@@ -185,7 +185,9 @@ Each table belongs to one module, and code in another module never accesses it d
 
 A maintenance ticket stores its technician as the Keycloak user id, `maintenance_ticket.technician_id` (`varchar(36)`, like `guest.keycloak_id`, with no foreign key since technicians live in Keycloak), and the time of the assignment, `assigned_at`; both are null until the first assignment (V18, RIA-93). A partial index on `(technician_id, sla_due_at)` for `OPEN` tickets serves the technician's list. The time its technician closed it is `resolved_at`, null while it is open (V20, RIA-94); the time to repair is `resolved_at - opened_at`, computed by the KPIs rather than stored.
 
-The base price lives in `pass_price`, one row per pass type. `pass` copies the amounts at purchase, so later price changes do not alter past passes. The rules of use live in `usage_rule`, owned by `passes` and set by hotel managers and admins through `GET` and `PUT /api/v1/usage-rules` (RIA-96). There is one set for the whole group, as there is one base price. It holds the maximum trip duration, 3 h until changed. A change never edits a row: it adds one that applies from the moment it is made. Overtime uses the rule in force when the trip started (`UsageRules.maxTripDurationAt`), so a change during a trip, or between a failed charge and its retry, never changes what the trip is charged. The other thresholds are still configuration and can move to `usage_rule` the same way: reservation hold (15 min), minimum battery (20 %), overtime price per 15 min (2.00 EUR) and grace period (0). Hub capacity is a column of `hub`: hotel managers change it for their own hotel's hubs and for tourist spots, and admins for any hub (`PUT /api/v1/hubs/{id}/capacity`). The change locks the hub row, as ending a trip there does, and is refused if the bikes already docked would not fit. A capacity equal to them leaves the hub full.
+Suggested routes live in `suggested_route`, owned by `backoffice` (V22, RIA-115): a name, the hotel the route starts from and comes back to, and when it was published. Its stops are `route_stop` rows, `(route_id, position)` as the key and the hub as a foreign key to fleet's `hub`, kept in order by `@OrderColumn`; `suggested_route.hotel_id` references accounts' `hotel`. `backoffice` reads hubs through fleet's `HubLookup`, which returns each hub's hotel and the bikes a guest can book there now (available, battery at or above the booking minimum), with two queries whatever the number of routes, and the hotel of a guest's stay through accounts' `GuestDirectory.findStayHotelId`, so a guest sees the routes from their hotel first. A route is only published, never edited, in the MVP.
+
+The base price lives in `pass_price`, one row per pass type. `pass` copies the amounts at purchase, so later price changes do not alter past passes. Hotel managers and admins change a price through `PUT /api/v1/pass-prices/{passType}` (RIA-121), from 0.01 EUR to 500.00 EUR, a limit that catches a price typed in euros where cents were meant; the deposit is not changed there. `GET /api/v1/pass-prices` is public, since the landing page shows the cheapest pass before login. A price change never changes what a purchase key is charged: the first attempt with a key stores its quote in `pass_purchase_quote` with the reservation, and a retry with the same key charges the quote, or the amounts of the pending pass it finds, so Stripe gets the same amount with the same idempotency key and replays the first result. The client sends the total it showed (`expectedTotalCents`), and a new key whose total is no longer the price is refused with 409 *Pass price changed* before anything is reserved or charged; a key already quoted ignores it, since refusing that retry would send the guest to a new key and a second charge. Two managers changing the same price at once are not serialized, and the last change wins: unlike a hub's capacity, a price has no rule that depends on other rows. The rules of use live in `usage_rule`, owned by `passes` and set by hotel managers and admins through `GET` and `PUT /api/v1/usage-rules` (RIA-96). There is one set for the whole group, as there is one base price. It holds the maximum trip duration, 3 h until changed. A change never edits a row: it adds one that applies from the moment it is made. Overtime uses the rule in force when the trip started (`UsageRules.maxTripDurationAt`), so a change during a trip, or between a failed charge and its retry, never changes what the trip is charged. The other thresholds are still configuration and can move to `usage_rule` the same way: reservation hold (15 min), minimum battery (20 %), overtime price per 15 min (2.00 EUR) and grace period (0). Hub capacity is a column of `hub`: hotel managers change it for their own hotel's hubs and for tourist spots, and admins for any hub (`PUT /api/v1/hubs/{id}/capacity`). The change locks the hub row, as ending a trip there does, and is refused if the bikes already docked would not fit. A capacity equal to them leaves the hub full.
 
 ### Tables and migrations today
 
@@ -198,6 +200,7 @@ The diagram above is the target model. This is what the migrations on `dev` crea
 | `guest` | `accounts` | V2 | One account per stay, per email and per Keycloak id; locale `pt` or `en` |
 | `hub` | `fleet` | V3 | Unique name; a hotel hub has a hotel and a tourist spot none; capacity at least 1 |
 | `pass_price` | `passes` | V4 | One row per pass type, seeded; positive amounts |
+| `pass_purchase_quote` | `passes` | V23 | The pass type and amounts quoted the first time a purchase key was used; id is the pass id the key gives; kept when a pending pass is released |
 | `pass` | `passes` | V4, V11 | One open pass per guest (partial unique index); an active pass has an expiry; `stay_ends_at` kept at purchase |
 | `payment` | `payments` | V4, V12 | Unique idempotency key; kind `PURCHASE` or `OVERTIME`; status `SUCCEEDED` or `FAILED`; a provider reference unless the charge failed |
 | `vehicle` | `fleet` | V5, V6, V15, V21 | Code unique regardless of case; battery 0 to 100; only a vehicle in use can be flagged `maintenance_pending`; only a vehicle in maintenance can be flagged `deactivated_by_operator` |
@@ -207,7 +210,7 @@ The diagram above is the target model. This is what the migrations on `dev` crea
 | `maintenance_ticket` | `maintenance` | V14, V18, V20 | The vehicle exists; a description that is not blank; the SLA deadline after the opening; status `OPEN` or `CLOSED`; a technician and an assignment time both set or both null; a resolution time exactly when closed, not before the opening, and only with a technician |
 | `usage_rule` | `passes` | V17 | One rule per moment it takes effect (unique `effective_from`); maximum trip duration 15 min to 24 h; 3 h seeded |
 
-A pull request that adds or changes a table adds or changes its row here. The target model's `telemetry_event`, `suggested_route` and `route_stop` belong to stories not started yet.
+A pull request that adds or changes a table adds or changes its row here. The target model's `telemetry_event` belongs to a story not started yet.
 
 ### Migration rules
 
@@ -267,6 +270,19 @@ A hub without a free slot rejects the end of the trip. The response lists the ne
 Overtime is the time beyond the earliest of three limits: maximum trip duration, pass expiry, and check-out. The time beyond the grace period is charged per started 15-minute block: 2.00 EUR per block, with no grace period (Product Owner decisions, RIA-88), so 3 h 20 min is 2 blocks. Charging happens after commit, so a Stripe outage does not block the guest from ending a trip.
 
 The `PaymentGateway` port reports a failed charge as transient (network error, Stripe 5xx, rate limit, or Stripe refusing the backend's own API key) or permanent (card declined, `authentication_required`). Spring Modulith keeps a failed publication as incomplete but does not retry it on its own, so a scheduled job in `trips` resubmits incomplete overtime publications with backoff, up to a maximum number of attempts. A permanent failure, or the last failed attempt, is final: the `payment` row is `FAILED`, `trips` asks `passes` to take the overtime from the deposit, which is still held because the trip is not settled yet, and the case appears on the operator dashboard. Only then is the trip settled.
+
+### Service KPIs
+
+*Implemented so far (RIA-122):* `GET /api/v1/kpis` shows a hotel manager their hotel's KPIs for a calendar month in Lisbon time, last month by default, and an admin every hotel's. A month that is not over is refused, so the figures no longer change once shown. `backoffice` reads the other modules through read-only public queries and computes the KPIs in `KpiCalculator`, with no table of its own:
+
+| KPI | Per hotel, for the month (Product Owner decision, RIA-127) |
+|---|---|
+| Utilization | Trip time of the trips that started at the hotel's hubs in the month (the whole trip, even past the month's end) over the time the hotel's bikes were in the fleet during the month: from the month's start, or from `vehicle.created_at` for a bike registered during it |
+| Availability against the SLA | Share of the tickets of the hotel's bikes closed in the month that were closed by their deadline (`resolved_at <= sla_due_at`, 24 h after opening; RIA-92) |
+| Trips per day | Trips that started at the hotel's hubs in the month (ended or still in use) over the month's days |
+| Average time to repair | Mean of `resolved_at − opened_at` of the tickets closed in the month |
+
+Each value is rounded to one decimal, half up; an empty month gives zero for all four, never an error. The response also carries the number of trips. A trip counts for the hotel of the hub it started at (`trip.hub_id`), so a trip that starts at a tourist spot counts for no hotel, wherever it ends. A bike counts for the hotel of the hub it is docked at when the KPIs are read, the only link from a bike to a hotel: a bike being ridden, retired or deactivated by an operator is not in any hotel's fleet, and a bike moved to another hotel takes its tickets of the month with it. A history of vehicle states would remove this approximation.
 
 ## 8. Vehicle lifecycle
 

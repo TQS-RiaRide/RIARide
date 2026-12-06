@@ -2,6 +2,9 @@ import type { Backend } from './Backend';
 import {
   DEMO_HUBS,
   DEMO_KPIS,
+  DEMO_PASS_PRICES,
+  DEMO_TECH_METRICS,
+  DEMO_ROUTES,
   HOTELS,
   demoStays,
   DEMO_TECHNICIAN_ID,
@@ -10,7 +13,6 @@ import {
   demoTrips,
   demoVehicles,
 } from './demoData';
-import { BASE_PASS_PRICES } from './liveBackend';
 import { VILA_RIA_TIME_ZONE } from '../lib/format';
 import { ProblemError, type NearbyHub } from './problem';
 import {
@@ -19,7 +21,10 @@ import {
   type Hub,
   type HubVehicle,
   type Pass,
+  type PassPrice,
+  type PublishRouteRequest,
   type Stay,
+  type SuggestedRoute,
   type Ticket,
   type Trip,
   type Vehicle,
@@ -41,29 +46,45 @@ const PASS_HOURS: Record<Pass['passType'], number | null> = {
 export function stayEndsAt(checkOut: string): string {
   const [year, month, day] = checkOut.split('-').map(Number);
   const utcMidnight = Date.UTC(year, month - 1, day + 1);
-  const localHour = Number(
+  // Vila Ria's signed offset from UTC at that moment (summer time included), from its wall clock.
+  const parts = Object.fromEntries(
     new Intl.DateTimeFormat('en-GB', {
       timeZone: VILA_RIA_TIME_ZONE,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
       hour: '2-digit',
+      minute: '2-digit',
       hourCycle: 'h23',
-    }).format(utcMidnight),
+    })
+      .formatToParts(utcMidnight)
+      .map((part) => [part.type, Number(part.value)]),
   );
-  return new Date(utcMidnight - localHour * HOUR_MS).toISOString();
+  const wallClock = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute);
+  return new Date(utcMidnight - (wallClock - utcMidnight)).toISOString();
 }
 
 /** BR2 and BR4: the first trip activates the pass for its type's duration, never past the stay. */
 function activate(pass: Pass, at: string): Pass {
   const hours = PASS_HOURS[pass.passType];
-  const typeEnd = hours === null ? null : Date.parse(at) + hours * HOUR_MS;
-  const stayEnd = pass.stayEndsAt ? Date.parse(pass.stayEndsAt) : null;
-  const end =
-    typeEnd !== null && (stayEnd === null || typeEnd < stayEnd) ? typeEnd : (stayEnd ?? typeEnd);
+  const ends = [
+    hours === null ? null : Date.parse(at) + hours * HOUR_MS,
+    pass.stayEndsAt ? Date.parse(pass.stayEndsAt) : null,
+  ].filter((end): end is number => end !== null);
   return {
     ...pass,
     status: 'ACTIVE',
     activatedAt: at,
-    expiresAt: end === null ? undefined : new Date(end).toISOString(),
+    expiresAt: ends.length === 0 ? undefined : new Date(Math.min(...ends)).toISOString(),
   };
+}
+
+const MAX_PRICE_CENTS = 50_000;
+
+// The hotel of a hub, by the hotel's name, or undefined for a tourist spot or an unknown hub.
+function hotelIdOf(hubs: readonly Hub[], hubId: string): string | undefined {
+  const hotel = hubs.find((hub) => hub.id === hubId)?.hotel;
+  return HOTELS.find((h) => h.name === hotel)?.id;
 }
 
 export interface DemoBackendOptions {
@@ -75,10 +96,12 @@ export interface DemoBackendOptions {
 interface DemoState {
   hubs: Hub[];
   vehicles: Vehicle[];
+  prices: PassPrice[];
   pass: Pass | null;
   trips: Trip[];
   tickets: Ticket[];
   stays: Stay[];
+  routes: { id: string; name: string; hotelId: string; publishedAt: string; hubIds: string[] }[];
   purchases: Map<string, Pass>;
 }
 
@@ -133,11 +156,18 @@ export function createDemoBackend({
 }: DemoBackendOptions = {}): Backend {
   const state: DemoState = {
     hubs: DEMO_HUBS.map((hub) => ({ ...hub })),
+    prices: [...DEMO_PASS_PRICES],
     vehicles: demoVehicles(),
     pass: null,
     trips: demoTrips(now()),
     tickets: demoTickets(now()),
     stays: demoStays(now()),
+    routes: DEMO_ROUTES.map((route) => ({
+      ...route,
+      hubIds: [...route.hubIds],
+      hotelId: hotelIdOf(DEMO_HUBS, route.hubIds[0]) ?? '',
+      publishedAt: new Date(now()).toISOString(),
+    })),
     purchases: new Map(),
   };
 
@@ -181,6 +211,38 @@ export function createDemoBackend({
   const bookable = (vehicle: Vehicle) =>
     vehicle.status === 'AVAILABLE' && (vehicle.batteryPct ?? 0) >= MIN_BOOKABLE_BATTERY;
 
+  // The platform's route rules (RIA-115): 3 to 12 stops, from a hotel's hub back to that hotel,
+  // never the same hub twice in a row, and a name of up to 80 characters.
+  const checkedRoute = (request: PublishRouteRequest): string => {
+    const invalid = (field: string) =>
+      problem(400, 'Invalid route', 'The route is not valid.', [field]);
+    const { hubIds } = request;
+    if (hubIds.length < 3 || hubIds.length > 12) throw invalid('hubIds');
+    if (hubIds.some((id) => !state.hubs.some((hub) => hub.id === id))) throw invalid('hubIds');
+    const hotel = hotelIdOf(state.hubs, hubIds[0]);
+    if (!hotel || hotelIdOf(state.hubs, hubIds[hubIds.length - 1]) !== hotel) {
+      throw invalid('hubIds');
+    }
+    if (hubIds.some((id, i) => i > 0 && hubIds[i - 1] === id)) throw invalid('hubIds');
+    const name = request.name.trim();
+    if (name.length === 0 || name.length > 80) throw invalid('name');
+    return hotel;
+  };
+
+  const toRoute = (route: DemoState['routes'][number]): SuggestedRoute => ({
+    id: route.id,
+    name: route.name,
+    hotelId: route.hotelId,
+    publishedAt: route.publishedAt,
+    stops: route.hubIds.map((hubId) => ({
+      hubId,
+      name: state.hubs.find((hub) => hub.id === hubId)?.name ?? '',
+    })),
+    bookableBikesAtStart: state.vehicles.filter(
+      (vehicle) => vehicle.hubId === route.hubIds[0] && bookable(vehicle),
+    ).length,
+  });
+
   const toHubVehicle = (vehicle: Vehicle): HubVehicle => ({
     code: vehicle.code,
     type: vehicle.type,
@@ -222,21 +284,41 @@ export function createDemoBackend({
       });
     },
 
-    passPrices: () => settle(() => [...BASE_PASS_PRICES]),
+    passPrices: () => settle(() => [...state.prices]),
+
+    // The platform's limits (RIA-121): a whole number of cents from 0.01 EUR to 500.00 EUR.
+    changePassPrice(passType, priceCents) {
+      return settle(() => {
+        if (!Number.isInteger(priceCents) || priceCents < 1 || priceCents > MAX_PRICE_CENTS) {
+          throw problem(400, 'Invalid pass price', 'The pass price is not valid.', ['priceCents']);
+        }
+        const current = state.prices.find((p) => p.passType === passType);
+        if (!current) throw problem(404, 'Unknown pass type', 'This pass type does not exist.');
+        const changed = { ...current, priceCents };
+        state.prices = state.prices.map((p) => (p.passType === passType ? changed : p));
+        return changed;
+      });
+    },
 
     currentPass: () => settle(() => state.pass),
 
-    buyPass(passType, paymentMethod, idempotencyKey) {
+    buyPass(passType, paymentMethod, idempotencyKey, expectedTotalCents) {
       return settle(() => {
         const earlier = state.purchases.get(idempotencyKey);
         if (earlier) return earlier;
+        const price = state.prices.find((p) => p.passType === passType) ?? state.prices[0];
+        if (
+          expectedTotalCents !== undefined &&
+          expectedTotalCents !== price.priceCents + price.depositCents
+        ) {
+          throw problem(409, 'Pass price changed', 'The price of this pass has changed.');
+        }
         if (paymentMethod === DECLINED_TEST_CARD) {
           throw problem(402, 'Payment declined', 'The card was declined. Nothing was charged.');
         }
         if (state.pass && state.pass.status !== 'CLOSED') {
           throw problem(409, 'Pass already open', 'You already have a pass that has not ended.');
         }
-        const price = BASE_PASS_PRICES.find((p) => p.passType === passType) ?? BASE_PASS_PRICES[0];
         const pass: Pass = {
           id: crypto.randomUUID(),
           passType,
@@ -517,6 +599,30 @@ export function createDemoBackend({
       });
     },
 
+    routes: () => settle(() => state.routes.map(toRoute)),
+
+    route(id) {
+      return settle(() => {
+        const found = state.routes.find((r) => r.id === id);
+        if (!found) throw problem(404, 'Route not found', 'No route has this id.');
+        return toRoute(found);
+      });
+    },
+
+    publishRoute(request) {
+      return settle(() => {
+        const stored = {
+          id: crypto.randomUUID(),
+          name: request.name.trim(),
+          hubIds: [...request.hubIds],
+          hotelId: checkedRoute(request),
+          publishedAt: new Date(now()).toISOString(),
+        };
+        state.routes = [...state.routes, stored];
+        return toRoute(stored);
+      });
+    },
+
     stays: () => settle(() => [...state.stays]),
 
     registerStay(request) {
@@ -545,5 +651,6 @@ export function createDemoBackend({
     },
 
     kpis: () => settle(() => DEMO_KPIS),
+    techMetrics: () => settle(() => DEMO_TECH_METRICS),
   };
 }

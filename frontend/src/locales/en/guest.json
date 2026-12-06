@@ -60,7 +60,9 @@
       "noStay": "Your stay is not active, so you cannot buy a pass. Check with the front desk.",
       "alreadyOpen": "You already have a pass that has not ended.",
       "inProgress": "This purchase is still being processed. Wait a moment and try again.",
-      "retry": "The payment could not be completed. Try again: you will not be charged twice."
+      "retry": "The payment could not be completed. Try again: you will not be charged twice.",
+      "priceChanged": "The price of this pass has just changed. Check the new total and pay again.",
+      "prices": "The prices could not be loaded. Close this and try again in a moment."
     }
   },
   "home": {
@@ -153,6 +155,27 @@
     "emptyBody": "Your trips show here once you ride.",
     "charges": "Charges",
     "depositHeld": "Held",
-    "noChargesTitle": "No charges"
+    "noChargesTitle": "No charges",
+    "overtime": "Overtime {{amount}}",
+    "overtimeCharge": "Overtime, bike {{vehicle}}",
+    "overtimeStatus": {
+      "CHARGED": "Charged",
+      "PENDING": "Being charged",
+      "UNPAID": "Could not be charged to your card"
+    }
+  },
+  "routes": {
+    "title": "Suggested routes",
+    "intro": "Rides the hotel group suggests, each one back to the hotel it starts at. Your pass covers every hub.",
+    "emptyTitle": "No routes yet",
+    "emptyBody": "The routes the hotels publish show here.",
+    "back": "All routes",
+    "start": "Start",
+    "stops": "Hubs of the route, in order",
+    "bikes_one": "{{count}} bike to book at {{hub}} now",
+    "bikes_other": "{{count}} bikes to book at {{hub}} now",
+    "noBikes": "No bikes to book at {{hub}} right now",
+    "seeBikes": "See the bikes at {{hub}}",
+    "notFound": "This route no longer exists."
   }
 }

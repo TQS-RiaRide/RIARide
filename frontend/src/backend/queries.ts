@@ -1,8 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBackend } from './BackendContext';
+import { isProblem } from './problem';
 import type {
   FleetVehicle,
   OpenTicketRequest,
+  PassPrice,
+  PublishRouteRequest,
   PassType,
   RegisterHubRequest,
   RegisterStayRequest,
@@ -26,19 +29,39 @@ export const keys = {
   myTickets: ['tickets', 'mine'] as const,
   technicians: ['technicians'] as const,
   stays: ['stays'] as const,
+  routes: ['routes'] as const,
+  route: (id: string) => ['routes', id] as const,
   kpis: ['kpis'] as const,
+  techMetrics: ['techMetrics'] as const,
 };
 
 /** Telemetry changes every few seconds; lists that show it refresh on this beat while visible. */
 export const LIVE_REFRESH_MS = 15_000;
 const TRIP_POLL_MS = 1_000;
 
+/** A manager may change them (RIA-121), so they are read again after a minute. */
 export function usePassPrices() {
   const backend = useBackend();
   return useQuery({
     queryKey: keys.prices,
     queryFn: () => backend.passPrices(),
-    staleTime: Infinity,
+    staleTime: 60_000,
+  });
+}
+
+/** The price the platform saved shows at once; the refetch then brings any other change. */
+export function useChangePassPrice() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ passType, priceCents }: { passType: PassType; priceCents: number }) =>
+      backend.changePassPrice(passType, priceCents),
+    onSuccess: (price) => {
+      client.setQueryData<PassPrice[]>(keys.prices, (current) =>
+        current?.map((p) => (p.passType === price.passType ? price : p)),
+      );
+      void client.invalidateQueries({ queryKey: keys.prices });
+    },
   });
 }
 
@@ -173,18 +196,25 @@ export function useKpis() {
   return useQuery({ queryKey: keys.kpis, queryFn: () => backend.kpis() });
 }
 
+export function useTechMetrics() {
+  const backend = useBackend();
+  return useQuery({ queryKey: keys.techMetrics, queryFn: () => backend.techMetrics() });
+}
+
 export interface BuyPassInput {
   passType: PassType;
   paymentMethod: string;
   idempotencyKey: string;
+  /** The total the guest was shown, so a price changed since is refused, not charged. */
+  expectedTotalCents?: number;
 }
 
 export function useBuyPass() {
   const backend = useBackend();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ passType, paymentMethod, idempotencyKey }: BuyPassInput) =>
-      backend.buyPass(passType, paymentMethod, idempotencyKey),
+    mutationFn: ({ passType, paymentMethod, idempotencyKey, expectedTotalCents }: BuyPassInput) =>
+      backend.buyPass(passType, paymentMethod, idempotencyKey, expectedTotalCents),
     onSuccess: (pass) => client.setQueryData(keys.pass, pass),
   });
 }
@@ -281,6 +311,37 @@ export function useOpenTicket() {
       void client.invalidateQueries({ queryKey: keys.tickets });
       void client.invalidateQueries({ queryKey: keys.fleet });
     },
+  });
+}
+
+/** The suggested routes (RIA-116). The bikes at each first hub change, so they are read again. */
+export function useRoutes() {
+  const backend = useBackend();
+  return useQuery({
+    queryKey: keys.routes,
+    queryFn: () => backend.routes(),
+    refetchInterval: LIVE_REFRESH_MS,
+  });
+}
+
+export function useRoute(id: string) {
+  const backend = useBackend();
+  return useQuery({
+    queryKey: keys.route(id),
+    queryFn: () => backend.route(id),
+    refetchInterval: LIVE_REFRESH_MS,
+    // A route that does not exist will not appear on a second try.
+    retry: (failures, error) => !isProblem(error, 404) && failures < 1,
+  });
+}
+
+/** A hotel manager or admin publishes a route (RIA-115); the route lists read it again. */
+export function usePublishRoute() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (request: PublishRouteRequest) => backend.publishRoute(request),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.routes }),
   });
 }
 

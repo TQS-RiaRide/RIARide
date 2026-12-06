@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Backend } from './Backend';
+import { requirement } from '../test/xray';
 import { createDemoBackend, stayEndsAt } from './demoBackend';
-import { DEMO_KPIS, HOTELS } from './demoData';
-import { BASE_PASS_PRICES } from './liveBackend';
+import { DEMO_KPIS, DEMO_PASS_PRICES, DEMO_TECH_METRICS, HOTELS } from './demoData';
 import { ProblemError, nearbyHubsOf } from './problem';
 import type { RegisterHubRequest } from './types';
 
@@ -50,11 +50,59 @@ beforeEach(() => {
   backend = createDemoBackend({ latencyMs: 0, now: () => clock });
 });
 
+describe('demo backend: pass prices (RIA-121)', () => {
+  it('changes the price of a pass type and keeps its deposit', async () => {
+    const changed = await backend.changePassPrice('ONE_DAY', 1200);
+
+    expect(changed).toMatchObject({ passType: 'ONE_DAY', priceCents: 1200, depositCents: 5000 });
+    expect((await backend.passPrices()).find((p) => p.passType === 'ONE_DAY')?.priceCents).toBe(
+      1200,
+    );
+  });
+
+  it('sells new passes at the new price, and a pass already bought keeps its own', async () => {
+    const bought = await backend.buyPass('ONE_DAY', 'pm_card_visa', 'key-before');
+    await backend.changePassPrice('ONE_DAY', 1200);
+
+    expect(bought.priceCents).toBe(1000);
+    expect((await backend.currentPass())?.priceCents).toBe(1000);
+  });
+
+  // Review of #128: a purchase whose shown total is not the current price is refused, as the
+  // platform does, and charges nothing.
+  it('refuses a purchase whose shown total is not the current price', async () => {
+    await backend.changePassPrice('ONE_DAY', 1200);
+
+    const error = await problemOf(backend.buyPass('ONE_DAY', 'pm_card_visa', 'key-1', 6000));
+
+    expect(error.status).toBe(409);
+    expect(error.title).toBe('Pass price changed');
+    expect(await backend.currentPass()).toBeNull();
+  });
+
+  it('sells the pass when the shown total is the current price', async () => {
+    const pass = await backend.buyPass('ONE_DAY', 'pm_card_visa', 'key-1', 6000);
+
+    expect(pass.priceCents).toBe(1000);
+  });
+
+  it.each([0, -100, 50_001, 12.5])('refuses the price %s as the platform does', async (cents) => {
+    const error = await problemOf(backend.changePassPrice('ONE_DAY', cents));
+
+    expect(error.status).toBe(400);
+    expect(error.fields).toEqual(['priceCents']);
+    expect((await backend.passPrices()).find((p) => p.passType === 'ONE_DAY')?.priceCents).toBe(
+      1000,
+    );
+  });
+});
+
 describe('demo backend: catalogue', () => {
   it('runs in demo mode with the base prices and the demo KPIs', async () => {
     expect(backend.mode).toBe('demo');
-    expect(await backend.passPrices()).toEqual(BASE_PASS_PRICES);
+    expect(await backend.passPrices()).toEqual(DEMO_PASS_PRICES);
     expect(await backend.kpis()).toEqual(DEMO_KPIS);
+    expect(await backend.techMetrics()).toEqual(DEMO_TECH_METRICS);
   });
 
   it('lists hubs with occupancy from their docked bikes', async () => {
@@ -164,17 +212,21 @@ describe('demo backend: passes', () => {
     expect(await backend.currentPass()).toBe(first);
   });
 
-  // RIA-117: the demo guest's stay checks out on 28 November, so it ends at midnight (BR9).
-  it('buys a pass that is valid until the end of the demo stay', async () => {
-    const pass = await backend.buyPass('STAY', 'pm_card_visa', 'key-1');
+  describe('the end of the stay (RIA-117)', () => {
+    requirement('RIA-117');
 
-    expect(pass.stayEndsAt).toBe('2026-11-29T00:00:00.000Z');
-    expect(pass.expiresAt).toBeUndefined();
-  });
+    // RIA-117: the demo guest's stay checks out on 28 November, so it ends at midnight (BR9).
+    it('buys a pass that is valid until the end of the demo stay', async () => {
+      const pass = await backend.buyPass('STAY', 'pm_card_visa', 'key-1');
 
-  it('ends the stay at midnight in Vila Ria, in winter and in summer', () => {
-    expect(stayEndsAt('2026-11-28')).toBe('2026-11-29T00:00:00.000Z');
-    expect(stayEndsAt('2026-07-10')).toBe('2026-07-10T23:00:00.000Z');
+      expect(pass.stayEndsAt).toBe('2026-11-29T00:00:00.000Z');
+      expect(pass.expiresAt).toBeUndefined();
+    });
+
+    it('ends the stay at midnight in Vila Ria, in winter and in summer', () => {
+      expect(stayEndsAt('2026-11-28')).toBe('2026-11-29T00:00:00.000Z');
+      expect(stayEndsAt('2026-07-10')).toBe('2026-07-10T23:00:00.000Z');
+    });
   });
 
   it('refuses a second purchase with a new key while a pass is open', async () => {
@@ -226,25 +278,29 @@ describe('demo backend: trips', () => {
     expect((await backend.currentPass())?.status).toBe('ACTIVE');
   });
 
-  // BR2: a 1-day pass lasts 24 hours from the confirmed unlock, within the stay.
-  it('activates the pass with its activation and expiry times', async () => {
-    await startedTrip();
+  describe('activation and expiry (RIA-117)', () => {
+    requirement('RIA-117');
 
-    expect(await backend.currentPass()).toMatchObject({
-      status: 'ACTIVE',
-      activatedAt: '2026-11-25T10:00:02.000Z',
-      expiresAt: '2026-11-26T10:00:02.000Z',
+    // BR2: a 1-day pass lasts 24 hours from the confirmed unlock, within the stay.
+    it('activates the pass with its activation and expiry times', async () => {
+      await startedTrip();
+
+      expect(await backend.currentPass()).toMatchObject({
+        status: 'ACTIVE',
+        activatedAt: '2026-11-25T10:00:02.000Z',
+        expiresAt: '2026-11-26T10:00:02.000Z',
+      });
     });
-  });
 
-  it('never lets a pass outlast the stay', async () => {
-    await backend.buyPass('THREE_DAY', 'pm_card_visa', 'key-1');
-    advance(2 * 86_400_000);
-    const trip = await backend.startTrip('EB-701');
-    advance(UNLOCK_MS);
-    await backend.trip(trip.id);
+    it('never lets a pass outlast the stay', async () => {
+      await backend.buyPass('THREE_DAY', 'pm_card_visa', 'key-1');
+      advance(2 * 86_400_000);
+      const trip = await backend.startTrip('EB-701');
+      advance(UNLOCK_MS);
+      await backend.trip(trip.id);
 
-    expect((await backend.currentPass())?.expiresAt).toBe('2026-11-29T00:00:00.000Z');
+      expect((await backend.currentPass())?.expiresAt).toBe('2026-11-29T00:00:00.000Z');
+    });
   });
 
   it('shows the confirmed trip in the trip history', async () => {
@@ -701,7 +757,7 @@ describe('demo backend: latency', () => {
     await vi.advanceTimersByTimeAsync(200);
 
     expect(early).toBe(false);
-    expect(await pending).toEqual(BASE_PASS_PRICES);
+    expect(await pending).toEqual(DEMO_PASS_PRICES);
   });
 
   it('rejects after the delay when the request is refused', async () => {
@@ -716,5 +772,73 @@ describe('demo backend: latency', () => {
 
   it('uses the real clock and a visible delay by default', () => {
     expect(createDemoBackend().mode).toBe('demo');
+  });
+});
+
+describe('demo backend: suggested routes (RIA-115, RIA-116)', () => {
+  it('has routes from the hotels, each with the bikes to book at its first hub', async () => {
+    const routes = await backend.routes();
+
+    expect(routes.length).toBeGreaterThan(0);
+    for (const route of routes) {
+      expect(route.stops[0].hubId).toBe(route.stops[route.stops.length - 1].hubId);
+      expect(route.bookableBikesAtStart).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('publishes a route that comes back to its hotel and opens it', async () => {
+    const published = await backend.publishRoute({
+      name: 'Volta curta',
+      hubIds: ['h-praia', 'h-historico', 'h-praia'],
+    });
+
+    expect(published.stops.map((s) => s.name)).toEqual([
+      'Marés Praia',
+      expect.any(String),
+      'Marés Praia',
+    ]);
+    expect((await backend.route(published.id)).name).toBe('Volta curta');
+    expect((await backend.routes()).map((r) => r.id)).toContain(published.id);
+  });
+
+  it.each([
+    ['does not come back to its hotel', ['h-praia', 'h-historico', 'h-centro']],
+    ['does not start at a hotel', ['h-historico', 'h-praia', 'h-historico']],
+    ['has too few stops', ['h-praia', 'h-praia']],
+    ['visits the same hub twice in a row', ['h-praia', 'h-historico', 'h-historico', 'h-praia']],
+  ])('refuses a route that %s, as the platform does', async (_reason, hubIds) => {
+    const error = await problemOf(backend.publishRoute({ name: 'Volta', hubIds }));
+
+    expect(error.status).toBe(400);
+    expect(error.fields).toEqual(['hubIds']);
+  });
+
+  // AI review of #129: a hotel hub registered during the session counts as its hotel's.
+  it('publishes a route from a hotel hub registered during the session', async () => {
+    const hub = await backend.registerHub({
+      ...HUB_REQUEST,
+      name: 'Marés Praia Norte',
+      kind: 'HOTEL',
+      hotel: 'Marés Praia',
+    });
+
+    const published = await backend.publishRoute({
+      name: 'Volta norte',
+      hubIds: [hub.id, 'h-historico', 'h-praia'],
+    });
+
+    expect(published.hotelId).toBe(HOTELS.find((h) => h.name === 'Marés Praia')?.id);
+  });
+
+  it('refuses a route without a name', async () => {
+    const error = await problemOf(
+      backend.publishRoute({ name: ' ', hubIds: ['h-praia', 'h-historico', 'h-praia'] }),
+    );
+
+    expect(error.fields).toEqual(['name']);
+  });
+
+  it('answers 404 for a route that does not exist', async () => {
+    expect((await problemOf(backend.route('missing'))).status).toBe(404);
   });
 });
