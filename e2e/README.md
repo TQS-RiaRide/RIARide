@@ -38,3 +38,8 @@ The tests open the frontend container at `http://localhost:8081`, the only addre
 ## Gherkin features
 
 The scenarios of web UI stories live in `features/` and their steps in `steps/`. `playwright-bdd` generates a spec for each feature into `.features-gen/` (not committed) before every run (`npm test` and `npm run typecheck` run `bddgen` first), and the `bdd` project of `playwright.config.ts` runs them. Tag the feature with the story key (`@RIA-119`): the `Before` hook of the steps file turns the tag into the `requirements` annotation that Xray reads. These features are separate from the REST ones in `backend/src/test/resources/features`, which `CucumberIT` runs.
+| File                                     | Story   | What it covers                                                                                                                     |
+| ---------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/open-maintenance-ticket.spec.ts`  | RIA-92  | An operator opens a ticket; a retired bike and an empty fault are refused; a technician has no form; axe in English and Portuguese |
+| `tests/close-maintenance-ticket.spec.ts` | RIA-94  | The technician closes their ticket and the bike is available again; axe on the technician's tickets in English and Portuguese      |
+| `tests/view-kpis.spec.ts`                | RIA-122 | A hotel manager sees last month's four indicators for their hotel only; axe on the KPI page in English and Portuguese              |

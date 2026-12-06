@@ -75,6 +75,11 @@ public class Vehicle implements Persistable<UUID> {
   @Column(name = "deactivated_by_operator", nullable = false)
   private boolean deactivatedByOperator;
 
+  // When the bike was registered, set by the database (V5); a hotel's fleet counts it from then
+  // (RIA-122).
+  @Column(name = "created_at", insertable = false, updatable = false)
+  private Instant createdAt;
+
   // Telemetry updates the battery while bookings and maintenance change the status: without the
   // lock, a transaction that loaded the vehicle earlier would write its old status back.
   @Version private long version;
