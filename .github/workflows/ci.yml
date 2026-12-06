@@ -109,7 +109,8 @@ jobs:
         run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
 
       - name: Restore the NVD data
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: nvd-restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.dependency-check/data
           key: dependency-check-${{ runner.os }}-${{ steps.nvd-cache.outputs.day }}
@@ -119,6 +120,15 @@ jobs:
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
         run: ./mvnw -B dependency-check:check
+
+      # Saved even when the scan fails: the run that finds a real CVE has
+      # just downloaded the NVD data, and the next run should not start cold.
+      - name: Save the NVD data
+        if: always() && steps.nvd-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.dependency-check/data
+          key: dependency-check-${{ runner.os }}-${{ steps.nvd-cache.outputs.day }}
 
       - name: Upload the Dependency-Check report
         if: always()
