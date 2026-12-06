@@ -12,6 +12,7 @@ Feature: Fleet dashboard
     And a hub "Marés Praia" with capacity 10 and 1 bikes docked
     And an operator is logged in
 
+  @BR10
   Scenario: The operator sees the occupancy of each hub and the two open tickets
     Given an open ticket for bike "EB-601" that is assigned to nobody
     And an open ticket for bike "EB-602" assigned to technician "Tiago Ramos"
