@@ -57,10 +57,10 @@
 | # | Risk in the charter | What was tried | What happened | Rule |
 |---|---|---|---|---|
 | 1 | Two guests book the same bike | Both `POST /reservations` for EB-101 at the same instant | One 201, one 409 *Bike not available*; one active reservation | BR11 |
-| 2 | Unlock never confirmed | Simulator stopped, then `POST /trips` on the booked bike | 202 `STARTING`, `FAILED` after 33 s (30 s timeout plus the 5 s check interval); bike stays `RESERVED` and the reservation `ACTIVE` | BR13, BR11 |
+| 2 | Unlock never confirmed | Simulator stopped, then `POST /trips` on the booked bike | 202 `STARTING`, `FAILED` after 33 s, within the 35 s bound (30 s timeout plus the 5 s check interval); bike stays `RESERVED` and the reservation `ACTIVE` | BR13, BR11 |
 | 3 | Held bike | The other guest starts it; the holder starts another bike | 409 *Bike not available*; 409 *Reservation held for another bike* | BR11 |
 | 4 | Retry after the failed unlock | Simulator back, the holder starts the held bike again | Reuses the reservation, `IN_USE` in 0.5 s | BR11, BR13 |
-| 5 | Two guests start the same bike | Both `POST /trips` for EB-101 at the same instant | One 202, one 409; one trip | BR11, BR12 |
+| 5 | Two guests start the same bike | Both `POST /trips` for EB-101 at the same instant | One 202, one 409; one trip | BR11, BR6 |
 | 6 | Second bike on the same pass | Start, book, and two parallel starts of EB-102 while riding | 409 *Trip already in progress* each time | BR6 |
 | 7 | End at a full hub | Both riders end at Mercado do Peixe (4 of 4) | 409 *Hub full* with the three nearest hubs and their free slots | BR10 |
 | 8 | Hub fills during the request | Farol da Ria set to one free slot, both riders end there at once | One 200, one 409 *Hub full* with other hubs; the hub ends at 5 of 5 | BR10 |
