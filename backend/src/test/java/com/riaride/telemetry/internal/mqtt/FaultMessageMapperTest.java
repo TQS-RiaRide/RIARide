@@ -88,6 +88,10 @@ class FaultMessageMapperTest {
         """
         {"messageId": "7b1e5c3a-2d4f-4a6b-8c9d-1e2f3a4b5c6d", "emittedAt": "yesterday",
          "faultCode": "BRAKES", "description": "x"}
+        """,
+        """
+        {"messageId": "1-1-1-1-1", "emittedAt": "2026-12-06T09:30:00Z",
+         "faultCode": "BRAKES", "description": "x"}
         """
       })
   void shouldRejectPayloadTheSchemaRejects(String payload) {
