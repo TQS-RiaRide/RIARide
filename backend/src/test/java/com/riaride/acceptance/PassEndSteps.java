@@ -81,7 +81,8 @@ public class PassEndSteps {
     closingJob.closeEndedPasses();
   }
 
-  // The deposit is refunded or withheld at the end of the pass by RIA-114; until then it is held.
+  // Closing does not settle the deposit: DepositRefundJob does, once the trips are settled
+  // (RIA-114).
   @Then("the guest's pass is closed, with its deposit still held")
   public void theGuestsPassIsClosedWithItsDepositStillHeld() {
     var pass = jdbc.queryForMap("select status, deposit_status from pass");
