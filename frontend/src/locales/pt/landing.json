@@ -10,6 +10,7 @@
       "title": "Crie conta com o código da estadia"
     },
     "pass": {
+      "titleWithoutPrice": "Passes",
       "title": "Passes desde {{price}}",
       "body": "Um dia, três dias ou toda a estadia."
     },
