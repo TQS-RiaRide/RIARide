@@ -43,8 +43,14 @@ class FaultMessageMapper {
   }
 
   private static UUID messageId(JsonNode event) {
+    var text = requiredText(event, "messageId");
     try {
-      return UUID.fromString(requiredText(event, "messageId"));
+      var id = UUID.fromString(text);
+      // UUID.fromString also accepts short forms such as 1-1-1-1-1, which the schema rejects.
+      if (!id.toString().equalsIgnoreCase(text)) {
+        throw new IllegalArgumentException("Not in the canonical UUID form");
+      }
+      return id;
     } catch (IllegalArgumentException notAUuid) {
       throw new InvalidTelemetryMessageException("Missing or invalid field messageId.");
     }
