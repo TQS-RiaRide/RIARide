@@ -1,5 +1,15 @@
 import { HOTELS } from './hotels';
-import type { Account, Hub, Kpis, Stay, Technician, Ticket, Trip, Vehicle } from './types';
+import type {
+  Account,
+  Hub,
+  Kpis,
+  Stay,
+  TechMetrics,
+  Technician,
+  Ticket,
+  Trip,
+  Vehicle,
+} from './types';
 
 // Synthetic Vila Ria for the demo adapter. Every name is fictional (Grupo Hoteleiro Marés,
 // RodaLeve); the hotel ids match the backend's seed (V1 migration).
@@ -208,16 +218,39 @@ function stay(
 }
 
 export const DEMO_KPIS: Kpis = {
-  slaTargetPct: 95,
-  availability: [
-    { hotel: 'Marés Centro', availabilityPct: 97 },
-    { hotel: 'Marés Praia', availabilityPct: 96 },
-    { hotel: 'Marés Salinas', availabilityPct: 89 },
+  month: '2026-10',
+  hotels: [
+    {
+      hotelId: HOTELS[0].id,
+      hotelName: 'Marés Centro',
+      trips: 1804,
+      utilizationPct: 38,
+      availabilityPct: 97.4,
+      tripsPerDay: 58.2,
+      avgHoursToRepair: 14,
+    },
+    {
+      hotelId: HOTELS[1].id,
+      hotelName: 'Marés Praia',
+      trips: 1271,
+      utilizationPct: 31.5,
+      availabilityPct: 96.1,
+      tripsPerDay: 41,
+      avgHoursToRepair: 11.5,
+    },
+    {
+      hotelId: HOTELS[2].id,
+      hotelName: 'Marés Salinas',
+      trips: 601,
+      utilizationPct: 22.3,
+      availabilityPct: 89.1,
+      tripsPerDay: 19.4,
+      avgHoursToRepair: 26,
+    },
   ],
-  tripsPerDay: [38, 44, 52, 70, 84, 62, 40, 42, 48, 56, 76, 92, 66, 46],
-  utilizationPct: 38,
-  hoursToRepair: 14,
-  passesSold: 212,
+};
+
+export const DEMO_TECH_METRICS: TechMetrics = {
   apiP95Ms: 182,
   errorRatePct: 0.3,
   telemetryLagSeconds: 1.4,
