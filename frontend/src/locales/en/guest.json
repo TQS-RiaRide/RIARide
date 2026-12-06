@@ -58,7 +58,9 @@
       "noStay": "Your stay is not active, so you cannot buy a pass. Check with the front desk.",
       "alreadyOpen": "You already have a pass that has not ended.",
       "inProgress": "This purchase is still being processed. Wait a moment and try again.",
-      "retry": "The payment could not be completed. Try again: you will not be charged twice."
+      "retry": "The payment could not be completed. Try again: you will not be charged twice.",
+      "priceChanged": "The price of this pass has just changed. Check the new total and pay again.",
+      "prices": "The prices could not be loaded. Close this and try again in a moment."
     }
   },
   "home": {
