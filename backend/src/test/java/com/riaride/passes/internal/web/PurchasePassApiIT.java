@@ -545,7 +545,9 @@ class PurchasePassApiIT {
     stripe.stubFor(
         post("/v1/customers")
             .willReturn(okJson("{\"id\": \"cus_rita\", \"object\": \"customer\"}")));
-    stripe.stubFor(post("/v1/payment_intents").willReturn(okJson("{}").withFixedDelay(2_000)));
+    stripe.stubFor(
+        post("/v1/payment_intents")
+            .willReturn(okJson("{}").withFixedDelay(LATER_THAN_THE_READ_TIMEOUT_MILLIS)));
     buy(GUEST_TOKEN, body("STAY"), "purchase-1").andExpect(status().isServiceUnavailable());
     stripe.resetAll();
     givenStripeAcceptsTheCard();
