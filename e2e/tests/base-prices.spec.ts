@@ -1,4 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { tokenFor } from '../support/api';
 import { MANAGER_CENTRO, MANAGER_PRAIA, MANAGER_SALINAS, OPERATOR } from '../support/env';
 import { HOTELS, buyPass, currentPass, guestToken, guestWithStay } from '../support/guests';
@@ -8,14 +10,22 @@ import { expectNoSeriousAccessibilityViolations, logIn, switchLanguage } from '.
 // for the three hotels (BR3). Acceptance criteria (Jira): a new price for the 1-day pass is used
 // by new purchases at the three hotels; a pass already bought keeps its original price. Labels
 // from the story's locale (hotel.json "prices"). The price is a group-wide setting, so each test
-// puts the original price back, and these tests run alone, after the others (playwright.config.ts). The "requirements" annotation links each
-// result to the story in Xray.
+// puts the original price back, and these tests run alone, after the others
+// (playwright.config.ts). The "requirements" annotation links each result to the story in Xray.
 const STORY = { type: 'requirements', description: 'RIA-121' };
 
 const ONE_DAY = '1-day pass';
 
 function prices(page: Page) {
   return page.getByRole('region', { name: 'Base prices of the passes' });
+}
+
+// The original price is kept in a file of the run's output folder, not in the worker: after a
+// failed test Playwright starts a new worker, which runs beforeAll again, and if the restore had
+// failed too it would read the changed price as the original. The folder is emptied at the start
+// of each run, so a run reads the price once.
+function savedOriginalPrice(testInfo: TestInfo): string {
+  return path.join(testInfo.project.outputDir, 'original-one-day-price.txt');
 }
 
 async function setPrice(page: Page, pass: string, euros: string): Promise<void> {
@@ -28,12 +38,18 @@ async function setPrice(page: Page, pass: string, euros: string): Promise<void> 
 test.describe('Set the base pass prices @RIA-121', { annotation: STORY }, () => {
   let original = '';
 
-  // Read once, so a retry after a failed restore never takes a changed price as the original.
-  test.beforeAll(async ({ browser }) => {
+  test.beforeAll(async ({ browser }, testInfo) => {
+    const saved = savedOriginalPrice(testInfo);
+    if (existsSync(saved)) {
+      original = readFileSync(saved, 'utf8');
+      return;
+    }
     const page = await browser.newPage();
     await logIn(page, MANAGER_PRAIA);
     original = await prices(page).getByLabel(`Price of the ${ONE_DAY} (€)`).inputValue();
     await page.close();
+    mkdirSync(path.dirname(saved), { recursive: true });
+    writeFileSync(saved, original);
   });
 
   test.beforeEach(async ({ page }) => {
