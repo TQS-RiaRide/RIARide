@@ -43,7 +43,7 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
   boolean existsByVehicleIdAndStatusAndIdNot(UUID vehicleId, TicketStatus status, UUID id);
 
   // The open tickets not yet marked out of SLA whose deadline has been reached, the exact deadline
-  // included (RIA-95), for SlaBreachJob. OPEN is a literal, so PostgreSQL can use V22's partial
+  // included (RIA-95), for SlaBreachJob. OPEN is a literal, so PostgreSQL can use V23's partial
   // index (ix_maintenance_ticket_sla_watch).
   @Query(
       """
