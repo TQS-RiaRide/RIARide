@@ -1,7 +1,9 @@
 package com.riaride.fleet.internal.persistence;
 
+import com.riaride.fleet.HotelHub;
 import com.riaride.fleet.internal.domain.Hub;
 import jakarta.persistence.LockModeType;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -19,4 +21,9 @@ public interface HubRepository extends JpaRepository<Hub, UUID> {
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select h from Hub h where h.id = :id")
   Optional<Hub> findByIdForUpdate(@Param("id") UUID id);
+
+  // The hubs of the hotels, for the service KPIs (RIA-122).
+  @Query(
+      "select new com.riaride.fleet.HotelHub(h.id, h.hotelId) from Hub h where h.hotelId is not null")
+  List<HotelHub> findHotelHubs();
 }

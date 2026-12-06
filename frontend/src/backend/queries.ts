@@ -32,6 +32,7 @@ export const keys = {
   routes: ['routes'] as const,
   route: (id: string) => ['routes', id] as const,
   kpis: ['kpis'] as const,
+  techMetrics: ['techMetrics'] as const,
 };
 
 /** Telemetry changes every few seconds; lists that show it refresh on this beat while visible. */
@@ -193,6 +194,11 @@ export function useStays() {
 export function useKpis() {
   const backend = useBackend();
   return useQuery({ queryKey: keys.kpis, queryFn: () => backend.kpis() });
+}
+
+export function useTechMetrics() {
+  const backend = useBackend();
+  return useQuery({ queryKey: keys.techMetrics, queryFn: () => backend.techMetrics() });
 }
 
 export interface BuyPassInput {

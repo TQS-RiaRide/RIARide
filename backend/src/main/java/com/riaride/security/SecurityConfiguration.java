@@ -73,6 +73,9 @@ class SecurityConfiguration {
                 .permitAll()
                 .requestMatchers(HttpMethod.PUT, "/api/v1/pass-prices/*")
                 .hasAnyRole("HOTEL_MANAGER", "ADMIN")
+                // Service KPIs (RIA-122): hotel managers see their hotel's, admins every hotel's.
+                .requestMatchers(HttpMethod.GET, "/api/v1/kpis")
+                .hasAnyRole("HOTEL_MANAGER", "ADMIN")
                 // Suggested routes (RIA-115, RIA-116): hotel managers and admins publish them;
                 // guests, hotel managers and admins read them.
                 .requestMatchers(HttpMethod.POST, "/api/v1/routes")

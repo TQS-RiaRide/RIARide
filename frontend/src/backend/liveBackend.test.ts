@@ -114,9 +114,34 @@ describe('live backend: requests', () => {
     expect((await backend.trip('a/b')).id).toBe('a/b');
   });
 
-  it('reports the mode and has no KPIs yet', async () => {
+  it('reports the mode and has no technical metrics yet', async () => {
     expect(backend.mode).toBe('live');
-    expect(await backend.kpis()).toBeNull();
+    expect(await backend.techMetrics()).toBeNull();
+  });
+
+  it("reads last month's service KPIs per hotel (RIA-122)", async () => {
+    const salinas = {
+      hotelId: '00000000-0000-0000-0000-000000000003',
+      hotelName: 'Marés Salinas',
+      trips: 62,
+      utilizationPct: 4.2,
+      availabilityPct: 50,
+      tripsPerDay: 2,
+      avgHoursToRepair: 38,
+    };
+    route('GET', '/api/v1/kpis', json({ month: '2026-10', hotels: [salinas] }));
+
+    expect(await backend.kpis()).toEqual({ month: '2026-10', hotels: [salinas] });
+  });
+
+  it('rejects KPIs whose hotel lacks an indicator', async () => {
+    route(
+      'GET',
+      '/api/v1/kpis',
+      json({ month: '2026-10', hotels: [{ hotelId: 'h', hotelName: 'X' }] }),
+    );
+
+    await expect(backend.kpis()).rejects.toBeInstanceOf(InvalidResponseError);
   });
 });
 

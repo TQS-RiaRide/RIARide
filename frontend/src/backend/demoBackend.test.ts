@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Backend } from './Backend';
 import { createDemoBackend } from './demoBackend';
-import { DEMO_KPIS, DEMO_PASS_PRICES, HOTELS } from './demoData';
+import { DEMO_KPIS, DEMO_PASS_PRICES, DEMO_TECH_METRICS, HOTELS } from './demoData';
 import { ProblemError, nearbyHubsOf } from './problem';
 import type { RegisterHubRequest } from './types';
 
@@ -101,6 +101,7 @@ describe('demo backend: catalogue', () => {
     expect(backend.mode).toBe('demo');
     expect(await backend.passPrices()).toEqual(DEMO_PASS_PRICES);
     expect(await backend.kpis()).toEqual(DEMO_KPIS);
+    expect(await backend.techMetrics()).toEqual(DEMO_TECH_METRICS);
   });
 
   it('lists hubs with occupancy from their docked bikes', async () => {

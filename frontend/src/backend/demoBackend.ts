@@ -3,6 +3,7 @@ import {
   DEMO_HUBS,
   DEMO_KPIS,
   DEMO_PASS_PRICES,
+  DEMO_TECH_METRICS,
   DEMO_ROUTES,
   HOTELS,
   demoStays,
@@ -606,5 +607,6 @@ export function createDemoBackend({
     },
 
     kpis: () => settle(() => DEMO_KPIS),
+    techMetrics: () => settle(() => DEMO_TECH_METRICS),
   };
 }
