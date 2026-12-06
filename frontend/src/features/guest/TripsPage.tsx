@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { PATHS } from '../../app/paths';
 import { useCurrentPass, useHubs, useMyTrips } from '../../backend/queries';
-import type { Trip } from '../../backend/types';
+import type { OvertimeStatus, Trip, TripOvertime } from '../../backend/types';
 import { EmptyState, Icon, Skeleton } from '../../components/ui/ui';
 import { formatClock, formatDateTime, formatMoney } from '../../lib/format';
 import './guest.css';
@@ -14,8 +14,21 @@ function durationSeconds(trip: Trip): number | null {
   return (Date.parse(trip.endedAt) - Date.parse(trip.startedAt)) / 1000;
 }
 
-// The guest's trips and what they paid, newest first (RIA-118). Charges are the pass and its
-// deposit; overtime appears here once the backend reports it (RIA-88).
+// The overtime of an ended trip that went over (RIA-88): charged, being charged or unpaid.
+type OwedOvertime = TripOvertime & { status: Exclude<OvertimeStatus, 'NONE'> };
+
+function overtimeOf(trip: Trip): OwedOvertime | null {
+  const overtime = trip.overtime;
+  if (trip.status !== 'ENDED' || !overtime || overtime.status === 'NONE') return null;
+  return { ...overtime, status: overtime.status };
+}
+
+// The backend charges in euros; the pass names the currency when the guest still holds one.
+const DEFAULT_CURRENCY = 'EUR';
+
+// The guest's trips and what they paid, newest first (RIA-118). Charges are the pass, its deposit
+// and the overtime of each trip that went over (RIA-88), so a guest whose pass has ended still sees
+// what was charged.
 export const TRIPS_PAGE_SIZE = 8;
 
 export default function TripsPage() {
@@ -26,6 +39,12 @@ export default function TripsPage() {
   const hubName = (id: string | null) => hubs.data?.find((h) => h.id === id)?.name;
   const sorted = [...(trips.data ?? [])].sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
   const page = usePagination(sorted, TRIPS_PAGE_SIZE);
+  const currency = pass.data?.currency ?? DEFAULT_CURRENCY;
+  const overtimeCharges = sorted.flatMap((trip) => {
+    const overtime = overtimeOf(trip);
+    return overtime ? [{ trip, overtime }] : [];
+  });
+  const money = (cents: number) => formatMoney(cents, currency, i18n.language);
 
   return (
     <div className="trips-page">
@@ -50,6 +69,7 @@ export default function TripsPage() {
           )}
           {page.items.map((trip) => {
             const seconds = durationSeconds(trip);
+            const overtime = overtimeOf(trip);
             return (
               <li key={trip.id}>
                 <Link
@@ -70,6 +90,8 @@ export default function TripsPage() {
                     <span className="history-sub">
                       {formatDateTime(trip.requestedAt, i18n.language)}
                       {trip.status !== 'ENDED' && ` · ${t(`trip.status.${trip.status}`)}`}
+                      {overtime &&
+                        ` · ${t('trips.overtime', { amount: money(overtime.amountCents) })}`}
                     </span>
                   </span>
                   <span className="num history-value">
@@ -95,7 +117,21 @@ export default function TripsPage() {
           {t('trips.charges')}
         </h2>
         <ul className="history sq">
-          {pass.data ? (
+          {overtimeCharges.map(({ trip, overtime }) => (
+            <li key={`overtime-${trip.id}`} className="history-row">
+              <span className="history-main">
+                <span className="history-title">
+                  {t('trips.overtimeCharge', { vehicle: trip.vehicleCode })}
+                </span>
+                <span className="history-sub">
+                  {formatDateTime(trip.endedAt ?? trip.requestedAt, i18n.language)} ·{' '}
+                  {t(`trips.overtimeStatus.${overtime.status}`)}
+                </span>
+              </span>
+              <span className="num history-value">{money(overtime.amountCents)}</span>
+            </li>
+          ))}
+          {pass.data && (
             <>
               <li className="history-row">
                 <span className="history-main">
@@ -115,7 +151,8 @@ export default function TripsPage() {
                 </span>
               </li>
             </>
-          ) : (
+          )}
+          {!pass.data && overtimeCharges.length === 0 && (
             <li>
               <EmptyState title={t('trips.noChargesTitle')} />
             </li>
