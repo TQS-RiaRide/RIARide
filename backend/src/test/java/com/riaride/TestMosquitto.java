@@ -82,6 +82,19 @@ public final class TestMosquitto {
     publish("riaride/vehicles/" + vehicleCode + "/telemetry", payload);
   }
 
+  // Publishes a fault event as the simulator does (contracts/mqtt/fault-event.schema.json). The
+  // same
+  // messageId twice is a redelivery.
+  public static void publishFault(String vehicleCode, String messageId, String faultCode) {
+    var payload =
+        """
+        {"messageId": "%s", "emittedAt": "%s", "faultCode": "%s",
+         "description": "Reported by the test simulator"}
+        """
+            .formatted(messageId, EMITTED_AT, faultCode);
+    publish("riaride/vehicles/" + vehicleCode + "/events", payload);
+  }
+
   // Publishes any payload, valid or not, at QoS 1 and returns once the broker has acknowledged it,
   // so messages published one after the other reach the platform in that order.
   public static void publish(String topic, String payload) {
