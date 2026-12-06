@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { Pass } from '../../backend/types';
 import { Button, Skeleton } from '../../components/ui/ui';
-import { formatMoney } from '../../lib/format';
+import { formatDateTime, formatMoney } from '../../lib/format';
 
 interface PassCardProps {
   pass: Pass | null | undefined;
@@ -11,7 +11,25 @@ interface PassCardProps {
   fromPrice: string | undefined;
 }
 
-// The guest's pass at a glance: which one, whether it is active, and the deposit held (BR4, BR5).
+// When the pass stops being valid (RIA-117): an active pass at its expiry, which is never past the
+// stay (BR2); an unused stay pass at the end of the stay (BR9); an unused 1-day or 3-day pass is
+// valid until then at the latest, since its time only starts on the first trip (BR4).
+function validity(pass: Pass): { key: 'validUntil' | 'validUntilLatest'; at: string } | null {
+  if (pass.status === 'ACTIVE') {
+    const at = pass.expiresAt ?? pass.stayEndsAt;
+    return at ? { key: 'validUntil', at } : null;
+  }
+  if (pass.status === 'INACTIVE' && pass.stayEndsAt) {
+    return {
+      key: pass.passType === 'STAY' ? 'validUntil' : 'validUntilLatest',
+      at: pass.stayEndsAt,
+    };
+  }
+  return null;
+}
+
+// The guest's pass at a glance: which one, whether it is active, until when it is valid and the
+// deposit held (BR4, BR5).
 export default function PassCard({ pass, loading, onBuy, fromPrice }: PassCardProps) {
   const { t, i18n } = useTranslation('guest');
 
@@ -43,6 +61,8 @@ export default function PassCard({ pass, loading, onBuy, fromPrice }: PassCardPr
     );
   }
 
+  const valid = validity(pass);
+
   return (
     <section
       className="pass-card sq"
@@ -63,6 +83,14 @@ export default function PassCard({ pass, loading, onBuy, fromPrice }: PassCardPr
       <p className="pass-rule">
         {t(`pass.status.${pass.status}.body`, { rule: t(`passTypes.${pass.passType}.rule`) })}
       </p>
+      {valid && (
+        <div className="pass-deposit">
+          <span>{t(`pass.${valid.key}`)}</span>
+          <time className="num" dateTime={valid.at}>
+            {formatDateTime(valid.at, i18n.language)}
+          </time>
+        </div>
+      )}
       <div className="pass-deposit">
         <span>{t('pass.deposit')}</span>
         <span className="num">{formatMoney(pass.depositCents, pass.currency, i18n.language)}</span>

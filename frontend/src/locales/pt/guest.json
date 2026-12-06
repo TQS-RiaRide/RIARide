@@ -20,6 +20,8 @@
     "buyFrom": "Comprar passe desde {{price}}",
     "buy": "Comprar passe",
     "deposit": "Caução, devolvida no fim",
+    "validUntil": "Válido até",
+    "validUntilLatest": "Válido, no máximo, até",
     "status": {
       "PENDING": {
         "title": "Quase pronto",
