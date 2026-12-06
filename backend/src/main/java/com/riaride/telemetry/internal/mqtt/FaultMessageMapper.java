@@ -3,10 +3,8 @@ package com.riaride.telemetry.internal.mqtt;
 import com.riaride.telemetry.internal.application.FaultCode;
 import com.riaride.telemetry.internal.application.FaultReport;
 import java.time.Instant;
-import java.time.format.DateTimeParseException;
 import java.util.UUID;
 import java.util.regex.Pattern;
-import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -26,10 +24,7 @@ class FaultMessageMapper {
   }
 
   FaultReport map(String topic, byte[] payload) {
-    var match = TOPIC.matcher(topic == null ? "" : topic);
-    if (!match.matches()) {
-      throw new InvalidTelemetryMessageException("Not a vehicle events topic.");
-    }
+    var match = MessageFields.topic(TOPIC, topic, "Not a vehicle events topic.");
     var event = readTree(payload);
     return new FaultReport(
         match.group(1),
@@ -40,19 +35,11 @@ class FaultMessageMapper {
   }
 
   private JsonNode readTree(byte[] payload) {
-    try {
-      return json.readTree(payload);
-    } catch (JacksonException notJson) {
-      throw new InvalidTelemetryMessageException("The payload is not JSON.", notJson);
-    }
+    return MessageFields.readTree(json, payload);
   }
 
   private static String requiredText(JsonNode event, String field) {
-    var node = event.get(field);
-    if (node == null || !node.isString()) {
-      throw new InvalidTelemetryMessageException("Missing or invalid field " + field + ".");
-    }
-    return node.asString();
+    return MessageFields.requiredText(event, field);
   }
 
   private static UUID messageId(JsonNode event) {
@@ -64,11 +51,7 @@ class FaultMessageMapper {
   }
 
   private static Instant instant(String value) {
-    try {
-      return Instant.parse(value);
-    } catch (DateTimeParseException notATimestamp) {
-      throw new InvalidTelemetryMessageException("Invalid field emittedAt.", notATimestamp);
-    }
+    return MessageFields.instant(value);
   }
 
   private static FaultCode faultCode(JsonNode event) {
