@@ -7,6 +7,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import com.riaride.telemetry.internal.application.FaultCode;
+import com.riaride.telemetry.internal.application.FaultReport;
 import com.riaride.telemetry.internal.application.LockState;
 import com.riaride.telemetry.internal.application.TelemetryReading;
 import com.riaride.telemetry.internal.application.TelemetryReceiver;
@@ -24,7 +26,9 @@ class TelemetryMessageHandlerTest {
   private final TelemetryReceiver receiver = mock(TelemetryReceiver.class);
   private final TelemetryMessageHandler handler =
       new TelemetryMessageHandler(
-          new TelemetryMessageMapper(JsonMapper.builder().build()), receiver);
+          new TelemetryMessageMapper(JsonMapper.builder().build()),
+          new FaultMessageMapper(JsonMapper.builder().build()),
+          receiver);
 
   @Requirement("RIA-59")
   @Test
@@ -61,5 +65,50 @@ class TelemetryMessageHandlerTest {
         .doesNotThrowAnyException();
 
     verify(receiver, never()).receive(any());
+  }
+
+  private static final String EVENTS_TOPIC = "riaride/vehicles/EB-601/events";
+  private static final String FAULT =
+      """
+      {"messageId": "7b1e5c3a-2d4f-4a6b-8c9d-1e2f3a4b5c6d", "emittedAt": "2026-12-06T09:30:00Z",
+       "faultCode": "BRAKES", "description": "Rear brake does not grip"}
+      """;
+
+  @Requirement("RIA-97")
+  @Test
+  void shouldSendEventsTopicToReceiveFault() {
+    handler.handle(EVENTS_TOPIC, TelemetryMessageMapperTest.payload(FAULT));
+
+    verify(receiver)
+        .receiveFault(
+            new FaultReport(
+                "EB-601",
+                java.util.UUID.fromString("7b1e5c3a-2d4f-4a6b-8c9d-1e2f3a4b5c6d"),
+                Instant.parse("2026-12-06T09:30:00Z"),
+                FaultCode.BRAKES,
+                "Rear brake does not grip"));
+    verify(receiver, never()).receive(any());
+  }
+
+  @Requirement("RIA-97")
+  @Test
+  void shouldStillSendTelemetryTopicToReceive() {
+    handler.handle(
+        TOPIC, TelemetryMessageMapperTest.payload(TelemetryMessageMapperTest.DOCKED_READING));
+
+    verify(receiver).receive(any());
+    verify(receiver, never()).receiveFault(any());
+  }
+
+  @Requirement("RIA-97")
+  @Test
+  void shouldDropInvalidFaultWithoutCallingThePort() {
+    var unknownCode = FAULT.replace("BRAKES", "ENGINE");
+
+    assertThatCode(
+            () -> handler.handle(EVENTS_TOPIC, TelemetryMessageMapperTest.payload(unknownCode)))
+        .doesNotThrowAnyException();
+
+    verify(receiver, never()).receiveFault(any());
   }
 }
