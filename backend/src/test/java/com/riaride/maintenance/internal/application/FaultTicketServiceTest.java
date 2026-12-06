@@ -160,4 +160,19 @@ class FaultTicketServiceTest {
     assertThat(opened.ticket().getOpenedAt()).isEqualTo(micros);
     assertThat(opened.ticket().getSlaDueAt()).isEqualTo(micros.plus(SLA));
   }
+
+  @Requirement("RIA-97")
+  @Test
+  void shouldNotOpenSecondTicketWhenAnotherInstanceStoredItWhileWaitingForTheLock() {
+    when(tickets.existsByFaultMessageId(MESSAGE)).thenReturn(false, true);
+    when(fleet.reportFault("EB-901"))
+        .thenReturn(new FaultyVehicle(VEHICLE, "EB-901", FaultHandling.ALREADY_OUT_OF_SERVICE));
+
+    var opened = service.openForFault("EB-901", MESSAGE, "BRAKES", "Brake pressure low");
+
+    assertThat(opened).isEmpty();
+    verify(fleet).reportFault("EB-901");
+    verify(tickets, never()).save(any());
+    verifyNoInteractions(events);
+  }
 }
