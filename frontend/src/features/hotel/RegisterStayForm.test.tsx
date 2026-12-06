@@ -97,7 +97,7 @@ describe('RegisterStayForm', () => {
 
     const card = await within(form).findByRole('status');
     expect(card).toHaveTextContent('Stay code for Ana Costa');
-    expect(within(card).getByText(/^PRAIA-[A-Z2-9]{4}$/)).toBeInTheDocument();
+    expect(within(card).getByText(/^[A-HJ-NP-Z2-9]{8}$/)).toBeInTheDocument();
     expect(card).toHaveTextContent('Wed, Nov 25 → Thu, Nov 26');
     expect(within(form).getByLabelText('Guest name')).toHaveValue('');
     const stays = screen.getByRole('region', { name: 'Stays' });
@@ -111,7 +111,7 @@ describe('RegisterStayForm', () => {
     await fill(form, { 'Guest name': 'Ana Costa' });
     await submit(form);
     const card = await within(form).findByRole('status');
-    const code = within(card).getByText(/^CENTRO-/).textContent;
+    const code = within(card).getByText(/^[A-HJ-NP-Z2-9]{8}$/).textContent;
 
     await act(async () => {
       fireEvent.click(within(card).getByRole('button', { name: 'Copy code' }));
