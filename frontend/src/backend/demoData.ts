@@ -1,5 +1,5 @@
 import { HOTELS } from './hotels';
-import type { Hub, Kpis, Stay, Technician, Ticket, Trip, Vehicle } from './types';
+import type { Account, Hub, Kpis, Stay, Technician, Ticket, Trip, Vehicle } from './types';
 
 // Synthetic Vila Ria for the demo adapter. Every name is fictional (Grupo Hoteleiro Marés,
 // RodaLeve); the hotel ids match the backend's seed (V1 migration).
@@ -101,6 +101,29 @@ export const DEMO_TECHNICIANS: readonly Technician[] = [
   { id: 'tech-tiago', name: 'Tiago Reis' },
   { id: DEMO_TECHNICIAN_ID, name: 'Sara Lopes' },
 ];
+
+// The accounts the demo admin manages (RIA-113). The persona ids are their account ids, so the
+// admin finds their own account and cannot lock themself out.
+export function demoAccounts(): Account[] {
+  return [
+    account('admin', 'admin.riaride', 'Ana Teixeira', 'admin@riaride.test', ['ADMIN']),
+    account('operator', 'rui.matos', 'Rui Matos', 'rui@rodaleve.test', ['OPERATOR']),
+    account('technician', 'sara.lopes', 'Sara Lopes', 'sara@rodaleve.test', ['TECHNICIAN']),
+    account('tech-tiago', 'tiago.reis', 'Tiago Reis', 'tiago@rodaleve.test', ['TECHNICIAN']),
+    account('manager', 'ana.ribeiro', 'Ana Ribeiro', 'ana@mares.test', ['HOTEL_MANAGER']),
+    account('guest', 'sophie.laurent', 'Sophie Laurent', 'sophie@example.test', ['GUEST']),
+  ];
+}
+
+function account(
+  id: string,
+  username: string,
+  name: string,
+  email: string,
+  roles: Account['roles'],
+): Account {
+  return { id, username, name, email, active: true, roles };
+}
 
 export function demoTickets(now: number): Ticket[] {
   return [

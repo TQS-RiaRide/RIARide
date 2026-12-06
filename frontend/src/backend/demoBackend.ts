@@ -1,5 +1,6 @@
 import type { Backend } from './Backend';
 import {
+  demoAccounts,
   DEMO_HUBS,
   DEMO_KPIS,
   DEMO_ROUTES,
@@ -14,7 +15,11 @@ import {
 import { BASE_PASS_PRICES } from './liveBackend';
 import { ProblemError, type NearbyHub } from './problem';
 import {
+  ACCOUNT_ROLES,
+  ASSIGNABLE_ROLES,
   MIN_BOOKABLE_BATTERY,
+  type Account,
+  type AccountRole,
   type FleetVehicle,
   type Hub,
   type HubVehicle,
@@ -52,8 +57,15 @@ interface DemoState {
   trips: Trip[];
   tickets: Ticket[];
   stays: Stay[];
+  accounts: Account[];
   routes: { id: string; name: string; hotelId: string; publishedAt: string; hubIds: string[] }[];
   purchases: Map<string, Pass>;
+}
+
+/** Roles in the backend's order, so lists compare and read the same in both adapters. */
+function inRoleOrder(roles: Iterable<AccountRole>): AccountRole[] {
+  const set = new Set(roles);
+  return ACCOUNT_ROLES.filter((role) => set.has(role));
 }
 
 function problem(
@@ -112,6 +124,7 @@ export function createDemoBackend({
     trips: demoTrips(now()),
     tickets: demoTickets(now()),
     stays: demoStays(now()),
+    accounts: demoAccounts(),
     routes: DEMO_ROUTES.map((route) => ({
       ...route,
       hubIds: [...route.hubIds],
@@ -119,6 +132,17 @@ export function createDemoBackend({
       publishedAt: new Date(now()).toISOString(),
     })),
     purchases: new Map(),
+  };
+
+  const findAccount = (accountId: string): Account => {
+    const found = state.accounts.find((a) => a.id === accountId);
+    if (!found) throw problem(404, 'Account not found', 'No account has this id');
+    return found;
+  };
+
+  const replaceAccount = (updated: Account): Account => {
+    state.accounts = state.accounts.map((a) => (a.id === updated.id ? updated : a));
+    return updated;
   };
 
   const settle = <T>(value: () => T): Promise<T> =>
@@ -579,6 +603,37 @@ export function createDemoBackend({
         state.stays = [stay, ...state.stays];
         return stay;
       });
+    },
+
+    accounts(search) {
+      return settle(() => {
+        const needle = search.trim().toLowerCase();
+        return state.accounts.filter((a) =>
+          [a.username, a.name, a.email ?? ''].some((text) => text.toLowerCase().includes(needle)),
+        );
+      });
+    },
+
+    // The same rules as the platform (RIA-113): only staff roles are given here, and the others
+    // stay as they are.
+    changeAccountRoles(accountId, roles) {
+      return settle(() => {
+        const current = findAccount(accountId);
+        const refused = roles.find((role) => !ASSIGNABLE_ROLES.includes(role));
+        if (refused) {
+          throw problem(
+            400,
+            'Role not assignable',
+            `The role ${refused} cannot be given from account administration`,
+          );
+        }
+        const kept = current.roles.filter((role) => !ASSIGNABLE_ROLES.includes(role));
+        return replaceAccount({ ...current, roles: inRoleOrder([...kept, ...roles]) });
+      });
+    },
+
+    changeAccountStatus(accountId, active) {
+      return settle(() => replaceAccount({ ...findAccount(accountId), active }));
     },
 
     kpis: () => settle(() => DEMO_KPIS),
