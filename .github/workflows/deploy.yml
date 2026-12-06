@@ -1,0 +1,102 @@
+name: Deploy
+
+# Deploys GHCR images to one environment on the university VM (ADR 0011, infra/deploy/README.md).
+# - Called by Publish (staging, every green commit on main) and Release (production, iteration tags).
+# - "Run workflow" redeploys or rolls back an environment to any published image tag.
+#
+# The VM accepts SSH only from the university network, so GitHub cannot reach it: this job runs on
+# a self-hosted runner on the VM, which polls GitHub. Secrets and settings are the GitHub
+# environment's (staging or production), mapped into the job; nothing secret is stored on the VM.
+# The environments limit which refs may deploy and production needs approval, so a workflow from
+# another branch never reaches the runner with these secrets.
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: staging or production
+        required: true
+        type: string
+      image_tag:
+        description: Image tag in GHCR (sha-<commit> or an iteration tag)
+        required: true
+        type: string
+      ref:
+        description: Commit whose infra/ files deploy the stack (default the workflow's commit)
+        required: false
+        type: string
+        default: ""
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy
+        required: true
+        type: choice
+        options: [staging, production]
+      image_tag:
+        description: Image tag in GHCR (sha-<full commit> or an iteration tag such as iter3)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to ${{ inputs.environment }}
+    runs-on: [self-hosted, riaride-deploy]
+    timeout-minutes: 20
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ vars.PUBLIC_URL }}
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: read
+    env:
+      DEPLOY_ENV: ${{ inputs.environment }}
+      IMAGE_TAG: ${{ inputs.image_tag }}
+      # Variables of the GitHub environment.
+      PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+      HTTPS_PORT: ${{ vars.HTTPS_PORT }}
+      # Secrets of the GitHub environment. PostgreSQL keeps the passwords of its first start:
+      # changing POSTGRES_PASSWORD or KEYCLOAK_DB_PASSWORD later needs a reset (clean.yml).
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      KEYCLOAK_DB_PASSWORD: ${{ secrets.KEYCLOAK_DB_PASSWORD }}
+      KEYCLOAK_ADMIN_PASSWORD: ${{ secrets.KEYCLOAK_ADMIN_PASSWORD }}
+      KEYCLOAK_BACKEND_CLIENT_SECRET: ${{ secrets.KEYCLOAK_BACKEND_CLIENT_SECRET }}
+      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+    steps:
+      - name: Check the image tag
+        run: |
+          if [[ ! "$IMAGE_TAG" =~ ^(sha-[0-9a-f]{40}|iter[0-9]+|final_v[0-9]+)$ ]]; then
+            echo "::error::'$IMAGE_TAG' is not an image tag: use sha-<full commit>, iter<n> or final_v<n>."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+          sparse-checkout: infra
+
+      - name: Log in to GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      # Pull, up, wait until every service is healthy, configure the realm, smoke test, clean.
+      - name: Deploy
+        run: infra/deploy/deploy.sh "$DEPLOY_ENV" "$IMAGE_TAG"
+
+      - name: Show the state and logs on failure
+        if: failure()
+        run: |
+          docker compose -p "riaride-$DEPLOY_ENV" ps -a
+          docker compose -p "riaride-$DEPLOY_ENV" logs --tail=80 --no-color
+
+      - name: Log out of GHCR
+        if: always()
+        run: docker logout ghcr.io

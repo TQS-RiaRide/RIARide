@@ -34,6 +34,10 @@ In the `app` profile the backend reaches the other services through the Compose 
 
 The backend subscribes to vehicle telemetry from the Mosquitto broker in this stack (ADR 0006). A backend run from the IDE uses the default `MQTT_URL`, `tcp://localhost:1883`; in the `app` profile Compose sets it to `tcp://mosquitto:1883`. `MQTT_USERNAME` and `MQTT_PASSWORD` are for a broker that requires them, and `MQTT_ENABLED=false` turns the adapter off. Without a reachable broker the backend still starts and retries every 5 seconds. The session is kept per `MQTT_CLIENT_ID` (default `riaride-backend`), so run one backend per client id.
 
+## Deployment
+
+Staging and production run on the university VM with the same Compose file plus [`compose.deploy.yaml`](compose.deploy.yaml): GHCR images, HTTPS through an edge proxy, and Keycloak under `/auth`. Pipeline, VM setup and operations: [`deploy/README.md`](deploy/README.md).
+
 ## Keycloak
 
 - `keycloak/riaride-realm.json` is the realm: roles `GUEST`, `OPERATOR`, `TECHNICIAN`, `HOTEL_MANAGER`, `ADMIN`; the public client `riaride-spa` (Authorization Code with PKCE), which may redirect back to `http://localhost:5173` (dev server) and `http://localhost:8081` (frontend container, so keep `FRONTEND_PORT` at 8081 to log in there); a user profile with the admin-only attribute `hotel_id`, which the token carries as the `hotel_id` claim. It contains no users and no secrets, except the service account of `riaride-backend` (below). Keycloak imports it on start only if the realm does not exist; to re-import, remove the volume (`docker compose -f infra/compose.yaml down -v`). A realm imported before a later change to this file keeps the old settings: for example, without the client's `post.logout.redirect.uris`, logging out ends on Keycloak's "Invalid redirect uri" page. Re-import, or set the value by hand (*Clients → riaride-spa → Settings → Valid post logout redirect URIs*).

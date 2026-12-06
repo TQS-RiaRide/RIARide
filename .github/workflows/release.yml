@@ -1,0 +1,76 @@
+name: Release
+
+# Promotes a release to production (ADR 0011, QA Manual 4.2). An iteration tag (iter*, final_v*)
+# on a commit of main adds the tag to the images Publish already built, scanned and deployed to
+# staging for that commit (nothing is rebuilt), then deploys them to production after approval
+# in the production environment.
+
+on:
+  push:
+    tags: ["iter*", "final_v*"]
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io/tqs-riaride
+
+jobs:
+  promote:
+    name: Tag the staging images
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the tag is on main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $GITHUB_REF_NAME points at $GITHUB_SHA, which is not on main."
+            exit 1
+          fi
+
+      - name: Log in to GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      # sha-<commit> exists only if CI passed on main and the Trivy scan passed (publish.yml).
+      - name: Add the iteration tag to each image
+        run: |
+          for service in backend frontend simulator keycloak; do
+            image="$REGISTRY/riaride-$service"
+            if ! docker buildx imagetools inspect "$image:sha-$GITHUB_SHA" >/dev/null 2>&1; then
+              echo "::error::$image:sha-$GITHUB_SHA is missing: wait for Publish on this commit to pass."
+              exit 1
+            fi
+            docker buildx imagetools create -t "$image:$GITHUB_REF_NAME" "$image:sha-$GITHUB_SHA"
+          done
+
+  deploy-production:
+    name: Production
+    needs: promote
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: production
+      image_tag: ${{ github.ref_name }}
+
+  # Staging is needed only until the release is approved; stopping it frees memory for
+  # production (ADR 0011). The next commit on main starts it again.
+  stop-staging:
+    name: Stop staging
+    needs: deploy-production
+    runs-on: [self-hosted, riaride-deploy]
+    timeout-minutes: 5
+    steps:
+      - name: Stop the staging stack
+        run: docker compose -p riaride-staging stop
