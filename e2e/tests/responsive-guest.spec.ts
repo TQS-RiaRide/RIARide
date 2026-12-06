@@ -15,6 +15,7 @@ test.use({ ...PHONE });
 
 const SIGN_UP = { type: 'requirements', description: 'RIA-51' };
 const FIND_BIKES = { type: 'requirements', description: 'RIA-53' };
+const BUY_PASS = { type: 'requirements', description: 'RIA-52' };
 
 /** The page is no wider than the viewport: no sideways scrolling on a phone. */
 async function expectNoHorizontalOverflow(page: Page): Promise<void> {
@@ -57,10 +58,8 @@ test.describe('Guest flows on a phone', () => {
   });
 
   test(
-    'on a phone, the guest sees the bikes of a hub and the pass dialog fits the screen',
-    {
-      annotation: FIND_BIKES,
-    },
+    'on a phone, the guest sees the bikes of a hub',
+    { annotation: FIND_BIKES },
     async ({ page }) => {
       const bikes = await FakeBikes.connect();
       try {
@@ -69,12 +68,31 @@ test.describe('Guest flows on a phone', () => {
         await logIn(page, guest.email, guest.password);
 
         await page.getByRole('tab', { name: new RegExp(`^${hub.name}`) }).tap();
+
         await expect(page.getByRole('button', { name: `Unlock ${codes[0]}` })).toBeVisible();
         await expectNoHorizontalOverflow(page);
+      } finally {
+        await bikes.disconnect();
+      }
+    },
+  );
+
+  test(
+    'on a phone, the pass dialog of a guest without a pass fits the screen',
+    { annotation: BUY_PASS },
+    async ({ page }) => {
+      const bikes = await FakeBikes.connect();
+      try {
+        const { hub, codes } = await stationWithBikes(bikes, 4, [80]);
+        const guest = await guestWithStay(await tokenFor(MANAGER_PRAIA), HOTELS.praia.id);
+        await logIn(page, guest.email, guest.password);
+        await page.getByRole('tab', { name: new RegExp(`^${hub.name}`) }).tap();
 
         await page.getByRole('button', { name: `Unlock ${codes[0]}` }).tap();
+
         const dialog = page.getByRole('dialog', { name: 'Choose your pass' });
         await expect(dialog.getByRole('button', { name: 'Pay and get the pass' })).toBeInViewport();
+        await expectNoHorizontalOverflow(page);
         await expectNoSeriousAccessibilityViolations(page);
       } finally {
         await bikes.disconnect();

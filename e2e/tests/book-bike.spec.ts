@@ -33,10 +33,14 @@ test.describe('Book a bike in advance @RIA-90', { annotation: STORY }, () => {
 
     await page.getByRole('button', { name: new RegExp(`^Book ${codes[0]}`) }).click();
 
-    await expect(page.getByText(/15 min/)).toBeVisible();
+    // The hold is shown for the booked bike: its code and the 15 minutes in the same message.
+    await expect(page.getByText(new RegExp(`${codes[0]}[\\s\\S]*15 min`))).toBeVisible();
     const operator = await tokenFor(OPERATOR);
-    const bike = (await vehiclesAt(operator, hub.id)).find((v) => v.code === codes[0]);
-    expect(bike?.status).toBe('RESERVED');
+    await expect
+      .poll(
+        async () => (await vehiclesAt(operator, hub.id)).find((v) => v.code === codes[0])?.status,
+      )
+      .toBe('RESERVED');
   });
 
   test('a trip started on the booked bike uses the booking @BR11', async ({ page }) => {
