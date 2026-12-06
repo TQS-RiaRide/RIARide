@@ -28,14 +28,15 @@ Run the suite only against a local or end-to-end stack, never against staging or
 
 If another program listens on port 8080 or 8081 on IPv6, `localhost` reaches it instead of the stack, and every call fails: stop it first (`lsof -nP -iTCP:8081 -sTCP:LISTEN`).
 
-The tests open the frontend container at `http://localhost:8081`, the only address besides the dev server that Keycloak lets the SPA return to, and Keycloak at `http://localhost:8180`. `E2E_BASE_URL` and `E2E_KEYCLOAK_URL` override them. `E2E_MQTT_URL` (default `mqtt://localhost:1883`) is the broker the tests publish to. The HTML report is in `playwright-report/` (`npx playwright show-report`).
+The tests open the frontend container at `http://localhost:8081`, the only address besides the dev server that Keycloak lets the SPA return to, and Keycloak at `http://localhost:8180`. `E2E_BASE_URL` and `E2E_KEYCLOAK_URL` override them. `E2E_MQTT_URL` (default `mqtt://localhost:1883`) is the broker the tests publish to. The HTML report of each run is in `playwright-report/<run>/` (`npx playwright show-report playwright-report/core`).
 
-| Command                                   | What it does                           |
-| ----------------------------------------- | -------------------------------------- |
-| `npm test`                                | Runs every test                        |
-| `npx playwright test -g "retired"`        | Runs the tests whose title matches     |
-| `npm run typecheck`                       | Type checks the tests                  |
-| `npm run format` / `npm run format:check` | Formats / checks formatting (Prettier) |
+| Command                                   | What it does                                                                                                |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `npm test`                                | Runs every test: first `npm run test:core`, then `npm run test:global-settings`, even if the first fails    |
+| `npx playwright test -g "retired"`        | Runs the tests whose title matches                                                                          |
+| `npm run test:global-settings`            | Runs only the tests of group-wide settings (base prices, rules of use), which must not run alongside others |
+| `npm run typecheck`                       | Type checks the tests                                                                                       |
+| `npm run format` / `npm run format:check` | Formats / checks formatting (Prettier)                                                                      |
 
 ## Tests
 
@@ -51,7 +52,7 @@ Each spec names its story in the `requirements` annotation; stories that are not
 | `tests/book-bike.spec.ts`                | RIA-90                   | Book a bike, held for 15 minutes; a trip on the booked bike uses the booking                                                                    |
 | `tests/end-trip.spec.ts`                 | RIA-55                   | End at a hub with a free slot, a full hub refused with the nearest free hubs, a hub that fills up before confirming; axe                        |
 | `tests/view-pass-and-trips.spec.ts`      | RIA-117, RIA-118         | The pass and its end, in both languages; the trips and charges, never another guest's; axe                                                      |
-| `tests/responsive-guest.spec.ts`         | RIA-51, RIA-53           | Sign-up, log in and the bikes on a phone viewport, with no sideways scrolling                                                                   |
+| `tests/responsive-guest.spec.ts`         | RIA-51, RIA-52, RIA-53   | Sign-up, log in, the bikes and the pass dialog on a phone viewport, with no sideways scrolling                                                  |
 | `tests/fleet-dashboard.spec.ts`          | RIA-120 (RIA-56, RIA-57) | Hub occupancy (full, almost empty) and open tickets; register a hub and a bike with their errors; search and low battery filter; axe            |
 | `tests/change-bike-state.spec.ts`        | RIA-91                   | Retire, deactivate and activate a bike, open a ticket from its actions; axe                                                                     |
 | `tests/telemetry.spec.ts`                | RIA-58                   | A battery reading sent over MQTT shows on the fleet dashboard within 5 seconds                                                                  |

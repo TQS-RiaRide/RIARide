@@ -10,8 +10,7 @@ import { logIn } from '../support/pages';
 // clock). The UI text is not in the locales yet, so the controls are found by what they set; the
 // values are read back through GET /api/v1/usage-rules and GET /api/v1/hubs. The rules are shared
 // by every test, so the test puts the original duration back, and runs alone, after the others
-// (playwright.config.ts). The "requirements" annotation
-// links each result to the story in Xray.
+// (playwright.config.ts). The "requirements" annotation links each result to the story in Xray.
 const STORY = { type: 'requirements', description: 'RIA-96' };
 
 interface UsageRules {
