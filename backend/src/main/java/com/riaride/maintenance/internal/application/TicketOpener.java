@@ -14,9 +14,8 @@ import org.springframework.stereotype.Component;
 
 // The part of opening a ticket that an operator (OpenTicketService, RIA-92) and a bike's fault
 // report (FaultTicketService, RIA-97) share: take the time from the clock, save the ticket,
-// announce
-// it with MaintenanceTicketOpened and return it. Each caller supplies only how the ticket is built,
-// so the two paths cannot drift apart. It joins the caller's transaction.
+// announce it with MaintenanceTicketOpened and return it. Each caller supplies only how the ticket
+// is built, so the two paths cannot drift apart. It joins the caller's transaction.
 @Component
 class TicketOpener {
 

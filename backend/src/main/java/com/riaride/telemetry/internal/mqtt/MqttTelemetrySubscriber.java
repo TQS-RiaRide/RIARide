@@ -10,14 +10,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
 
 // The MQTT adapter (ADR 0006): subscribes to every vehicle's telemetry and events topics with QoS 1
-// and hands
-// each message to the handler. A broker that is down at startup does not stop the application: the
-// subscriber retries until it connects and subscribes, and Paho reconnects after a lost connection.
-// The session is kept (clean session off), so the broker queues QoS 1 messages while the platform
-// is
-// away. A kept session is tied to the client id, so one backend instance runs per client id; a
-// second
-// instance needs its own MQTT_CLIENT_ID (or a shared subscription, once the deployment needs it).
+// and hands each message to the handler. A broker that is down at startup does not stop the
+// application: the subscriber retries until it connects and subscribes, and Paho reconnects after
+// a lost connection. The session is kept (clean session off), so the broker queues QoS 1 messages
+// while the platform is away. A kept session is tied to the client id, so one backend instance runs
+// per client id; a second instance needs its own MQTT_CLIENT_ID (or a shared subscription, once
+// the deployment needs it).
 class MqttTelemetrySubscriber implements SmartLifecycle, MqttCallbackExtended {
 
   static final String TELEMETRY_TOPICS = "riaride/vehicles/+/telemetry";

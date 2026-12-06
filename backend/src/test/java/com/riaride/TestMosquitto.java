@@ -83,8 +83,7 @@ public final class TestMosquitto {
   }
 
   // Publishes a fault event as the simulator does (contracts/mqtt/fault-event.schema.json). The
-  // same
-  // messageId twice is a redelivery.
+  // same messageId twice is a redelivery.
   public static void publishFault(String vehicleCode, String messageId, String faultCode) {
     var payload =
         """

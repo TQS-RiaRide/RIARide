@@ -82,6 +82,7 @@ class VehicleFaultModuleIT {
         .andWaitForStateChange(() -> tickets(messageId), count -> count == 1)
         .andVerify(count -> assertThat(count).isEqualTo(1));
 
+    // The listener is synchronous, so the state is final when publish returns.
     scenario
         .publish(fault(messageId))
         .andWaitForStateChange(() -> tickets(messageId))

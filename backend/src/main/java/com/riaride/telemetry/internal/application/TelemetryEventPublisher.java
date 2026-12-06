@@ -9,10 +9,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 // Publishes each reading as a VehicleTelemetryReceived event, and an UNLOCKED reading also as a
 // VehicleUnlocked event (RIA-54), in one transaction, so the synchronous listeners store the
-// reading
-// before the adapter acknowledges the message (QoS 1). The simulator keeps reporting UNLOCKED while
-// the bike is ridden, so VehicleUnlocked repeats and its listeners treat repeats as normal. A
-// reported fault is published as a VehicleFaultDetected event in its own transaction (RIA-97).
+// reading before the adapter acknowledges the message (QoS 1). The simulator keeps reporting
+// UNLOCKED while the bike is ridden, so VehicleUnlocked repeats and its listeners treat repeats as
+// normal. A reported fault is published as a VehicleFaultDetected event in its own transaction
+// (RIA-97).
 @Component
 class TelemetryEventPublisher implements TelemetryReceiver {
 

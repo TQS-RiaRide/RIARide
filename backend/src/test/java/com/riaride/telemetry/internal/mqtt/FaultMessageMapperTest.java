@@ -15,10 +15,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 
 // Unit and contract test (Surefire): a fault event (topic riaride/vehicles/{code}/events, payload
-// as
-// in contracts/mqtt/fault-event.schema.json) becomes a FaultReport. Every payload is checked
-// against
-// the JSON Schema too, so the mapper and the contract cannot drift apart (RIA-97).
+// as in contracts/mqtt/fault-event.schema.json) becomes a FaultReport. Every payload is checked
+// against the JSON Schema too, so the mapper and the contract cannot drift apart (RIA-97).
 class FaultMessageMapperTest {
 
   private static final String TOPIC = "riaride/vehicles/EB-601/events";

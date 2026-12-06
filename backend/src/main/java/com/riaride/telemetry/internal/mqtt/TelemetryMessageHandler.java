@@ -6,10 +6,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 // Hands each telemetry message or fault event (RIA-97) to the telemetry port, which publishes it in
-// one transaction, so the
-// reading is stored before the message is acknowledged (QoS 1). A message that is not a valid
-// reading is logged and dropped: redelivering it would fail again. A failure inside the port is
-// thrown on to the subscriber.
+// one transaction, so the reading is stored before the message is acknowledged (QoS 1). A message
+// that is not a valid reading is logged and dropped: redelivering it would fail again. A failure
+// inside the port is thrown on to the subscriber, except for a fault, which is retried first.
 class TelemetryMessageHandler {
 
   private static final Logger log = LoggerFactory.getLogger(TelemetryMessageHandler.class);
