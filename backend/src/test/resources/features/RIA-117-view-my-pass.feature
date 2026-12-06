@@ -30,6 +30,14 @@ Feature: See my pass
     Then the response status is 200
     And the guest's "1-day" pass is not active, and the stay ends at "3 December 2026, 00:00" in Vila Ria
 
-  Scenario: A guest without a pass is offered one
+  # BR2: the cap only matters when the pass's own time runs out first.
+  @BR2
+  Scenario: An active 1-day pass is valid until its own expiry, before the stay ends
+    Given the guest has an active "1-day" pass that expires at "1 December 2026, 15:00"
+    When the guest opens their pass
+    Then the response status is 200
+    And the guest's "1-day" pass is active until "1 December 2026, 15:00" in Vila Ria
+
+  Scenario: A guest without a pass has no current pass
     When the guest opens their pass
     Then the response is a problem detail with status 404

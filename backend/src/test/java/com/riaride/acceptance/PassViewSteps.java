@@ -1,42 +1,22 @@
 package com.riaride.acceptance;
 
+import static com.riaride.acceptance.PassEndSteps.inVilaRia;
+import static com.riaride.acceptance.PassSteps.passType;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.riaride.FixedClockConfiguration;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 
 // Steps for RIA-117 (see my pass): the guest's dashboard reads the open pass through the API.
-// Times are local times in Vila Ria, as the scenarios state them.
+// Times are local times in Vila Ria, as the scenarios state them (PassEndSteps.inVilaRia).
 public class PassViewSteps {
-
-  private static final DateTimeFormatter VILA_RIA_TIME =
-      DateTimeFormatter.ofPattern("d MMMM yyyy, HH:mm", Locale.ENGLISH);
 
   private final ScenarioContext context;
 
   public PassViewSteps(ScenarioContext context) {
     this.context = context;
-  }
-
-  private static Instant inVilaRia(String time) {
-    return LocalDateTime.parse(time, VILA_RIA_TIME)
-        .atZone(FixedClockConfiguration.VILA_RIA)
-        .toInstant();
-  }
-
-  private static String passType(String name) {
-    return switch (name) {
-      case "1-day" -> "ONE_DAY";
-      case "3-day" -> "THREE_DAY";
-      case "stay" -> "STAY";
-      default -> throw new IllegalArgumentException("Unknown pass type " + name);
-    };
   }
 
   @When("the guest opens their pass")
