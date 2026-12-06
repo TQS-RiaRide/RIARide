@@ -1,9 +1,13 @@
 package com.riaride.telemetry.internal.mqtt;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
@@ -14,11 +18,15 @@ import com.riaride.telemetry.internal.application.TelemetryReading;
 import com.riaride.telemetry.internal.application.TelemetryReceiver;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import tools.jackson.databind.json.JsonMapper;
 
 // Unit test (Surefire): the MQTT adapter hands each valid telemetry message to the telemetry port;
 // a message that is not a valid reading is dropped, so it never stops the subscription. What the
 // port publishes is TelemetryEventPublisherTest's concern.
+@ExtendWith(OutputCaptureExtension.class)
 class TelemetryMessageHandlerTest {
 
   private static final String TOPIC = "riaride/vehicles/EB-601/telemetry";
@@ -110,5 +118,49 @@ class TelemetryMessageHandlerTest {
         .doesNotThrowAnyException();
 
     verify(receiver, never()).receiveFault(any());
+  }
+
+  @Requirement("RIA-97")
+  @Test
+  void shouldRetryFaultThatFailsOnceAndHandleItOnce() {
+    doThrow(new IllegalStateException("database down"))
+        .doNothing()
+        .when(receiver)
+        .receiveFault(any());
+
+    assertThatCode(() -> handler.handle(EVENTS_TOPIC, TelemetryMessageMapperTest.payload(FAULT)))
+        .doesNotThrowAnyException();
+
+    verify(receiver, times(2)).receiveFault(any());
+  }
+
+  @Requirement("RIA-97")
+  @Test
+  void shouldGiveUpOnFaultAfterThreeAttemptsWithoutThrowing(CapturedOutput output) {
+    doThrow(new IllegalStateException("database down")).when(receiver).receiveFault(any());
+
+    assertThatCode(() -> handler.handle(EVENTS_TOPIC, TelemetryMessageMapperTest.payload(FAULT)))
+        .doesNotThrowAnyException();
+
+    verify(receiver, times(3)).receiveFault(any());
+    assertThat(output.getOut())
+        .contains("7b1e5c3a-2d4f-4a6b-8c9d-1e2f3a4b5c6d")
+        .contains("BRAKES")
+        .contains("by hand")
+        .doesNotContain("Rear brake does not grip");
+  }
+
+  @Requirement("RIA-97")
+  @Test
+  void shouldNotRetryAFailedTelemetryReading() {
+    doThrow(new IllegalStateException("database down")).when(receiver).receive(any());
+
+    assertThatThrownBy(() ->
+            handler.handle(
+                TOPIC,
+                TelemetryMessageMapperTest.payload(TelemetryMessageMapperTest.DOCKED_READING)))
+        .isInstanceOf(IllegalStateException.class);
+
+    verify(receiver, times(1)).receive(any());
   }
 }
