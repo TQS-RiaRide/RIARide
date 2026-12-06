@@ -29,7 +29,8 @@ The tests open the frontend container at `http://localhost:8081`, the only addre
 
 ## Tests
 
-| File                                     | Story  | What it covers                                                                                                                     |
-| ---------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `tests/open-maintenance-ticket.spec.ts`  | RIA-92 | An operator opens a ticket; a retired bike and an empty fault are refused; a technician has no form; axe in English and Portuguese |
-| `tests/close-maintenance-ticket.spec.ts` | RIA-94 | The technician closes their ticket and the bike is available again; axe on the technician's tickets in English and Portuguese      |
+| File                                     | Story   | What it covers                                                                                                                     |
+| ---------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/open-maintenance-ticket.spec.ts`  | RIA-92  | An operator opens a ticket; a retired bike and an empty fault are refused; a technician has no form; axe in English and Portuguese |
+| `tests/close-maintenance-ticket.spec.ts` | RIA-94  | The technician closes their ticket and the bike is available again; axe on the technician's tickets in English and Portuguese      |
+| `tests/view-kpis.spec.ts`                | RIA-122 | A hotel manager sees last month's four indicators for their hotel only; axe on the KPI page in English and Portuguese              |
