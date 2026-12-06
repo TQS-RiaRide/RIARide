@@ -123,6 +123,25 @@ JSON
   echo "Created $username ($role)"
 done
 
+# Demo data (RIA-124): with the backend's `demo` profile, the seed's guest and tickets carry
+# placeholders for Keycloak ids, which only exist once the users above do. Links them to
+# guest.demo and technician.rodaleve. Without the demo data (or before the backend has migrated
+# the database) there is nothing to link.
+user_id() {
+  kcadm get users -r "$REALM" -q exact=true -q username="$1" --fields id --format csv --noquotes
+}
+psql_riaride() {
+  docker compose -f "$INFRA_DIR/compose.yaml" exec -T postgres psql -U riaride -d riaride -v ON_ERROR_STOP=1 -qtA "$@"
+}
+if [[ "$(psql_riaride -c "select count(*) from information_schema.tables where table_name = 'guest'")" == "1" ]]; then
+  guest_id="$(user_id guest.demo)"
+  technician_id="$(user_id technician.rodaleve)"
+  psql_riaride \
+    -c "update guest set keycloak_id = '$guest_id' where keycloak_id = 'demo-guest'" \
+    -c "update maintenance_ticket set technician_id = '$technician_id' where technician_id = 'demo-technician'"
+  echo "Linked the demo data, if any, to guest.demo and technician.rodaleve"
+fi
+
 cat <<EOF2
 
 Done. Get a token, for example:
