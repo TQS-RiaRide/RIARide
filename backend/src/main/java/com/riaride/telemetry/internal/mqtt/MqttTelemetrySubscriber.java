@@ -84,8 +84,9 @@ class MqttTelemetrySubscriber implements SmartLifecycle, MqttCallbackExtended {
 
   // An exception here would make Paho drop the connection, and the broker would redeliver the same
   // message on every reconnection. A message that cannot be handled is logged, without its
-  // payload, and dropped: the simulator sends each vehicle's state periodically, so the next
-  // reading brings it up to date.
+  // payload, and dropped. That holds for readings: the simulator sends each vehicle's state
+  // periodically, so the next reading brings it up to date. Faults are sent once, so the handler
+  // retries them before it gives up.
   @Override
   public void messageArrived(String topic, MqttMessage message) {
     try {

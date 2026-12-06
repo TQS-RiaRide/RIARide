@@ -1,5 +1,6 @@
 package com.riaride.telemetry.internal.mqtt;
 
+import com.riaride.telemetry.internal.application.FaultReport;
 import com.riaride.telemetry.internal.application.TelemetryReceiver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,6 +15,7 @@ class TelemetryMessageHandler {
   private static final Logger log = LoggerFactory.getLogger(TelemetryMessageHandler.class);
 
   private static final String EVENTS_SUFFIX = "/events";
+  private static final int FAULT_ATTEMPTS = 3;
 
   private final TelemetryMessageMapper mapper;
   private final FaultMessageMapper faultMapper;
@@ -29,7 +31,7 @@ class TelemetryMessageHandler {
   void handle(String topic, byte[] payload) {
     try {
       if (topic != null && topic.endsWith(EVENTS_SUFFIX)) {
-        receiver.receiveFault(faultMapper.map(topic, payload));
+        receiveFault(topic, faultMapper.map(topic, payload));
       } else {
         receiver.receive(mapper.map(topic, payload));
       }
@@ -39,6 +41,31 @@ class TelemetryMessageHandler {
           "Invalid telemetry message on {} dropped: {}",
           LogSafeTopic.of(topic),
           invalid.getMessage());
+    }
+  }
+
+  // A fault is published once, so a failure while handling it is retried at once, without waiting:
+  // the Paho callback thread must not sleep. Retrying is safe, as the ticket service skips a
+  // message id it has stored. After the last attempt the fault is logged for the operator and the
+  // message is acknowledged.
+  private void receiveFault(String topic, FaultReport report) {
+    for (var attempt = 1; ; attempt++) {
+      try {
+        receiver.receiveFault(report);
+        return;
+      } catch (RuntimeException failed) {
+        if (attempt == FAULT_ATTEMPTS) {
+          log.error(
+              "Fault {} ({}) on {} failed after {} attempts: no ticket was opened, so open it by"
+                  + " hand",
+              report.messageId(),
+              report.faultCode(),
+              LogSafeTopic.of(topic),
+              FAULT_ATTEMPTS,
+              failed);
+          return;
+        }
+      }
     }
   }
 }
