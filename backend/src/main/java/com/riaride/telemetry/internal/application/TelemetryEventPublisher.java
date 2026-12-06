@@ -30,7 +30,9 @@ class TelemetryEventPublisher implements TelemetryReceiver {
             reading.emittedAt(),
             reading.batteryPct(),
             reading.hubId(),
-            reading.lockState().name()));
+            reading.lockState().name(),
+            reading.latitude(),
+            reading.longitude()));
     if (reading.lockState() == LockState.UNLOCKED) {
       events.publishEvent(
           new VehicleUnlocked(reading.vehicleCode(), reading.messageId(), reading.emittedAt()));
