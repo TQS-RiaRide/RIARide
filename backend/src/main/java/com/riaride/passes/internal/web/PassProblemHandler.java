@@ -4,6 +4,7 @@ import com.riaride.passes.internal.application.IdempotencyKeyReusedException;
 import com.riaride.passes.internal.application.NoActiveStayException;
 import com.riaride.passes.internal.application.PassAlreadyOpenException;
 import com.riaride.passes.internal.application.PassNotCreatedException;
+import com.riaride.passes.internal.application.PassPriceChangedException;
 import com.riaride.passes.internal.application.PassPriceNotSetException;
 import com.riaride.payments.PermanentPaymentException;
 import com.riaride.payments.TransientPaymentException;
@@ -41,6 +42,11 @@ class PassProblemHandler {
   @ExceptionHandler(PassAlreadyOpenException.class)
   ProblemDetail passAlreadyOpen(PassAlreadyOpenException exception) {
     return problem(HttpStatus.CONFLICT, "Pass already open", exception.getMessage());
+  }
+
+  @ExceptionHandler(PassPriceChangedException.class)
+  ProblemDetail priceChanged(PassPriceChangedException exception) {
+    return problem(HttpStatus.CONFLICT, "Pass price changed", exception.getMessage());
   }
 
   @ExceptionHandler(IdempotencyKeyReusedException.class)

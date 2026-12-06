@@ -127,6 +127,12 @@ class RoleAccessMatrixIT {
               "/api/v1/usage-rules",
               "/api/v1/usage-rules",
               Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
+          // The base pass prices (RIA-121): the empty body is refused with 400, so nothing changes.
+          new Endpoint(
+              "PUT",
+              "/api/v1/pass-prices/{passType}",
+              "/api/v1/pass-prices/ONE_DAY",
+              Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
           new Endpoint(
               "GET", "/api/v1/kpis", "/api/v1/kpis", Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
           // Suggested routes (RIA-115, RIA-116): the empty body is refused with 400, and an
@@ -234,6 +240,11 @@ class RoleAccessMatrixIT {
               "/api/v1/reservations/not-a-uuid",
               Set.of(Role.GUEST)),
           new Endpoint(
+              "PUT",
+              "/api/v1/pass-prices/{passType}",
+              "/api/v1/pass-prices/NOT_A_PASS_TYPE",
+              Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
+          new Endpoint(
               "GET",
               "/api/v1/routes/{id}",
               "/api/v1/routes/not-a-uuid",
@@ -241,7 +252,10 @@ class RoleAccessMatrixIT {
 
   // Open to everyone, with or without a token.
   private static final List<Endpoint> PUBLIC_ENDPOINTS =
-      List.of(new Endpoint("POST", "/api/v1/guests", "/api/v1/guests", EVERY_ROLE));
+      List.of(
+          new Endpoint("POST", "/api/v1/guests", "/api/v1/guests", EVERY_ROLE),
+          // The base pass prices (RIA-121), which the landing page shows before login.
+          new Endpoint("GET", "/api/v1/pass-prices", "/api/v1/pass-prices", EVERY_ROLE));
 
   @DynamicPropertySource
   static void keycloakProperties(DynamicPropertyRegistry registry) {

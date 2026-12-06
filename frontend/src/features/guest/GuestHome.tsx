@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { PATHS } from '../../app/paths';
-import { BASE_PASS_PRICES, isActiveTrip } from '../../backend/liveBackend';
+import { isActiveTrip } from '../../backend/liveBackend';
 import {
   useCurrentPass,
   useHubs,
@@ -49,7 +49,7 @@ export default function GuestHome() {
   const hubId = params.get('hub') ?? hubs.data?.[0]?.id;
   // Without a pass an unlock can only fail, so buying one is the next step (BR1, BR4).
   const needsPass = pass.isSuccess && (!pass.data || pass.data.status === 'CLOSED');
-  const cheapest = cheapestPrice(prices.data ?? BASE_PASS_PRICES);
+  const cheapest = cheapestPrice(prices.data ?? []);
   const fromPrice = cheapest
     ? formatMoney(cheapest.priceCents, cheapest.currency, i18n.language)
     : undefined;
