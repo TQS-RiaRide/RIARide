@@ -55,7 +55,8 @@ class PassController {
                 authentication.getName(),
                 request.passType(),
                 request.paymentMethod(),
-                idempotencyKey));
+                idempotencyKey,
+                request.expectedTotalCents()));
     var location =
         ServletUriComponentsBuilder.fromCurrentRequest()
             .path("/{id}")
