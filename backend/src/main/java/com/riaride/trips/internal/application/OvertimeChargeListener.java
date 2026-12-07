@@ -20,7 +20,8 @@ import org.springframework.transaction.annotation.Propagation;
 // holds no database connection; each read and write is its own short transaction.
 //
 // The maximum trip duration is the rule of use in force when the trip started (RIA-96), so a change
-// made during the trip or before a retry never changes what the trip is charged.
+// made during the trip or before a retry never changes what the trip is charged. The amount is the
+// one the trip recorded when it ended (RIA-114); it is computed only for a trip that ended before.
 @Component
 class OvertimeChargeListener {
 
@@ -59,17 +60,26 @@ class OvertimeChargeListener {
         trips
             .findById(ended.tripId())
             .orElseThrow(() -> new IllegalStateException("An ended trip no longer exists"));
-    var limits = passes.limitsOf(trip.getPassId());
-    var policy =
-        new OvertimePolicy(
-            rules.maxTripDurationAt(trip.getStartedAt()),
-            overtime.grace(),
-            overtime.pricePerBlockCents());
-    return policy
-        .overtimeOf(trip.getStartedAt(), trip.getEndedAt(), limits.expiresAt(), limits.stayEndsAt())
-        .amount()
-        .map(amount ->
-            new OvertimeDue(trip.getPassId(), amount, "trip-" + trip.getId() + ":overtime"));
+    var recorded = trip.recordedOvertimeCents();
+    Optional<Money> due;
+    if (recorded.isPresent()) {
+      due = Optional.of(recorded.getAsLong()).filter(cents -> cents > 0).map(Money::cents);
+    } else {
+      // A trip that ended before its overtime was recorded on it.
+      var limits = passes.limitsOf(trip.getPassId());
+      var policy =
+          new OvertimePolicy(
+              rules.maxTripDurationAt(trip.getStartedAt()),
+              overtime.grace(),
+              overtime.pricePerBlockCents());
+      due =
+          policy
+              .overtimeOf(
+                  trip.getStartedAt(), trip.getEndedAt(), limits.expiresAt(), limits.stayEndsAt())
+              .amount();
+    }
+    return due.map(
+        amount -> new OvertimeDue(trip.getPassId(), amount, "trip-" + trip.getId() + ":overtime"));
   }
 
   private record OvertimeDue(UUID passId, Money amount, String key) {}

@@ -30,16 +30,25 @@ public class TripOvertimeReader {
     this.overtime = overtime;
   }
 
+  // The overtime due on an ended trip: the amount it recorded when it ended (RIA-114), or, for a
+  // trip that ended before that, the amount computed as above.
+  public long overtimeCentsOf(Trip trip) {
+    var recorded = trip.recordedOvertimeCents();
+    if (recorded.isPresent()) {
+      return recorded.getAsLong();
+    }
+    var limits = passes.limitsOf(trip.getPassId());
+    return policyFor(trip)
+        .overtimeOf(trip.getStartedAt(), trip.getEndedAt(), limits.expiresAt(), limits.stayEndsAt())
+        .amountCents();
+  }
+
   public Optional<TripOvertime> of(Trip trip) {
     if (trip.getStartedAt() == null) {
       return Optional.empty();
     }
     var limits = passes.limitsOf(trip.getPassId());
-    var policy =
-        new OvertimePolicy(
-            rules.maxTripDurationAt(trip.getStartedAt()),
-            overtime.grace(),
-            overtime.pricePerBlockCents());
+    var policy = policyFor(trip);
     var startsAt =
         policy.overtimeStartsAt(trip.getStartedAt(), limits.expiresAt(), limits.stayEndsAt());
     if (trip.getStatus() != TripStatus.ENDED) {
@@ -55,6 +64,13 @@ public class TripOvertimeReader {
     return Optional.of(
         new TripOvertime(
             startsAt, new OvertimeOutcome(charged.blocks(), charged.amountCents(), status)));
+  }
+
+  private OvertimePolicy policyFor(Trip trip) {
+    return new OvertimePolicy(
+        rules.maxTripDurationAt(trip.getStartedAt()),
+        overtime.grace(),
+        overtime.pricePerBlockCents());
   }
 
   private OvertimeStatus statusOf(String key) {

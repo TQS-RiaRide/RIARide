@@ -28,7 +28,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-// Integration test (Failsafe): GET /api/v1/trips (RIA-107) through the real security filter chain,
+// Integration test (Failsafe): GET /api/v1/trips (RIA-118) through the real security filter chain,
 // with PostgreSQL in Testcontainers. A guest lists their own trips, active and past, newest first,
 // for the dashboard; another guest's trips never appear, and a guest with none gets an empty list.
 @SpringBootTest
@@ -164,7 +164,7 @@ class ListTripsApiIT {
     return trip;
   }
 
-  @Requirement("RIA-107")
+  @Requirement("RIA-118")
   @Test
   void shouldListTheGuestsTripsNewestFirst() throws Exception {
     var rita = guestWithPass(RITA_SUBJECT, "LTAA2345", "rita.almeida@example.test");
@@ -182,7 +182,7 @@ class ListTripsApiIT {
         .andExpect(jsonPath("$[1].endHubId").value(hub.toString()));
   }
 
-  @Requirement("RIA-107")
+  @Requirement("RIA-118")
   @Test
   void shouldNeverListAnotherGuestsTrips() throws Exception {
     var rita = guestWithPass(RITA_SUBJECT, "LTAA2345", "rita.almeida@example.test");

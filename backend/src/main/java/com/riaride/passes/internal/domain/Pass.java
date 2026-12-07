@@ -46,6 +46,15 @@ public class Pass implements Persistable<UUID> {
   @Column(name = "deposit_status", nullable = false)
   private DepositStatus depositStatus;
 
+  // The amount given back once the deposit is settled (RIA-114); null while it is held.
+  @Column(name = "deposit_refunded_cents")
+  private Integer depositRefundedCents;
+
+  // When the deposit refund was first asked of the provider (RIA-114). Retries use the same key,
+  // which the provider honours for a limited time only, so they stop a while after this.
+  @Column(name = "deposit_refund_requested_at")
+  private Instant depositRefundRequestedAt;
+
   @Column(name = "activated_at")
   private Instant activatedAt;
 
@@ -146,6 +155,54 @@ public class Pass implements Persistable<UUID> {
     return true;
   }
 
+  // RIA-114: the deposit is settled once the pass is closed, and once only.
+  public boolean awaitsDepositSettlement() {
+    return status == PassStatus.CLOSED && depositStatus == DepositStatus.HELD;
+  }
+
+  // BR5 (Product Owner, 3 December): overtime left unpaid is taken from the deposit; the rest is
+  // refunded, nothing when the overtime takes all of it.
+  public long depositRefundAfter(long unpaidOvertimeCents) {
+    if (unpaidOvertimeCents < 0) {
+      throw new IllegalArgumentException("Unpaid overtime cannot be negative");
+    }
+    return Math.max(0, depositCents - unpaidOvertimeCents);
+  }
+
+  public void depositRefunded(long refundedCents) {
+    if (refundedCents < 0 || refundedCents > depositCents) {
+      throw new IllegalArgumentException("A refund is at most the deposit");
+    }
+    settleDeposit(DepositStatus.REFUNDED, (int) refundedCents);
+  }
+
+  // The first request is kept: later retries do not move it.
+  public void depositRefundRequested(Instant at) {
+    if (!awaitsDepositSettlement()) {
+      throw new IllegalStateException("A deposit is refunded only after the pass is closed");
+    }
+    if (depositRefundRequestedAt == null) {
+      this.depositRefundRequestedAt = at;
+    }
+  }
+
+  public void depositWithheld() {
+    settleDeposit(DepositStatus.WITHHELD, 0);
+  }
+
+  // The provider refused the refund for good: someone has to follow it up by hand.
+  public void depositRefundFailed() {
+    settleDeposit(DepositStatus.REFUND_FAILED, 0);
+  }
+
+  private void settleDeposit(DepositStatus settled, int refundedCents) {
+    if (!awaitsDepositSettlement()) {
+      throw new IllegalStateException("The deposit is settled once, after the pass is closed");
+    }
+    this.depositStatus = settled;
+    this.depositRefundedCents = refundedCents;
+  }
+
   // BR3 and BR5: the price and the deposit are charged together at purchase.
   public Money amountToCharge() {
     return Money.cents((long) priceCents + depositCents);
@@ -189,6 +246,14 @@ public class Pass implements Persistable<UUID> {
 
   public DepositStatus getDepositStatus() {
     return depositStatus;
+  }
+
+  public Integer getDepositRefundedCents() {
+    return depositRefundedCents;
+  }
+
+  public Instant getDepositRefundRequestedAt() {
+    return depositRefundRequestedAt;
   }
 
   public Instant getActivatedAt() {
