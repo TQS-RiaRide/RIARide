@@ -96,12 +96,13 @@ insert into maintenance_ticket (id, vehicle_id, source, status, description, ope
 on conflict do nothing;
 
 -- Stays at the three hotels. DMGUEST5 is guest.demo's; the other active codes are free for signing
--- up during a demo; DMCENTR6 has ended.
+-- up during a demo. They last about two weeks, so a stack loaded a few days before a demo still has
+-- them; DMCENTR6 has ended.
 insert into stay (id, hotel_id, guest_name, stay_code, check_in, check_out, status) values
-    ('256f122b-670b-5868-85ea-8b773dfb260c', '00000000-0000-0000-0000-000000000002', 'Tomás Ferreira', 'DMGUEST5', current_date + -1, current_date + 3, 'ACTIVE'),
-    ('6eebacb0-979a-5388-9b71-b37c208d0142', '00000000-0000-0000-0000-000000000001', 'Sophie Laurent', 'DMCENTR2', current_date + 0, current_date + 4, 'ACTIVE'),
-    ('6e0dafbe-eb10-5f02-8e8f-f96e0635b752', '00000000-0000-0000-0000-000000000002', 'Lena Fischer', 'DMPRAYA3', current_date + -2, current_date + 2, 'ACTIVE'),
-    ('6c779d2e-854f-50ce-8e33-e9c89a4584b7', '00000000-0000-0000-0000-000000000003', 'Rita Almeida', 'DMSALNS4', current_date + 0, current_date + 2, 'ACTIVE'),
+    ('256f122b-670b-5868-85ea-8b773dfb260c', '00000000-0000-0000-0000-000000000002', 'Tomás Ferreira', 'DMGUEST5', current_date + -1, current_date + 14, 'ACTIVE'),
+    ('6eebacb0-979a-5388-9b71-b37c208d0142', '00000000-0000-0000-0000-000000000001', 'Sophie Laurent', 'DMCENTR2', current_date + 0, current_date + 14, 'ACTIVE'),
+    ('6e0dafbe-eb10-5f02-8e8f-f96e0635b752', '00000000-0000-0000-0000-000000000002', 'Lena Fischer', 'DMPRAYA3', current_date + -2, current_date + 13, 'ACTIVE'),
+    ('6c779d2e-854f-50ce-8e33-e9c89a4584b7', '00000000-0000-0000-0000-000000000003', 'Rita Almeida', 'DMSALNS4', current_date + 0, current_date + 12, 'ACTIVE'),
     ('08cfcc2f-301d-5356-8eb6-98baa793cf01', '00000000-0000-0000-0000-000000000001', 'Hans Becker', 'DMCENTR6', current_date + -10, current_date + -6, 'CHECKED_OUT')
 on conflict do nothing;
 

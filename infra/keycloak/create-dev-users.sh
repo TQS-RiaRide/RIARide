@@ -123,29 +123,6 @@ JSON
   echo "Created $username ($role)"
 done
 
-# riaride-backend's secret is generated when Keycloak imports the realm, so a new stack's .env does
-# not have it, or still has the one of a realm since re-imported (down -v), and guest sign-up and
-# the technician checks then fail (the Admin API answers 401). Copies it into .env when it differs
-# and, if the backend is running, recreates it so it reads the secret. The secret is never printed.
-backend_client="$(kcadm get clients -r "$REALM" -q clientId=riaride-backend --fields id --format csv --noquotes)"
-backend_secret="$(kcadm get "clients/$backend_client/client-secret" -r "$REALM" \
-  | sed -n 's/.*"value" *: *"\([^"]*\)".*/\1/p')"
-if [[ -z "$backend_secret" ]]; then
-  echo "Could not read the riaride-backend client secret from Keycloak." >&2
-  exit 1
-fi
-if [[ "$(sed -n 's/^KEYCLOAK_BACKEND_CLIENT_SECRET=//p' "$ENV_FILE")" != "$backend_secret" ]]; then
-  grep -v '^KEYCLOAK_BACKEND_CLIENT_SECRET=' "$ENV_FILE" > "$ENV_FILE.tmp" || true
-  printf 'KEYCLOAK_BACKEND_CLIENT_SECRET=%s\n' "$backend_secret" >> "$ENV_FILE.tmp"
-  chmod 600 "$ENV_FILE.tmp"
-  mv "$ENV_FILE.tmp" "$ENV_FILE"
-  echo "Wrote the riaride-backend client secret to infra/.env"
-  if [[ -n "$(docker compose -f "$INFRA_DIR/compose.yaml" ps --status running -q backend)" ]]; then
-    docker compose -f "$INFRA_DIR/compose.yaml" --profile app up -d --wait backend
-    echo "Recreated the backend with the secret"
-  fi
-fi
-
 # Demo data (RIA-124): with the backend's `demo` profile, the seed's guest and tickets carry
 # placeholders for Keycloak ids, which only exist once the users above do. Links them to
 # guest.demo and technician.rodaleve. Without the demo data (or before the backend has migrated
