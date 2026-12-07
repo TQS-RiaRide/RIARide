@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.flywaydb.core.Flyway;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
+import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -25,13 +27,36 @@ import tools.jackson.databind.json.JsonMapper;
 // Integration test (Failsafe): the representative demo data of the `demo` profile (RIA-124), on a
 // PostgreSQL of its own in Testcontainers, so the seed never reaches the database the other tests
 // share. The seed applies after every migration and keeps the business rules (hub capacity, BR10;
-// maintenance with a ticket or an operator's decision; routes from and back to a hotel), applying
-// it again changes nothing, and it stays in step with the simulator's fleet, whose telemetry must
-// reach these bikes.
+// maintenance with a ticket or an operator's decision; routes from and back to a hotel; trips
+// within
+// their pass, one at a time per bike and per pass; overtime and deposits as the jobs would record
+// them), gives every hotel last month's KPIs, applying it again changes nothing, and it stays in
+// step with the simulator's fleet, whose telemetry must reach these bikes.
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class DemoDataIT {
 
   private static final String SEED = "db/demo/R__demo_data.sql";
+  private static final List<String> SEEDED_TABLES =
+      List.of(
+          "hub",
+          "vehicle",
+          "maintenance_ticket",
+          "stay",
+          "guest",
+          "pass",
+          "reservation",
+          "trip",
+          "payment",
+          "suggested_route",
+          "route_stop");
+  // Last month in Vila Ria, as the KPIs read it (RIA-122).
+  private static final String LAST_MONTH =
+      """
+      (date_trunc('month', now() at time zone 'Europe/Lisbon') - interval '1 month')
+          at time zone 'Europe/Lisbon'
+      """;
+  private static final String THIS_MONTH =
+      "date_trunc('month', now() at time zone 'Europe/Lisbon') at time zone 'Europe/Lisbon'";
   private static final Path FLEET =
       Path.of("..", "simulator", "src", "riaride_simulator", "fleet.json");
 
@@ -45,12 +70,14 @@ class DemoDataIT {
         new DriverManagerDataSource(
             postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
     jdbc = new JdbcTemplate(dataSource);
-    // The locations application-demo.yml sets.
-    Flyway.configure()
-        .dataSource(dataSource)
-        .locations("classpath:db/migration", "classpath:db/demo")
-        .load()
-        .migrate();
+    Flyway.configure().dataSource(dataSource).locations(demoProfileLocations()).load().migrate();
+  }
+
+  // The Flyway locations application-demo.yml sets, so a typo there fails this test too.
+  private static String[] demoProfileLocations() {
+    var yaml = new YamlPropertiesFactoryBean();
+    yaml.setResources(new ClassPathResource("application-demo.yml"));
+    return yaml.getObject().getProperty("spring.flyway.locations").split(",\\s*");
   }
 
   @AfterAll
@@ -68,8 +95,11 @@ class DemoDataIT {
     assertThat(count("select count(*) from vehicle")).isEqualTo(45);
     assertThat(count("select count(*) from maintenance_ticket where status = 'OPEN'")).isEqualTo(3);
     assertThat(count("select count(*) from maintenance_ticket where status = 'CLOSED'"))
-        .isEqualTo(6);
+        .isEqualTo(24);
     assertThat(count("select count(*) from stay where status = 'ACTIVE'")).isEqualTo(4);
+    assertThat(count("select count(*) from stay where status = 'CHECKED_OUT'")).isEqualTo(46);
+    assertThat(count("select count(*) from pass")).isEqualTo(46);
+    assertThat(count("select count(*) from trip where status = 'ENDED'")).isEqualTo(137);
     assertThat(count("select count(*) from suggested_route")).isEqualTo(3);
   }
 
@@ -151,15 +181,186 @@ class DemoDataIT {
         .isEqualTo(1);
   }
 
-  // Flyway applies the seed again whenever it changes: rows already there are kept as they are.
+  // Flyway applies the seed again whenever it changes: rows already there are kept as they are, in
+  // every table it writes.
   @Test
   void shouldChangeNothingWhenAppliedAgain() throws IOException {
-    var before = count("select count(*) from vehicle") + count("select count(*) from route_stop");
+    Map<String, Integer> before = rowCounts();
 
     jdbc.execute(new ClassPathResource(SEED).getContentAsString(StandardCharsets.UTF_8));
 
-    assertThat(count("select count(*) from vehicle") + count("select count(*) from route_stop"))
-        .isEqualTo(before);
+    assertThat(rowCounts()).isEqualTo(before);
+  }
+
+  private Map<String, Integer> rowCounts() {
+    Map<String, Integer> counts = new HashMap<>();
+    for (var table : SEEDED_TABLES) {
+      counts.put(table, count("select count(*) from " + table));
+    }
+    return counts;
+  }
+
+  // RIA-117 and RIA-118: guest.demo has an active stay pass, valid until the end of the stay, and
+  // two trips yesterday, one with its overtime charged.
+  @Test
+  void shouldGiveGuestDemoAnActivePassWithPastTripsAndCharges() {
+    var pass =
+        jdbc.queryForMap(
+            """
+            select p.pass_type, p.status, p.deposit_status,
+                   p.expires_at = p.stay_ends_at as until_stay_end,
+                   p.stay_ends_at = (s.check_out + 1)::timestamp at time zone 'Europe/Lisbon'
+                       as stay_end_after_check_out
+            from pass p join guest g on g.id = p.guest_id join stay s on s.id = g.stay_id
+            where g.keycloak_id = 'demo-guest'
+            """);
+    assertThat(pass)
+        .containsEntry("pass_type", "STAY")
+        .containsEntry("status", "ACTIVE")
+        .containsEntry("deposit_status", "HELD")
+        .containsEntry("until_stay_end", true)
+        .containsEntry("stay_end_after_check_out", true);
+    assertThat(
+            count(
+                """
+                select count(*) from trip t join guest g on g.id = t.guest_id
+                where g.keycloak_id = 'demo-guest' and t.status = 'ENDED'
+                """))
+        .isEqualTo(2);
+    assertThat(
+            count(
+                """
+                select count(*) from payment pm join trip t
+                  on pm.idempotency_key = 'trip-' || t.id || ':overtime'
+                join guest g on g.id = t.guest_id
+                where g.keycloak_id = 'demo-guest' and pm.status = 'SUCCEEDED'
+                  and pm.amount_cents = t.overtime_cents and t.overtime_cents > 0
+                """))
+        .isEqualTo(1);
+  }
+
+  // BR2, BR4, BR6: a trip starts while its pass is valid, and neither a bike nor a pass is on two
+  // trips at once.
+  @Test
+  void shouldKeepEveryTripWithinItsPassAndOneAtATime() {
+    assertThat(
+            count(
+                """
+                select count(*) from trip t join pass p on p.id = t.pass_id
+                where t.started_at < p.activated_at or t.started_at >= p.expires_at
+                   or t.ended_at > now()
+                """))
+        .isZero();
+    assertThat(
+            count(
+                """
+                select count(*) from trip a join trip b
+                  on (a.vehicle_id = b.vehicle_id or a.pass_id = b.pass_id) and a.id < b.id
+                 and a.started_at < b.ended_at and b.started_at < a.ended_at
+                """))
+        .isZero();
+  }
+
+  // BR7 and RIA-88: overtime is 2.00 EUR per started 15 minutes after 3 hours, and each trip with
+  // overtime has its charge recorded under the key the charge listener uses.
+  @Test
+  void shouldRecordOvertimeAsTheChargeListenerWould() {
+    assertThat(
+            count(
+                """
+                select count(*) from trip
+                where overtime_cents <> greatest(0, ceil(
+                    (extract(epoch from ended_at - started_at) / 60 - 180) / 15.0)) * 200
+                """))
+        .isZero();
+    assertThat(
+            count(
+                """
+                select count(*) from trip t
+                left join payment pm on pm.idempotency_key = 'trip-' || t.id || ':overtime'
+                where (t.overtime_cents > 0) <> (pm.id is not null)
+                   or pm.amount_cents <> t.overtime_cents
+                """))
+        .isZero();
+    assertThat(count("select count(*) from payment where kind = 'OVERTIME' and status = 'FAILED'"))
+        .isEqualTo(1);
+  }
+
+  // BR3 and RIA-114: each pass was bought for its price and deposit; each closed pass had its
+  // deposit settled, refunded less the overtime left unpaid, under the refund job's key.
+  @Test
+  void shouldSettleEveryClosedPassDepositAsTheRefundJobWould() {
+    assertThat(
+            count(
+                """
+                select count(*) from pass p
+                where (select count(*) from payment pm
+                       where pm.pass_id = p.id and pm.kind = 'PURCHASE'
+                         and pm.amount_cents = p.price_cents + p.deposit_cents) <> 1
+                """))
+        .isZero();
+    assertThat(
+            count("select count(*) from pass where status = 'CLOSED' and deposit_status = 'HELD'"))
+        .isZero();
+    assertThat(
+            count(
+                """
+                select count(*) from pass p
+                where p.status = 'CLOSED' and p.deposit_status = 'REFUNDED'
+                  and (p.deposit_refunded_cents <> p.deposit_cents - coalesce(
+                         (select sum(pm.amount_cents) from payment pm join trip t
+                            on pm.idempotency_key = 'trip-' || t.id || ':overtime'
+                          where t.pass_id = p.id and pm.status = 'FAILED'), 0)
+                       or not exists (select 1 from payment pm
+                                      where pm.idempotency_key = 'pass-' || p.id || ':deposit'
+                                        and pm.status = 'SUCCEEDED'
+                                        and pm.amount_cents = p.deposit_refunded_cents))
+                """))
+        .isZero();
+    assertThat(
+            count(
+                """
+                select count(*) from pass
+                where deposit_status = 'REFUNDED' and deposit_refunded_cents < deposit_cents
+                """))
+        .isEqualTo(1);
+    assertThat(count("select count(*) from pass where deposit_status = 'REFUND_FAILED'"))
+        .isEqualTo(1);
+  }
+
+  // RIA-122: every hotel has last month's four KPIs to show: bikes in the fleet all month, trips
+  // started at its hub, and tickets closed on its bikes, on time and late.
+  @Test
+  void shouldGiveEveryHotelLastMonthsKpis() {
+    assertThat(count("select count(*) from vehicle where created_at >= " + LAST_MONTH)).isZero();
+    var perHotel =
+        jdbc.queryForList(
+            """
+            select h.hotel_id,
+                   (select count(*) from trip t join hub th on th.id = t.hub_id
+                    where th.hotel_id = h.hotel_id
+                      and t.started_at >= %1$s and t.started_at < %2$s) as trips,
+                   (select count(*) from maintenance_ticket mt join vehicle v on v.id = mt.vehicle_id
+                    join hub vh on vh.id = v.hub_id
+                    where vh.hotel_id = h.hotel_id
+                      and mt.resolved_at >= %1$s and mt.resolved_at < %2$s
+                      and mt.resolved_at <= mt.sla_due_at) as on_time,
+                   (select count(*) from maintenance_ticket mt join vehicle v on v.id = mt.vehicle_id
+                    join hub vh on vh.id = v.hub_id
+                    where vh.hotel_id = h.hotel_id
+                      and mt.resolved_at >= %1$s and mt.resolved_at < %2$s
+                      and mt.resolved_at > mt.sla_due_at) as late
+            from hub h where h.kind = 'HOTEL'
+            """
+                .formatted(LAST_MONTH, THIS_MONTH));
+    assertThat(perHotel).hasSize(3);
+    for (var hotel : perHotel) {
+      assertThat(hotel)
+          .as("hotel %s", hotel.get("hotel_id"))
+          .hasEntrySatisfying("trips", trips -> assertThat((Long) trips).isPositive())
+          .hasEntrySatisfying("on_time", onTime -> assertThat((Long) onTime).isPositive())
+          .hasEntrySatisfying("late", late -> assertThat((Long) late).isPositive());
+    }
   }
 
   // The simulator reports telemetry for the bikes in its fleet.json (simulator/README.md): every
