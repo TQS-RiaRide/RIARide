@@ -25,26 +25,35 @@
   },
   "kpis": {
     "title": "Service indicators",
+    "hotel": "Hotel",
+    "utilization": "Utilization",
     "availability": "Availability against the SLA",
     "tripsPerDay": "Trips per day",
-    "average": "average {{count}}",
-    "tripsLabel": "Trips per day over the last {{days}} days, between {{min}} and {{max}}.",
-    "utilization": "Utilization",
-    "repair": "Time to repair",
-    "hours_one": "{{count}} h",
-    "hours_other": "{{count}} h",
-    "passes": "Passes sold",
+    "repair": "Average time to repair",
+    "hours": "{{value}} h",
+    "noHotelsTitle": "No hotel to show",
+    "noHotelsBody": "Your account manages no hotel of the group.",
     "apiP95": "API latency, p95",
     "errors": "Error rate",
     "telemetryLag": "Telemetry lag",
     "seconds": "{{value}} s",
     "unavailableTitle": "The indicators are not available yet",
     "unavailableBody": "They appear here once the platform computes them.",
-    "belowSla": "Below the SLA"
+    "availabilityNote": "Availability against the SLA: share of the tickets closed last month within their 24-hour deadline."
   },
   "prices": {
     "title": "Base prices of the passes",
-    "deposit": "Deposit (refundable)"
+    "intro": "One price for the three hotels. New purchases use it; passes already bought keep theirs.",
+    "label": "Price of the {{pass}} (€)",
+    "save": "Save",
+    "saveLabel": "Save the price of the {{pass}}",
+    "changed": "The {{pass}} now costs {{price}} at the three hotels. Passes already bought keep their price.",
+    "deposit": "Deposit (refundable)",
+    "errors": {
+      "invalid": "Enter a price from €0.01 to €500.00.",
+      "forbidden": "Your account cannot change the prices.",
+      "load": "The prices could not be loaded. Try again in a moment."
+    }
   },
   "routes": {
     "title": "Suggested routes",

@@ -25,26 +25,35 @@
   },
   "kpis": {
     "title": "Indicadores do serviço",
-    "availability": "Disponibilidade contra o SLA",
-    "tripsPerDay": "Viagens por dia",
-    "average": "média {{count}}",
-    "tripsLabel": "Viagens por dia nos últimos {{days}} dias, entre {{min}} e {{max}}.",
+    "hotel": "Hotel",
     "utilization": "Utilização",
-    "repair": "Tempo a reparar",
-    "hours_one": "{{count}} h",
-    "hours_other": "{{count}} h",
-    "passes": "Passes vendidos",
+    "availability": "Disponibilidade face ao SLA",
+    "tripsPerDay": "Viagens por dia",
+    "repair": "Tempo médio de reparação",
+    "hours": "{{value}} h",
+    "noHotelsTitle": "Nenhum hotel para mostrar",
+    "noHotelsBody": "A sua conta não gere nenhum hotel do grupo.",
     "apiP95": "Latência da API, p95",
     "errors": "Taxa de erros",
     "telemetryLag": "Atraso da telemetria",
     "seconds": "{{value}} s",
     "unavailableTitle": "Os indicadores ainda não estão disponíveis",
     "unavailableBody": "Aparecem aqui quando a plataforma os calcular.",
-    "belowSla": "Abaixo do SLA"
+    "availabilityNote": "Disponibilidade face ao SLA: percentagem dos tickets fechados no mês passado dentro do prazo de 24 horas."
   },
   "prices": {
     "title": "Preço base dos passes",
-    "deposit": "Caução (reembolsável)"
+    "intro": "Um preço para os três hotéis. As novas compras usam-no; os passes já comprados mantêm o seu.",
+    "label": "Preço do {{pass}} (€)",
+    "save": "Guardar",
+    "saveLabel": "Guardar o preço do {{pass}}",
+    "changed": "O {{pass}} passa a custar {{price}} nos três hotéis. Os passes já comprados mantêm o seu preço.",
+    "deposit": "Caução (reembolsável)",
+    "errors": {
+      "invalid": "Indique um preço entre 0,01 € e 500,00 €.",
+      "forbidden": "A sua conta não pode alterar os preços.",
+      "load": "Não foi possível carregar os preços. Tente de novo daqui a pouco."
+    }
   },
   "routes": {
     "title": "Rotas sugeridas",

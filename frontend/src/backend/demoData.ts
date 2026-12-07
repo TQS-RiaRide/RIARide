@@ -1,5 +1,15 @@
 import { HOTELS } from './hotels';
-import type { Hub, Kpis, Stay, Technician, Ticket, Trip, Vehicle } from './types';
+import type {
+  Hub,
+  Kpis,
+  PassPrice,
+  Stay,
+  TechMetrics,
+  Technician,
+  Ticket,
+  Trip,
+  Vehicle,
+} from './types';
 
 // Synthetic Vila Ria for the demo adapter. Every name is fictional (Grupo Hoteleiro Marés,
 // RodaLeve); the hotel ids match the backend's seed (V1 migration).
@@ -82,6 +92,14 @@ export function demoVehicles(): Vehicle[] {
 function hoursFrom(now: number, hours: number): string {
   return new Date(now + hours * 3_600_000).toISOString();
 }
+
+// The base prices the platform is seeded with (V4 migration, BR3), until a manager changes them
+// (RIA-121).
+export const DEMO_PASS_PRICES: readonly PassPrice[] = [
+  { passType: 'ONE_DAY', priceCents: 1000, depositCents: 5000, currency: 'EUR' },
+  { passType: 'THREE_DAY', priceCents: 2500, depositCents: 5000, currency: 'EUR' },
+  { passType: 'STAY', priceCents: 4000, depositCents: 5000, currency: 'EUR' },
+];
 
 // Suggested routes the hotel group published (RIA-115): each comes back to the hotel it starts at.
 export const DEMO_ROUTES: readonly { id: string; name: string; hubIds: string[] }[] = [
@@ -167,9 +185,9 @@ export function demoTrips(now: number): Trip[] {
 export function demoStays(now: number): Stay[] {
   const day = (offset: number) => new Date(now + offset * 86_400_000).toISOString().slice(0, 10);
   return [
-    stay('s-1', HOTELS[1].id, 'Sophie Laurent', 'PRAIA-7K4Q', day(-1), day(3)),
-    stay('s-2', HOTELS[1].id, 'Tomás Ferreira', 'PRAIA-2M9X', day(0), day(2)),
-    stay('s-3', HOTELS[0].id, 'Lena Fischer', 'CENTRO-8H3T', day(-2), day(1)),
+    stay('s-1', HOTELS[1].id, 'Sophie Laurent', 'Q7K4MPRA', day(-1), day(3)),
+    stay('s-2', HOTELS[1].id, 'Tomás Ferreira', 'T2M9XHWB', day(0), day(2)),
+    stay('s-3', HOTELS[0].id, 'Lena Fischer', 'C8H3TNVE', day(-2), day(1)),
   ];
 }
 
@@ -185,16 +203,39 @@ function stay(
 }
 
 export const DEMO_KPIS: Kpis = {
-  slaTargetPct: 95,
-  availability: [
-    { hotel: 'Marés Centro', availabilityPct: 97 },
-    { hotel: 'Marés Praia', availabilityPct: 96 },
-    { hotel: 'Marés Salinas', availabilityPct: 89 },
+  month: '2026-10',
+  hotels: [
+    {
+      hotelId: HOTELS[0].id,
+      hotelName: 'Marés Centro',
+      trips: 1804,
+      utilizationPct: 38,
+      availabilityPct: 97.4,
+      tripsPerDay: 58.2,
+      avgHoursToRepair: 14,
+    },
+    {
+      hotelId: HOTELS[1].id,
+      hotelName: 'Marés Praia',
+      trips: 1271,
+      utilizationPct: 31.5,
+      availabilityPct: 96.1,
+      tripsPerDay: 41,
+      avgHoursToRepair: 11.5,
+    },
+    {
+      hotelId: HOTELS[2].id,
+      hotelName: 'Marés Salinas',
+      trips: 601,
+      utilizationPct: 22.3,
+      availabilityPct: 89.1,
+      tripsPerDay: 19.4,
+      avgHoursToRepair: 26,
+    },
   ],
-  tripsPerDay: [38, 44, 52, 70, 84, 62, 40, 42, 48, 56, 76, 92, 66, 46],
-  utilizationPct: 38,
-  hoursToRepair: 14,
-  passesSold: 212,
+};
+
+export const DEMO_TECH_METRICS: TechMetrics = {
   apiP95Ms: 182,
   errorRatePct: 0.3,
   telemetryLagSeconds: 1.4,

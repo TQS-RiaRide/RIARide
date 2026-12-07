@@ -1,7 +1,10 @@
 import type {
+  HotelKpis,
   Hub,
   HubVehicle,
+  Kpis,
   Pass,
+  PassPrice,
   PassStatus,
   PassType,
   Stay,
@@ -85,6 +88,16 @@ export function parsePass(value: unknown): Pass {
     priceCents: num(r, 'priceCents', 'pass'),
     depositCents: num(r, 'depositCents', 'pass'),
     currency: str(r, 'currency', 'pass'),
+  };
+}
+
+export function parsePassPrice(value: unknown): PassPrice {
+  const r = object(value, 'pass price');
+  return {
+    passType: oneOf<PassType>(r, 'passType', PASS_TYPES, 'pass price'),
+    priceCents: num(r, 'priceCents', 'pass price'),
+    depositCents: num(r, 'depositCents', 'pass price'),
+    currency: str(r, 'currency', 'pass price'),
   };
 }
 
@@ -225,5 +238,26 @@ export function parseStay(value: unknown): Stay {
     checkIn: str(r, 'checkIn', 'stay'),
     checkOut: str(r, 'checkOut', 'stay'),
     status: oneOf(r, 'status', ['ACTIVE', 'CHECKED_OUT'] as const, 'stay'),
+  };
+}
+
+function parseHotelKpis(value: unknown): HotelKpis {
+  const r = object(value, 'hotel KPIs');
+  return {
+    hotelId: str(r, 'hotelId', 'hotel KPIs'),
+    hotelName: str(r, 'hotelName', 'hotel KPIs'),
+    trips: num(r, 'trips', 'hotel KPIs'),
+    utilizationPct: num(r, 'utilizationPct', 'hotel KPIs'),
+    availabilityPct: num(r, 'availabilityPct', 'hotel KPIs'),
+    tripsPerDay: num(r, 'tripsPerDay', 'hotel KPIs'),
+    avgHoursToRepair: num(r, 'avgHoursToRepair', 'hotel KPIs'),
+  };
+}
+
+export function parseKpis(value: unknown): Kpis {
+  const r = object(value, 'KPIs');
+  return {
+    month: str(r, 'month', 'KPIs'),
+    hotels: list(r.hotels, parseHotelKpis, 'KPIs'),
   };
 }

@@ -5,7 +5,9 @@ import {
   list,
   parseHub,
   parseHubVehicle,
+  parseKpis,
   parsePass,
+  parsePassPrice,
   parseRoute,
   parseStay,
   parseTechnician,
@@ -14,15 +16,7 @@ import {
   parseVehicle,
 } from './parse';
 import { upsertBy, type RegistryStore } from './registry';
-import type { FleetVehicle, Hub, PassPrice, Trip } from './types';
-
-// The base prices seeded by the backend (V4 migration, BR3). There is no endpoint to read them
-// yet (RIA-121); the price actually charged comes back in the purchase response.
-export const BASE_PASS_PRICES: readonly PassPrice[] = [
-  { passType: 'ONE_DAY', priceCents: 1000, depositCents: 5000, currency: 'EUR' },
-  { passType: 'THREE_DAY', priceCents: 2500, depositCents: 5000, currency: 'EUR' },
-  { passType: 'STAY', priceCents: 4000, depositCents: 5000, currency: 'EUR' },
-];
+import type { FleetVehicle, Hub, Trip } from './types';
 
 const ACTIVE_TRIP = new Set(['STARTING', 'IN_USE']);
 
@@ -56,8 +50,22 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
       await call('/api/v1/guests', { method: 'POST', body: request, anonymous: true });
     },
 
+    // RIA-121: public, as the landing page shows them before login.
     async passPrices() {
-      return [...BASE_PASS_PRICES];
+      return list(
+        await call('/api/v1/pass-prices', { anonymous: true }),
+        parsePassPrice,
+        'pass prices',
+      );
+    },
+
+    async changePassPrice(passType, priceCents) {
+      return parsePassPrice(
+        await call(`/api/v1/pass-prices/${encodeURIComponent(passType)}`, {
+          method: 'PUT',
+          body: { priceCents },
+        }),
+      );
     },
 
     // RIA-117: the pass as it is on the platform (bought anywhere, activated by the first trip);
@@ -71,11 +79,11 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
       }
     },
 
-    async buyPass(passType, paymentMethod, idempotencyKey) {
+    async buyPass(passType, paymentMethod, idempotencyKey, expectedTotalCents) {
       const pass = parsePass(
         await call('/api/v1/passes', {
           method: 'POST',
-          body: { passType, paymentMethod },
+          body: { passType, paymentMethod, expectedTotalCents },
           headers: { 'Idempotency-Key': idempotencyKey },
         }),
       );
@@ -245,6 +253,10 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
     },
 
     async kpis() {
+      return parseKpis(await call('/api/v1/kpis'));
+    },
+
+    async techMetrics() {
       return null;
     },
   };
