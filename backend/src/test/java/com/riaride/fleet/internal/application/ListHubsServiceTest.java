@@ -20,7 +20,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-// Unit test (Surefire): the hub list (RIA-107) names each hub's hotel, counts its docked bikes, and
+// Unit test (Surefire): the hub list (RIA-53) names each hub's hotel, counts its docked bikes, and
 // is ordered by name. A hub with no bike docked has all its slots free.
 @ExtendWith(MockitoExtension.class)
 class ListHubsServiceTest {
@@ -49,7 +49,7 @@ class ListHubsServiceTest {
     };
   }
 
-  @Requirement("RIA-107")
+  @Requirement("RIA-53")
   @Test
   void shouldListEveryHubByNameWithItsHotelAndDockedBikes() {
     var praia = Hub.register("Marés Praia", HubKind.HOTEL, MARES_PRAIA, 40.6405, -8.7538, 10);
@@ -66,7 +66,7 @@ class ListHubsServiceTest {
             tuple("Marés Praia", "Marés Praia", 9L), tuple("Miradouro da Ria", null, 0L));
   }
 
-  @Requirement("RIA-107")
+  @Requirement("RIA-53")
   @Test
   void shouldListNothingWhenTheNetworkHasNoHub() {
     when(hubs.findAll()).thenReturn(List.of());
