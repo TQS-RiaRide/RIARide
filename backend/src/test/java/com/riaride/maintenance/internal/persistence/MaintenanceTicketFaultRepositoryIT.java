@@ -7,6 +7,7 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.TestRows;
 import com.riaride.TestcontainersConfiguration;
 import com.riaride.maintenance.internal.domain.MaintenanceTicket;
+import com.riaride.maintenance.internal.domain.TicketStatus;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -23,7 +24,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 // Integration test (Failsafe): a ticket opened from a telemetry fault (RIA-97) on PostgreSQL in
 // Testcontainers. The fault message id is stored and found, the database allows one ticket per
 // message, refuses a telemetry ticket without one and an operator ticket with one, even if the
-// domain is bypassed, and still accepts the operator tickets of before.
+// domain is bypassed, and still accepts the operator tickets of before. A bike has at most one open
+// telemetry ticket per fault code.
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import(TestcontainersConfiguration.class)
@@ -44,8 +46,12 @@ class MaintenanceTicketFaultRepositoryIT {
   }
 
   private MaintenanceTicket telemetryTicket(UUID messageId) {
+    return telemetryTicket(messageId, "BRAKES");
+  }
+
+  private MaintenanceTicket telemetryTicket(UUID messageId, String faultCode) {
     return MaintenanceTicket.openFromTelemetry(
-        vehicleId, messageId, "MOTOR_FAULT", "Motor stalled", NOW, Duration.ofHours(24));
+        vehicleId, messageId, faultCode, "Brake pressure low", NOW, Duration.ofHours(24));
   }
 
   @Requirement("RIA-97")
@@ -67,11 +73,62 @@ class MaintenanceTicketFaultRepositoryIT {
   @Test
   void shouldRejectSecondTicketWithSameMessageId() {
     var messageId = UUID.randomUUID();
-    tickets.saveAndFlush(telemetryTicket(messageId));
+    tickets.saveAndFlush(telemetryTicket(messageId, "BRAKES"));
 
-    assertThatThrownBy(() -> tickets.saveAndFlush(telemetryTicket(messageId)))
+    // Another fault code, so only the message id's constraint is broken.
+    assertThatThrownBy(() -> tickets.saveAndFlush(telemetryTicket(messageId, "LIGHTS")))
         .isInstanceOf(DataIntegrityViolationException.class)
         .hasMessageContaining("uq_maintenance_ticket_fault_message_id");
+  }
+
+  @Requirement("RIA-97")
+  @Test
+  void shouldFindOpenTelemetryTicketByBikeAndFaultCode() {
+    tickets.saveAndFlush(telemetryTicket(UUID.randomUUID(), "BRAKES"));
+
+    assertThat(
+            tickets.existsByVehicleIdAndFaultCodeAndStatus(vehicleId, "BRAKES", TicketStatus.OPEN))
+        .isTrue();
+    assertThat(
+            tickets.existsByVehicleIdAndFaultCodeAndStatus(vehicleId, "LIGHTS", TicketStatus.OPEN))
+        .isFalse();
+    assertThat(
+            tickets.existsByVehicleIdAndFaultCodeAndStatus(
+                vehicleId, "BRAKES", TicketStatus.CLOSED))
+        .isFalse();
+  }
+
+  @Requirement("RIA-97")
+  @Test
+  void shouldRejectSecondOpenTicketForSameBikeAndFaultCode() {
+    tickets.saveAndFlush(telemetryTicket(UUID.randomUUID(), "BRAKES"));
+
+    assertThatThrownBy(() -> tickets.saveAndFlush(telemetryTicket(UUID.randomUUID(), "BRAKES")))
+        .isInstanceOf(DataIntegrityViolationException.class)
+        .hasMessageContaining("uq_maintenance_ticket_open_fault");
+  }
+
+  @Requirement("RIA-97")
+  @Test
+  void shouldAcceptNewTicketForFaultCodeWhoseTicketIsClosed() {
+    var first = tickets.saveAndFlush(telemetryTicket(UUID.randomUUID(), "BRAKES"));
+    jdbc.update(
+        """
+        update maintenance_ticket
+        set status = 'CLOSED', resolved_at = opened_at, technician_id = ?, assigned_at = opened_at
+        where id = ?
+        """,
+        "00000000-0000-0000-0000-0000000000a1",
+        first.getId());
+
+    tickets.saveAndFlush(telemetryTicket(UUID.randomUUID(), "BRAKES"));
+
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from maintenance_ticket where vehicle_id = ?",
+                Integer.class,
+                vehicleId))
+        .isEqualTo(2);
   }
 
   // ck_maintenance_ticket_fault_message: a ticket has a fault message exactly when it is from

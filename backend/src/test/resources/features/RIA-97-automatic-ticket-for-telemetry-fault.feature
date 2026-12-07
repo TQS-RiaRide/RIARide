@@ -7,7 +7,8 @@ Feature: Automatic ticket for a fault reported by telemetry
   with a messageId and a faultCode (BRAKES, FLAT_TYRE, BATTERY, LOCK or LIGHTS). The ticket gets
   the same 24-hour deadline as one an operator opens (RIA-92). One ticket is opened per fault message:
   a message received again opens no second ticket, and a different fault opens its own (Product
-  Owner decision).
+  Owner decision). While a bike has an open ticket for a fault code, a new message with the same
+  code opens no other ticket, so repeated faults do not fill the ticket list.
 
   @TEST_RIA-188
   Scenario: A fault reported for an available bike opens a ticket and takes the bike out of service
@@ -48,3 +49,11 @@ Feature: Automatic ticket for a fault reported by telemetry
     When the simulator reports a "BRAKES" fault for bike "EB-924" with message id "0b6d2f1e-7c4a-4e8b-9d3f-5a1c8e2b4d70"
     And the simulator reports a "LIGHTS" fault for bike "EB-924" with message id "9e4a7c2d-1f5b-4a6e-8c3d-2b7f9e1a5c48"
     Then bike "EB-924" has exactly two open tickets
+
+  Scenario: The same fault reported again while its ticket is open opens no second ticket
+    Given a hub "Marés Centro" with these bikes:
+      | code   | status    | battery |
+      | EB-925 | available | 80      |
+    When the simulator reports a "BRAKES" fault for bike "EB-925" with message id "5d2e8a1c-3f7b-4c6d-9e0a-7b1f4c8d2e63"
+    And the simulator reports the same fault again with message id "a8c3f6e1-2d9b-4e7a-b5c0-1f6d3a9e8b27"
+    Then bike "EB-925" has exactly one open ticket

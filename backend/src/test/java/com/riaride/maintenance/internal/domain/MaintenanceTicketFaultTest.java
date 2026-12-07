@@ -31,6 +31,7 @@ class MaintenanceTicketFaultTest {
     assertThat(ticket.getOpenedAt()).isEqualTo(NOW);
     assertThat(ticket.getSlaDueAt()).isEqualTo(NOW.plus(Duration.ofHours(24)));
     assertThat(ticket.getFaultMessageId()).isEqualTo(MESSAGE);
+    assertThat(ticket.getFaultCode()).isEqualTo("BRAKES");
     assertThat(ticket.getTechnicianId()).isNull();
   }
 

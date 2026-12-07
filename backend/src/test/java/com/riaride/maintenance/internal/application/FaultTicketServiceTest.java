@@ -17,6 +17,7 @@ import com.riaride.fleet.VehicleRetiredException;
 import com.riaride.maintenance.MaintenanceTicketOpened;
 import com.riaride.maintenance.internal.domain.MaintenanceTicket;
 import com.riaride.maintenance.internal.domain.TicketSource;
+import com.riaride.maintenance.internal.domain.TicketStatus;
 import com.riaride.maintenance.internal.persistence.MaintenanceTicketRepository;
 import java.time.Clock;
 import java.time.Duration;
@@ -32,7 +33,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
 // Unit test (Surefire): a fault reported by a bike opens one ticket per fault message id (RIA-97).
-// A repeated message, an unknown bike and a retired bike open nothing and raise no error.
+// A repeated message, a fault the bike already has an open ticket for, an unknown bike and a
+// retired bike open nothing and raise no error.
 @ExtendWith(MockitoExtension.class)
 class FaultTicketServiceTest {
 
@@ -174,5 +176,46 @@ class FaultTicketServiceTest {
     verify(fleet).reportFault("EB-901");
     verify(tickets, never()).save(any());
     verifyNoInteractions(events);
+  }
+
+  @Requirement("RIA-97")
+  @Test
+  void shouldStoreTheFaultCodeOnTheTicket() {
+    givenFaultHandled(FaultHandling.OUT_OF_SERVICE);
+
+    var opened = service.openForFault("EB-901", MESSAGE, "BRAKES", "Brake pressure low").get();
+
+    assertThat(opened.ticket().getFaultCode()).isEqualTo("BRAKES");
+  }
+
+  // The simulator raises random faults, so a bike in maintenance would gather a ticket for every
+  // repeat of the same fault. A new message with a fault code the bike already has an open ticket
+  // for opens nothing.
+  @Requirement("RIA-97")
+  @Test
+  void shouldNotOpenSecondTicketForFaultCodeTheBikeHasAnOpenTicketFor() {
+    when(fleet.reportFault("EB-901"))
+        .thenReturn(new FaultyVehicle(VEHICLE, "EB-901", FaultHandling.ALREADY_OUT_OF_SERVICE));
+    when(tickets.existsByVehicleIdAndFaultCodeAndStatus(VEHICLE, "BRAKES", TicketStatus.OPEN))
+        .thenReturn(true);
+
+    var opened = service.openForFault("EB-901", MESSAGE, "BRAKES", "Brake pressure low");
+
+    assertThat(opened).isEmpty();
+    verify(tickets, never()).save(any());
+    verifyNoInteractions(events);
+  }
+
+  @Requirement("RIA-97")
+  @Test
+  void shouldOpenTicketForAnotherFaultCodeOfABikeWithAnOpenTicket() {
+    givenFaultHandled(FaultHandling.ALREADY_OUT_OF_SERVICE);
+    when(tickets.existsByVehicleIdAndFaultCodeAndStatus(VEHICLE, "LIGHTS", TicketStatus.OPEN))
+        .thenReturn(false);
+
+    var opened = service.openForFault("EB-901", MESSAGE, "LIGHTS", "Light broken");
+
+    assertThat(opened).isPresent();
+    verify(tickets).save(opened.get().ticket());
   }
 }
