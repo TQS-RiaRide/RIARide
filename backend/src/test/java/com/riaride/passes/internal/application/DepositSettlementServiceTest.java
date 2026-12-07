@@ -39,9 +39,9 @@ import org.springframework.transaction.support.TransactionOperations;
 // how much overtime was left unpaid once every trip of the pass is settled; the deposit less that
 // amount goes back to the card with the pass's own idempotency key. Nothing is left to refund:
 // withheld. Refused for good: marked for manual follow-up. Failed for now: still held, so the next
-// run tries again with the same key, for 12 hours after the first request at most: Stripe honours an
-// idempotency key for about 24 hours, so a later retry could refund twice (#131 review). Past that,
-// the refund is marked for manual follow-up, unless the ledger already has it.
+// run tries again with the same key, for 12 hours after the first request at most. Stripe honours
+// an idempotency key for about 24 hours, so a later retry could refund twice (#131 review). Past
+// that, the refund is marked for manual follow-up, unless the ledger already has it.
 @ExtendWith(MockitoExtension.class)
 class DepositSettlementServiceTest {
 
@@ -176,7 +176,7 @@ class DepositSettlementServiceTest {
     assertThat(pass.getDepositRefundRequestedAt()).isEqualTo(NOW);
   }
 
-  // Boundary: exactly 12 hours after the first request, the refund is still tried, with the same key.
+  // Boundary: exactly 12 hours after the first request, the refund is still tried.
   @Requirement("RIA-114")
   @Test
   void shouldStillTryTheRefund12HoursAfterTheFirstRequest() {
@@ -201,7 +201,7 @@ class DepositSettlementServiceTest {
     verify(refunds, never()).refund(any(), any(), anyString());
   }
 
-  // The refund was made and recorded, but the pass was not updated: the ledger answers, late or not.
+  // The refund was made and recorded, but the pass was not updated: the ledger answers.
   @Requirement("RIA-114")
   @Test
   void shouldSettleARefundTheLedgerRecordedEvenAfter12Hours() {
