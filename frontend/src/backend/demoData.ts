@@ -185,9 +185,9 @@ export function demoTrips(now: number): Trip[] {
 export function demoStays(now: number): Stay[] {
   const day = (offset: number) => new Date(now + offset * 86_400_000).toISOString().slice(0, 10);
   return [
-    stay('s-1', HOTELS[1].id, 'Sophie Laurent', 'PRAIA-7K4Q', day(-1), day(3)),
-    stay('s-2', HOTELS[1].id, 'Tomás Ferreira', 'PRAIA-2M9X', day(0), day(2)),
-    stay('s-3', HOTELS[0].id, 'Lena Fischer', 'CENTRO-8H3T', day(-2), day(1)),
+    stay('s-1', HOTELS[1].id, 'Sophie Laurent', 'Q7K4MPRA', day(-1), day(3)),
+    stay('s-2', HOTELS[1].id, 'Tomás Ferreira', 'T2M9XHWB', day(0), day(2)),
+    stay('s-3', HOTELS[0].id, 'Lena Fischer', 'C8H3TNVE', day(-2), day(1)),
   ];
 }
 
