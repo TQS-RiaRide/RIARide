@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ASSIGNABLE_ROLES, type Account, type AccountRole } from '../../backend/types';
 import { Button, Skeleton } from '../../components/ui/ui';
+
+type FocusTarget = 'deactivate' | 'confirm' | 'reactivate';
 
 interface AccountRowProps {
   account: Account;
@@ -24,6 +26,19 @@ export default function AccountRow({
 }: AccountRowProps) {
   const { t } = useTranslation('admin');
   const [confirming, setConfirming] = useState(false);
+  // Pressing a status button unmounts it, so the button that replaces it takes the keyboard focus
+  // (WCAG 2.4.3). Nothing moves focus on the first render of the page.
+  const focusNext = useRef<FocusTarget | null>(null);
+  const takeFocus = (target: FocusTarget) => (button: HTMLButtonElement | null) => {
+    if (button && focusNext.current === target) {
+      focusNext.current = null;
+      button.focus();
+    }
+  };
+  const showConfirmation = (show: boolean, next: FocusTarget) => {
+    focusNext.current = next;
+    setConfirming(show);
+  };
   const otherRoles = account.roles.filter((role) => !ASSIGNABLE_ROLES.includes(role));
 
   return (
@@ -74,7 +89,8 @@ export default function AccountRow({
               size="sm"
               variant="ghost"
               disabled={pending}
-              onClick={() => setConfirming(true)}
+              ref={takeFocus('deactivate')}
+              onClick={() => showConfirmation(true, 'confirm')}
             >
               {t('actions.deactivate')}
             </Button>
@@ -84,14 +100,19 @@ export default function AccountRow({
               <Button
                 size="sm"
                 variant="primary"
+                ref={takeFocus('confirm')}
                 onClick={() => {
-                  setConfirming(false);
+                  showConfirmation(false, 'reactivate');
                   onSetActive(account, false);
                 }}
               >
                 {t('actions.confirmDeactivate')}
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => showConfirmation(false, 'deactivate')}
+              >
                 {t('actions.cancel')}
               </Button>
             </>
@@ -102,7 +123,11 @@ export default function AccountRow({
               variant="secondary"
               busy={pending}
               disabled={pending}
-              onClick={() => onSetActive(account, true)}
+              ref={takeFocus('reactivate')}
+              onClick={() => {
+                focusNext.current = 'deactivate';
+                onSetActive(account, true);
+              }}
             >
               {t('actions.reactivate')}
             </Button>
