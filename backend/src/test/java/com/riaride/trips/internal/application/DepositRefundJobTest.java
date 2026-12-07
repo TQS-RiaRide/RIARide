@@ -26,6 +26,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -226,5 +227,35 @@ class DepositRefundJobTest {
     job.settleDeposits();
 
     assertThat(output.getAll()).contains("The pass has no purchase payment");
+  }
+
+  // #131 review: whether a trip had overtime is what it recorded when it ended, not what today's
+  // settings would compute.
+  @Requirement("RIA-114")
+  @Test
+  void shouldRefundWhenTheTripRecordedNoOvertimeWhenItEnded() {
+    var trip = trip(TripStatus.ENDED);
+    when(trip.recordedOvertimeCents()).thenReturn(OptionalLong.of(0));
+    when(charges.recordedOf(key(trip))).thenReturn(Optional.empty());
+    givenOnePassWithTrips(trip);
+
+    job.settleDeposits();
+
+    verify(deposits).settleDeposit(PASS, 0L);
+    verifyNoInteractions(overtime);
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldWaitForTheChargeOfAnOvertimeTheTripRecordedWhenItEnded() {
+    var trip = trip(TripStatus.ENDED);
+    when(trip.recordedOvertimeCents()).thenReturn(OptionalLong.of(400));
+    when(charges.recordedOf(key(trip))).thenReturn(Optional.empty());
+    givenOnePassWithTrips(trip);
+
+    job.settleDeposits();
+
+    verify(deposits, never()).settleDeposit(any(), anyLong());
+    verifyNoInteractions(overtime);
   }
 }
