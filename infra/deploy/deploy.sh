@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Deploys one environment on the VM: pulls the images tagged IMAGE_TAG from GHCR, recreates the
+# stack, waits until every service is healthy, points the realm at the public address, checks
+# the public path end to end and removes this project's images no container uses any more.
+# Run by the Deploy workflow on the self-hosted runner, with the environment's secrets and
+# variables in the process environment (infra/deploy/README.md). Images must already be in
+# GHCR, and docker logged in to ghcr.io if they are private.
+#
+# Usage, from a checkout of the deployed commit:
+#   infra/deploy/deploy.sh staging sha-<commit>
+#   infra/deploy/deploy.sh production iter3
+set -euo pipefail
+
+# shellcheck source=infra/deploy/lib.sh
+source "$(dirname "$0")/lib.sh"
+load_environment "${1:-}"
+IMAGE_TAG="${2:?usage: deploy.sh staging|production <image tag>}"
+export IMAGE_TAG
+WAIT_TIMEOUT_SECONDS=420
+IMAGE_SOURCE_LABEL="org.opencontainers.image.source=https://github.com/TQS-RiaRide/RIARide"
+
+echo "Deploying $IMAGE_TAG to $ENV_NAME"
+stack pull --quiet --ignore-buildable
+stack up -d --remove-orphans --wait --wait-timeout "$WAIT_TIMEOUT_SECONDS"
+"$DEPLOY_DIR/configure-realm.sh" "$ENV_NAME"
+
+# Smoke test through the edge proxy, as a browser reaches the stack: the backend's health
+# through the frontend's nginx, and Keycloak's realm under /auth. -k: self-signed certificate.
+base="https://127.0.0.1:$HTTPS_PORT"
+curl -fsSk --retry 10 --retry-delay 3 --retry-all-errors "$base/api/v1/health" >/dev/null
+curl -fsSk --retry 10 --retry-delay 3 --retry-all-errors "$base/auth/realms/riaride" >/dev/null
+echo "Smoke test passed at $base"
+
+# Only this project's images that neither stack runs; a rollback pulls its tag again.
+docker image prune -af --filter "label=$IMAGE_SOURCE_LABEL" >/dev/null
+docker image prune -f >/dev/null
+echo "$ENV_NAME runs $IMAGE_TAG"
