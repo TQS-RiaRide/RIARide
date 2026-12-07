@@ -154,4 +154,22 @@ class DepositRefundServiceTest {
     assertThatThrownBy(() -> service.refund(PASS, Money.cents(5000), KEY))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldTellTheResultOfARefundAlreadyRecorded() {
+    when(payments.findByIdempotencyKey(KEY))
+        .thenReturn(Optional.of(Payment.failedDepositRefund(PASS, 5000, KEY)));
+
+    assertThat(service.recordedResultOf(KEY)).contains(DepositRefundResult.FAILED);
+    verifyNoInteractions(gateway);
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldTellThatNoRefundWasRecordedYet() {
+    when(payments.findByIdempotencyKey(KEY)).thenReturn(Optional.empty());
+
+    assertThat(service.recordedResultOf(KEY)).isEmpty();
+  }
 }

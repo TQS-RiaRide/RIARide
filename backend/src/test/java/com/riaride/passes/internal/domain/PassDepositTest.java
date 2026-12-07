@@ -118,4 +118,26 @@ class PassDepositTest {
     assertThatThrownBy(() -> pass.depositRefunded(5001))
         .isInstanceOf(IllegalArgumentException.class);
   }
+
+  // Stripe honours an idempotency key for about 24 hours (#131 review): the first request is kept,
+  // so the retries can stop before a new refund could be made with the same key.
+  @Requirement("RIA-114")
+  @Test
+  void shouldKeepTheTimeTheRefundWasFirstRequested() {
+    var pass = closedPass();
+
+    pass.depositRefundRequested(AFTER);
+    pass.depositRefundRequested(AFTER.plusSeconds(60));
+
+    assertThat(pass.getDepositRefundRequestedAt()).isEqualTo(AFTER);
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldNotRequestTheRefundOfAPassStillOpen() {
+    var pass = paidPass();
+
+    assertThatThrownBy(() -> pass.depositRefundRequested(AFTER))
+        .isInstanceOf(IllegalStateException.class);
+  }
 }

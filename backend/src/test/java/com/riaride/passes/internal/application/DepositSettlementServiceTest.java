@@ -21,7 +21,10 @@ import com.riaride.payments.DepositRefundResult;
 import com.riaride.payments.DepositRefunds;
 import com.riaride.payments.Money;
 import com.riaride.payments.TransientPaymentException;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -36,12 +39,15 @@ import org.springframework.transaction.support.TransactionOperations;
 // how much overtime was left unpaid once every trip of the pass is settled; the deposit less that
 // amount goes back to the card with the pass's own idempotency key. Nothing is left to refund:
 // withheld. Refused for good: marked for manual follow-up. Failed for now: still held, so the next
-// run tries again with the same key.
+// run tries again with the same key, for 12 hours after the first request at most: Stripe honours an
+// idempotency key for about 24 hours, so a later retry could refund twice (#131 review). Past that,
+// the refund is marked for manual follow-up, unless the ledger already has it.
 @ExtendWith(MockitoExtension.class)
 class DepositSettlementServiceTest {
 
   private static final UUID GUEST = UUID.fromString("5b7f0c2e-0d1a-4a7e-9a55-3c2d1e0f4a11");
   private static final Instant STAY_ENDS = Instant.parse("2026-12-03T00:00:00Z");
+  private static final Instant NOW = STAY_ENDS.plus(Duration.ofHours(1));
 
   @Mock private PassRepository passes;
 
@@ -53,7 +59,11 @@ class DepositSettlementServiceTest {
   @BeforeEach
   void setUp() {
     service =
-        new DepositSettlementService(passes, refunds, TransactionOperations.withoutTransaction());
+        new DepositSettlementService(
+            passes,
+            refunds,
+            TransactionOperations.withoutTransaction(),
+            Clock.fixed(NOW, ZoneOffset.UTC));
     pass = Pass.purchase(GUEST, new PassPrice(PassType.STAY, 4000, 5000), GUEST + ":p", STAY_ENDS);
     pass.confirmPayment();
   }
@@ -151,6 +161,56 @@ class DepositSettlementServiceTest {
     pass.depositRefunded(5000);
 
     assertThat(service.settleDeposit(pass.getId(), 0L)).isEqualTo(DepositSettlement.NOT_DUE);
+    verify(refunds, never()).refund(any(), any(), anyString());
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldRecordWhenTheRefundWasFirstRequested() {
+    givenThePassIsClosed();
+    when(refunds.refund(pass.getId(), Money.cents(5000), key()))
+        .thenThrow(new TransientPaymentException("api_error", "Stripe is down", null));
+
+    assertThatThrownBy(() -> service.settleDeposit(pass.getId(), 0L))
+        .isInstanceOf(TransientPaymentException.class);
+    assertThat(pass.getDepositRefundRequestedAt()).isEqualTo(NOW);
+  }
+
+  // Boundary: exactly 12 hours after the first request, the refund is still tried, with the same key.
+  @Requirement("RIA-114")
+  @Test
+  void shouldStillTryTheRefund12HoursAfterTheFirstRequest() {
+    givenThePassIsClosed();
+    var firstRequest = NOW.minus(Duration.ofHours(12));
+    pass.depositRefundRequested(firstRequest);
+    when(refunds.refund(pass.getId(), Money.cents(5000), key()))
+        .thenReturn(DepositRefundResult.REFUNDED);
+
+    assertThat(service.settleDeposit(pass.getId(), 0L)).isEqualTo(DepositSettlement.REFUNDED);
+    assertThat(pass.getDepositRefundRequestedAt()).isEqualTo(firstRequest);
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldStopTryingAndMarkTheRefundForFollowUpMoreThan12HoursAfterTheFirstRequest() {
+    givenThePassIsClosed();
+    pass.depositRefundRequested(NOW.minus(Duration.ofHours(12)).minusSeconds(1));
+
+    assertThat(service.settleDeposit(pass.getId(), 0L)).isEqualTo(DepositSettlement.REFUND_FAILED);
+    assertThat(pass.getDepositStatus()).isEqualTo(DepositStatus.REFUND_FAILED);
+    verify(refunds, never()).refund(any(), any(), anyString());
+  }
+
+  // The refund was made and recorded, but the pass was not updated: the ledger answers, late or not.
+  @Requirement("RIA-114")
+  @Test
+  void shouldSettleARefundTheLedgerRecordedEvenAfter12Hours() {
+    givenThePassIsClosed();
+    pass.depositRefundRequested(NOW.minus(Duration.ofDays(2)));
+    when(refunds.recordedResultOf(key())).thenReturn(Optional.of(DepositRefundResult.REFUNDED));
+
+    assertThat(service.settleDeposit(pass.getId(), 0L)).isEqualTo(DepositSettlement.REFUNDED);
+    assertThat(pass.getDepositRefundedCents()).isEqualTo(5000);
     verify(refunds, never()).refund(any(), any(), anyString());
   }
 }
