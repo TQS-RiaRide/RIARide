@@ -24,11 +24,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
 // Unit test (Surefire): refunding a pass's deposit to the card it was bought with (RIA-114, BR5).
 // The refund goes against the purchase payment, once per idempotency key: a key already recorded
 // is answered from the ledger, a refusal for good is recorded as FAILED, and a failure for now
-// records nothing, so the caller tries again with the same key.
+// records nothing, so the caller tries again with the same key. Only the same key recorded first by
+// another attempt is taken as recorded: any other constraint violation is not hidden (#131 review).
 @ExtendWith(MockitoExtension.class)
 class DepositRefundServiceTest {
 
@@ -119,5 +121,37 @@ class DepositRefundServiceTest {
     assertThatThrownBy(() -> service.refund(PASS, Money.cents(5000), KEY))
         .isInstanceOf(TransientPaymentException.class);
     verify(payments, never()).save(any(Payment.class));
+  }
+
+  // Another run recorded the same refund between the lookup and the save: same key, same result.
+  @Requirement("RIA-114")
+  @Test
+  void shouldTakeTheRefundRecordedFirstByAnotherAttempt() {
+    when(payments.findByIdempotencyKey(KEY))
+        .thenReturn(Optional.empty(), Optional.of(Payment.depositRefund(PASS, 5000, "re_1", KEY)));
+    when(payments.findFirstByPassIdAndKind(PASS, Payment.Kind.PURCHASE))
+        .thenReturn(
+            Optional.of(
+                Payment.purchase(PASS, 9000, "pi_purchase", "purchase-1", "cus_guest", "pm_card")));
+    when(gateway.refund(any(RefundRequest.class))).thenReturn(new RefundResult("re_1", false));
+    when(payments.save(any(Payment.class)))
+        .thenThrow(new DataIntegrityViolationException("uq_payment_idempotency_key"));
+
+    assertThat(service.refund(PASS, Money.cents(5000), KEY))
+        .isEqualTo(DepositRefundResult.REFUNDED);
+  }
+
+  // A violation that is not the same key recorded first (a check or a foreign key) means the refund
+  // was made and not recorded: it is thrown, never taken as recorded.
+  @Requirement("RIA-114")
+  @Test
+  void shouldNotHideAViolationWhenNoRefundWasRecordedWithTheKey() {
+    givenThePurchase();
+    when(gateway.refund(any(RefundRequest.class))).thenReturn(new RefundResult("re_1", false));
+    when(payments.save(any(Payment.class)))
+        .thenThrow(new DataIntegrityViolationException("ck_payment_kind"));
+
+    assertThatThrownBy(() -> service.refund(PASS, Money.cents(5000), KEY))
+        .isInstanceOf(DataIntegrityViolationException.class);
   }
 }
