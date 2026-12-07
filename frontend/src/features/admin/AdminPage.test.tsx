@@ -126,7 +126,31 @@ describe('AdminPage', () => {
       fireEvent.click(within(rui).getByRole('button', { name: 'Confirm deactivation' }));
     });
 
-    expect(await within(rui).findByRole('button', { name: 'Reactivate' })).toHaveFocus();
+    await waitFor(() =>
+      expect(within(rui).getByRole('button', { name: 'Reactivate' })).toHaveFocus(),
+    );
+  });
+
+  it('returns the focus to the deactivate button when a deactivation fails', async () => {
+    const backend: Backend = {
+      ...createDemoBackend(),
+      changeAccountStatus: () =>
+        Promise.reject(new ProblemError(503, 'Accounts unavailable', null, [])),
+    };
+    await openAccounts(backend);
+    const rui = await rowOf('Rui Matos');
+    await act(async () => {
+      fireEvent.click(within(rui).getByRole('button', { name: 'Deactivate' }));
+    });
+
+    await act(async () => {
+      fireEvent.click(within(rui).getByRole('button', { name: 'Confirm deactivation' }));
+    });
+
+    await waitFor(() =>
+      expect(within(rui).getByRole('button', { name: 'Deactivate' })).toHaveFocus(),
+    );
+    expect(within(rui).getByText('Active')).toBeInTheDocument();
   });
 
   it('returns the focus to the deactivate button when a deactivation is cancelled', async () => {
