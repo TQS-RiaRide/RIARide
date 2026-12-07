@@ -33,7 +33,8 @@ public class PassEndSteps {
     this.closingJob = closingJob;
   }
 
-  private static Instant inVilaRia(String time) {
+  // Also used by the steps of RIA-122, whose scenarios state times the same way.
+  static Instant inVilaRia(String time) {
     return LocalDateTime.parse(time, VILA_RIA_TIME)
         .atZone(FixedClockConfiguration.VILA_RIA)
         .toInstant();

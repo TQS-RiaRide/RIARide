@@ -58,7 +58,9 @@
       "noStay": "A sua estadia não está ativa, por isso não pode comprar um passe. Fale com a receção.",
       "alreadyOpen": "Já tem um passe que ainda não terminou.",
       "inProgress": "Esta compra ainda está a ser processada. Aguarde um momento e tente novamente.",
-      "retry": "Não foi possível concluir o pagamento. Tente novamente: não será cobrado duas vezes."
+      "retry": "Não foi possível concluir o pagamento. Tente novamente: não será cobrado duas vezes.",
+      "priceChanged": "O preço deste passe acabou de mudar. Confirme o novo total e pague de novo.",
+      "prices": "Não foi possível carregar os preços. Feche e tente de novo daqui a pouco."
     }
   },
   "home": {
@@ -151,7 +153,14 @@
     "emptyBody": "As suas viagens aparecem aqui depois de andar.",
     "charges": "Pagamentos",
     "depositHeld": "Retida",
-    "noChargesTitle": "Sem pagamentos"
+    "noChargesTitle": "Sem pagamentos",
+    "overtime": "Tempo extra {{amount}}",
+    "overtimeCharge": "Tempo extra, bicicleta {{vehicle}}",
+    "overtimeStatus": {
+      "CHARGED": "Cobrado",
+      "PENDING": "A ser cobrado",
+      "UNPAID": "Não foi possível cobrar ao cartão"
+    }
   },
   "routes": {
     "title": "Rotas sugeridas",
