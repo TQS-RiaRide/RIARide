@@ -53,7 +53,7 @@ export default function AdminPage() {
     );
   };
 
-  const setActive = (account: Account, active: boolean) => {
+  const setActive = (account: Account, active: boolean, onSettled: () => void) => {
     setError(null);
     changeStatus.mutate(
       { accountId: account.id, active },
@@ -63,6 +63,7 @@ export default function AdminPage() {
             t(active ? 'saved.reactivated' : 'saved.deactivated', { name: account.name }),
           ),
         onError: (failure) => setError(changeErrorOf(failure)),
+        onSettled,
       },
     );
   };

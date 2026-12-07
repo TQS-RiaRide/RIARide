@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ASSIGNABLE_ROLES, type Account, type AccountRole } from '../../backend/types';
 import { Button, Skeleton } from '../../components/ui/ui';
 
-type FocusTarget = 'deactivate' | 'confirm' | 'reactivate';
+// 'status': the status button shown once the platform has answered a status change.
+type FocusTarget = 'deactivate' | 'confirm' | 'status';
 
 interface AccountRowProps {
   account: Account;
@@ -12,7 +13,8 @@ interface AccountRowProps {
   /** A change of this account is waiting for the platform's answer. */
   pending: boolean;
   onToggleRole: (account: Account, role: AccountRole, checked: boolean) => void;
-  onSetActive: (account: Account, active: boolean) => void;
+  /** Changes the status; onSettled runs once the platform has answered, success or failure. */
+  onSetActive: (account: Account, active: boolean, onSettled: () => void) => void;
 }
 
 // One account in the admin's table (RIA-113): a checkbox per staff role, the other roles as
@@ -27,17 +29,36 @@ export default function AccountRow({
   const { t } = useTranslation('admin');
   const [confirming, setConfirming] = useState(false);
   // Pressing a status button unmounts it, so the button that replaces it takes the keyboard focus
-  // (WCAG 2.4.3). Nothing moves focus on the first render of the page.
+  // (WCAG 2.4.3). After a status change the focus goes, once the platform has answered, to the
+  // status button then shown: "Reactivate" on success, "Deactivate" again on failure. Nothing
+  // moves focus on the first render of the page.
   const focusNext = useRef<FocusTarget | null>(null);
-  const takeFocus = (target: FocusTarget) => (button: HTMLButtonElement | null) => {
-    if (button && focusNext.current === target) {
+  const [, setAnswers] = useState(0);
+  const buttons = {
+    deactivate: useRef<HTMLButtonElement>(null),
+    confirm: useRef<HTMLButtonElement>(null),
+    reactivate: useRef<HTMLButtonElement>(null),
+  };
+  useEffect(() => {
+    const target = focusNext.current;
+    if (!target) return;
+    const button = (
+      target === 'status' ? buttons[account.active ? 'deactivate' : 'reactivate'] : buttons[target]
+    ).current;
+    if (button) {
       focusNext.current = null;
       button.focus();
     }
-  };
-  const showConfirmation = (show: boolean, next: FocusTarget) => {
+  });
+  const showConfirmation = (show: boolean, next: FocusTarget | null) => {
     focusNext.current = next;
     setConfirming(show);
+  };
+  const setActive = (active: boolean) => {
+    onSetActive(account, active, () => {
+      focusNext.current = 'status';
+      setAnswers((count) => count + 1);
+    });
   };
   const otherRoles = account.roles.filter((role) => !ASSIGNABLE_ROLES.includes(role));
 
@@ -89,7 +110,7 @@ export default function AccountRow({
               size="sm"
               variant="ghost"
               disabled={pending}
-              ref={takeFocus('deactivate')}
+              ref={buttons.deactivate}
               onClick={() => showConfirmation(true, 'confirm')}
             >
               {t('actions.deactivate')}
@@ -100,10 +121,10 @@ export default function AccountRow({
               <Button
                 size="sm"
                 variant="primary"
-                ref={takeFocus('confirm')}
+                ref={buttons.confirm}
                 onClick={() => {
-                  showConfirmation(false, 'reactivate');
-                  onSetActive(account, false);
+                  showConfirmation(false, null);
+                  setActive(false);
                 }}
               >
                 {t('actions.confirmDeactivate')}
@@ -123,10 +144,9 @@ export default function AccountRow({
               variant="secondary"
               busy={pending}
               disabled={pending}
-              ref={takeFocus('reactivate')}
+              ref={buttons.reactivate}
               onClick={() => {
-                focusNext.current = 'deactivate';
-                onSetActive(account, true);
+                setActive(true);
               }}
             >
               {t('actions.reactivate')}
