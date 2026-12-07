@@ -52,10 +52,15 @@ class DepositRefundService implements DepositRefunds {
   }
 
   // Another attempt with the same key recorded it first: the provider gave both the same result.
+  // Any other violation (a check, the pass's foreign key) is thrown: the refund was made but not
+  // recorded, and must not pass for recorded.
   private void record(Payment payment) {
     try {
       payments.save(payment);
-    } catch (DataIntegrityViolationException recordedConcurrently) {
+    } catch (DataIntegrityViolationException violation) {
+      if (payments.findByIdempotencyKey(payment.getIdempotencyKey()).isEmpty()) {
+        throw violation;
+      }
       log.info("Deposit refund {} was already recorded", payment.getIdempotencyKey());
     }
   }
