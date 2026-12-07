@@ -22,7 +22,7 @@
 		<springdoc.version>3.2.1</springdoc.version>
 		<jacoco.version>0.8.16</jacoco.version>
 		<cucumber.version>8.1.0</cucumber.version>
-		<rest-assured.version>6.3.0</rest-assured.version>
+		<rest-assured.version>7.0.0</rest-assured.version>
 		<stripe-java.version>34.2.0</stripe-java.version>
 		<wiremock.version>3.13.2</wiremock.version>
 		<xray-junit-extensions.version>1.1.0</xray-junit-extensions.version>
@@ -154,6 +154,13 @@
 		<dependency>
 			<groupId>io.rest-assured</groupId>
 			<artifactId>rest-assured</artifactId>
+			<version>${rest-assured.version}</version>
+			<scope>test</scope>
+		</dependency>
+		<!-- REST Assured 7 makes JsonPath optional; the acceptance steps use it. -->
+		<dependency>
+			<groupId>io.rest-assured</groupId>
+			<artifactId>json-path-gpath</artifactId>
 			<version>${rest-assured.version}</version>
 			<scope>test</scope>
 		</dependency>

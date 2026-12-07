@@ -324,6 +324,13 @@ kbd {
   color: var(--color-ink-3);
 }
 
+/* The message under a field the form refused: the same colour as the invalid border. */
+.field-error {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--color-danger-strong);
+}
+
 .input {
   width: 100%;
   min-height: var(--hit);

@@ -10,6 +10,7 @@
       "title": "Sign up with your stay code"
     },
     "pass": {
+      "titleWithoutPrice": "Passes",
       "title": "Passes from {{price}}",
       "body": "One day, three days or your whole stay."
     },
@@ -35,7 +36,7 @@
   "signUpForm": {
     "title": "Create your account",
     "stayCode": "Stay code",
-    "stayCodeHint": "On your key card, e.g. PRAIA-7K4Q",
+    "stayCodeHint": "On your key card, e.g. Q7K4MPRA",
     "email": "Email",
     "password": "Password",
     "passwordHint_one": "At least {{count}} character.",
