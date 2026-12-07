@@ -101,7 +101,13 @@ public class DepositRefundJob {
     return OptionalLong.of(unpaid);
   }
 
+  // What the trip recorded when it ended, not what today's overtime settings would compute (#131
+  // review); computed only for a trip that ended before it was recorded.
   private boolean hasNoOvertime(Trip trip) {
+    var recorded = trip.recordedOvertimeCents();
+    if (recorded.isPresent()) {
+      return recorded.getAsLong() == 0;
+    }
     return overtime
         .of(trip)
         .map(TripOvertime::outcome)

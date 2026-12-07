@@ -33,6 +33,7 @@ public class EndTripService {
   private final GuestDirectory guests;
   private final TripRepository trips;
   private final PassUsage passes;
+  private final TripOvertimeReader overtime;
   private final VehicleDocking docking;
   private final ApplicationEventPublisher events;
   private final Clock clock;
@@ -41,12 +42,14 @@ public class EndTripService {
       GuestDirectory guests,
       TripRepository trips,
       PassUsage passes,
+      TripOvertimeReader overtime,
       VehicleDocking docking,
       ApplicationEventPublisher events,
       Clock clock) {
     this.guests = guests;
     this.trips = trips;
     this.passes = passes;
+    this.overtime = overtime;
     this.docking = docking;
     this.events = events;
     this.clock = clock;
@@ -78,6 +81,8 @@ public class EndTripService {
     }
     var endedAt = clock.instant();
     locked.end(command.hubId(), endedAt);
+    // Fixed now, with the settings in force, for the charge and the deposit refund (RIA-114).
+    locked.recordOvertime(overtime.overtimeCentsOf(locked));
     passes.closeIfEnded(locked.getPassId(), endedAt);
     events.publishEvent(new TripEnded(locked.getId(), locked.getVehicleCode(), command.hubId()));
     return Optional.of(locked);
