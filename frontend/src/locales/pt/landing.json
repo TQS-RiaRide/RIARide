@@ -10,6 +10,7 @@
       "title": "Crie conta com o código da estadia"
     },
     "pass": {
+      "titleWithoutPrice": "Passes",
       "title": "Passes desde {{price}}",
       "body": "Um dia, três dias ou toda a estadia."
     },
@@ -35,7 +36,7 @@
   "signUpForm": {
     "title": "Crie a sua conta",
     "stayCode": "Código da estadia",
-    "stayCodeHint": "No cartão do quarto, ex.: PRAIA-7K4Q",
+    "stayCodeHint": "No cartão do quarto, ex.: Q7K4MPRA",
     "email": "Email",
     "password": "Palavra-passe",
     "passwordHint_one": "Pelo menos {{count}} carácter.",
