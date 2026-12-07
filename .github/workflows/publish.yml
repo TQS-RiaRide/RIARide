@@ -71,7 +71,7 @@ jobs:
 
       - name: Check out the tested commit of main
         run: |
-          if ! git merge-base --is-ancestor "$SHA" origin/main; then
+          if ! git merge-base --is-ancestor "$SHA" refs/remotes/origin/main; then
             echo "::error::$SHA is not a commit of main; nothing is published."
             exit 1
           fi
@@ -132,7 +132,7 @@ jobs:
 
       - name: Check out the tested commit of main
         run: |
-          if ! git merge-base --is-ancestor "$SHA" origin/main; then
+          if ! git merge-base --is-ancestor "$SHA" refs/remotes/origin/main; then
             echo "::error::$SHA is not a commit of main; nothing is published."
             exit 1
           fi
