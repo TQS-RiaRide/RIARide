@@ -21,3 +21,6 @@ export const GUEST = 'guest.demo';
 export const MANAGER_CENTRO = 'manager.centro';
 export const ADMIN = 'admin.riaride';
 export const MANAGER_SALINAS = 'manager.salinas';
+// Names used by set-base-pass-prices.spec.ts (from dev); same users as above.
+export const HOTEL_MANAGER = MANAGER_CENTRO;
+export const SALINAS_MANAGER = MANAGER_SALINAS;

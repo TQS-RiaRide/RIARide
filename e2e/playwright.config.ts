@@ -5,7 +5,11 @@ import { defineConfig, devices } from '@playwright/test';
 // `infra/keycloak/create-dev-users.sh` and `infra/keycloak/backend-client-secret.sh`
 // (README.md). They run outside the regular build: nightly on main, on demand and on each
 // iteration tag (.github/workflows/e2e.yml).
-const GLOBAL_SETTINGS = ['**/base-prices.spec.ts', '**/usage-rules.spec.ts'];
+const GLOBAL_SETTINGS = [
+  '**/base-prices.spec.ts',
+  '**/set-base-pass-prices.spec.ts',
+  '**/usage-rules.spec.ts',
+];
 
 // `npm test` runs the two projects one after the other, each as its own run (package.json), so
 // the JUnit report of each run gets its own file and neither overwrites the other.
