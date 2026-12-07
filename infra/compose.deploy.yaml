@@ -65,6 +65,7 @@ services:
     ports: !reset []
 
   simulator:
+    <<: *deployed
     build: !reset null
     image: ${IMAGE_REGISTRY:-ghcr.io/tqs-riaride}/riaride-simulator:${IMAGE_TAG:?set IMAGE_TAG}
     pull_policy: always
