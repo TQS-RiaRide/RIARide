@@ -28,7 +28,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-// Integration test (Failsafe): GET /api/v1/hubs (RIA-107) through the real security filter chain,
+// Integration test (Failsafe): GET /api/v1/hubs (RIA-53) through the real security filter chain,
 // with PostgreSQL in Testcontainers. Every platform role reads the hub list; each hub has its
 // hotel's name, its capacity, the bikes docked there and its free slots, by name.
 @SpringBootTest
@@ -94,7 +94,7 @@ class ListHubsApiIT {
         .build();
   }
 
-  @Requirement("RIA-107")
+  @Requirement("RIA-53")
   @Test
   void shouldListEveryHubByNameWithItsFreeSlots() throws Exception {
     mvc.perform(get("/api/v1/hubs").header(HttpHeaders.AUTHORIZATION, "Bearer GUEST"))
@@ -112,7 +112,7 @@ class ListHubsApiIT {
         .andExpect(jsonPath("$[1].freeSlots").value(6));
   }
 
-  @Requirement("RIA-107")
+  @Requirement("RIA-53")
   @ParameterizedTest(name = "the role {0} reads the hub list")
   @ValueSource(strings = {"OPERATOR", "TECHNICIAN", "HOTEL_MANAGER", "ADMIN"})
   void shouldLetEveryPlatformRoleReadTheList(String role) throws Exception {
@@ -121,7 +121,7 @@ class ListHubsApiIT {
         .andExpect(jsonPath("$.length()").value(2));
   }
 
-  @Requirement("RIA-107")
+  @Requirement("RIA-53")
   @Test
   void shouldRefuseARequestWithoutAToken() throws Exception {
     mvc.perform(get("/api/v1/hubs")).andExpect(status().isUnauthorized());
