@@ -3,6 +3,7 @@ import type {
   Account,
   Hub,
   Kpis,
+  PassPrice,
   Stay,
   TechMetrics,
   Technician,
@@ -92,6 +93,14 @@ export function demoVehicles(): Vehicle[] {
 function hoursFrom(now: number, hours: number): string {
   return new Date(now + hours * 3_600_000).toISOString();
 }
+
+// The base prices the platform is seeded with (V4 migration, BR3), until a manager changes them
+// (RIA-121).
+export const DEMO_PASS_PRICES: readonly PassPrice[] = [
+  { passType: 'ONE_DAY', priceCents: 1000, depositCents: 5000, currency: 'EUR' },
+  { passType: 'THREE_DAY', priceCents: 2500, depositCents: 5000, currency: 'EUR' },
+  { passType: 'STAY', priceCents: 4000, depositCents: 5000, currency: 'EUR' },
+];
 
 // Suggested routes the hotel group published (RIA-115): each comes back to the hotel it starts at.
 export const DEMO_ROUTES: readonly { id: string; name: string; hubIds: string[] }[] = [

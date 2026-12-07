@@ -124,6 +124,28 @@ export async function resetAccount(
   await call(adminToken, 'PUT', `/api/v1/admin/accounts/${account.id}/roles`, { roles });
 }
 
+export interface PassPrice {
+  passType: string;
+  priceCents: number;
+}
+
+// RIA-121: the base prices are public, as the landing page shows them before login.
+export async function passPrices(): Promise<PassPrice[]> {
+  const response = await fetch(`${APP_URL}/api/v1/pass-prices`, {
+    headers: { Accept: 'application/json' },
+  });
+  if (!response.ok) throw new Error(`GET /api/v1/pass-prices failed with ${response.status}`);
+  return (await response.json()) as PassPrice[];
+}
+
+export async function setPassPrice(
+  token: string,
+  passType: string,
+  priceCents: number,
+): Promise<void> {
+  await call(token, 'PUT', `/api/v1/pass-prices/${passType}`, { priceCents });
+}
+
 export interface Route {
   id: string;
   name: string;

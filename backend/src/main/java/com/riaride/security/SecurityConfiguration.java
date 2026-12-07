@@ -67,6 +67,12 @@ class SecurityConfiguration {
                 .hasAnyRole("HOTEL_MANAGER", "ADMIN")
                 .requestMatchers("/api/v1/usage-rules")
                 .hasAnyRole("HOTEL_MANAGER", "ADMIN")
+                // The base pass prices (RIA-121): public, as the landing page shows them before
+                // login; hotel managers and admins change them.
+                .requestMatchers(HttpMethod.GET, "/api/v1/pass-prices")
+                .permitAll()
+                .requestMatchers(HttpMethod.PUT, "/api/v1/pass-prices/*")
+                .hasAnyRole("HOTEL_MANAGER", "ADMIN")
                 // Service KPIs (RIA-122): hotel managers see their hotel's, admins every hotel's.
                 .requestMatchers(HttpMethod.GET, "/api/v1/kpis")
                 .hasAnyRole("HOTEL_MANAGER", "ADMIN")
