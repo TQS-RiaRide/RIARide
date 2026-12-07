@@ -80,7 +80,7 @@
       "notFound": "No bike has this code. Check the code on the frame.",
       "oneAtATime": "You already have a bike. End that trip first.",
       "reservedElsewhere": "You have a booking for another bike.",
-      "unavailable": "This bike cannot be used right now. Pick another one."
+      "unavailable": "This bike is not available now. Choose another bike."
     }
   },
   "bikes": {

@@ -307,7 +307,7 @@ export function createDemoBackend({
     startTrip(vehicleCode) {
       return settle(() => {
         if (!state.pass || state.pass.status === 'CLOSED') {
-          throw problem(403, 'No valid pass', 'Buy a pass before starting a trip.');
+          throw problem(409, 'No valid pass', 'Buy a pass before starting a trip.');
         }
         if (
           state.trips.some((t) => {
@@ -320,7 +320,11 @@ export function createDemoBackend({
         const vehicle = state.vehicles.find((v) => v.code === vehicleCode.trim().toUpperCase());
         if (!vehicle) throw problem(404, 'Bike not found', 'No bike has this code.');
         if (!bookable(vehicle))
-          throw problem(409, 'Bike not available', 'This bike cannot be used now.');
+          throw problem(
+            409,
+            'Bike not available',
+            'This bike is not available now. Choose another bike.',
+          );
         replaceVehicle({ ...vehicle, status: 'IN_USE', hubId: null });
         const trip: Trip = {
           id: crypto.randomUUID(),
