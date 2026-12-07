@@ -154,7 +154,7 @@ describe('demo backend: guest sign-up', () => {
       backend.signUpGuest({
         email: 'guest@example.test',
         password: 'synthetic-only',
-        stayCode: '  praia-7k4q ',
+        stayCode: '  q7k4mpra ',
         locale: 'en',
       }),
     ).resolves.toBeUndefined();
@@ -619,7 +619,7 @@ describe('demo backend: closing a ticket (RIA-94)', () => {
 describe('demo backend: stays', () => {
   const praia = HOTELS[1];
 
-  it('registers a stay with a code built from the hotel name', async () => {
+  it('registers a stay with a code in the backend format', async () => {
     const stay = await backend.registerStay({
       hotelId: praia.id,
       guestName: '  Rui Inventado ',
@@ -632,7 +632,8 @@ describe('demo backend: stays', () => {
       guestName: 'Rui Inventado',
       status: 'ACTIVE',
     });
-    expect(stay.stayCode).toMatch(/^PRAIA-[A-HJ-NP-Z2-9]{4}$/);
+    // The same format as the backend's StayCode: 8 characters, no hyphen, no 0, 1, I or O.
+    expect(stay.stayCode).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
     expect((await backend.stays())[0]).toEqual(stay);
   });
 
@@ -644,7 +645,7 @@ describe('demo backend: stays', () => {
       checkOut: '2026-11-26',
     });
 
-    expect(stay.stayCode).toMatch(/^SALINAS-/);
+    expect(stay.stayCode).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
     await expect(
       backend.signUpGuest({
         email: 'rui@example.test',

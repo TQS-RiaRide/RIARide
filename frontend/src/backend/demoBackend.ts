@@ -88,18 +88,15 @@ function distanceMeters(a: Hub, b: Hub): number {
   return Math.round(2 * EARTH_RADIUS_METERS * Math.asin(Math.sqrt(h)));
 }
 
-function stayCode(hotelName: string, random: () => number): string {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const tail = Array.from(
-    { length: 4 },
-    () => alphabet[Math.floor(random() * alphabet.length)],
+// The backend's StayCode format: 8 characters from an alphabet with no 0, 1, I or O.
+const STAY_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const STAY_CODE_LENGTH = 8;
+
+function stayCode(random: () => number): string {
+  return Array.from(
+    { length: STAY_CODE_LENGTH },
+    () => STAY_CODE_ALPHABET[Math.floor(random() * STAY_CODE_ALPHABET.length)],
   ).join('');
-  const prefix = hotelName
-    .replace(/^Marés\s+/u, '')
-    .toUpperCase()
-    .normalize('NFD')
-    .replace(/[^A-Z]/g, '');
-  return `${prefix}-${tail}`;
 }
 
 // Stripe's test card that is always declined; the demo answers like Stripe test mode would.
@@ -596,7 +593,7 @@ export function createDemoBackend({
           id: crypto.randomUUID(),
           hotelId: hotel.id,
           guestName: request.guestName.trim(),
-          stayCode: stayCode(hotel.name, Math.random),
+          stayCode: stayCode(Math.random),
           checkIn: request.checkIn,
           checkOut: request.checkOut,
           status: 'ACTIVE',
