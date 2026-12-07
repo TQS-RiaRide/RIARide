@@ -28,10 +28,9 @@ import tools.jackson.databind.json.JsonMapper;
 // PostgreSQL of its own in Testcontainers, so the seed never reaches the database the other tests
 // share. The seed applies after every migration and keeps the business rules (hub capacity, BR10;
 // maintenance with a ticket or an operator's decision; routes from and back to a hotel; trips
-// within
-// their pass, one at a time per bike and per pass; overtime and deposits as the jobs would record
-// them), gives every hotel last month's KPIs, applying it again changes nothing, and it stays in
-// step with the simulator's fleet, whose telemetry must reach these bikes.
+// within their pass, one at a time per bike and per pass; overtime and deposits as the jobs would
+// record them), gives every hotel last month's KPIs, applying it again changes nothing, and it
+// stays in step with the simulator's fleet, whose telemetry must reach these bikes.
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class DemoDataIT {
 
@@ -61,12 +60,13 @@ class DemoDataIT {
       Path.of("..", "simulator", "src", "riaride_simulator", "fleet.json");
 
   private final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
+  private DriverManagerDataSource dataSource;
   private JdbcTemplate jdbc;
 
   @BeforeAll
   void migrateWithTheDemoData() {
     postgres.start();
-    var dataSource =
+    dataSource =
         new DriverManagerDataSource(
             postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
     jdbc = new JdbcTemplate(dataSource);
@@ -361,6 +361,17 @@ class DemoDataIT {
           .hasEntrySatisfying("on_time", onTime -> assertThat((Long) onTime).isPositive())
           .hasEntrySatisfying("late", late -> assertThat((Long) late).isPositive());
     }
+  }
+
+  // Turning the profile off needs `down -v` (infra/README.md): on a database with the demo data, a
+  // backend without the `demo` profile finds an applied migration it cannot resolve, and Flyway's
+  // validation, which runs before every migrate, fails.
+  @Test
+  void shouldNotValidateWithoutTheDemoProfileOnceTheDataIsLoaded() {
+    var withoutDemo =
+        Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").load();
+
+    assertThat(withoutDemo.validateWithResult().validationSuccessful).isFalse();
   }
 
   // The simulator reports telemetry for the bikes in its fleet.json (simulator/README.md): every
