@@ -1,5 +1,5 @@
 import Keycloak from 'keycloak-js';
-import type { AuthClient } from './authClient';
+import type { AuthClient, LoginOptions } from './authClient';
 
 export interface KeycloakConfig {
   url: string;
@@ -31,8 +31,8 @@ export function createKeycloakClient(config: KeycloakConfig): AuthClient {
       });
       return initialized;
     },
-    async login() {
-      await keycloak.login({ redirectUri: window.location.href });
+    async login(options: LoginOptions = {}) {
+      await keycloak.login({ redirectUri: window.location.href, ...options });
     },
     async logout() {
       await keycloak.logout({ redirectUri: window.location.origin + '/' });
