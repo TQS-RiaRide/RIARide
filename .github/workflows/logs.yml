@@ -3,7 +3,8 @@ name: Logs
 # Read-only: prints what an environment's containers logged on the VM. Found by the Compose
 # project label, so it needs no secrets and no checkout.
 # The repository is public, so these logs are public too: the stacks hold synthetic data only
-# (CLAUDE.md, AI rules), and the dump is bounded.
+# (CLAUDE.md, AI rules), and the dump is bounded. The job runs in the target GitHub environment,
+# so reading production logs needs the same approval as deploying to production.
 
 on:
   workflow_dispatch:
@@ -27,6 +28,7 @@ jobs:
     name: Logs of ${{ inputs.environment }}
     runs-on: [self-hosted, riaride-deploy]
     timeout-minutes: 5
+    environment: ${{ inputs.environment }}
     env:
       PROJECT: riaride-${{ inputs.environment }}
       TAIL: ${{ inputs.tail }}
