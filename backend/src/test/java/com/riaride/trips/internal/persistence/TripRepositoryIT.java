@@ -346,8 +346,8 @@ class TripRepositoryIT {
   }
 
   // Two trips requested at the same instant keep the same order on every call: the id breaks the
-  // tie (RIA-107). PostgreSQL orders uuids byte by byte, as their lowercase text sorts.
-  @Requirement("RIA-107")
+  // tie (RIA-118). PostgreSQL orders uuids byte by byte, as their lowercase text sorts.
+  @Requirement("RIA-118")
   @Test
   void shouldListTheGuestsTripsNewestFirstInAStableOrder() {
     var reservation = reservation(passId, bike201, "EB-201", NOW);
