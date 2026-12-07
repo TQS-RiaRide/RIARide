@@ -11,7 +11,8 @@ export type AuthState =
 
 export interface AuthContextValue {
   state: AuthState;
-  login(): void;
+  /** Opens the login page in the app's language; `loginHint` fills in the email. */
+  login(options?: { loginHint?: string }): void;
   logout(): void;
   /** A valid access token for calls to the backend, refreshed first if it is about to expire. */
   getToken(): Promise<string>;

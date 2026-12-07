@@ -23,16 +23,9 @@ export async function logIn(
 
 // QA Manual 5.4 (T8): no serious or critical WCAG 2.1 AA violation on a core page.
 export async function expectNoSeriousAccessibilityViolations(page: Page): Promise<void> {
-  // The page at rest: no hover state left by the last click, no transition half-way.
+  // The page at rest: no hover state left by the last click.
   await page.mouse.move(0, 0);
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
-        .map((a) => a.finished.catch(() => undefined)),
-    ),
-  );
+  await waitForFiniteAnimations(page);
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
@@ -82,4 +75,23 @@ export async function expectNoRawTranslationKeys(page: Page): Promise<void> {
     .map((line) => line.trim())
     .filter((line) => RAW_KEY.test(line) && !/@|\d|https?:/.test(line));
   expect(suspects).toEqual([]);
+}
+
+// Axe reads the colours of the frame it runs in, so a colour transition still running (the
+// sidebar link that just became active, for one) reads as a contrast failure that no one sees
+// once it settles. Waits for every finite animation and transition that is running; endless and
+// paused ones never finish, so waiting for them would hang until the test times out.
+async function waitForFiniteAnimations(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter(
+          (animation) =>
+            animation.playState === 'running' &&
+            animation.effect?.getComputedTiming().endTime !== Infinity,
+        )
+        .map((animation) => animation.finished.catch(() => undefined)),
+    ),
+  );
 }
