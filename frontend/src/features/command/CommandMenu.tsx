@@ -17,8 +17,6 @@ export default function CommandMenu() {
   const { actions, open, setOpen } = useCommands();
   const navigate = useNavigate();
   const workspaces = state.status === 'authenticated' ? state.user.workspaces : [];
-  // Account administration has no screen yet (RIA-113), so it is not offered as a place.
-  const places = workspaces.filter((workspace) => workspace !== 'ACCOUNT_ADMINISTRATION');
   const canSeeFleet = workspaces.includes('OPERATOR_DASHBOARD');
   const fleet = useFleet(open && canSeeFleet);
   const hubs = useHubs(open && canSeeFleet);
@@ -75,7 +73,7 @@ export default function CommandMenu() {
         )}
 
         <Command.Group heading={t('groups.navigate')}>
-          {places.map((workspace) => (
+          {workspaces.map((workspace) => (
             <Command.Item
               key={workspace}
               value={`${t('goTo')} ${tw(`${workspace}.title`)}`}

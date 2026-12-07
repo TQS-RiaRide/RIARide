@@ -9,6 +9,8 @@ import {
   useHubs,
   useMyTrips,
   usePassPrices,
+  useBookBike,
+  useCurrentReservation,
   useStartTrip,
 } from '../../backend/queries';
 import { Icon } from '../../components/ui/ui';
@@ -17,6 +19,7 @@ import { formatMoney } from '../../lib/format';
 import { useAuth } from '../auth/useAuth';
 import BikeCodeSheet from './BikeCodeSheet';
 import BuyPassSheet from './BuyPassSheet';
+import HeldBike from './HeldBike';
 import HubVehicles from './HubVehicles';
 import PassCard from './PassCard';
 import { cheapestPrice } from './prices';
@@ -40,6 +43,9 @@ export default function GuestHome() {
   const hubs = useHubs();
   const trips = useMyTrips();
   const start = useStartTrip();
+  const book = useBookBike();
+  const reservation = useCurrentReservation();
+  const held = reservation.data ?? null;
   const errorText = useErrorText();
   const [buyOpen, setBuyOpen] = useState(false);
   const [codeOpen, setCodeOpen] = useState(false);
@@ -84,6 +90,28 @@ export default function GuestHome() {
       },
     });
   };
+
+  // RIA-1098: the bike is held for 15 minutes (BR11); without a pass, buying one comes first.
+  const bookBike = (vehicleCode: string) => {
+    if (needsPass) {
+      setBuyOpen(true);
+      return;
+    }
+    book.mutate(vehicleCode, {
+      onSuccess: (booking) => toast.success(t('booking.booked', { code: booking.vehicleCode })),
+      onError: (error) =>
+        toast.error(
+          errorText(error, {
+            '403:No valid pass': 'guest:start.errors.noPass',
+            '403': 'guest:start.errors.noStay',
+            '404': 'guest:start.errors.notFound',
+            '409:Booking already held': 'guest:booking.errors.alreadyHeld',
+            '409': 'guest:start.errors.unavailable',
+          }),
+        ),
+    });
+  };
+  const starting = start.isPending ? start.variables : undefined;
 
   return (
     <div className="guest-home">
@@ -145,11 +173,17 @@ export default function GuestHome() {
           </div>
         )}
 
+        {held && !activeTrip && (
+          <HeldBike booking={held} starting={starting === held.vehicleCode} onStart={startTrip} />
+        )}
+
         <HubVehicles
           hubId={hubId}
           hubsLoading={hubs.isPending}
-          startingCode={start.isPending ? start.variables : undefined}
+          startingCode={starting}
           onStart={startTrip}
+          onBook={held || activeTrip ? undefined : bookBike}
+          bookingCode={book.isPending ? book.variables : undefined}
           quiet={needsPass}
           onUseCode={() => setCodeOpen(true)}
         />

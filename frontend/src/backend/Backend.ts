@@ -1,6 +1,7 @@
 import type {
   FleetVehicle,
   Hub,
+  HubCapacity,
   HubVehicle,
   Kpis,
   OpenTicketRequest,
@@ -10,13 +11,15 @@ import type {
   PublishRouteRequest,
   RegisterHubRequest,
   RegisterStayRequest,
+  Reservation,
   SignUpRequest,
   Stay,
-  TechMetrics,
   SuggestedRoute,
+  TechMetrics,
   Technician,
   Ticket,
   Trip,
+  UsageRule,
   Vehicle,
   VehicleStatus,
 } from './types';
@@ -57,6 +60,11 @@ export interface Backend {
   hubs(): Promise<Hub[]>;
   hubVehicles(hubId: string): Promise<HubVehicle[]>;
 
+  /** Books a bike in advance; it is held for the guest for 15 minutes (RIA-90, BR11). */
+  bookBike(vehicleCode: string): Promise<Reservation>;
+  /** The booking that holds a bike for the guest now, or null (RIA-1098). */
+  currentReservation(): Promise<Reservation | null>;
+
   startTrip(vehicleCode: string): Promise<Trip>;
   trip(id: string): Promise<Trip>;
   endTrip(id: string, hubId: string): Promise<Trip>;
@@ -64,6 +72,12 @@ export interface Backend {
 
   fleet(): Promise<FleetVehicle[]>;
   registerHub(request: RegisterHubRequest): Promise<Hub>;
+  /** A hotel manager (their hotel's hubs) or admin sets how many bikes a hub takes (RIA-96). */
+  changeHubCapacity(hubId: string, capacity: number): Promise<HubCapacity>;
+  /** The rules of use of the hotel group (RIA-96): the maximum trip duration (BR7). */
+  usageRule(): Promise<UsageRule>;
+  /** Applies to trips that start from now on; a trip in progress keeps its rule. */
+  changeUsageRule(maxTripDurationMinutes: number): Promise<UsageRule>;
   registerVehicle(hubId: string, code: string): Promise<Vehicle>;
   changeVehicleStatus(vehicleId: string, status: VehicleStatus): Promise<Vehicle>;
 

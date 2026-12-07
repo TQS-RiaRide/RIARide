@@ -166,6 +166,12 @@ class RoleAccessMatrixIT {
               "/api/v1/trips/" + ANY_ID + "/end",
               Set.of(Role.GUEST)),
           new Endpoint("POST", "/api/v1/reservations", "/api/v1/reservations", Set.of(Role.GUEST)),
+          // The guest's current booking (RIA-1098).
+          new Endpoint(
+              "GET",
+              "/api/v1/reservations/current",
+              "/api/v1/reservations/current",
+              Set.of(Role.GUEST)),
           new Endpoint(
               "GET",
               "/api/v1/reservations/{id}",
@@ -178,6 +184,12 @@ class RoleAccessMatrixIT {
               "PUT",
               "/api/v1/tickets/{id}/technician",
               "/api/v1/tickets/" + ANY_ID + "/technician",
+              Set.of(Role.OPERATOR, Role.ADMIN)),
+          // Every open ticket, for the operator to assign and the fleet dashboard (RIA-1090).
+          new Endpoint(
+              "GET",
+              "/api/v1/tickets/open",
+              "/api/v1/tickets/open",
               Set.of(Role.OPERATOR, Role.ADMIN)),
           new Endpoint(
               "GET",

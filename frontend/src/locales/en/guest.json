@@ -87,6 +87,8 @@
     "range": "~ {{km}} km",
     "unlock": "Unlock",
     "unlockBike": "Unlock {{code}}",
+    "book": "Book",
+    "bookBike": "Book {{code}}",
     "unavailable_one": "+{{count}} unavailable",
     "unavailable_other": "+{{count}} unavailable",
     "loadError": "We could not load the bikes. Showing the last list we had.",
@@ -94,6 +96,14 @@
     "emptyBody": "Try another hub. Bikes come back all day.",
     "noHubsTitle": "No hubs to show yet",
     "noHubsBody": "Standing next to a bike? Start with the code on its frame."
+  },
+  "booking": {
+    "title": "Your booking",
+    "held": "{{code}} is held for you for {{minutes}} min, until {{time}}.",
+    "booked": "{{code}} is held for you.",
+    "errors": {
+      "alreadyHeld": "You already have a booking. Use it or let it end first."
+    }
   },
   "code": {
     "title": "Start with a bike code",

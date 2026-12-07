@@ -800,3 +800,118 @@ describe('demo backend: suggested routes (RIA-115, RIA-116)', () => {
     expect((await problemOf(backend.route('missing'))).status).toBe(404);
   });
 });
+
+// RIA-1098: a guest books a bike in advance; it is held for 15 minutes (BR11).
+describe('demo backend: bookings', () => {
+  const HOLD_MS = 15 * 60_000;
+
+  it('refuses a booking without a pass', async () => {
+    expect((await problemOf(backend.bookBike('EB-701'))).status).toBe(403);
+  });
+
+  it('holds the bike for 15 minutes and gives it as the current booking', async () => {
+    await withPass();
+
+    const booking = await backend.bookBike(' eb-701 ');
+
+    expect(booking).toMatchObject({
+      status: 'ACTIVE',
+      vehicleCode: 'EB-701',
+      createdAt: new Date(START).toISOString(),
+      expiresAt: new Date(START + HOLD_MS).toISOString(),
+    });
+    expect(await backend.currentReservation()).toEqual(booking);
+    const fleet = await backend.fleet();
+    expect(fleet.find((v) => v.code === 'EB-701')).toMatchObject({ status: 'RESERVED' });
+  });
+
+  it('releases the bike once the hold is over', async () => {
+    await withPass();
+    await backend.bookBike('EB-701');
+
+    advance(HOLD_MS);
+
+    expect(await backend.currentReservation()).toBeNull();
+    const fleet = await backend.fleet();
+    expect(fleet.find((v) => v.code === 'EB-701')).toMatchObject({ status: 'AVAILABLE' });
+  });
+
+  it('refuses a second booking while one is held', async () => {
+    await withPass();
+    await backend.bookBike('EB-701');
+
+    const refused = await problemOf(backend.bookBike('EB-702'));
+
+    expect(refused).toMatchObject({ status: 409, title: 'Booking already held' });
+  });
+
+  it('refuses a bike that is not available', async () => {
+    await withPass();
+
+    expect(await problemOf(backend.bookBike('EB-107'))).toMatchObject({ status: 409 });
+  });
+
+  it('starts a trip on the booked bike and uses the booking', async () => {
+    await withPass();
+    await backend.bookBike('EB-701');
+
+    const trip = await backend.startTrip('EB-701');
+
+    expect(trip.vehicleCode).toBe('EB-701');
+    expect(await backend.currentReservation()).toBeNull();
+  });
+
+  it('refuses a trip on another bike while the booking is held', async () => {
+    await withPass();
+    await backend.bookBike('EB-701');
+
+    const refused = await problemOf(backend.startTrip('EB-702'));
+
+    expect(refused).toMatchObject({ status: 409, title: 'Reservation held for another bike' });
+  });
+});
+
+// RIA-1099: the hotel backoffice sets the rules of use and the capacity of a hub (RIA-96).
+describe('demo backend: rules of use and hub capacity', () => {
+  it('starts with a maximum trip duration of 3 hours (BR7)', async () => {
+    expect((await backend.usageRule()).maxTripDurationMinutes).toBe(180);
+  });
+
+  it('changes the maximum trip duration', async () => {
+    await backend.changeUsageRule(120);
+
+    expect((await backend.usageRule()).maxTripDurationMinutes).toBe(120);
+  });
+
+  it.each([14, 24 * 60 + 1, 90.5])(
+    'refuses a maximum trip duration of %s minutes',
+    async (minutes) => {
+      expect(await problemOf(backend.changeUsageRule(minutes))).toMatchObject({ status: 400 });
+    },
+  );
+
+  it('changes the capacity of a hub and reports its free slots', async () => {
+    const [hub] = await backend.hubs();
+    const capacity = hub.dockedBikes + 2;
+
+    const changed = await backend.changeHubCapacity(hub.id, capacity);
+
+    expect(changed).toMatchObject({ id: hub.id, capacity, freeSlots: 2 });
+    expect((await backend.hubs()).find((h) => h.id === hub.id)?.capacity).toBe(capacity);
+  });
+
+  it('refuses a capacity below the bikes docked at the hub', async () => {
+    const hub = (await backend.hubs()).find((h) => h.dockedBikes > 1);
+    if (!hub) throw new Error('The demo data needs a hub with docked bikes');
+
+    const refused = await problemOf(backend.changeHubCapacity(hub.id, hub.dockedBikes - 1));
+
+    expect(refused).toMatchObject({ status: 409, title: 'Capacity below docked bikes' });
+  });
+
+  it('refuses a capacity below 1', async () => {
+    const [hub] = await backend.hubs();
+
+    expect(await problemOf(backend.changeHubCapacity(hub.id, 0))).toMatchObject({ status: 400 });
+  });
+});

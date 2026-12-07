@@ -5,6 +5,7 @@ import {
   parseHub,
   parseHubVehicle,
   parsePass,
+  parseReservation,
   parseStay,
   parseTicket,
   parseTrip,
@@ -98,6 +99,7 @@ describe('parseHubVehicle', () => {
   it('reads a bookable bike', () => {
     expect(
       parseHubVehicle({
+        id: 'v-1',
         code: 'EB-1',
         type: 'E_BIKE',
         status: 'AVAILABLE',
@@ -105,6 +107,7 @@ describe('parseHubVehicle', () => {
         bookable: true,
       }),
     ).toEqual({
+      id: 'v-1',
       code: 'EB-1',
       type: 'E_BIKE',
       status: 'AVAILABLE',
@@ -116,6 +119,7 @@ describe('parseHubVehicle', () => {
   it('treats a missing battery as unknown and a missing flag as not bookable', () => {
     const vehicle = parseHubVehicle({ code: 'EB-1', type: 'E_BIKE', status: 'AVAILABLE' });
 
+    expect(vehicle.id).toBeNull();
     expect(vehicle.batteryPct).toBeNull();
     expect(vehicle.bookable).toBe(false);
   });
@@ -246,6 +250,32 @@ describe('list', () => {
   it('rejects a body that is not an array', () => {
     expect(() => list({ items: [] }, parsePass, 'passes')).toThrow(
       'The backend returned an invalid passes',
+    );
+  });
+});
+
+// RIA-1098: a booking holds a bike for the guest for 15 minutes (BR11).
+describe('parseReservation', () => {
+  const BOOKING = {
+    id: 'r-1',
+    status: 'ACTIVE',
+    vehicleCode: 'EB-701',
+    hubId: 'h-1',
+    createdAt: '2026-11-30T10:00:00Z',
+    expiresAt: '2026-11-30T10:15:00Z',
+  };
+
+  it('reads a booking', () => {
+    expect(parseReservation(BOOKING)).toEqual(BOOKING);
+  });
+
+  it('rejects an unknown status', () => {
+    expect(() => parseReservation({ ...BOOKING, status: 'PAUSED' })).toThrow(InvalidResponseError);
+  });
+
+  it('rejects a booking without an expiry', () => {
+    expect(() => parseReservation({ ...BOOKING, expiresAt: undefined })).toThrow(
+      InvalidResponseError,
     );
   });
 });

@@ -22,10 +22,12 @@ import {
   type Pass,
   type PassPrice,
   type PublishRouteRequest,
+  type Reservation,
   type Stay,
   type SuggestedRoute,
   type Ticket,
   type Trip,
+  type UsageRule,
   type Vehicle,
 } from './types';
 
@@ -33,8 +35,14 @@ import {
 // no backend: BR6 one bike at a time, BR10 free slot to end, BR12 20 % battery, idempotent purchase.
 
 const UNLOCK_SECONDS = 2;
+// BR11: a booked bike is held for 15 minutes.
+const HOLD_MS = 15 * 60_000;
 const SLA_HOURS = 24;
 const MAX_PRICE_CENTS = 50_000;
+// The limits of the maximum trip duration (RIA-96), as the backend's UsageRule: 15 min to 24 h.
+const MIN_TRIP_MINUTES = 15;
+const MAX_TRIP_MINUTES = 24 * 60;
+const DEFAULT_TRIP_MINUTES = 180;
 
 // The hotel of a hub, by the hotel's name, or undefined for a tourist spot or an unknown hub.
 function hotelIdOf(hubs: readonly Hub[], hubId: string): string | undefined {
@@ -53,6 +61,8 @@ interface DemoState {
   vehicles: Vehicle[];
   prices: PassPrice[];
   pass: Pass | null;
+  reservation: Reservation | null;
+  usageRule: UsageRule;
   trips: Trip[];
   tickets: Ticket[];
   stays: Stay[];
@@ -111,6 +121,11 @@ export function createDemoBackend({
     prices: [...DEMO_PASS_PRICES],
     vehicles: demoVehicles(),
     pass: null,
+    reservation: null,
+    usageRule: {
+      maxTripDurationMinutes: DEFAULT_TRIP_MINUTES,
+      effectiveFrom: new Date(now()).toISOString(),
+    },
     trips: demoTrips(now()),
     tickets: demoTickets(now()),
     stays: demoStays(now()),
@@ -196,6 +211,7 @@ export function createDemoBackend({
   });
 
   const toHubVehicle = (vehicle: Vehicle): HubVehicle => ({
+    id: vehicle.id,
     code: vehicle.code,
     type: vehicle.type,
     status: vehicle.status,
@@ -205,6 +221,23 @@ export function createDemoBackend({
 
   const replaceVehicle = (next: Vehicle) => {
     state.vehicles = state.vehicles.map((v) => (v.id === next.id ? next : v));
+  };
+
+  // The booking holding a bike now (BR11); an unused hold that is over frees its bike.
+  const currentHold = (): Reservation | null => {
+    const held = state.reservation;
+    if (!held) return null;
+    if (now() < Date.parse(held.expiresAt)) return held;
+    const bike = state.vehicles.find((v) => v.code === held.vehicleCode);
+    if (bike?.status === 'RESERVED') replaceVehicle({ ...bike, status: 'AVAILABLE' });
+    state.reservation = null;
+    return null;
+  };
+
+  const usablePass = () => {
+    if (!state.pass || state.pass.status === 'CLOSED') {
+      throw problem(403, 'No valid pass', 'Buy a pass before starting a trip.');
+    }
   };
 
   // A trip is confirmed by telemetry a moment after it is requested.
@@ -292,6 +325,7 @@ export function createDemoBackend({
 
     hubVehicles(hubId) {
       return settle(() => {
+        currentHold();
         if (!state.hubs.some((h) => h.id === hubId))
           throw problem(404, 'Hub not found', 'No hub has this id.');
         return state.vehicles
@@ -304,11 +338,36 @@ export function createDemoBackend({
       });
     },
 
+    bookBike(vehicleCode) {
+      return settle(() => {
+        usablePass();
+        if (currentHold()) {
+          throw problem(409, 'Booking already held', 'Your pass already holds a bike.');
+        }
+        const vehicle = state.vehicles.find((v) => v.code === vehicleCode.trim().toUpperCase());
+        if (!vehicle) throw problem(404, 'Bike not found', 'No bike has this code.');
+        if (!bookable(vehicle) || !vehicle.hubId) {
+          throw problem(409, 'Bike not available', 'This bike cannot be booked now.');
+        }
+        replaceVehicle({ ...vehicle, status: 'RESERVED' });
+        const booking: Reservation = {
+          id: crypto.randomUUID(),
+          status: 'ACTIVE',
+          vehicleCode: vehicle.code,
+          hubId: vehicle.hubId,
+          createdAt: new Date(now()).toISOString(),
+          expiresAt: new Date(now() + HOLD_MS).toISOString(),
+        };
+        state.reservation = booking;
+        return booking;
+      });
+    },
+
+    currentReservation: () => settle(() => currentHold()),
+
     startTrip(vehicleCode) {
       return settle(() => {
-        if (!state.pass || state.pass.status === 'CLOSED') {
-          throw problem(403, 'No valid pass', 'Buy a pass before starting a trip.');
-        }
+        usablePass();
         if (
           state.trips.some((t) => {
             const status = withTelemetry(t).status;
@@ -319,8 +378,18 @@ export function createDemoBackend({
         }
         const vehicle = state.vehicles.find((v) => v.code === vehicleCode.trim().toUpperCase());
         if (!vehicle) throw problem(404, 'Bike not found', 'No bike has this code.');
-        if (!bookable(vehicle))
+        // A trip on the booked bike uses the booking; another bike waits until it is over.
+        const held = currentHold();
+        if (held && held.vehicleCode !== vehicle.code) {
+          throw problem(
+            409,
+            'Reservation held for another bike',
+            'Your booking holds another bike.',
+          );
+        }
+        if (!held && !bookable(vehicle))
           throw problem(409, 'Bike not available', 'This bike cannot be used now.');
+        state.reservation = null;
         replaceVehicle({ ...vehicle, status: 'IN_USE', hubId: null });
         const trip: Trip = {
           id: crypto.randomUUID(),
@@ -370,14 +439,54 @@ export function createDemoBackend({
     myTrips: () => settle(() => state.trips.map(withTelemetry)),
 
     fleet() {
-      return settle(() =>
-        state.vehicles.map((v): FleetVehicle => ({
+      return settle(() => {
+        currentHold();
+        return state.vehicles.map((v): FleetVehicle => ({
           ...toHubVehicle(v),
-          id: v.id,
           hubId: v.hubId,
           hubName: state.hubs.find((h) => h.id === v.hubId)?.name ?? null,
-        })),
-      );
+        }));
+      });
+    },
+
+    changeHubCapacity(hubId, capacity) {
+      return settle(() => {
+        const hub = state.hubs.find((h) => h.id === hubId);
+        if (!hub) throw problem(404, 'Hub not found', 'No hub has this id.');
+        if (!Number.isInteger(capacity) || capacity < 1) {
+          throw problem(400, 'Invalid hub', 'The capacity is not valid.', ['capacity']);
+        }
+        const { dockedBikes } = hubWithOccupancy(hub);
+        if (capacity < dockedBikes) {
+          throw problem(409, 'Capacity below docked bikes', 'More bikes are docked at the hub.');
+        }
+        state.hubs = state.hubs.map((h) => (h.id === hubId ? { ...h, capacity } : h));
+        return {
+          id: hub.id,
+          name: hub.name,
+          capacity,
+          dockedBikes,
+          freeSlots: capacity - dockedBikes,
+        };
+      });
+    },
+
+    usageRule: () => settle(() => state.usageRule),
+
+    changeUsageRule(maxTripDurationMinutes) {
+      return settle(() => {
+        if (
+          !Number.isInteger(maxTripDurationMinutes) ||
+          maxTripDurationMinutes < MIN_TRIP_MINUTES ||
+          maxTripDurationMinutes > MAX_TRIP_MINUTES
+        ) {
+          throw problem(400, 'Invalid rule of use', 'The rules of use are not valid.', [
+            'maxTripDurationMinutes',
+          ]);
+        }
+        state.usageRule = { maxTripDurationMinutes, effectiveFrom: new Date(now()).toISOString() };
+        return state.usageRule;
+      });
     },
 
     registerHub(request) {

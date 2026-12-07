@@ -35,6 +35,12 @@ public class TicketViews {
     return withVehicles(tickets.findOpenByTechnicianId(technicianId));
   }
 
+  // Every open ticket, for operators and admins (RIA-1090).
+  @Transactional(readOnly = true)
+  public List<TicketView> openTickets() {
+    return withVehicles(tickets.findAllOpen());
+  }
+
   private List<TicketView> withVehicles(List<MaintenanceTicket> found) {
     if (found.isEmpty()) {
       return List.of();

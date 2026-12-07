@@ -19,6 +19,7 @@ const STAFF_WORKSPACES: Array<{ workspace: Workspace; icon: IconName; goKey: str
   { workspace: 'OPERATOR_DASHBOARD', icon: 'bike', goKey: 'g f' },
   { workspace: 'MAINTENANCE_TICKETS', icon: 'wrench', goKey: 'g m' },
   { workspace: 'HOTEL_BACKOFFICE', icon: 'bed', goKey: 'g h' },
+  { workspace: 'ACCOUNT_ADMINISTRATION', icon: 'users', goKey: 'g a' },
 ];
 
 export default function StaffShell() {

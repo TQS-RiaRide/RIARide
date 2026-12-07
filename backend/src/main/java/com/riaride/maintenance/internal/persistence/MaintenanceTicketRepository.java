@@ -33,6 +33,16 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
       """)
   List<MaintenanceTicket> findOpenByTechnicianId(@Param("technicianId") String technicianId);
 
+  // Every open ticket, assigned or not, in the same order (RIA-1090): the operator assigns from
+  // it and the fleet dashboard lists it by SLA deadline. Uses V18's partial index too.
+  @Query(
+      """
+      select t from MaintenanceTicket t
+      where t.status = com.riaride.maintenance.internal.domain.TicketStatus.OPEN
+      order by t.slaDueAt asc, t.id asc
+      """)
+  List<MaintenanceTicket> findAllOpen();
+
   // The bike a ticket is for, read without loading or locking the ticket (RIA-94): the bike's row
   // is locked before the ticket's.
   @Query("select t.vehicleId from MaintenanceTicket t where t.id = :id")

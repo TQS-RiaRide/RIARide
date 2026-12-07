@@ -206,7 +206,8 @@ export type IconName =
   | 'menu'
   | 'bed'
   | 'chevron'
-  | 'arrowDown';
+  | 'arrowDown'
+  | 'users';
 
 const ICONS: Record<IconName, ReactNode> = {
   bike: (
@@ -272,5 +273,8 @@ const ICONS: Record<IconName, ReactNode> = {
   menu: <path d="M4 7h16M4 12h16M4 17h10" />,
   bed: <path d="M3 18V7M3 13h18v5M21 13a3 3 0 0 0-3-3h-7v3M6.5 10.5h.01" />,
   chevron: <path d="m9 6 6 6-6 6" />,
+  users: (
+    <path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20M10 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM20 20v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 4.15a3.5 3.5 0 0 1 0 6.7" />
+  ),
   arrowDown: <path d="M12 5v14m-6-6 6 6 6-6" />,
 };
