@@ -41,6 +41,9 @@ jobs:
       - name: Format check (Spotless)
         run: ./mvnw -B spotless:check
 
+      - name: Style check (Checkstyle, Google checks)
+        run: ./mvnw -B checkstyle:check
+
       - name: Unit tests
         run: ./mvnw -B test
 
