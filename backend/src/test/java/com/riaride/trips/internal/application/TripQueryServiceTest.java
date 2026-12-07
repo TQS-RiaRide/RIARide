@@ -22,7 +22,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 // Unit test (Surefire): a guest reads only their own trips, one by id (RIA-54) or all of them,
-// newest first, for the dashboard (RIA-107). A user who is not a guest has none.
+// newest first, for the dashboard (RIA-118). A user who is not a guest has none.
 @ExtendWith(MockitoExtension.class)
 class TripQueryServiceTest {
 
@@ -47,7 +47,7 @@ class TripQueryServiceTest {
     return Trip.requestStart(reservation, GUEST, NOW);
   }
 
-  @Requirement("RIA-107")
+  @Requirement("RIA-118")
   @Test
   void shouldListTheGuestsTripsNewestFirst() {
     var trips = List.of(trip(), trip());
@@ -57,7 +57,7 @@ class TripQueryServiceTest {
     assertThat(service.listForGuest(KEYCLOAK_ID)).isEqualTo(trips);
   }
 
-  @Requirement("RIA-107")
+  @Requirement("RIA-118")
   @Test
   void shouldListNoTripForAUserWhoIsNotAGuest() {
     when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.empty());
