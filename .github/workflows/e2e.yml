@@ -52,6 +52,19 @@ jobs:
       - name: Create the synthetic dev users
         run: infra/keycloak/create-dev-users.sh
 
+      # Keycloak generates the riaride-backend client secret when it imports the realm, so the
+      # backend starts without it and the Admin API answers 401 (technicians, guest sign-up).
+      # Read it from Keycloak (kcadm is logged in by the step above) and restart the backend.
+      - name: Give the backend its Keycloak client secret
+        run: |
+          kcadm() { docker compose -f infra/compose.yaml exec -T keycloak /opt/keycloak/bin/kcadm.sh "$@"; }
+          client_id="$(kcadm get clients -r riaride -q clientId=riaride-backend --fields id --format csv --noquotes)"
+          client_secret="$(kcadm get "clients/$client_id/client-secret" -r riaride --fields value --format csv --noquotes)"
+          test -n "$client_secret"
+          echo "::add-mask::$client_secret"
+          echo "KEYCLOAK_BACKEND_CLIENT_SECRET=$client_secret" >> infra/.env
+          docker compose -f infra/compose.yaml --profile app up -d --wait --wait-timeout 180 backend
+
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
