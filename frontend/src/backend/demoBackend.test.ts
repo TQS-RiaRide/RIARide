@@ -219,8 +219,11 @@ describe('demo backend: passes', () => {
 });
 
 describe('demo backend: trips', () => {
-  it('refuses a trip without a pass', async () => {
-    expect((await problemOf(backend.startTrip('EB-701'))).status).toBe(403);
+  it('refuses a trip without a pass with a conflict', async () => {
+    expect(await problemOf(backend.startTrip('EB-701'))).toMatchObject({
+      status: 409,
+      title: 'No valid pass',
+    });
   });
 
   it('starts a trip as STARTING and takes the bike off its hub', async () => {
@@ -302,7 +305,11 @@ describe('demo backend: trips', () => {
 
     const error = await problemOf(backend.startTrip('EB-521'));
 
-    expect(error).toMatchObject({ status: 409, title: 'Bike not available' });
+    expect(error).toMatchObject({
+      status: 409,
+      title: 'Bike not available',
+      detail: 'This bike is not available now. Choose another bike.',
+    });
   });
 
   it('marks a bike below 20 % battery as not bookable and one at 20 % or more as bookable', async () => {
