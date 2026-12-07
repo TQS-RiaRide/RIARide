@@ -25,6 +25,8 @@ public class MaintenanceTicket implements Persistable<UUID> {
 
   public static final int MAX_DESCRIPTION_LENGTH = 500;
 
+  private static final int MAX_FAULT_CODE_LENGTH = 20;
+
   // A Keycloak user id: a canonical lowercase UUID, 36 characters with hyphens (RIA-93).
   private static final Pattern TECHNICIAN_ID =
       Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
@@ -68,6 +70,11 @@ public class MaintenanceTicket implements Persistable<UUID> {
   @Column(name = "fault_message_id", updatable = false)
   private UUID faultMessageId;
 
+  // The fault code the bike reported (BRAKES, FLAT_TYRE, ...); null for an operator's ticket
+  // (RIA-97). A bike has at most one open ticket per fault code, so repeated faults do not pile up.
+  @Column(name = "fault_code", updatable = false, length = MAX_FAULT_CODE_LENGTH)
+  private String faultCode;
+
   // The id is assigned in the domain, so JPA cannot tell a new ticket from an existing one.
   @Transient private boolean isNew;
 
@@ -79,6 +86,7 @@ public class MaintenanceTicket implements Persistable<UUID> {
       UUID vehicleId,
       TicketSource source,
       UUID faultMessageId,
+      String faultCode,
       String description,
       Instant now,
       Duration sla) {
@@ -86,6 +94,7 @@ public class MaintenanceTicket implements Persistable<UUID> {
     this.vehicleId = vehicleId;
     this.source = source;
     this.faultMessageId = faultMessageId;
+    this.faultCode = faultCode;
     this.status = TicketStatus.OPEN;
     this.description = description;
     this.openedAt = now;
@@ -101,7 +110,7 @@ public class MaintenanceTicket implements Persistable<UUID> {
       throw new IllegalArgumentException("A ticket needs a bike, an opening time and an SLA");
     }
     return new MaintenanceTicket(
-        vehicleId, TicketSource.OPERATOR, null, validDescription(description), now, sla);
+        vehicleId, TicketSource.OPERATOR, null, null, validDescription(description), now, sla);
   }
 
   // A bike reports a fault through telemetry (RIA-97). The description is the fault code followed
@@ -125,7 +134,13 @@ public class MaintenanceTicket implements Persistable<UUID> {
     var full = text.isEmpty() ? faultCode : faultCode + ": " + text;
     var cut = full.substring(0, Math.min(full.length(), MAX_DESCRIPTION_LENGTH));
     return new MaintenanceTicket(
-        vehicleId, TicketSource.TELEMETRY, faultMessageId, validDescription(cut), now, sla);
+        vehicleId,
+        TicketSource.TELEMETRY,
+        faultMessageId,
+        faultCode,
+        validDescription(cut),
+        now,
+        sla);
   }
 
   // Also used before the bike is touched, so that an invalid request changes nothing.
@@ -211,6 +226,10 @@ public class MaintenanceTicket implements Persistable<UUID> {
 
   public UUID getFaultMessageId() {
     return faultMessageId;
+  }
+
+  public String getFaultCode() {
+    return faultCode;
   }
 
   public TicketStatus getStatus() {
