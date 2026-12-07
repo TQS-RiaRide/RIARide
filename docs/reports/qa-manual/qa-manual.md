@@ -35,7 +35,7 @@ A practice counts only when its evidence link shows it working. Expected (E) pra
 | T10 | Further non-functional tests | V | Decided (I5) | Section 5.4 |
 | Q1 | Static analysis and coverage dashboard | E | Done | Section 3.3. [SonarQube Cloud dashboard](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide), analysed by the SonarQube job of [`ci.yml`](../../../.github/workflows/ci.yml) on every push and pull request, with the coverage exclusions in [`sonar-project.properties`](../../../sonar-project.properties); linked from the [README](../../../README.md). Agents read its results (section 6.4) |
 | Q2 | Blocking quality gate on new code | E | Done | Section 3.3. The gate result is part of the required `CI result` check (RIA-160, [PR #51](https://github.com/TQS-RiaRide/RIARide/pull/51)); [PR #37](https://github.com/TQS-RiaRide/RIARide/pull/37) was blocked by a security rating of C until its dependencies were installed as hashed wheels |
-| Q3 | Dependency vulnerability scanning | E | Partial | [`dependabot.yml`](https://github.com/TQS-RiaRide/RIARide/blob/main/.github/dependabot.yml) on `main` for Maven, npm, pip and GitHub Actions. Updates for a component fail until its manifest exists. Per-build scan (section 3.4): only the simulator's `pip-audit` runs in [`ci.yml`](../../../.github/workflows/ci.yml) so far; OWASP Dependency-Check for the backend and `npm audit` for the frontend are planned for I4 |
+| Q3 | Dependency vulnerability scanning | E | Done | [`dependabot.yml`](https://github.com/TQS-RiaRide/RIARide/blob/main/.github/dependabot.yml) on `main` for Maven, npm, pip and GitHub Actions. Per-build scan (section 3.4) in [`ci.yml`](../../../.github/workflows/ci.yml): OWASP Dependency-Check for the backend, `npm audit` for the frontend and `pip-audit` for the simulator (RIA-111). [CI run of PR #141](https://github.com/TQS-RiaRide/RIARide/actions/runs/47510021504) with all three passing; on that PR `npm audit` found a critical advisory in `cross-spawn`, fixed before merging, and Dependency-Check's only finding, a false positive below the threshold, is suppressed in [`dependency-check-suppressions.xml`](../../../backend/dependency-check-suppressions.xml) |
 | Q4 | Peer code review | E | Done | [PR template](../../../.github/pull_request_template.md), section 3.2; branch protection on `dev` and `main` requires one approval (section 4.1) |
 | Q5 | Contributor guidelines | E | Done | Section 3.1 |
 | Q6 | Container image scanning or added security testing | V | Decided (I4) | Section 3.4 |
@@ -188,6 +188,8 @@ Coverage says which lines ran, not whether a test would catch a bug, and AI-gene
 | Container images (Q6) | Trivy | Before each image push | HIGH or CRITICAL with a fix available |
 | Secrets | GitHub secret scanning with push protection, enabled by the DevOps Master (free for public repositories) | Every push | Blocks pushes with known secret formats |
 
+Dependency-Check scans the backend's compile and runtime dependencies (test-only ones are not in the image) against the NVD and the CISA list of known exploited vulnerabilities; its suppressions are in [`backend/dependency-check-suppressions.xml`](../../../backend/dependency-check-suppressions.xml). An NVD API key in the `NVD_API_KEY` Actions secret speeds up the NVD download; without one the scan still runs, more slowly.
+
 The thresholds for Dependency-Check and `npm audit` (CVSS ≥ 7, high) block what is likely exploitable without stopping every build for low-risk findings, which Dependabot still raises as update pull requests.
 
 The author of a pull request fixes or justifies each finding before merging; a justified exception (for example, a vulnerability with no fix, in code the project does not call) is suppressed in the tool's configuration with a comment and recorded in the pull request. The QA Engineer reviews open findings and suppressions before each iteration tag.
@@ -258,8 +260,9 @@ A story is done when all of the following hold:
 
 | Job | Steps |
 |---|---|
-| Backend | Spotless check → unit tests (Surefire) → integration and Cucumber tests (Failsafe, Testcontainers) → JaCoCo → SonarQube; OWASP Dependency-Check is planned for I4 |
-| Frontend | ESLint and Prettier check → Vitest with coverage → build → SonarQube; `npm audit` is planned for I4 |
+| Backend | Spotless check → unit tests (Surefire) → integration and Cucumber tests (Failsafe, Testcontainers) → JaCoCo → SonarQube |
+| Backend dependency scan | OWASP Dependency-Check (`./mvnw dependency-check:check`), in its own job so the NVD download does not hold up the tests; the NVD data is cached between runs |
+| Frontend | `npm audit` → ESLint and Prettier check → Vitest with coverage → build → SonarQube |
 | Simulator | ruff → pytest with coverage → `pip-audit` → SonarQube |
 | Tools | ruff → pytest with coverage → SonarQube, for the AI review findings script (section 6.7); it has no runtime dependencies to audit |
 | AI review | Advisory review of non-draft pull requests from this repository, when opened, reopened or marked ready (section 6.6) |
