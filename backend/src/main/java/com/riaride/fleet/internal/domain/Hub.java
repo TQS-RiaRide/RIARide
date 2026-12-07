@@ -75,7 +75,7 @@ public class Hub implements Persistable<UUID> {
   // The name is stored without leading and trailing spaces (see Names.stripSpaces).
   public static Hub register(
       String name, HubKind kind, UUID hotelId, double latitude, double longitude, int capacity) {
-    var strippedName = validName(name);
+    final var strippedName = validName(name);
     validateKindAndHotel(kind, hotelId);
     validatePosition(latitude, longitude);
     requireValidCapacity(capacity);

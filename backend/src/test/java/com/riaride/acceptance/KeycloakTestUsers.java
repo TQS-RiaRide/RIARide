@@ -79,34 +79,6 @@ public class KeycloakTestUsers {
         "user-" + UUID.randomUUID(), UUID.randomUUID().toString(), fullName, role, null);
   }
 
-  // Disables the user's account in Keycloak: they keep their roles but can no longer sign in.
-  public void disable(String userId) {
-    var user = realm.users().get(userId);
-    var representation = user.toRepresentation();
-    representation.setEnabled(false);
-    user.update(representation);
-  }
-
-  private String accessToken(String username, String password) {
-    return given()
-        .baseUri(CucumberSpringConfiguration.KEYCLOAK.getAuthServerUrl())
-        .port(CucumberSpringConfiguration.KEYCLOAK.getHttpPort())
-        .basePath("")
-        .formParams(
-            Map.of(
-                "grant_type", "password",
-                "client_id", TEST_CLIENT,
-                "scope", "openid",
-                "username", username,
-                "password", password))
-        .when()
-        .post("/realms/" + CucumberSpringConfiguration.REALM + "/protocol/openid-connect/token")
-        .then()
-        .statusCode(200)
-        .extract()
-        .path("access_token");
-  }
-
   private String createUser(
       String username, String password, String fullName, String role, String hotelId) {
     var names = fullName.split(" ", 2);
@@ -133,5 +105,33 @@ public class KeycloakTestUsers {
     var realmRole = realm.roles().get(role).toRepresentation();
     realm.users().get(userId).roles().realmLevel().add(List.of(realmRole));
     return userId;
+  }
+
+  // Disables the user's account in Keycloak: they keep their roles but can no longer sign in.
+  public void disable(String userId) {
+    var user = realm.users().get(userId);
+    var representation = user.toRepresentation();
+    representation.setEnabled(false);
+    user.update(representation);
+  }
+
+  private String accessToken(String username, String password) {
+    return given()
+        .baseUri(CucumberSpringConfiguration.KEYCLOAK.getAuthServerUrl())
+        .port(CucumberSpringConfiguration.KEYCLOAK.getHttpPort())
+        .basePath("")
+        .formParams(
+            Map.of(
+                "grant_type", "password",
+                "client_id", TEST_CLIENT,
+                "scope", "openid",
+                "username", username,
+                "password", password))
+        .when()
+        .post("/realms/" + CucumberSpringConfiguration.REALM + "/protocol/openid-connect/token")
+        .then()
+        .statusCode(200)
+        .extract()
+        .path("access_token");
   }
 }

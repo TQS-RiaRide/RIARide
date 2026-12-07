@@ -43,7 +43,8 @@ class ProblemDetailsSecurityHandler implements AuthenticationEntryPoint, AccessD
   // The description is fixed, so it never repeats details of the token.
   private static String challenge(AuthenticationException exception) {
     if (exception instanceof OAuth2AuthenticationException) {
-      return "Bearer error=\"invalid_token\", error_description=\"The access token is invalid or has expired\"";
+      return "Bearer error=\"invalid_token\","
+          + " error_description=\"The access token is invalid or has expired\"";
     }
     return "Bearer";
   }

@@ -32,7 +32,8 @@ import org.springframework.http.ProblemDetail;
 class TripProblemHandlerTest {
 
   private static final String SQL_MESSAGE =
-      "ERROR: duplicate key value violates unique constraint \"%s\" Detail: Key (pass_id)=(0ca7add9) already exists.";
+      "ERROR: duplicate key value violates unique constraint \"%s\" Detail: Key "
+          + "(pass_id)=(0ca7add9) already exists.";
 
   private final TripProblemHandler handler = new TripProblemHandler();
 
