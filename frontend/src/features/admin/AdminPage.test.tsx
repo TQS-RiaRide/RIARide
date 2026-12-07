@@ -112,6 +112,37 @@ describe('AdminPage', () => {
     expect(within(rui).getByRole('button', { name: 'Deactivate' })).toBeInTheDocument();
   });
 
+  it('keeps the keyboard focus in the row while a deactivation is confirmed', async () => {
+    await openAccounts();
+    const rui = await rowOf('Rui Matos');
+
+    await act(async () => {
+      fireEvent.click(within(rui).getByRole('button', { name: 'Deactivate' }));
+    });
+
+    expect(within(rui).getByRole('button', { name: 'Confirm deactivation' })).toHaveFocus();
+
+    await act(async () => {
+      fireEvent.click(within(rui).getByRole('button', { name: 'Confirm deactivation' }));
+    });
+
+    expect(await within(rui).findByRole('button', { name: 'Reactivate' })).toHaveFocus();
+  });
+
+  it('returns the focus to the deactivate button when a deactivation is cancelled', async () => {
+    await openAccounts();
+    const rui = await rowOf('Rui Matos');
+
+    await act(async () => {
+      fireEvent.click(within(rui).getByRole('button', { name: 'Deactivate' }));
+    });
+    await act(async () => {
+      fireEvent.click(within(rui).getByRole('button', { name: 'Cancel' }));
+    });
+
+    expect(within(rui).getByRole('button', { name: 'Deactivate' })).toHaveFocus();
+  });
+
   it('finds accounts by name', async () => {
     const table = await openAccounts();
 
