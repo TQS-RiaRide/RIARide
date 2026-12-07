@@ -22,7 +22,7 @@ on:
         required: true
         type: string
       ref:
-        description: Commit whose infra/ files deploy the stack (default the workflow's commit)
+        description: Commit whose infra/ files deploy the stack (default the commit of image_tag)
         required: false
         type: string
         default: ""
@@ -76,9 +76,25 @@ jobs:
             exit 1
           fi
 
+      # The infra/ files come from the same commit as the images, so a rollback to iter3 also
+      # runs iter3's Compose files: the caller's ref, else the commit or tag named by image_tag.
+      - name: Choose the infra/ commit
+        id: infra
+        env:
+          INPUT_REF: ${{ inputs.ref }}
+        run: |
+          ref="$INPUT_REF"
+          if [ -z "$ref" ]; then
+            case "$IMAGE_TAG" in
+              sha-*) ref="${IMAGE_TAG#sha-}" ;;
+              *) ref="refs/tags/$IMAGE_TAG" ;;
+            esac
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.ref || github.sha }}
+          ref: ${{ steps.infra.outputs.ref }}
           persist-credentials: false
           sparse-checkout: infra
 
