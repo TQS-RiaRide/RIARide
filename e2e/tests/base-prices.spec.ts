@@ -1,7 +1,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { tokenFor } from '../support/api';
+import { setPassPrice, tokenFor } from '../support/api';
 import { MANAGER_CENTRO, MANAGER_PRAIA, MANAGER_SALINAS, OPERATOR } from '../support/env';
 import { HOTELS, buyPass, currentPass, guestToken, guestWithStay } from '../support/guests';
 import { expectNoSeriousAccessibilityViolations, logIn, switchLanguage } from '../support/pages';
@@ -56,10 +56,14 @@ test.describe('Set the base pass prices @RIA-121', { annotation: STORY }, () => 
     await logIn(page, MANAGER_PRAIA);
   });
 
-  test.afterEach(async ({ page }) => {
+  // Put back through the API, not the UI, so a broken form cannot leave the price changed.
+  test.afterEach(async () => {
     if (!original) return;
-    await setPrice(page, ONE_DAY, original);
-    await expect(prices(page).getByText(new RegExp(`^The ${ONE_DAY} now costs`))).toBeVisible();
+    await setPassPrice(
+      await tokenFor(MANAGER_PRAIA),
+      'ONE_DAY',
+      Math.round(Number(original) * 100),
+    );
   });
 
   test('a new 1-day price is used by new purchases at the three hotels @BR3', async ({ page }) => {
