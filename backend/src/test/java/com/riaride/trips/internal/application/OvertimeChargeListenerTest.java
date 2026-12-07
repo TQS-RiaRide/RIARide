@@ -167,4 +167,30 @@ class OvertimeChargeListenerTest {
 
     verifyNoInteractions(charges);
   }
+
+  // #131 review: the overtime recorded when the trip ended is charged, whatever the settings now.
+  @Requirement("RIA-114")
+  @Test
+  void shouldChargeTheOvertimeRecordedWhenTheTripEnded() {
+    trip.end(END_HUB, STARTED.plus(Duration.ofMinutes(200)));
+    trip.recordOvertime(600);
+    when(trips.findById(trip.getId())).thenReturn(Optional.of(trip));
+
+    tripEnded();
+
+    verify(charges).charge(PASS, Money.cents(600), overtimeKey());
+    verifyNoInteractions(passes, rules);
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldChargeNothingWhenTheTripRecordedNoOvertime() {
+    trip.end(END_HUB, STARTED.plus(Duration.ofMinutes(200)));
+    trip.recordOvertime(0);
+    when(trips.findById(trip.getId())).thenReturn(Optional.of(trip));
+
+    tripEnded();
+
+    verifyNoInteractions(charges, passes, rules);
+  }
 }

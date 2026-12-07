@@ -12,6 +12,7 @@ import jakarta.persistence.Transient;
 import jakarta.persistence.Version;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.OptionalLong;
 import java.util.UUID;
 import org.springframework.data.domain.Persistable;
 
@@ -70,6 +71,13 @@ public class Trip implements Persistable<UUID> {
   private UUID endHubId;
 
   // The unlock confirmation and the timeout job may update the same trip at once.
+  // The overtime due, fixed when the trip ends (RIA-114), so a later change to the overtime
+  // settings
+  // changes neither its charge nor the deposit refund. Null for a trip not ended, or ended before
+  // it was recorded.
+  @Column(name = "overtime_cents")
+  private Long overtimeCents;
+
   @Version private long version;
 
   // The id is assigned in the domain, so JPA cannot tell a new trip from an existing one.
@@ -163,6 +171,20 @@ public class Trip implements Persistable<UUID> {
     this.status = TripStatus.FAILED;
     this.failedAt = now;
     return true;
+  }
+
+  public void recordOvertime(long cents) {
+    if (cents < 0) {
+      throw new IllegalArgumentException("Overtime is never negative");
+    }
+    if (status != TripStatus.ENDED || overtimeCents != null) {
+      throw new IllegalStateException("The overtime is recorded once, when the trip ends");
+    }
+    this.overtimeCents = cents;
+  }
+
+  public OptionalLong recordedOvertimeCents() {
+    return overtimeCents == null ? OptionalLong.empty() : OptionalLong.of(overtimeCents);
   }
 
   @Override

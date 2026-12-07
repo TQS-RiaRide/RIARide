@@ -13,6 +13,9 @@ import { formatMoney } from '../../lib/format';
 // Stripe test mode payment methods (ADR 0008): no real card is ever charged.
 const TEST_CARDS = ['pm_card_visa', 'pm_card_mastercard', 'pm_card_chargeDeclined'] as const;
 
+// The platform's answer when the total the guest was shown is no longer the price (409).
+const PRICE_CHANGED = 'Pass price changed';
+
 interface BuyPassSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -38,6 +41,8 @@ export default function BuyPassSheet({ open, onOpenChange }: BuyPassSheetProps) 
     if (open) {
       attemptKey.current = newIdempotencyKey();
       buy.reset();
+      // A manager may have changed a price since the list was read: show the current one.
+      void prices.refetch();
     }
     // reset only when the sheet opens
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -48,7 +53,12 @@ export default function BuyPassSheet({ open, onOpenChange }: BuyPassSheetProps) 
 
   const submit = () => {
     buy.mutate(
-      { passType, paymentMethod: card, idempotencyKey: attemptKey.current },
+      {
+        passType,
+        paymentMethod: card,
+        idempotencyKey: attemptKey.current,
+        expectedTotalCents: selected ? selected.priceCents + selected.depositCents : undefined,
+      },
       {
         onSuccess: (pass) => {
           attemptKey.current = newIdempotencyKey();
@@ -56,6 +66,12 @@ export default function BuyPassSheet({ open, onOpenChange }: BuyPassSheetProps) 
           toast.success(t('buy.bought', { pass: t(`passTypes.${pass.passType}.name`) }));
         },
         onError: (error) => {
+          // A changed price charged nothing: show the new one, and pay it with a new key.
+          if (isProblem(error, 409) && error.title === PRICE_CHANGED) {
+            attemptKey.current = newIdempotencyKey();
+            void prices.refetch();
+            return;
+          }
           // Only an answer that may have charged nothing keeps the key for a safe retry.
           const retrySafe =
             error instanceof NetworkError || isProblem(error, 503) || isProblem(error, 409);
@@ -151,12 +167,19 @@ export default function BuyPassSheet({ open, onOpenChange }: BuyPassSheetProps) 
         </select>
       </div>
 
+      {prices.isError && !prices.data && (
+        <p role="alert" className="form-error">
+          {t('buy.errors.prices')}
+        </p>
+      )}
+
       {buy.isError && (
         <p role="alert" className="form-error">
           {errorText(buy.error, {
             '402': 'guest:buy.errors.declined',
             '403': 'guest:buy.errors.noStay',
             '409:Pass already open': 'guest:buy.errors.alreadyOpen',
+            [`409:${PRICE_CHANGED}`]: 'guest:buy.errors.priceChanged',
             '409': 'guest:buy.errors.inProgress',
             '503': 'guest:buy.errors.retry',
             network: 'guest:buy.errors.retry',
