@@ -125,13 +125,17 @@ public class PassSteps {
   // "stay").
   @Given("the guest has a {string} pass that was never used")
   public void theGuestHasAPassThatWasNeverUsed(String passType) {
-    insertPaidPass(
-        switch (passType) {
-          case "1-day" -> "ONE_DAY";
-          case "3-day" -> "THREE_DAY";
-          case "stay" -> "STAY";
-          default -> throw new IllegalArgumentException("Unknown pass type " + passType);
-        });
+    insertPaidPass(passType(passType));
+  }
+
+  // A pass type as scenarios name it ("1-day", "3-day", "stay"), as the API names it.
+  static String passType(String name) {
+    return switch (name) {
+      case "1-day" -> "ONE_DAY";
+      case "3-day" -> "THREE_DAY";
+      case "stay" -> "STAY";
+      default -> throw new IllegalArgumentException("Unknown pass type " + name);
+    };
   }
 
   // The pass keeps the end of the guest's stay, midnight after the check-out day in Vila Ria, as
@@ -190,9 +194,7 @@ public class PassSteps {
             .oauth2(context.accessToken())
             .header("Idempotency-Key", UUID.randomUUID().toString())
             .contentType(ContentType.JSON)
-            .body(
-                Map.of(
-                    "passType", passType.toUpperCase(Locale.ROOT), "paymentMethod", "pm_card_visa"))
+            .body(Map.of("passType", passType(passType), "paymentMethod", "pm_card_visa"))
             .when()
             .post("/api/v1/passes"));
   }

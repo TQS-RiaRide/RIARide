@@ -7,7 +7,8 @@ import i18n from '../../i18n';
 import { renderApp } from '../../testing/renderApp';
 import { STAYS_PAGE_SIZE } from './BackofficePage';
 
-// The hotel group's backoffice (scenario 3): the stays with their codes and the base prices.
+// The hotel group's backoffice (scenario 3): the stays with their codes. The base prices are in
+// PassPricesPanel.test.tsx (RIA-121).
 
 beforeEach(async () => {
   await i18n.changeLanguage('en');
@@ -30,20 +31,6 @@ describe('BackofficePage', () => {
     expect(within(stays).getByText('Q7K4MPRA')).toBeInTheDocument();
     expect(within(stays).getByText('C8H3TNVE')).toBeInTheDocument();
     expect(within(stays).getAllByText(/^Marés Praia · /)).toHaveLength(2);
-  });
-
-  it('shows the base price of each pass and the deposit', async () => {
-    await renderApp({ path: '/hotel', user: 'manager' });
-
-    const prices = screen.getByRole('region', { name: 'Base prices of the passes' });
-    expect(await within(prices).findByText('1-day pass')).toBeInTheDocument();
-    expect(within(prices).getByText('€10.00')).toBeInTheDocument();
-    expect(within(prices).getByText('3-day pass')).toBeInTheDocument();
-    expect(within(prices).getByText('€25.00')).toBeInTheDocument();
-    expect(within(prices).getByText('Stay pass')).toBeInTheDocument();
-    expect(within(prices).getByText('€40.00')).toBeInTheDocument();
-    expect(within(prices).getByText('Deposit (refundable)')).toBeInTheDocument();
-    expect(within(prices).getByText('€50.00')).toBeInTheDocument();
   });
 
   it('says the list of stays is empty', async () => {

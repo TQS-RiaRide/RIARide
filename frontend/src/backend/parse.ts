@@ -4,6 +4,7 @@ import type {
   HubVehicle,
   Kpis,
   Pass,
+  PassPrice,
   PassStatus,
   PassType,
   Stay,
@@ -87,6 +88,16 @@ export function parsePass(value: unknown): Pass {
     priceCents: num(r, 'priceCents', 'pass'),
     depositCents: num(r, 'depositCents', 'pass'),
     currency: str(r, 'currency', 'pass'),
+  };
+}
+
+export function parsePassPrice(value: unknown): PassPrice {
+  const r = object(value, 'pass price');
+  return {
+    passType: oneOf<PassType>(r, 'passType', PASS_TYPES, 'pass price'),
+    priceCents: num(r, 'priceCents', 'pass price'),
+    depositCents: num(r, 'depositCents', 'pass price'),
+    currency: str(r, 'currency', 'pass price'),
   };
 }
 

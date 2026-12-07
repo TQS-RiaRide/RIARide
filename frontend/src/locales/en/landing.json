@@ -10,6 +10,7 @@
       "title": "Sign up with your stay code"
     },
     "pass": {
+      "titleWithoutPrice": "Passes",
       "title": "Passes from {{price}}",
       "body": "One day, three days or your whole stay."
     },

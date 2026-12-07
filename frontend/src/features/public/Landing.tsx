@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { PATHS } from '../../app/paths';
-import { BASE_PASS_PRICES } from '../../backend/liveBackend';
+import { usePassPrices } from '../../backend/queries';
 import { Icon } from '../../components/ui/ui';
 import LanguageSwitcher from '../../components/LanguageSwitcher';
 import { formatMoney } from '../../lib/format';
@@ -18,7 +18,9 @@ export default function Landing() {
   // The Keycloak session exists but the account did not load: logging in again would only come
   // back to the same error, so the way out is to end the session.
   const stuck = state.status === 'error' && state.authenticated;
-  const cheapest = cheapestPrice(BASE_PASS_PRICES);
+  // RIA-121: the price the hotel group set; the line waits for it rather than guess.
+  const prices = usePassPrices();
+  const cheapest = cheapestPrice(prices.data ?? []);
 
   return (
     <div className="landing">
@@ -74,11 +76,11 @@ export default function Landing() {
             <Icon name="card" />
             <span>
               <strong>
-                {t('facts.pass.title', {
-                  price: cheapest
-                    ? formatMoney(cheapest.priceCents, cheapest.currency, i18n.language)
-                    : '',
-                })}
+                {cheapest
+                  ? t('facts.pass.title', {
+                      price: formatMoney(cheapest.priceCents, cheapest.currency, i18n.language),
+                    })
+                  : t('facts.pass.titleWithoutPrice')}
               </strong>
               {t('facts.pass.body')}
             </span>
