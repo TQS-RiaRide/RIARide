@@ -50,6 +50,11 @@ public class Pass implements Persistable<UUID> {
   @Column(name = "deposit_refunded_cents")
   private Integer depositRefundedCents;
 
+  // When the deposit refund was first asked of the provider (RIA-114). Retries use the same key,
+  // which the provider honours for a limited time only, so they stop a while after this.
+  @Column(name = "deposit_refund_requested_at")
+  private Instant depositRefundRequestedAt;
+
   @Column(name = "activated_at")
   private Instant activatedAt;
 
@@ -171,6 +176,16 @@ public class Pass implements Persistable<UUID> {
     settleDeposit(DepositStatus.REFUNDED, (int) refundedCents);
   }
 
+  // The first request is kept: later retries do not move it.
+  public void depositRefundRequested(Instant at) {
+    if (!awaitsDepositSettlement()) {
+      throw new IllegalStateException("A deposit is refunded only after the pass is closed");
+    }
+    if (depositRefundRequestedAt == null) {
+      this.depositRefundRequestedAt = at;
+    }
+  }
+
   public void depositWithheld() {
     settleDeposit(DepositStatus.WITHHELD, 0);
   }
@@ -235,6 +250,10 @@ public class Pass implements Persistable<UUID> {
 
   public Integer getDepositRefundedCents() {
     return depositRefundedCents;
+  }
+
+  public Instant getDepositRefundRequestedAt() {
+    return depositRefundRequestedAt;
   }
 
   public Instant getActivatedAt() {

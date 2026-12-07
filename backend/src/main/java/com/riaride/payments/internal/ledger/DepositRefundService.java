@@ -6,6 +6,7 @@ import com.riaride.payments.Money;
 import com.riaride.payments.PaymentGateway;
 import com.riaride.payments.PermanentPaymentException;
 import com.riaride.payments.RefundRequest;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,6 +50,11 @@ class DepositRefundService implements DepositRefunds {
       record(Payment.failedDepositRefund(passId, amount.cents(), idempotencyKey));
       return DepositRefundResult.FAILED;
     }
+  }
+
+  @Override
+  public Optional<DepositRefundResult> recordedResultOf(String idempotencyKey) {
+    return payments.findByIdempotencyKey(idempotencyKey).map(DepositRefundService::resultOf);
   }
 
   // Another attempt with the same key recorded it first: the provider gave both the same result.

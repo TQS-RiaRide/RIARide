@@ -7,6 +7,9 @@ import com.riaride.passes.internal.persistence.PassRepository;
 import com.riaride.payments.DepositRefundResult;
 import com.riaride.payments.DepositRefunds;
 import com.riaride.payments.Money;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -17,18 +20,30 @@ import org.springframework.transaction.support.TransactionOperations;
 // with the pass's own idempotency key, so a slow provider holds no lock and a repeated run gets the
 // same refund. The pass is then locked and the outcome recorded, if no other run recorded one
 // first.
+//
+// Stripe honours an idempotency key for about 24 hours: a retry after that could refund twice. So
+// the time of the first request is kept, and 12 hours after it the provider is no longer called.
+// The ledger still answers for a refund it recorded; otherwise the refund is marked REFUND_FAILED
+// for manual follow-up.
 @Service
 class DepositSettlementService implements PassDeposits {
 
   private final PassRepository passes;
   private final DepositRefunds refunds;
+  static final Duration RETRY_WINDOW = Duration.ofHours(12);
+
   private final TransactionOperations transactions;
+  private final Clock clock;
 
   DepositSettlementService(
-      PassRepository passes, DepositRefunds refunds, TransactionOperations transactions) {
+      PassRepository passes,
+      DepositRefunds refunds,
+      TransactionOperations transactions,
+      Clock clock) {
     this.passes = passes;
     this.refunds = refunds;
     this.transactions = transactions;
+    this.clock = clock;
   }
 
   @Override
@@ -46,10 +61,40 @@ class DepositSettlementService implements PassDeposits {
     if (refund == 0) {
       return record(passId, Pass::depositWithheld, DepositSettlement.WITHHELD);
     }
-    var result = refunds.refund(passId, Money.cents(refund), "pass-" + passId + ":deposit");
+    var key = "pass-" + passId + ":deposit";
+    var firstRequest = pass.getDepositRefundRequestedAt();
+    DepositRefundResult result;
+    if (firstRequest == null) {
+      if (!firstRequested(passId)) {
+        return DepositSettlement.NOT_DUE;
+      }
+      result = refunds.refund(passId, Money.cents(refund), key);
+    } else if (isWithinRetryWindow(firstRequest)) {
+      result = refunds.refund(passId, Money.cents(refund), key);
+    } else {
+      result = refunds.recordedResultOf(key).orElse(DepositRefundResult.FAILED);
+    }
     return result == DepositRefundResult.REFUNDED
         ? record(passId, locked -> locked.depositRefunded(refund), DepositSettlement.REFUNDED)
         : record(passId, Pass::depositRefundFailed, DepositSettlement.REFUND_FAILED);
+  }
+
+  // Kept in its own transaction before the provider is called, so a failed call still counts.
+  private boolean firstRequested(UUID passId) {
+    return Boolean.TRUE.equals(
+        transactions.execute(status -> {
+          var pass = passes.findByIdForUpdate(passId).orElseThrow();
+          if (!pass.awaitsDepositSettlement()) {
+            return false;
+          }
+          pass.depositRefundRequested(Instant.now(clock));
+          return true;
+        }));
+  }
+
+  // Boundary: a retry exactly 12 hours after the first request is still made.
+  private boolean isWithinRetryWindow(Instant firstRequest) {
+    return !Instant.now(clock).isAfter(firstRequest.plus(RETRY_WINDOW));
   }
 
   private DepositSettlement record(
