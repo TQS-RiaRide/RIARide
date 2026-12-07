@@ -15,10 +15,14 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.data.domain.Persistable;
 
-// A ticket for a faulty bike, to be repaired before its SLA deadline (RIA-92). The deadline is the
-// opening time plus the SLA, a fixed duration (24 hours), so it does not depend on the time zone.
-// An open ticket is given to one technician, identified by their Keycloak user id, and can be given
-// to another one (RIA-93); it stays open. That technician closes it after the repair (RIA-94).
+/**
+ * A ticket for a faulty bike, to be repaired before its SLA deadline (RIA-92).
+ *
+ * <p>The deadline is the opening time plus the SLA, a fixed duration (24 hours), so it does not
+ * depend on the time zone. An open ticket is given to one technician, identified by their Keycloak
+ * user id, and can be given to another one (RIA-93); it stays open. That technician closes it after
+ * the repair (RIA-94).
+ */
 @Entity
 @Table(name = "maintenance_ticket")
 public class MaintenanceTicket implements Persistable<UUID> {
@@ -66,6 +70,7 @@ public class MaintenanceTicket implements Persistable<UUID> {
   // The id is assigned in the domain, so JPA cannot tell a new ticket from an existing one.
   @Transient private boolean isNew;
 
+  /** Creates an empty ticket for JPA. */
   protected MaintenanceTicket() {
     // for JPA
   }
@@ -81,8 +86,17 @@ public class MaintenanceTicket implements Persistable<UUID> {
     this.isNew = true;
   }
 
-  // An operator reports a fault on a bike. Whether the bike can be taken out of service is the
-  // fleet module's rule, checked in the same transaction (OpenTicketService).
+  /**
+   * Opens a ticket for a fault an operator reports on a bike.
+   *
+   * <p>Whether the bike can be taken out of service is the fleet module's rule, checked in the same
+   * transaction (OpenTicketService).
+   *
+   * @param now the opening time
+   * @param sla how long the ticket has to be resolved; the deadline is {@code now} plus it
+   * @throws IllegalArgumentException when the bike, the opening time or the SLA is null
+   * @throws InvalidTicketException when the description is empty or too long once stripped
+   */
   public static MaintenanceTicket openByOperator(
       UUID vehicleId, String description, Instant now, Duration sla) {
     if (vehicleId == null || now == null || sla == null) {
@@ -91,7 +105,14 @@ public class MaintenanceTicket implements Persistable<UUID> {
     return new MaintenanceTicket(vehicleId, validDescription(description), now, sla);
   }
 
-  // Also used before the bike is touched, so that an invalid request changes nothing.
+  /**
+   * Checks a fault description and returns it stripped of surrounding whitespace.
+   *
+   * <p>Also used before the bike is touched, so that an invalid request changes nothing.
+   *
+   * @throws InvalidTicketException when the description is null, or empty or longer than {@link
+   *     #MAX_DESCRIPTION_LENGTH} characters once stripped
+   */
   public static String validDescription(String description) {
     var trimmed = description == null ? "" : description.strip();
     if (trimmed.isEmpty() || trimmed.length() > MAX_DESCRIPTION_LENGTH) {
@@ -101,8 +122,14 @@ public class MaintenanceTicket implements Persistable<UUID> {
     return trimmed;
   }
 
-  // A technician id comes from the request and goes into the identity provider's request path, so
-  // only a canonical lowercase UUID is accepted. The message never repeats the rejected value.
+  /**
+   * Checks a technician id and returns it unchanged.
+   *
+   * <p>A technician id comes from the request and goes into the identity provider's request path,
+   * so only a canonical lowercase UUID is accepted. The message never repeats the rejected value.
+   *
+   * @throws InvalidTicketException when the id is null or not a canonical lowercase UUID
+   */
   public static String validTechnicianId(String technicianId) {
     if (technicianId == null || !TECHNICIAN_ID.matcher(technicianId).matches()) {
       throw new InvalidTicketException(
@@ -111,10 +138,17 @@ public class MaintenanceTicket implements Persistable<UUID> {
     return technicianId;
   }
 
-  // Gives the open ticket to the technician; whether the user is a technician is the accounts
-  // module's answer, checked before (AssignTechnicianService). The ticket stays OPEN. Assigning
-  // the technician it already has changes nothing, so the time to repair is not reset (Product
-  // Owner, 29 November 2026); another technician replaces the previous one, from now.
+  /**
+   * Gives the open ticket to the technician; the ticket stays OPEN.
+   *
+   * <p>Whether the user is a technician is the accounts module's answer, checked before
+   * (AssignTechnicianService). Assigning the technician it already has changes nothing, so the time
+   * to repair is not reset (Product Owner, 29 November 2026); another technician replaces the
+   * previous one, from now.
+   *
+   * @throws IllegalArgumentException when the technician or the time is null
+   * @throws TicketNotOpenException when the ticket is closed
+   */
   public void assignTo(String technicianId, Instant now) {
     if (technicianId == null || now == null) {
       throw new IllegalArgumentException("An assignment needs a technician and a time");
@@ -129,11 +163,19 @@ public class MaintenanceTicket implements Persistable<UUID> {
     this.assignedAt = now;
   }
 
-  // The technician the ticket is assigned to closes it after the repair (RIA-94). Being that
-  // technician is checked before the status, so another technician gets the same answer whether
-  // the ticket is open or closed. A second close is refused and keeps the first resolution time,
-  // which the time-to-repair KPI uses. Whether the bike returns to service is decided by
-  // CloseTicketService.
+  /**
+   * Closes the ticket after the repair, at the request of the technician it is assigned to
+   * (RIA-94).
+   *
+   * <p>Being that technician is checked before the status, so another technician gets the same
+   * answer whether the ticket is open or closed. A second close is refused and keeps the first
+   * resolution time, which the time-to-repair KPI uses. Whether the bike returns to service is
+   * decided by CloseTicketService.
+   *
+   * @throws IllegalArgumentException when the technician or the time is null
+   * @throws NotAssignedTechnicianException when the ticket is not assigned to this technician
+   * @throws TicketNotOpenException when the ticket is already closed
+   */
   public void close(String technicianId, Instant now) {
     if (technicianId == null || now == null) {
       throw new IllegalArgumentException("A close needs a technician and a time");

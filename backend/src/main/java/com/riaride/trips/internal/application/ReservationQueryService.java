@@ -9,10 +9,13 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// Reads a guest's own booking, so the client can follow it from ACTIVE to USED or EXPIRED
-// (RIA-90). A reservation belongs to a pass, so it is the guest's when that pass is, whatever the
-// pass's status: the booking can still be read once the pass has expired or closed, or the guest
-// holds a newer pass.
+/**
+ * Reads a guest's own booking, so the client can follow it from ACTIVE to USED or EXPIRED (RIA-90).
+ *
+ * <p>A reservation belongs to a pass, so it is the guest's when that pass is, whatever the pass's
+ * status: the booking can still be read once the pass has expired or closed, or the guest holds a
+ * newer pass.
+ */
 @Service
 public class ReservationQueryService {
 
@@ -20,6 +23,7 @@ public class ReservationQueryService {
   private final PassUsage passes;
   private final ReservationRepository reservations;
 
+  /** Creates the service with its collaborators. */
   public ReservationQueryService(
       GuestDirectory guests, PassUsage passes, ReservationRepository reservations) {
     this.guests = guests;
@@ -27,7 +31,14 @@ public class ReservationQueryService {
     this.reservations = reservations;
   }
 
-  // Empty when the reservation does not exist or its pass is another guest's.
+  /**
+   * Finds one of the guest's reservations.
+   *
+   * @param keycloakId the guest's Keycloak user id
+   * @param reservationId the reservation to read
+   * @return the reservation, or empty when it does not exist, its pass is another guest's, or the
+   *     user is not a guest
+   */
   @Transactional(readOnly = true)
   public Optional<Reservation> findForGuest(String keycloakId, UUID reservationId) {
     return guests

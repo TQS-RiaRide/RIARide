@@ -11,9 +11,13 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// An operator opens a ticket for a faulty bike (RIA-92). The bike leaves service (or is flagged
-// until its trip ends) and the ticket is saved in one transaction, so neither exists without the
-// other. The ticket is due the SLA (24 hours) after it is opened.
+/**
+ * Opens a ticket for a faulty bike, at an operator's request (RIA-92).
+ *
+ * <p>The bike leaves service (or is flagged until its trip ends) and the ticket is saved in one
+ * transaction, so neither exists without the other. The ticket is due the SLA (24 hours) after it
+ * is opened.
+ */
 @Service
 public class OpenTicketService {
 
@@ -23,6 +27,7 @@ public class OpenTicketService {
   private final MaintenanceProperties properties;
   private final Clock clock;
 
+  /** Creates the service with its collaborators; the SLA comes from the properties. */
   public OpenTicketService(
       VehicleMaintenance fleet,
       MaintenanceTicketRepository tickets,
@@ -36,6 +41,20 @@ public class OpenTicketService {
     this.clock = clock;
   }
 
+  /**
+   * Opens a ticket for the bike with this code and publishes a MaintenanceTicketOpened event.
+   *
+   * <p>Spaces around the code are ignored, and the fleet module compares it regardless of case. The
+   * description is checked before the bike is touched, so an invalid request changes nothing.
+   *
+   * @param vehicleCode the bike's code, as the operator typed it
+   * @param description the fault, 1 to {@link MaintenanceTicket#MAX_DESCRIPTION_LENGTH} characters
+   *     once stripped
+   * @return the stored ticket, with the bike's code and what the fleet did with the bike
+   * @throws InvalidTicketException when the code is blank or the description is empty or too long
+   * @throws com.riaride.fleet.VehicleNotFoundException when no bike has this code
+   * @throws com.riaride.fleet.VehicleRetiredException when the bike is retired
+   */
   @Transactional
   public OpenedTicket open(String vehicleCode, String description) {
     if (vehicleCode == null || vehicleCode.isBlank()) {

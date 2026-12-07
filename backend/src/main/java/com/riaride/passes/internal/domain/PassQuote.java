@@ -13,11 +13,14 @@ import java.time.Instant;
 import java.util.UUID;
 import org.springframework.data.domain.Persistable;
 
-// The pass type and amounts quoted the first time a purchase key was used (review of #128). It is
-// stored with the reservation and outlives it: a payment whose outcome is unknown releases the
-// pending pass, and its retry must send the provider the same amount with the same key, or the
-// provider refuses it and the guest pays again with a new key. Its id is the id of the pass the
-// key gives (Pass.idFor).
+/**
+ * The pass type and amounts quoted the first time a purchase key was used (review of #128).
+ *
+ * <p>It is stored with the reservation and outlives it: a payment whose outcome is unknown releases
+ * the pending pass, and its retry must send the provider the same amount with the same key, or the
+ * provider refuses it and the guest pays again with a new key. Its id is the id of the pass the key
+ * gives ({@link Pass#idFor}).
+ */
 @Entity
 @Table(name = "pass_purchase_quote")
 public class PassQuote implements Persistable<UUID> {
@@ -39,6 +42,7 @@ public class PassQuote implements Persistable<UUID> {
 
   @Transient private boolean isNew;
 
+  /** Creates an empty quote for JPA. */
   protected PassQuote() {
     // for JPA
   }
@@ -52,6 +56,13 @@ public class PassQuote implements Persistable<UUID> {
     this.isNew = true;
   }
 
+  /**
+   * Quotes the pass type, price and deposit of a pass reserved for a new purchase key.
+   *
+   * @param pass the reserved pass, whose id the quote takes
+   * @param quotedAt when the quote was made
+   * @throws IllegalArgumentException if the pass or the time is {@code null}
+   */
   public static PassQuote of(Pass pass, Instant quotedAt) {
     if (pass == null || quotedAt == null) {
       throw new IllegalArgumentException("A quote needs a pass and the time it was quoted");
@@ -59,7 +70,7 @@ public class PassQuote implements Persistable<UUID> {
     return new PassQuote(pass, quotedAt);
   }
 
-  // The quoted amounts as a price, to build the same pass again on a retry.
+  /** Returns the quoted amounts as a price, to build the same pass again on a retry. */
   public PassPrice price() {
     return new PassPrice(passType, priceCents, depositCents);
   }

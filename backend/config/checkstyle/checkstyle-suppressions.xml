@@ -5,10 +5,9 @@
 <!-- Exceptions to google_checks.xml (QA Manual 3.1). Each one names why it is not a violation
      of the Google Java Style Guide, or why the team does not enforce the rule. -->
 <suppressions>
-  <!-- Temporary: the existing code does not yet have Javadoc on every public type and method
-       (guide 7.3), which the team requires. Remove this line once it does. The checks on the
-       Javadoc that is written stay on. -->
-  <suppress checks="MissingJavadocType|MissingJavadocMethod" files="."/>
+  <!-- Test code: the test method's name, or the Gherkin step it implements, documents it; the
+       guide's Javadoc rule (7.3) is applied to the production code. -->
+  <suppress checks="MissingJavadocType|MissingJavadocMethod" files="[\\/]src[\\/]test[\\/]"/>
 
   <!-- The switch covers every value of the enum, so the guide (4.8.4.3) allows it without
        default. -->

@@ -9,8 +9,12 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// The vehicles docked at a hub, each marked bookable or not (BR12, RIA-59), optionally only those
-// of one type, so a guest finds the bikes to book by hub and type (RIA-53).
+/**
+ * Lists the vehicles docked at a hub, each marked bookable or not (BR12, RIA-59).
+ *
+ * <p>The list can be limited to one type, so a guest finds the bikes to book by hub and type
+ * (RIA-53).
+ */
 @Service
 public class ListHubVehiclesService {
 
@@ -18,6 +22,7 @@ public class ListHubVehiclesService {
   private final VehicleRepository vehicles;
   private final BookingBatteryPolicy policy;
 
+  /** Creates the service with its repositories and the booking battery policy. */
   public ListHubVehiclesService(
       HubRepository hubs, VehicleRepository vehicles, BookingBatteryPolicy policy) {
     this.hubs = hubs;
@@ -25,13 +30,24 @@ public class ListHubVehiclesService {
     this.policy = policy;
   }
 
-  // Every type: the entry point for callers that do not filter, such as booking and trip stories.
+  /**
+   * Returns the hub's vehicles of every type, ordered by code.
+   *
+   * <p>The entry point for callers that do not filter, such as booking and trip stories.
+   *
+   * @throws HubNotFoundException when no hub has this id
+   */
   @Transactional(readOnly = true)
   public List<HubVehicle> list(UUID hubId) {
     return list(hubId, null);
   }
 
-  // type null lists every type.
+  /**
+   * Returns the hub's vehicles of the given type, ordered by code.
+   *
+   * @param type the type to keep, or null for every type
+   * @throws HubNotFoundException when no hub has this id
+   */
   @Transactional(readOnly = true)
   public List<HubVehicle> list(UUID hubId, VehicleType type) {
     if (!hubs.existsById(hubId)) {

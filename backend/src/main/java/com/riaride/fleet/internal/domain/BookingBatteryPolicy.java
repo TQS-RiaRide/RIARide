@@ -6,6 +6,11 @@ package com.riaride.fleet.internal.domain;
  */
 public record BookingBatteryPolicy(int minimumPercent) {
 
+  /**
+   * Validates the minimum.
+   *
+   * @throws IllegalArgumentException when the minimum percent is outside 0 to 100
+   */
   public BookingBatteryPolicy {
     if (minimumPercent < 0 || minimumPercent > 100) {
       throw new IllegalArgumentException(
