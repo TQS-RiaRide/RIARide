@@ -97,6 +97,16 @@ jobs:
           ref: ${{ steps.infra.outputs.ref }}
           persist-credentials: false
           sparse-checkout: infra
+          fetch-depth: 0
+
+      # The deploy scripts run with the environment's secrets, so they must come from reviewed
+      # history: the chosen commit (or the tag's commit) has to be on main, else nothing deploys.
+      - name: Check that the infra/ commit is on main
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::$(git rev-parse HEAD) is not a commit of main; nothing is deployed."
+            exit 1
+          fi
 
       - name: Log in to GHCR
         env:
