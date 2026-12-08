@@ -5,6 +5,6 @@ package com.riaride.fleet;
 public class VehicleNotBookableException extends RuntimeException {
 
   public VehicleNotBookableException() {
-    super("This bike cannot be booked now.");
+    super("This bike is not available now. Choose another bike.");
   }
 }
