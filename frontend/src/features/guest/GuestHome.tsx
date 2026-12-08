@@ -73,7 +73,7 @@ export default function GuestHome() {
       },
       onError: (error) => {
         const map = {
-          '403:No valid pass': 'guest:start.errors.noPass',
+          '409:No valid pass': 'guest:start.errors.noPass',
           '403': 'guest:start.errors.noStay',
           '404': 'guest:start.errors.notFound',
           '409:Trip already in progress': 'guest:start.errors.oneAtATime',

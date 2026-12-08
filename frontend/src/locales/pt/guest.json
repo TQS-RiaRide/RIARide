@@ -83,7 +83,7 @@
       "notFound": "Nenhuma bicicleta tem este código. Confirme o código no quadro.",
       "oneAtATime": "Já tem uma bicicleta. Termine essa viagem primeiro.",
       "reservedElsewhere": "Tem uma reserva para outra bicicleta.",
-      "unavailable": "Esta bicicleta não pode ser usada agora. Escolha outra."
+      "unavailable": "Esta bicicleta não está disponível agora. Escolha outra."
     }
   },
   "bikes": {

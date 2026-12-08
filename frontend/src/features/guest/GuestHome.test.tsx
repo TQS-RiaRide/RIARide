@@ -107,7 +107,7 @@ describe('GuestHome', () => {
     await demo.buyPass('STAY', 'pm_card_visa', 'key-1');
     const backend: Backend = {
       ...demo,
-      startTrip: vi.fn().mockRejectedValue(new ProblemError(403, 'No valid pass', null, [])),
+      startTrip: vi.fn().mockRejectedValue(new ProblemError(409, 'No valid pass', null, [])),
     };
     await renderApp({ path: '/guest', user: 'guest', backend });
 
@@ -120,6 +120,23 @@ describe('GuestHome', () => {
     expect(toastAction).toBeDefined();
     fireEvent.click(toastAction as HTMLElement);
     expect(await screen.findByRole('dialog', { name: 'Choose your pass' })).toBeInTheDocument();
+  });
+
+  // One message for a bike another guest holds or below 20 % battery (Product Owner, RIA-142).
+  it('says the bike is not available when the backend refuses it', async () => {
+    const demo = createDemoBackend({ latencyMs: 0 });
+    await demo.buyPass('STAY', 'pm_card_visa', 'key-1');
+    const backend: Backend = {
+      ...demo,
+      startTrip: vi.fn().mockRejectedValue(new ProblemError(409, 'Bike not available', null, [])),
+    };
+    await renderApp({ path: '/guest', user: 'guest', backend });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Unlock EB-101' }));
+
+    expect(
+      await screen.findByText('This bike is not available now. Choose another bike.'),
+    ).toBeInTheDocument();
   });
 
   it('starts a trip from a bike in the list and opens the trip page', async () => {
@@ -271,7 +288,7 @@ describe('GuestHome: booking a bike', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Book EB-101' }));
 
     expect(
-      await screen.findByText('This bike cannot be used right now. Pick another one.'),
+      await screen.findByText('This bike is not available now. Choose another bike.'),
     ).toBeInTheDocument();
   });
 });

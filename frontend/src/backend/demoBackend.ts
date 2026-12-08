@@ -281,7 +281,8 @@ export function createDemoBackend({
 
   const usablePass = () => {
     if (!state.pass || state.pass.status === 'CLOSED') {
-      throw problem(403, 'No valid pass', 'Buy a pass before starting a trip.');
+      // A refusal because of the pass's state (Product Owner answer on RIA-142).
+      throw problem(409, 'No valid pass', 'Buy a pass before starting a trip.');
     }
   };
 
@@ -391,7 +392,11 @@ export function createDemoBackend({
         const vehicle = state.vehicles.find((v) => v.code === vehicleCode.trim().toUpperCase());
         if (!vehicle) throw problem(404, 'Bike not found', 'No bike has this code.');
         if (!bookable(vehicle) || !vehicle.hubId) {
-          throw problem(409, 'Bike not available', 'This bike cannot be booked now.');
+          throw problem(
+            409,
+            'Bike not available',
+            'This bike is not available now. Choose another bike.',
+          );
         }
         replaceVehicle({ ...vehicle, status: 'RESERVED' });
         const booking: Reservation = {
@@ -432,7 +437,11 @@ export function createDemoBackend({
           );
         }
         if (!held && !bookable(vehicle))
-          throw problem(409, 'Bike not available', 'This bike cannot be used now.');
+          throw problem(
+            409,
+            'Bike not available',
+            'This bike is not available now. Choose another bike.',
+          );
         state.reservation = null;
         replaceVehicle({ ...vehicle, status: 'IN_USE', hubId: null });
         const trip: Trip = {
