@@ -92,6 +92,9 @@ export function parsePass(value: unknown): Pass {
     priceCents: num(r, 'priceCents', 'pass'),
     depositCents: num(r, 'depositCents', 'pass'),
     currency: str(r, 'currency', 'pass'),
+    activatedAt: optStr(r, 'activatedAt') ?? undefined,
+    expiresAt: optStr(r, 'expiresAt') ?? undefined,
+    stayEndsAt: optStr(r, 'stayEndsAt') ?? undefined,
   };
 }
 
