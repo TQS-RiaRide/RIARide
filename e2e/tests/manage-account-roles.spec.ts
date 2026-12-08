@@ -33,7 +33,9 @@ test.describe('Manage accounts and roles @RIA-113', { annotation: STORY }, () =>
     await admin.getByRole('searchbox', { name: 'Search accounts' }).fill(NEWCOMER);
     const row = admin.getByRole('row').filter({ hasText: NEWCOMER });
     await expect(row).toHaveCount(1);
-    await row.getByRole('checkbox', { name: 'Technician' }).check();
+    // The box shows the roles Keycloak holds, so it is ticked once the platform has saved the role:
+    // click, not check(), which expects the state to change at once.
+    await row.getByRole('checkbox', { name: 'Technician' }).click();
     await expect(admin.getByText('Roles of Bruno Costa saved.', { exact: false })).toBeVisible();
     await expect(row.getByRole('checkbox', { name: 'Technician' })).toBeChecked();
 
