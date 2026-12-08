@@ -19,7 +19,9 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   Optional<Reservation> findByPassIdAndStatus(UUID passId, ReservationStatus status);
 
-  // The same reservation read without a lock, for a read-only answer (RIA-1098).
+  /**
+   * Finds the pass's reservation in this status without a lock, for a read-only answer (RIA-1098).
+   */
   @Query("select r from Reservation r where r.passId = :passId and r.status = :status")
   Optional<Reservation> readByPassIdAndStatus(
       @Param("passId") UUID passId, @Param("status") ReservationStatus status);

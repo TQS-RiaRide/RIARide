@@ -42,9 +42,12 @@ public class ReservationQueryService {
                 .filter(reservation -> passes.belongsTo(reservation.getPassId(), guestId)));
   }
 
-  // The booking that holds a bike for the guest now (RIA-1098): the active one of their usable
-  // pass, as starting a trip uses it. A hold that is over (BR11) is left out even before the
-  // expiry job marks it EXPIRED.
+  /**
+   * Finds the booking that holds a bike for the guest now (RIA-1098).
+   *
+   * <p>The active one of their usable pass, as starting a trip uses it. A hold that is over (BR11)
+   * is left out even before the expiry job marks it EXPIRED.
+   */
   @Transactional(readOnly = true)
   public Optional<Reservation> currentForGuest(String keycloakId) {
     var now = clock.instant();
