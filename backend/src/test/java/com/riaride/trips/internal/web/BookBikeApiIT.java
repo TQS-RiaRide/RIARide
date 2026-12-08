@@ -389,9 +389,9 @@ class BookBikeApiIT {
 
   @Requirement("RIA-90")
   @Test
-  void shouldReturn403ProblemWithoutValidPass() throws Exception {
+  void shouldReturn409ProblemWithoutValidPass() throws Exception {
     book(NO_PASS, "EB-701")
-        .andExpect(status().isForbidden())
+        .andExpect(status().isConflict())
         .andExpect(jsonPath("$.title").value("No valid pass"));
 
     assertThat(bikeStatus("EB-701")).isEqualTo("AVAILABLE");

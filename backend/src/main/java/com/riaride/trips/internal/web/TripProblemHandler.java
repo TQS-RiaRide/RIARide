@@ -57,9 +57,11 @@ class TripProblemHandler {
     return problem(HttpStatus.NOT_FOUND, "Bike not found", exception.getMessage());
   }
 
+  // A refusal because of the state of the guest's pass, so 409: 403 is kept for a role that may
+  // not call the endpoint (Product Owner answer on RIA-142).
   @ExceptionHandler(NoUsablePassException.class)
   ProblemDetail noValidPass(NoUsablePassException exception) {
-    return problem(HttpStatus.FORBIDDEN, "No valid pass", exception.getMessage());
+    return problem(HttpStatus.CONFLICT, "No valid pass", exception.getMessage());
   }
 
   @ExceptionHandler(NoActiveStayException.class)
