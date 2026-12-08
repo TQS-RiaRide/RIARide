@@ -13,6 +13,7 @@ import {
   demoTrips,
   demoVehicles,
 } from './demoData';
+import { VILA_RIA_TIME_ZONE } from '../lib/format';
 import { ProblemError, type NearbyHub } from './problem';
 import {
   MIN_BOOKABLE_BATTERY,
@@ -34,6 +35,50 @@ import {
 
 const UNLOCK_SECONDS = 2;
 const SLA_HOURS = 24;
+const HOUR_MS = 3_600_000;
+const PASS_HOURS: Record<Pass['passType'], number | null> = {
+  ONE_DAY: 24,
+  THREE_DAY: 72,
+  STAY: null,
+};
+
+/** Midnight in Vila Ria after the check-out day (BR9, RIA-87): when the stay and its pass end. */
+export function stayEndsAt(checkOut: string): string {
+  const [year, month, day] = checkOut.split('-').map(Number);
+  const utcMidnight = Date.UTC(year, month - 1, day + 1);
+  // Vila Ria's signed offset from UTC at that moment (summer time included), from its wall clock.
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: VILA_RIA_TIME_ZONE,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(utcMidnight)
+      .map((part) => [part.type, Number(part.value)]),
+  );
+  const wallClock = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute);
+  return new Date(utcMidnight - (wallClock - utcMidnight)).toISOString();
+}
+
+/** BR2 and BR4: the first trip activates the pass for its type's duration, never past the stay. */
+function activate(pass: Pass, at: string): Pass {
+  const hours = PASS_HOURS[pass.passType];
+  const ends = [
+    hours === null ? null : Date.parse(at) + hours * HOUR_MS,
+    pass.stayEndsAt ? Date.parse(pass.stayEndsAt) : null,
+  ].filter((end): end is number => end !== null);
+  return {
+    ...pass,
+    status: 'ACTIVE',
+    activatedAt: at,
+    expiresAt: ends.length === 0 ? undefined : new Date(Math.min(...ends)).toISOString(),
+  };
+}
+
 const MAX_PRICE_CENTS = 50_000;
 
 // The hotel of a hub, by the hotel's name, or undefined for a tourist spot or an unknown hub.
@@ -88,18 +133,15 @@ function distanceMeters(a: Hub, b: Hub): number {
   return Math.round(2 * EARTH_RADIUS_METERS * Math.asin(Math.sqrt(h)));
 }
 
-function stayCode(hotelName: string, random: () => number): string {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const tail = Array.from(
-    { length: 4 },
-    () => alphabet[Math.floor(random() * alphabet.length)],
+// The backend's StayCode format: 8 characters from an alphabet with no 0, 1, I or O.
+const STAY_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const STAY_CODE_LENGTH = 8;
+
+function stayCode(random: () => number): string {
+  return Array.from(
+    { length: STAY_CODE_LENGTH },
+    () => STAY_CODE_ALPHABET[Math.floor(random() * STAY_CODE_ALPHABET.length)],
   ).join('');
-  const prefix = hotelName
-    .replace(/^Marés\s+/u, '')
-    .toUpperCase()
-    .normalize('NFD')
-    .replace(/[^A-Z]/g, '');
-  return `${prefix}-${tail}`;
 }
 
 // Stripe's test card that is always declined; the demo answers like Stripe test mode would.
@@ -226,13 +268,10 @@ export function createDemoBackend({
     if (trip.status !== 'STARTING') return trip;
     const elapsed = (now() - Date.parse(trip.requestedAt)) / 1000;
     if (elapsed < UNLOCK_SECONDS) return trip;
-    const started: Trip = {
-      ...trip,
-      status: 'IN_USE',
-      startedAt: new Date(Date.parse(trip.requestedAt) + UNLOCK_SECONDS * 1000).toISOString(),
-    };
+    const startedAt = new Date(Date.parse(trip.requestedAt) + UNLOCK_SECONDS * 1000).toISOString();
+    const started: Trip = { ...trip, status: 'IN_USE', startedAt };
     state.trips = state.trips.map((t) => (t.id === trip.id ? started : t));
-    if (state.pass?.status === 'INACTIVE') state.pass = { ...state.pass, status: 'ACTIVE' };
+    if (state.pass?.status === 'INACTIVE') state.pass = activate(state.pass, startedAt);
     return started;
   };
 
@@ -295,6 +334,8 @@ export function createDemoBackend({
           priceCents: price.priceCents,
           depositCents: price.depositCents,
           currency: price.currency,
+          // The demo guest is the first demo stay's (Sophie Laurent at Marés Praia).
+          stayEndsAt: state.stays[0] ? stayEndsAt(state.stays[0].checkOut) : undefined,
         };
         state.purchases.set(idempotencyKey, pass);
         state.pass = pass;
@@ -321,7 +362,7 @@ export function createDemoBackend({
     startTrip(vehicleCode) {
       return settle(() => {
         if (!state.pass || state.pass.status === 'CLOSED') {
-          throw problem(403, 'No valid pass', 'Buy a pass before starting a trip.');
+          throw problem(409, 'No valid pass', 'Buy a pass before starting a trip.');
         }
         if (
           state.trips.some((t) => {
@@ -334,7 +375,11 @@ export function createDemoBackend({
         const vehicle = state.vehicles.find((v) => v.code === vehicleCode.trim().toUpperCase());
         if (!vehicle) throw problem(404, 'Bike not found', 'No bike has this code.');
         if (!bookable(vehicle))
-          throw problem(409, 'Bike not available', 'This bike cannot be used now.');
+          throw problem(
+            409,
+            'Bike not available',
+            'This bike is not available now. Choose another bike.',
+          );
         replaceVehicle({ ...vehicle, status: 'IN_USE', hubId: null });
         const trip: Trip = {
           id: crypto.randomUUID(),
@@ -614,7 +659,7 @@ export function createDemoBackend({
           id: crypto.randomUUID(),
           hotelId: hotel.id,
           guestName: request.guestName.trim(),
-          stayCode: stayCode(hotel.name, Math.random),
+          stayCode: stayCode(Math.random),
           checkIn: request.checkIn,
           checkOut: request.checkOut,
           status: 'ACTIVE',

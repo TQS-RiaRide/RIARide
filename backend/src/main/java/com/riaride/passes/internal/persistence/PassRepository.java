@@ -35,6 +35,15 @@ public interface PassRepository extends JpaRepository<Pass, UUID> {
       """)
   List<UUID> findIdsOfEndedPasses(@Param("at") Instant at);
 
+  // The closed passes whose deposit is still held (RIA-114), for DepositRefundJob.
+  @Query(
+      """
+      select p.id from Pass p
+      where p.status = com.riaride.passes.internal.domain.PassStatus.CLOSED
+        and p.depositStatus = com.riaride.passes.internal.domain.DepositStatus.HELD
+      """)
+  List<UUID> findIdsOfClosedPassesWithHeldDeposit();
+
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select p from Pass p where p.id = :id")
   Optional<Pass> findByIdForUpdate(@Param("id") UUID id);

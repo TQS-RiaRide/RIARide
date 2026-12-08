@@ -129,7 +129,7 @@
   color: var(--color-on-ink-2);
 }
 
-.pass-deposit {
+.pass-row {
   position: relative;
   display: flex;
   justify-content: space-between;
@@ -139,7 +139,7 @@
   color: var(--color-on-ink-3);
 }
 
-.pass-deposit .num {
+.pass-row .num {
   color: var(--color-on-ink);
 }
 

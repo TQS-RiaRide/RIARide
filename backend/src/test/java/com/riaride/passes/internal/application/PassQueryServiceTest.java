@@ -20,7 +20,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-// Unit test (Surefire): the guest's current pass for the dashboard (RIA-107) is their one open pass
+// Unit test (Surefire): the guest's current pass for the dashboard (RIA-117) is their one open pass
 // (pending, paid and unused, or active); a guest with none, or a user who is not a guest, has no
 // current pass.
 @ExtendWith(MockitoExtension.class)
@@ -35,7 +35,7 @@ class PassQueryServiceTest {
 
   @InjectMocks private PassQueryService service;
 
-  @Requirement("RIA-107")
+  @Requirement("RIA-117")
   @Test
   void shouldGiveTheGuestsOpenPass() {
     var pass =
@@ -51,7 +51,7 @@ class PassQueryServiceTest {
     assertThat(service.currentPass(KEYCLOAK_ID)).containsSame(pass);
   }
 
-  @Requirement("RIA-107")
+  @Requirement("RIA-117")
   @Test
   void shouldGiveNothingWhenTheGuestHoldsNoOpenPass() {
     when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.of(GUEST));
@@ -60,7 +60,7 @@ class PassQueryServiceTest {
     assertThat(service.currentPass(KEYCLOAK_ID)).isEmpty();
   }
 
-  @Requirement("RIA-107")
+  @Requirement("RIA-117")
   @Test
   void shouldGiveNothingToAUserWhoIsNotAGuest() {
     when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.empty());

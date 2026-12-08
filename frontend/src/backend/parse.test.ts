@@ -62,6 +62,27 @@ describe('parsePass', () => {
     expect(parsePass(PASS)).toEqual(PASS);
   });
 
+  describe('validity dates (RIA-117)', () => {
+    requirement('RIA-117');
+
+    // RIA-117: activatedAt and expiresAt are null until the first trip (BR4).
+    it('reads when the pass was activated, when it expires and when the stay ends', () => {
+      const active = {
+        ...PASS,
+        status: 'ACTIVE',
+        activatedAt: '2026-11-25T10:00:00Z',
+        expiresAt: '2026-11-26T10:00:00Z',
+        stayEndsAt: '2026-11-29T00:00:00Z',
+      };
+
+      expect(parsePass(active)).toEqual(active);
+      expect(parsePass({ ...PASS, activatedAt: null, expiresAt: null })).toMatchObject({
+        activatedAt: undefined,
+        expiresAt: undefined,
+      });
+    });
+  });
+
   it.each([
     ['a null body', null],
     ['an array', [PASS]],

@@ -8,9 +8,9 @@ import java.util.UUID;
 public interface OvertimeCharges {
 
   // Once per idempotency key: a key already charged, or refused for good, is not tried again. A
-  // refusal (card declined, authentication required) is recorded as FAILED and returned; its
-  // deposit fallback is RIA-114. A TransientPaymentException is thrown with nothing recorded, so
-  // the caller retries with the same key.
+  // refusal (card declined, authentication required) is recorded as FAILED and returned, and
+  // DepositRefundJob takes it from the deposit (RIA-114). A TransientPaymentException is thrown
+  // with nothing recorded, so the caller retries with the same key.
   OvertimeChargeResult charge(UUID passId, Money amount, String idempotencyKey);
 
   // Records overtime whose last charge attempt failed for now too as FAILED, so the deposit
@@ -23,4 +23,9 @@ public interface OvertimeCharges {
   // for good or given up after the last attempt), or empty while nothing is recorded, because the
   // charge is being made or retried.
   Optional<OvertimeChargeResult> resultOf(String idempotencyKey);
+
+  // The charge with this key as recorded, with its amount (RIA-114: the deposit is reduced by what
+  // was recorded unpaid, not by what today's overtime rules would compute), or empty while nothing
+  // is recorded.
+  Optional<RecordedOvertime> recordedOf(String idempotencyKey);
 }
