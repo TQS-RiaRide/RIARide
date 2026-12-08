@@ -280,6 +280,17 @@ describe('GuestHome: booking a bike', () => {
     expect(await screen.findByRole('dialog', { name: 'Choose your pass' })).toBeInTheDocument();
   });
 
+  // A guest whose pass is no longer valid is refused with 409 (Product Owner answer on RIA-142).
+  it('says to buy a pass when the platform refuses a booking for no valid pass', async () => {
+    await homeWithPass({
+      bookBike: vi.fn().mockRejectedValue(new ProblemError(409, 'No valid pass', null, [])),
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Book EB-101' }));
+
+    expect(await screen.findByText('Buy a pass before your first trip.')).toBeInTheDocument();
+  });
+
   it('says why a booking was refused', async () => {
     await homeWithPass({
       bookBike: vi.fn().mockRejectedValue(new ProblemError(409, 'Bike not available', null, [])),
