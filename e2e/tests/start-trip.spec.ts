@@ -94,7 +94,7 @@ test.describe('Start a trip now @RIA-54', { annotation: START }, () => {
     await dialog.getByRole('button', { name: 'Unlock' }).click();
 
     await expect(
-      page.getByText('This bike cannot be used right now. Pick another one.'),
+      page.getByText('This bike is not available now. Choose another bike.'),
     ).toBeVisible();
     expect(bikes.commands.map((c) => c.code)).not.toContain(codes[0]);
   });
