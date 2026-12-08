@@ -91,8 +91,15 @@ jobs:
   # its base branch or on main, so the push runs on dev and main are the ones
   # that keep the cache warm for everyone; until a cache exists there, a pull
   # request run downloads the whole NVD (about 40 min without a key).
+  # A push to any other branch could only restore its own caches or main's,
+  # so it would download the whole NVD on every new branch and duplicate the
+  # scan of its pull request: those pushes skip this job.
   backend-dependencies:
     name: Backend dependency scan
+    if: >-
+      github.event_name != 'push' ||
+      github.ref == 'refs/heads/dev' ||
+      github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -126,8 +133,9 @@ jobs:
 
       # Saved even when the scan fails: the run that finds a real CVE has
       # just downloaded the NVD data, and the next run should not start cold.
+      # Not saved when the run is cancelled: the download may be incomplete.
       - name: Save the NVD data
-        if: always() && steps.nvd-restore.outputs.cache-hit != 'true'
+        if: "!cancelled() && steps.nvd-restore.outputs.cache-hit != 'true'"
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.dependency-check/data
@@ -391,6 +399,9 @@ jobs:
       # SONAR_TOKEN. Its skip is accepted
       # only when the build jobs succeeded; if a build job fails, sonar is
       # skipped too, but that failure already fails this check.
+      # The dependency scan is skipped only on pushes to branches other than
+      # dev and main (its pull request run scans the same code); a skip in
+      # any other run fails this check.
       - name: Check job results
         env:
           BACKEND: ${{ needs.backend.result }}
@@ -399,9 +410,15 @@ jobs:
           SIMULATOR: ${{ needs.simulator.result }}
           TOOLS: ${{ needs.tools.result }}
           SONAR: ${{ needs.sonar.result }}
+          SCAN_MAY_SKIP: ${{ github.event_name == 'push' && github.ref != 'refs/heads/dev' && github.ref != 'refs/heads/main' }}
         run: |
           echo "backend=$BACKEND backend-dependencies=$BACKEND_DEPENDENCIES frontend=$FRONTEND simulator=$SIMULATOR tools=$TOOLS sonar=$SONAR"
-          if [ "$BACKEND" != "success" ] || [ "$BACKEND_DEPENDENCIES" != "success" ] || [ "$FRONTEND" != "success" ] || [ "$SIMULATOR" != "success" ] || [ "$TOOLS" != "success" ]; then
+          if [ "$BACKEND_DEPENDENCIES" = "skipped" ] && [ "$SCAN_MAY_SKIP" = "true" ]; then
+            echo "::notice::Backend dependency scan skipped (push to a branch other than dev or main): the pull request run scans the dependencies."
+          elif [ "$BACKEND_DEPENDENCIES" != "success" ]; then
+            exit 1
+          fi
+          if [ "$BACKEND" != "success" ] || [ "$FRONTEND" != "success" ] || [ "$SIMULATOR" != "success" ] || [ "$TOOLS" != "success" ]; then
             exit 1
           fi
           if [ "$SONAR" = "skipped" ]; then

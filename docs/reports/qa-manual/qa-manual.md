@@ -182,7 +182,7 @@ Coverage says which lines ran, not whether a test would catch a bug, and AI-gene
 | Check | Tool | When | Fails on |
 |---|---|---|---|
 | Code issues and hotspots | SonarQube | Every PR and push | Quality gate (section 3.3) |
-| Backend dependencies | OWASP Dependency-Check | Every build (planned for I4, not yet in `ci.yml`) | CVSS ≥ 7 |
+| Backend dependencies | OWASP Dependency-Check | Every pull request and every push to `dev` and `main` (a push to another branch skips it: its pull request scans the same code) | CVSS ≥ 7 |
 | Frontend dependencies | `npm audit --audit-level=high` | Every build (planned for I4, not yet in `ci.yml`) | High or critical |
 | Simulator dependencies | `pip-audit` | Every build | Any known vulnerability (pip-audit has no severity filter; the simulator has few dependencies, so this stays manageable) |
 | Dependency updates | Dependabot (Maven, npm, pip, GitHub Actions) | Weekly | Opens PRs |
