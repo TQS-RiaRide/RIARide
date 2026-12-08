@@ -53,6 +53,6 @@ A member does not explore their own story when another charter is available, so 
 | Member | Charter | Status |
 |---|---|---|
 | Inês | [Pass activation, expiry and overtime](charters/i3-ines-pass-expiry-and-overtime.md) | Done: RIA-190, RIA-191 |
-| Maria | [Trips under contention](charters/i3-maria-trips-under-contention.md) | Planned |
+| Maria | [Trips under contention](charters/i3-maria-trips-under-contention.md) | Done by an agent through the API: no bugs |
 | Martim | [Guest flow with the keyboard only](charters/i3-martim-keyboard-only-guest-flow.md) | Keyboard part done by an agent; VoiceOver part to do |
 | Tomás | [Roles and the bike lifecycle](charters/i3-tomas-roles-and-bike-lifecycle.md) | Planned |

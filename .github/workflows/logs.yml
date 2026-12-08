@@ -1,0 +1,49 @@
+name: Logs
+
+# Read-only: prints what an environment's containers logged on the VM. Found by the Compose
+# project label, so it needs no secrets and no checkout.
+# The repository is public, so these logs are public too: the stacks hold synthetic data only
+# (CLAUDE.md, AI rules), and the dump is bounded. The job runs in the target GitHub environment,
+# so reading production logs needs the same approval as deploying to production.
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment
+        required: true
+        type: choice
+        options: [staging, production]
+      tail:
+        description: Lines per container (at most 2000)
+        required: false
+        default: "300"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  logs:
+    name: Logs of ${{ inputs.environment }}
+    runs-on: [self-hosted, riaride-deploy]
+    timeout-minutes: 5
+    environment: ${{ inputs.environment }}
+    env:
+      PROJECT: riaride-${{ inputs.environment }}
+      TAIL: ${{ inputs.tail }}
+    steps:
+      - name: Print logs
+        run: |
+          case "$TAIL" in '' | *[!0-9]*) echo "::error::tail must be a number"; exit 1 ;; esac
+          if [ "$TAIL" -gt 2000 ]; then TAIL=2000; fi
+          containers=$(docker ps -a --filter "label=com.docker.compose.project=$PROJECT" --format '{{.Names}}' | sort)
+          if [ -z "$containers" ]; then
+            echo "::warning::No $PROJECT containers found."
+            exit 0
+          fi
+          for name in $containers; do
+            echo "::group::$name ($(docker inspect -f '{{.State.Status}}' "$name"))"
+            docker logs --tail "$TAIL" --timestamps "$name" 2>&1
+            echo "::endgroup::"
+          done
