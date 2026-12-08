@@ -20,6 +20,9 @@
     "buyFrom": "Buy a pass from {{price}}",
     "buy": "Buy a pass",
     "deposit": "Deposit, refunded at the end",
+    "validUntil": "Valid until",
+    "validUntilLatest": "Valid at the latest until",
+    "endOfDay": "{{date}}, end of day",
     "status": {
       "PENDING": {
         "title": "Almost ready",

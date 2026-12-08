@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Backend } from './Backend';
-import { createDemoBackend } from './demoBackend';
+import { requirement } from '../test/xray';
+import { createDemoBackend, stayEndsAt } from './demoBackend';
 import { DEMO_KPIS, DEMO_PASS_PRICES, DEMO_TECH_METRICS, HOTELS } from './demoData';
 import { ProblemError, nearbyHubsOf } from './problem';
 import type { RegisterHubRequest } from './types';
@@ -211,6 +212,23 @@ describe('demo backend: passes', () => {
     expect(await backend.currentPass()).toBe(first);
   });
 
+  describe('the end of the stay (RIA-117)', () => {
+    requirement('RIA-117');
+
+    // RIA-117: the demo guest's stay checks out on 28 November, so it ends at midnight (BR9).
+    it('buys a pass that is valid until the end of the demo stay', async () => {
+      const pass = await backend.buyPass('STAY', 'pm_card_visa', 'key-1');
+
+      expect(pass.stayEndsAt).toBe('2026-11-29T00:00:00.000Z');
+      expect(pass.expiresAt).toBeUndefined();
+    });
+
+    it('ends the stay at midnight in Vila Ria, in winter and in summer', () => {
+      expect(stayEndsAt('2026-11-28')).toBe('2026-11-29T00:00:00.000Z');
+      expect(stayEndsAt('2026-07-10')).toBe('2026-07-10T23:00:00.000Z');
+    });
+  });
+
   it('refuses a second purchase with a new key while a pass is open', async () => {
     await backend.buyPass('ONE_DAY', 'pm_card_visa', 'key-1');
 
@@ -261,6 +279,31 @@ describe('demo backend: trips', () => {
     await startedTrip();
 
     expect((await backend.currentPass())?.status).toBe('ACTIVE');
+  });
+
+  describe('activation and expiry (RIA-117)', () => {
+    requirement('RIA-117');
+
+    // BR2: a 1-day pass lasts 24 hours from the confirmed unlock, within the stay.
+    it('activates the pass with its activation and expiry times', async () => {
+      await startedTrip();
+
+      expect(await backend.currentPass()).toMatchObject({
+        status: 'ACTIVE',
+        activatedAt: '2026-11-25T10:00:02.000Z',
+        expiresAt: '2026-11-26T10:00:02.000Z',
+      });
+    });
+
+    it('never lets a pass outlast the stay', async () => {
+      await backend.buyPass('THREE_DAY', 'pm_card_visa', 'key-1');
+      advance(2 * 86_400_000);
+      const trip = await backend.startTrip('EB-701');
+      advance(UNLOCK_MS);
+      await backend.trip(trip.id);
+
+      expect((await backend.currentPass())?.expiresAt).toBe('2026-11-29T00:00:00.000Z');
+    });
   });
 
   it('shows the confirmed trip in the trip history', async () => {
