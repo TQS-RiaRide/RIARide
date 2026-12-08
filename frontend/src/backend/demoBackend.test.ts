@@ -4,7 +4,6 @@ import { requirement } from '../test/xray';
 import { createDemoBackend, stayEndsAt } from './demoBackend';
 import { DEMO_KPIS, DEMO_PASS_PRICES, DEMO_TECH_METRICS, HOTELS } from './demoData';
 import { ProblemError, nearbyHubsOf } from './problem';
-import { requirement } from '../test/xray';
 import type { RegisterHubRequest } from './types';
 
 const START = Date.parse('2026-11-25T10:00:00.000Z');
