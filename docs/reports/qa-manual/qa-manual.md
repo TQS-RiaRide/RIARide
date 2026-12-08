@@ -181,7 +181,7 @@ Coverage says which lines ran, not whether a test would catch a bug, and AI-gene
 | Check | Tool | When | Fails on |
 |---|---|---|---|
 | Code issues and hotspots | SonarQube | Every PR and push | Quality gate (section 3.3) |
-| Backend dependencies | OWASP Dependency-Check | Every build (planned for I4, not yet in `ci.yml`) | CVSS ≥ 7 |
+| Backend dependencies | OWASP Dependency-Check | Every pull request and every push to `dev` and `main` (a push to another branch skips it: its pull request scans the same code) | CVSS ≥ 7 |
 | Frontend dependencies | `npm audit --audit-level=high` | Every build (planned for I4, not yet in `ci.yml`) | High or critical |
 | Simulator dependencies | `pip-audit` | Every build | Any known vulnerability (pip-audit has no severity filter; the simulator has few dependencies, so this stays manageable) |
 | Dependency updates | Dependabot (Maven, npm, pip, GitHub Actions) | Weekly | Opens PRs |
@@ -261,7 +261,7 @@ A story is done when all of the following hold:
 | Job | Steps |
 |---|---|
 | Backend | Spotless check → unit tests (Surefire) → integration and Cucumber tests (Failsafe, Testcontainers) → JaCoCo → SonarQube |
-| Backend dependency scan | OWASP Dependency-Check (`./mvnw dependency-check:check`), in its own job so the NVD download does not hold up the tests; the NVD data is cached between runs |
+| Backend dependency scan | OWASP Dependency-Check (`./mvnw dependency-check:check`), in its own job so the NVD download does not hold up the tests; the NVD data is cached between runs, never from a cancelled run. Skipped on pushes to branches other than `dev` and `main`, which cannot restore the cache |
 | Frontend | `npm audit` → ESLint and Prettier check → Vitest with coverage → build → SonarQube |
 | Simulator | ruff → pytest with coverage → `pip-audit` → SonarQube |
 | Tools | ruff → pytest with coverage → SonarQube, for the AI review findings script (section 6.7); it has no runtime dependencies to audit |
