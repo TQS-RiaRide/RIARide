@@ -1,16 +1,20 @@
 name: E2E
 
 # Playwright end-to-end and accessibility tests of the web UI against the Compose stack
-# (QA Manual 5.3 and 5.4). They run outside the regular build: nightly on main, and on demand,
-# so the author of a story that changes a core UI flow links a green run in the pull request (QA
-# Manual 4.1). On demand means either "Run workflow" on a branch, or adding the label `e2e` to a
-# pull request (needed until this workflow is on main, since GitHub offers "Run workflow" only for
-# workflows on the default branch). Every password is generated for the run and never leaves it.
+# (QA Manual 5.3 and 5.4). They run outside the regular build: nightly on main, on each
+# iteration tag, and on demand, so the author of a story that changes a core UI flow links a
+# green run in the pull request (QA Manual 4.1). On demand means either "Run workflow" on a
+# branch, or adding the label `e2e` to a pull request (needed until this workflow is on main,
+# since GitHub offers "Run workflow" only for workflows on the default branch). The run on a tag
+# records the result for that tag; it starts once the tag exists, so it cannot stop the tag.
+# Every password is generated for the run and never leaves it.
 
 on:
   schedule:
     - cron: "30 2 * * *" # 02:30 UTC, on the default branch (main)
   workflow_dispatch:
+  push:
+    tags: ["iter*", "final*"]
   pull_request:
     types: [labeled]
 
@@ -28,7 +32,7 @@ jobs:
     name: Playwright against the Compose stack
     if: github.event_name != 'pull_request' || github.event.label.name == 'e2e'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -52,18 +56,29 @@ jobs:
       - name: Create the synthetic dev users
         run: infra/keycloak/create-dev-users.sh
 
-      # Keycloak generates the riaride-backend client secret when it imports the realm, so the
-      # backend starts without it and the Admin API answers 401 (technicians, guest sign-up).
-      # Read it from Keycloak (kcadm is logged in by the step above) and restart the backend.
+      # Guest sign-up goes through the Keycloak Admin API with the riaride-backend client, whose
+      # secret Keycloak generates on realm import; the backend is started again to read it.
       - name: Give the backend its Keycloak client secret
         run: |
-          kcadm() { docker compose -f infra/compose.yaml exec -T keycloak /opt/keycloak/bin/kcadm.sh "$@"; }
-          client_id="$(kcadm get clients -r riaride -q clientId=riaride-backend --fields id --format csv --noquotes)"
-          client_secret="$(kcadm get "clients/$client_id/client-secret" -r riaride --fields value --format csv --noquotes)"
-          test -n "$client_secret"
-          echo "::add-mask::$client_secret"
-          echo "KEYCLOAK_BACKEND_CLIENT_SECRET=$client_secret" >> infra/.env
-          docker compose -f infra/compose.yaml --profile app up -d --wait --wait-timeout 180 backend
+          infra/keycloak/backend-client-secret.sh
+          echo "::add-mask::$(sed -n 's/^KEYCLOAK_BACKEND_CLIENT_SECRET=//p' infra/.env)"
+          docker compose -f infra/compose.yaml --profile app up -d --wait --wait-timeout 120 backend
+
+      # Buying a pass needs a Stripe test mode key (ADR 0008). A repository secret, since the
+      # staging environment's secret is only for deployments from main. Without it the purchase
+      # tests fail, as they should. Only a test mode key is accepted: a pull request labelled `e2e`
+      # runs its branch's code with it, which can charge nothing real. Keep it a key of its own,
+      # never the one of staging, so anyone who can label a pull request reads nothing else.
+      - name: Give the backend the Stripe test mode key
+        env:
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+        run: |
+          if [[ "$STRIPE_SECRET_KEY" != sk_test_* ]]; then
+            echo "::warning::STRIPE_SECRET_KEY is not a test mode key; the tests that buy a pass will fail."
+            exit 0
+          fi
+          printf 'STRIPE_SECRET_KEY=%s\n' "$STRIPE_SECRET_KEY" >> infra/.env
+          docker compose -f infra/compose.yaml --profile app up -d --wait --wait-timeout 120 backend
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -85,9 +100,18 @@ jobs:
         working-directory: e2e
         run: npm run typecheck
 
+      # Two runs, so the tests of group-wide settings (base prices, rules of use) run alone and
+      # after the others, and still run when another test fails: some fail on purpose until
+      # their bug is fixed or their story is merged. Either run failing fails the job.
       - name: Run the end-to-end tests
+        id: core
         working-directory: e2e
-        run: npm test
+        run: npm run test:core
+
+      - name: Run the end-to-end tests of group-wide settings
+        if: ${{ !cancelled() && (steps.core.outcome == 'success' || steps.core.outcome == 'failure') }}
+        working-directory: e2e
+        run: npm run test:global-settings
 
       - name: Upload the Playwright report
         if: always()
@@ -103,14 +127,14 @@ jobs:
       # its pull request, not for the iteration. Failed runs are imported too, so a failing test
       # shows as failing in Xray. Each test carries its story in a "requirements" property.
       - name: Import the results into Xray
-        if: always() && github.ref == 'refs/heads/main' && hashFiles('e2e/test-results/junit.xml') != ''
+        if: always() && github.ref == 'refs/heads/main' && hashFiles('e2e/test-results/junit-*.xml') != ''
         uses: mikepenz/xray-action@93fcac936537e41c08c7191229e6106ae511f0da # v4.2.0
         with:
           username: ${{ secrets.XRAY_CLIENT_ID }}
           password: ${{ secrets.XRAY_CLIENT_SECRET }}
           xrayCloud: "true"
           testFormat: junit
-          testPaths: "e2e/test-results/junit.xml"
+          testPaths: "e2e/test-results/junit-*.xml"
           combineInSingleTestExec: "true"
           projectKey: RIA
           testPlanKey: ${{ vars.XRAY_TEST_PLAN_KEY }}
