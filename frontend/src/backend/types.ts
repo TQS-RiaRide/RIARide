@@ -30,6 +30,12 @@ export interface Pass {
   priceCents: number;
   depositCents: number;
   currency: string;
+  /** When the first trip activated the pass (BR4); absent until then. */
+  activatedAt?: string;
+  /** When an active pass ends: its type's duration after activation, never past the stay (BR2). */
+  expiresAt?: string;
+  /** When the stay ends, midnight after the check-out day (BR9); an unused pass is valid until then. */
+  stayEndsAt?: string;
 }
 
 export interface PassPrice {

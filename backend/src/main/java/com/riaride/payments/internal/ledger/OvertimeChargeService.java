@@ -6,6 +6,7 @@ import com.riaride.payments.OvertimeChargeResult;
 import com.riaride.payments.OvertimeCharges;
 import com.riaride.payments.PaymentGateway;
 import com.riaride.payments.PermanentPaymentException;
+import com.riaride.payments.RecordedOvertime;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -71,6 +72,13 @@ class OvertimeChargeService implements OvertimeCharges {
   @Override
   public Optional<OvertimeChargeResult> resultOf(String idempotencyKey) {
     return payments.findByIdempotencyKey(idempotencyKey).map(OvertimeChargeService::resultOf);
+  }
+
+  @Override
+  public Optional<RecordedOvertime> recordedOf(String idempotencyKey) {
+    return payments
+        .findByIdempotencyKey(idempotencyKey)
+        .map(payment -> new RecordedOvertime(resultOf(payment), payment.getAmountCents()));
   }
 
   // Another attempt with the same key recorded it first: the provider gave both the same result.

@@ -111,4 +111,53 @@ class TripEndTest {
     assertThat(outcome).isEqualTo(UnlockOutcome.ALREADY_ENDED);
     assertThat(trip.getStatus()).isEqualTo(TripStatus.ENDED);
   }
+
+  // #131 review: the overtime is fixed when the trip ends, so a later change to the overtime
+  // settings changes neither its charge nor the deposit refund.
+  @Requirement("RIA-114")
+  @Test
+  void shouldRecordTheOvertimeOfAnEndedTrip() {
+    var trip = tripInUse();
+    trip.end(END_HUB, ENDED);
+
+    trip.recordOvertime(400);
+
+    assertThat(trip.recordedOvertimeCents()).hasValue(400);
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldHaveNoRecordedOvertimeBeforeItIsRecorded() {
+    var trip = tripInUse();
+    trip.end(END_HUB, ENDED);
+
+    assertThat(trip.recordedOvertimeCents()).isEmpty();
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldNotRecordTheOvertimeOfATripInUse() {
+    var trip = tripInUse();
+
+    assertThatThrownBy(() -> trip.recordOvertime(0)).isInstanceOf(IllegalStateException.class);
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldRecordTheOvertimeOnlyOnce() {
+    var trip = tripInUse();
+    trip.end(END_HUB, ENDED);
+    trip.recordOvertime(400);
+
+    assertThatThrownBy(() -> trip.recordOvertime(600)).isInstanceOf(IllegalStateException.class);
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldRefuseANegativeOvertime() {
+    var trip = tripInUse();
+    trip.end(END_HUB, ENDED);
+
+    assertThatThrownBy(() -> trip.recordOvertime(-1)).isInstanceOf(IllegalArgumentException.class);
+  }
 }
