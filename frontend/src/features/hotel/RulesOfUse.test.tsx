@@ -87,12 +87,14 @@ describe('Rules of use', () => {
 });
 
 describe('Hub capacity', () => {
-  it("lists only the hubs of the manager's hotel", async () => {
+  // The backend lets a manager change their hotel's hubs and the tourist spots, which belong to no
+  // hotel of the group (HubEditor), but not another hotel's hubs.
+  it("lists the hubs of the manager's hotel and the tourist spots", async () => {
     const panel = await hubCapacity({ ...personaUser('manager'), hotelId: HOTELS[1].id });
 
     expect(await within(panel).findByLabelText('Capacity of Marés Praia')).toHaveValue('10');
+    expect(within(panel).getByLabelText('Capacity of Farol da Barra')).toBeInTheDocument();
     expect(within(panel).queryByLabelText('Capacity of Marés Centro')).not.toBeInTheDocument();
-    expect(within(panel).queryByLabelText('Capacity of Farol da Barra')).not.toBeInTheDocument();
   });
 
   it('lists every hub to an admin', async () => {
