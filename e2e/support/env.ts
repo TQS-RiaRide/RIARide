@@ -3,6 +3,8 @@
 // it is read from the environment, never written in the tests.
 export const APP_URL = process.env.E2E_BASE_URL ?? 'http://localhost:8081';
 export const KEYCLOAK_URL = process.env.E2E_KEYCLOAK_URL ?? 'http://localhost:8180';
+// Mosquitto, where the tests stand in for the bikes they create (support/bikes.ts).
+export const MQTT_URL = process.env.E2E_MQTT_URL ?? 'mqtt://localhost:1883';
 
 export function devUserPassword(): string {
   const password = process.env.DEV_USER_PASSWORD;
@@ -14,7 +16,11 @@ export function devUserPassword(): string {
 
 export const OPERATOR = 'operator.rodaleve';
 export const TECHNICIAN = 'technician.rodaleve';
-export const HOTEL_MANAGER = 'manager.centro';
-export const SALINAS_MANAGER = 'manager.salinas';
 export const MANAGER_PRAIA = 'manager.praia';
 export const GUEST = 'guest.demo';
+export const MANAGER_CENTRO = 'manager.centro';
+export const ADMIN = 'admin.riaride';
+export const MANAGER_SALINAS = 'manager.salinas';
+// Names used by set-base-pass-prices.spec.ts (from dev); same users as above.
+export const HOTEL_MANAGER = MANAGER_CENTRO;
+export const SALINAS_MANAGER = MANAGER_SALINAS;
