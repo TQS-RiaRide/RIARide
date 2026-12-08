@@ -161,7 +161,8 @@ describe('SignUpPage', () => {
     await submit();
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'This stay code is not valid. Check it with the front desk.',
+      'This stay code is not valid. Check it with the front desk. ' +
+        'If you already created an account with this code, log in.',
     );
     expect(screen.getByLabelText('Stay code')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('button', { name: 'Create account' })).toBeEnabled();
@@ -181,7 +182,8 @@ describe('SignUpPage', () => {
     const code = screen.getByLabelText('Stay code');
     expect(code).toHaveAttribute('aria-invalid', 'true');
     expect(code).toHaveAccessibleDescription(
-      'On your key card, e.g. Q7K4MPRA This stay code is not valid. Check it with the front desk.',
+      'On your key card, e.g. Q7K4MPRA This stay code is not valid. Check it with the front desk. ' +
+        'If you already created an account with this code, log in.',
     );
     expect(code).toHaveFocus();
   });
