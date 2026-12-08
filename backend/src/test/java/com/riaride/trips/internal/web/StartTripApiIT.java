@@ -360,7 +360,7 @@ class StartTripApiIT {
         RITA_SUBJECT);
 
     start(RITA, "EB-201")
-        .andExpect(status().isForbidden())
+        .andExpect(status().isConflict())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
         .andExpect(jsonPath("$.title").value("No valid pass"));
 
@@ -369,9 +369,9 @@ class StartTripApiIT {
 
   @Requirement("RIA-54")
   @Test
-  void shouldReturn403ProblemWithoutValidPass() throws Exception {
+  void shouldReturn409ProblemWithoutValidPass() throws Exception {
     start(NO_PASS, "EB-201")
-        .andExpect(status().isForbidden())
+        .andExpect(status().isConflict())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
         .andExpect(jsonPath("$.title").value("No valid pass"));
 
