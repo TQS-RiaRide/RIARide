@@ -49,6 +49,9 @@ Set `SPRING_PROFILES_ACTIVE=demo` in `.env` before starting the `app` profile, t
 The seed cannot know Keycloak's ids, so `guest.demo` and `technician.rodaleve` appear as placeholders until `create-dev-users.sh` links them. Signing up a new guest also needs the `riaride-backend` client secret in `.env` (see *Keycloak* below). The payment references in the seed are made up: the passes and refunds shown are history, never sent to Stripe. Dates are relative to the day the data was loaded, and Flyway applies a repeatable migration again only when the file changes, so they stay as loaded: the active stays last two weeks, and the KPIs show the month before the one the data was loaded in, so a stack loaded in December shows November's KPIs until the end of December. `down -v` loads them again for today. The demo data is never applied without the `demo` profile, so the backend's tests do not see it; `DemoDataIT` checks it on a database of its own. Once a database has the demo data, the backend no longer starts without the `demo` profile: Flyway finds an applied migration it cannot resolve and stops, so turning the profile off needs `down -v`. Everything in the data is synthetic, so its free stay codes are public on purpose, and a stack with real guests must never set the profile.
 
 The deployed environment (D4, RIA-98 to RIA-100) does not load the demo data yet: it still has to set the profile, create and link the users (this script only runs against a local Docker), and reload the data before the presentation. That is agreed with the deployment work and written here when it is in place.
+## Deployment
+
+Staging and production run on the university VM with the same Compose file plus [`compose.deploy.yaml`](compose.deploy.yaml): GHCR images, HTTPS through an edge proxy, and Keycloak under `/auth`. Pipeline, VM setup and operations: [`deploy/README.md`](deploy/README.md).
 
 ## Keycloak
 
