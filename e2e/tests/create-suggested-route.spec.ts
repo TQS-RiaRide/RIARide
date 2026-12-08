@@ -30,11 +30,23 @@ async function publish(page: Page): Promise<void> {
 }
 
 test.describe('Create a suggested route @RIA-115', { annotation: STORY }, () => {
+  let praiaHub: Hub;
+  let salinasHub: Hub;
   let spotA: Hub;
   let spotB: Hub;
 
+  // The E2E stack seeds the hotels but no hub at them, and the form only offers HOTEL hubs as the
+  // start, so the run registers its own hotel hubs.
   test.beforeAll(async () => {
     const operator = await tokenFor(OPERATOR);
+    praiaHub = await newHub(operator, unique('E2E Marés Praia'), 6, undefined, HOTELS.praia.name);
+    salinasHub = await newHub(
+      operator,
+      unique('E2E Marés Salinas'),
+      6,
+      undefined,
+      HOTELS.salinas.name,
+    );
     spotA = await newHub(operator, unique('E2E Centro Histórico'), 6);
     spotB = await newHub(operator, unique('E2E Salinas'), 6);
   });
@@ -46,7 +58,7 @@ test.describe('Create a suggested route @RIA-115', { annotation: STORY }, () => 
     const name = unique('Ria em família');
     await logIn(page, MANAGER_PRAIA);
 
-    await fillRoute(page, name, HOTELS.praia.name, [spotA, spotB]);
+    await fillRoute(page, name, praiaHub.name, [spotA, spotB]);
     await publish(page);
 
     await expect(
@@ -63,14 +75,14 @@ test.describe('Create a suggested route @RIA-115', { annotation: STORY }, () => 
     await guestPage.getByRole('link', { name: new RegExp(name) }).click();
     await expect(
       guestPage.getByRole('list', { name: 'Hubs of the route, in order' }).getByRole('listitem'),
-    ).toContainText([HOTELS.praia.name, spotA.name, spotB.name, HOTELS.praia.name]);
+    ).toContainText([praiaHub.name, spotA.name, spotB.name, praiaHub.name]);
     await context.close();
   });
 
   test('a route needs a name', async ({ page }) => {
     await logIn(page, MANAGER_PRAIA);
 
-    await fillRoute(page, '', HOTELS.praia.name, [spotA]);
+    await fillRoute(page, '', praiaHub.name, [spotA]);
     await publish(page);
 
     await expect(
@@ -104,7 +116,7 @@ test.describe('Create a suggested route @RIA-115', { annotation: STORY }, () => 
     const form = routeForm(page);
 
     await form.getByLabel('Route name').fill(unique('No stops'));
-    await form.getByLabel('Starts and ends at').selectOption({ label: HOTELS.praia.name });
+    await form.getByLabel('Starts and ends at').selectOption({ label: praiaHub.name });
     await publish(page);
 
     await expect(
@@ -115,7 +127,7 @@ test.describe('Create a suggested route @RIA-115', { annotation: STORY }, () => 
   test('two stops in a row cannot be the same hub', async ({ page }) => {
     await logIn(page, MANAGER_PRAIA);
 
-    await fillRoute(page, unique('Repeated'), HOTELS.praia.name, [spotA, spotA]);
+    await fillRoute(page, unique('Repeated'), praiaHub.name, [spotA, spotA]);
     await publish(page);
 
     await expect(
@@ -126,7 +138,7 @@ test.describe('Create a suggested route @RIA-115', { annotation: STORY }, () => 
   test('a manager cannot publish a route from another hotel', async ({ page }) => {
     await logIn(page, MANAGER_PRAIA);
 
-    await fillRoute(page, unique('Other hotel'), HOTELS.salinas.name, [spotA]);
+    await fillRoute(page, unique('Other hotel'), salinasHub.name, [spotA]);
     await publish(page);
 
     await expect(
@@ -136,7 +148,7 @@ test.describe('Create a suggested route @RIA-115', { annotation: STORY }, () => 
 
   test('a stop can be removed before publishing', async ({ page }) => {
     await logIn(page, MANAGER_PRAIA);
-    await fillRoute(page, unique('Removed stop'), HOTELS.praia.name, [spotA, spotB]);
+    await fillRoute(page, unique('Removed stop'), praiaHub.name, [spotA, spotB]);
 
     await routeForm(page).getByRole('button', { name: 'Remove stop 2' }).click();
 
@@ -149,7 +161,7 @@ test.describe('Create a suggested route @RIA-115', { annotation: STORY }, () => 
     page,
   }) => {
     await logIn(page, MANAGER_PRAIA);
-    await fillRoute(page, '', HOTELS.praia.name, [spotA]);
+    await fillRoute(page, '', praiaHub.name, [spotA]);
     await publish(page);
     await expectNoSeriousAccessibilityViolations(page);
 
