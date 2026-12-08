@@ -18,7 +18,8 @@ function parseCapacity(text: string): number | null {
 }
 
 // How many bikes each hub takes (RIA-96, BR10). A hotel manager changes the hubs of their own hotel
-// (the backend refuses the others); an admin, every hub.
+// and the tourist spots, which belong to no hotel of the group (the backend refuses another
+// hotel's hubs); an admin, every hub.
 export default function HubCapacityPanel() {
   const { t } = useTranslation('hotel');
   const { state } = useAuth();
@@ -28,7 +29,10 @@ export default function HubCapacityPanel() {
   const isAdmin = user?.roles.includes('ADMIN') ?? false;
   const hotelName = HOTELS.find((hotel) => hotel.id === user?.hotelId)?.name;
   const editable = (hubs.data ?? []).filter(
-    (hub: Hub) => isAdmin || (hotelName !== undefined && hub.hotel === hotelName),
+    (hub: Hub) =>
+      isAdmin ||
+      hub.kind === 'TOURIST_SPOT' ||
+      (hotelName !== undefined && hub.hotel === hotelName),
   );
 
   return (
