@@ -18,7 +18,7 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-function fill({ code = 'PRAIA-7K4Q', email = 'guest@example.test', password = 'long-enough' }) {
+function fill({ code = 'Q7K4MPRA', email = 'guest@example.test', password = 'long-enough' }) {
   fireEvent.change(screen.getByLabelText('Stay code'), { target: { value: code } });
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: email } });
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: password } });
@@ -38,18 +38,50 @@ function refusing(error: unknown): Backend {
 }
 
 describe('SignUpPage', () => {
-  it('marks every empty field and names the first one to fix', async () => {
+  // Found in the I3 keyboard-only session (RIA-142): the email message was read on every field.
+  it('marks every empty field with its own message and focuses the first one', async () => {
     await renderApp({ path: '/sign-up' });
 
     await submit();
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter a valid email address.');
-    expect(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByLabelText('Password')).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByLabelText('Stay code')).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByLabelText('Email')).toHaveAccessibleDescription(
-      'Enter a valid email address.',
+    const code = screen.getByLabelText('Stay code');
+    const email = screen.getByLabelText('Email');
+    const password = screen.getByLabelText('Password');
+    expect(code).toHaveAttribute('aria-invalid', 'true');
+    expect(email).toHaveAttribute('aria-invalid', 'true');
+    expect(password).toHaveAttribute('aria-invalid', 'true');
+    expect(code).toHaveAccessibleDescription(
+      'On your key card, e.g. Q7K4MPRA Enter the stay code from the front desk.',
     );
+    expect(email).toHaveAccessibleDescription('Enter a valid email address.');
+    expect(password).toHaveAccessibleDescription(
+      'At least 8 characters. The password needs at least 8 characters.',
+    );
+    expect(code).toHaveFocus();
+  });
+
+  it("clears a field's error once it is edited", async () => {
+    await renderApp({ path: '/sign-up' });
+    fill({ email: 'not-an-email' });
+    await submit();
+
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'guest@example.test' } });
+
+    expect(screen.getByLabelText('Email')).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByLabelText('Email')).not.toHaveAccessibleDescription();
+  });
+
+  it('describes a valid field with its hint only', async () => {
+    await renderApp({ path: '/sign-up' });
+    fill({ email: 'not-an-email' });
+
+    await submit();
+
+    expect(screen.getByLabelText('Stay code')).toHaveAccessibleDescription(
+      'On your key card, e.g. Q7K4MPRA',
+    );
+    expect(screen.getByLabelText('Password')).toHaveAccessibleDescription('At least 8 characters.');
+    expect(screen.getByLabelText('Email')).toHaveFocus();
   });
 
   it.each([
@@ -71,29 +103,33 @@ describe('SignUpPage', () => {
 
     await submit();
 
-    expect(screen.getByRole('alert')).toHaveTextContent(message);
     expect(screen.getByLabelText(field)).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText(field)).toHaveAccessibleDescription(
+      expect.stringContaining(message),
+    );
+    expect(screen.getByLabelText(field)).toHaveFocus();
     expect(signUpGuest).not.toHaveBeenCalled();
   });
 
-  it('accepts a password of exactly 8 characters and sends the code in capitals', async () => {
+  it('accepts a password of exactly 8 characters and sends the code in capitals, without hyphens or spaces', async () => {
     const signUpGuest = vi.fn().mockResolvedValue(undefined);
     const { client } = await renderApp({
       path: '/sign-up',
       backend: { ...createDemoBackend({ latencyMs: 0 }), signUpGuest },
     });
-    fill({ code: ' praia-7k4q ', email: ' guest@example.test ', password: '12345678' });
+    fill({ code: ' q7k4-mpra ', email: ' guest@example.test ', password: '12345678' });
 
     await submit();
 
     expect(signUpGuest).toHaveBeenCalledWith({
       email: 'guest@example.test',
       password: '12345678',
-      stayCode: 'PRAIA-7K4Q',
+      stayCode: 'Q7K4MPRA',
       locale: 'en',
     });
     expect(await screen.findByText('Welcome to RiaRide.')).toBeInTheDocument();
-    expect(client.login).toHaveBeenCalledOnce();
+    // The login page opens in the same language, with the new account's email filled in.
+    expect(client.login).toHaveBeenCalledWith({ locale: 'en', loginHint: 'guest@example.test' });
   });
 
   it('signs a new demo guest in as the guest persona', async () => {
@@ -120,16 +156,36 @@ describe('SignUpPage', () => {
   // BR1: only a guest with an active stay can register.
   it('says the stay code is not valid when the backend does not know it', async () => {
     const { client } = await renderApp({ path: '/sign-up' });
-    fill({ code: 'PRAIA-0000' });
+    fill({ code: 'ZZZZZZZZ' });
 
     await submit();
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'This stay code is not valid. Check it with the front desk.',
+      'This stay code is not valid. Check it with the front desk. ' +
+        'If you already created an account with this code, log in.',
     );
     expect(screen.getByLabelText('Stay code')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('button', { name: 'Create account' })).toBeEnabled();
     expect(client.login).not.toHaveBeenCalled();
+  });
+
+  // The real backend names no field when it refuses a code; the code field is marked all the same.
+  it('marks the stay code when the backend refuses it without naming a field', async () => {
+    await renderApp({
+      path: '/sign-up',
+      backend: refusing(new ProblemError(422, 'Invalid stay code', 'No active stay.', [])),
+    });
+    fill({});
+
+    await submit();
+
+    const code = screen.getByLabelText('Stay code');
+    expect(code).toHaveAttribute('aria-invalid', 'true');
+    expect(code).toHaveAccessibleDescription(
+      'On your key card, e.g. Q7K4MPRA This stay code is not valid. Check it with the front desk. ' +
+        'If you already created an account with this code, log in.',
+    );
+    expect(code).toHaveFocus();
   });
 
   // RIA-51: a code of a stay that has ended is refused with a message of its own.
@@ -213,7 +269,7 @@ describe('SignUpPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
 
-    expect(client.login).toHaveBeenCalledOnce();
+    expect(client.login).toHaveBeenCalledWith({ locale: 'en' });
   });
 
   it('sends a user who is already signed in to their workspace', async () => {

@@ -99,6 +99,7 @@ riaride:
     # How often EndedPassClosingJob closes the passes that ended with no trip in progress (RIA-89);
     # the first run is one interval after startup.
     ended-pass-check-interval: 1m
+    deposit-refund-check-interval: 1m
     overtime:
       # BR7: overtime is charged per started 15-minute block, at 2.00 EUR per block and with no
       # grace period (Product Owner decisions, RIA-88). It starts after the maximum trip duration,
