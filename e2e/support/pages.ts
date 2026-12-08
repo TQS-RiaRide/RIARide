@@ -8,23 +8,33 @@ export function testData(): TestData {
   return JSON.parse(readFileSync('.auth/data.json', 'utf8')) as TestData;
 }
 
-// Fills in the real Keycloak login page, as a person would.
-export async function submitLogIn(page: Page, username: string): Promise<void> {
+// Fills in the real Keycloak login page, as a person would, without waiting for the app: for a
+// login that may be refused (RIA-113, a deactivated account).
+export async function submitLogIn(
+  page: Page,
+  username: string,
+  password = devUserPassword(),
+): Promise<void> {
   await page.goto('/');
   await page.getByRole('button', { name: 'Log in', exact: true }).click();
-  await page.getByLabel('Email or username').fill(username);
-  await page.getByLabel('Password', { exact: true }).fill(devUserPassword());
-  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  await fillKeycloakLogin(page, username, password);
 }
 
-// Logs in a user with a role. Staff land on their workspaces; a guest on the guest tabs ("Main").
-export async function logIn(page: Page, username: string): Promise<void> {
-  await submitLogIn(page, username);
+// Logs in through the real Keycloak page, as a person would.
+export async function logIn(
+  page: Page,
+  username: string,
+  password = devUserPassword(),
+): Promise<void> {
+  await submitLogIn(page, username, password);
+  // Staff land on their workspaces; a guest on the guest tabs ("Main").
   await expect(page.getByRole('navigation', { name: /^(Workspaces|Main)$/ })).toBeVisible();
 }
 
 // QA Manual 5.4 (T8): no serious or critical WCAG 2.1 AA violation on a core page.
 export async function expectNoSeriousAccessibilityViolations(page: Page): Promise<void> {
+  // The page at rest: no hover state left by the last click.
+  await page.mouse.move(0, 0);
   await waitForFiniteAnimations(page);
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -32,7 +42,49 @@ export async function expectNoSeriousAccessibilityViolations(page: Page): Promis
   const serious = results.violations.filter(
     (violation) => violation.impact === 'serious' || violation.impact === 'critical',
   );
-  expect(serious.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([]);
+  // Each violation names the elements it fails on, so a red run says where to look.
+  expect(
+    serious.map(
+      (violation) =>
+        `${violation.id}: ${violation.help} on ${violation.nodes
+          .slice(0, 3)
+          .map(
+            (node) =>
+              `${node.target.join(' ')} (${node.failureSummary?.split('\n')[1]?.trim() ?? ''})`,
+          )
+          .join('; ')}`,
+    ),
+  ).toEqual([]);
+}
+
+// The RiaRide login theme on Keycloak's page (frontend/src/locales/en/login.json).
+export async function fillKeycloakLogin(
+  page: Page,
+  username: string,
+  password: string,
+): Promise<void> {
+  await page.getByLabel('Email or username').fill(username);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+}
+
+/** Switches the UI language with the language picker every page has. */
+export async function switchLanguage(page: Page, language: 'en' | 'pt'): Promise<void> {
+  await page.getByLabel(/^(Language|Língua)$/).selectOption(language);
+  await expect(page.locator('html')).toHaveAttribute('lang', new RegExp(`^${language}`));
+}
+
+// A translation key shown instead of its text looks like "namespace.some.key" or "some.key".
+const RAW_KEY = /\b[a-z]+(?:\.[a-zA-Z_]+){1,}\b/;
+
+/** RIA-119: no visible text is a raw translation key. */
+export async function expectNoRawTranslationKeys(page: Page): Promise<void> {
+  const text = await page.locator('body').innerText();
+  const suspects = text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => RAW_KEY.test(line) && !/@|\d|https?:/.test(line));
+  expect(suspects).toEqual([]);
 }
 
 // Axe reads the colours of the frame it runs in, so a colour transition still running (the

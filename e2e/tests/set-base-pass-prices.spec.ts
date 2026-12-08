@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { passPrices, setPassPrice, tokenFor, type PassPrice } from '../support/api';
-import { APP_URL, HOTEL_MANAGER } from '../support/env';
+import { APP_URL, HOTEL_MANAGER, MANAGER_PRAIA, MANAGER_SALINAS, OPERATOR } from '../support/env';
+import { HOTELS, buyPass, currentPass, guestToken, guestWithStay } from '../support/guests';
 import { expectNoSeriousAccessibilityViolations, logIn } from '../support/pages';
 
 // RIA-121: a hotel manager changes the base price of a pass in the backoffice, for the three
-// hotels (BR3). The rules behind it (limits, roles, passes keeping their price) are covered by
-// Cucumber and the API tests; this covers the UI path. The prices are shared by the whole stack,
+// hotels (BR3). Acceptance criteria (Jira): a new price for the 1-day pass is used by new purchases
+// at the three hotels; a pass already bought keeps its original price. The prices are shared by the whole stack,
 // so the ones found before each test are put back after it, through the API. The "requirements"
 // annotation becomes a JUnit property, so Xray links each result to the story.
 const STORY = { type: 'requirements', description: 'RIA-121' };
@@ -48,6 +49,55 @@ test.describe('Set the base pass prices @RIA-121', { annotation: STORY }, () => 
     await visitor.close();
   });
 
+  test('a new 1-day price is used by new purchases at the three hotels @BR3', async ({ page }) => {
+    await logIn(page, HOTEL_MANAGER);
+    await page.getByRole('link', { name: 'Hotel backoffice' }).click();
+
+    const prices = page.getByRole('region', { name: 'Base prices of the passes' });
+    await prices.getByLabel('Price of the 1-day pass (€)').fill('9.50');
+    await prices.getByRole('button', { name: 'Save the price of the 1-day pass' }).click();
+    await expect(prices.getByRole('status')).toContainText('now costs €9.50');
+
+    for (const [hotel, manager] of [
+      [HOTELS.praia, MANAGER_PRAIA],
+      [HOTELS.salinas, MANAGER_SALINAS],
+      [HOTELS.centro, HOTEL_MANAGER],
+    ] as const) {
+      const guest = await guestWithStay(await tokenFor(manager), hotel.id);
+      const pass = await buyPass(await guestToken(guest), 'ONE_DAY');
+      expect(pass.priceCents).toBe(950);
+    }
+  });
+
+  test('a pass already bought keeps its original price', async ({ page }) => {
+    const guest = await guestWithStay(await tokenFor(HOTEL_MANAGER), HOTELS.centro.id);
+    const bought = await buyPass(await guestToken(guest), 'ONE_DAY');
+    await logIn(page, HOTEL_MANAGER);
+    await page.getByRole('link', { name: 'Hotel backoffice' }).click();
+
+    const prices = page.getByRole('region', { name: 'Base prices of the passes' });
+    const changed = bought.priceCents === 950 ? '9.75' : '9.50';
+    await prices.getByLabel('Price of the 1-day pass (€)').fill(changed);
+    await prices.getByRole('button', { name: 'Save the price of the 1-day pass' }).click();
+    await expect(prices.getByRole('status')).toContainText(`now costs €${changed}`);
+
+    expect((await currentPass(await guestToken(guest)))?.priceCents).toBe(bought.priceCents);
+  });
+
+  for (const price of ['0', '-5']) {
+    test(`a price of ${price} is refused`, async ({ page }) => {
+      await logIn(page, HOTEL_MANAGER);
+      await page.getByRole('link', { name: 'Hotel backoffice' }).click();
+
+      const prices = page.getByRole('region', { name: 'Base prices of the passes' });
+      await prices.getByLabel('Price of the 1-day pass (€)').fill(price);
+      await prices.getByRole('button', { name: 'Save the price of the 1-day pass' }).click();
+
+      await expect(prices.getByRole('alert')).toHaveText('Enter a price from €0.01 to €500.00.');
+      expect(await passPrices()).toEqual(before);
+    });
+  }
+
   test('a price above 500 euros is refused and the price stays', async ({ page }) => {
     await logIn(page, HOTEL_MANAGER);
     await page.getByRole('link', { name: 'Hotel backoffice' }).click();
@@ -76,5 +126,15 @@ test.describe('Set the base pass prices @RIA-121', { annotation: STORY }, () => 
     await page.getByLabel('Language').selectOption('pt');
     await expect(page.getByRole('heading', { name: 'Preço base dos passes' })).toBeVisible();
     await expectNoSeriousAccessibilityViolations(page);
+  });
+});
+
+test.describe('Set the base pass prices, other roles @RIA-121', { annotation: STORY }, () => {
+  test('an operator cannot change the prices', async ({ page }) => {
+    await logIn(page, OPERATOR);
+
+    await page.goto('/hotel');
+
+    await expect(page.getByText('This area is not part of your role')).toBeVisible();
   });
 });
