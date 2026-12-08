@@ -3,6 +3,7 @@ import {
   VILA_RIA_TIME_ZONE,
   estimatedRangeKm,
   formatClock,
+  formatDate,
   formatDateTime,
   formatDay,
   formatDuration,
@@ -11,6 +12,7 @@ import {
   formatRelative,
   formatTime,
   intlLocale,
+  isMidnightInVilaRia,
 } from './format';
 
 describe('formatMoney', () => {
@@ -82,6 +84,30 @@ describe('formatDateTime', () => {
 
   it('moves the date forward when Lisbon has passed midnight', () => {
     expect(formatDateTime('2026-06-30T23:30:00Z', 'en')).toContain('Jul 1, 2026');
+  });
+});
+
+describe('formatDate', () => {
+  it('shows the day in Vila Ria, without the time', () => {
+    expect(formatDate('2026-11-28T23:59:59Z', 'en')).toBe('Nov 28, 2026');
+    expect(formatDate('2026-11-28T23:59:59Z', 'pt')).toBe('28/11/2026');
+  });
+
+  it('uses the day in Vila Ria, not in UTC, in summer', () => {
+    expect(formatDate('2026-07-10T23:30:00Z', 'en')).toBe('Jul 11, 2026');
+  });
+});
+
+describe('isMidnightInVilaRia', () => {
+  it('knows midnight in winter (UTC) and in summer (UTC+1)', () => {
+    expect(isMidnightInVilaRia('2026-11-29T00:00:00Z')).toBe(true);
+    expect(isMidnightInVilaRia('2026-07-10T23:00:00Z')).toBe(true);
+  });
+
+  it('is false for any other time, even midnight in UTC during summer', () => {
+    expect(isMidnightInVilaRia('2026-11-28T10:00:00Z')).toBe(false);
+    expect(isMidnightInVilaRia('2026-07-11T00:00:00Z')).toBe(false);
+    expect(isMidnightInVilaRia('2026-11-29T00:01:00Z')).toBe(false);
   });
 });
 
