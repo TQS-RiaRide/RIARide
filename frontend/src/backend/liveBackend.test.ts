@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { requirement } from '../test/xray';
 import type { Backend } from './Backend';
 import { createLiveBackend, isActiveTrip } from './liveBackend';
 import { InvalidResponseError } from './parse';
@@ -555,7 +556,7 @@ describe('live backend: hubs and fleet', () => {
 });
 
 describe('live backend: tickets and stays', () => {
-  it('opens a ticket and lists it', async () => {
+  it('opens a ticket', async () => {
     const ticket = {
       id: 't-1',
       vehicleCode: 'EB-9',
@@ -568,12 +569,9 @@ describe('live backend: tickets and stays', () => {
     };
     route('POST', '/api/v1/tickets', json(ticket, 201));
 
-    const opened = await backend.openTicket({ vehicleCode: 'EB-9', description: 'Flat tyre.' });
-
-    expect(opened).toEqual(ticket);
-    expect(JSON.parse(String(requestTo('POST', '/api/v1/tickets').body))).toEqual({
-      vehicleCode: 'EB-9',
-      description: 'Flat tyre.',
+    expect(await backend.openTicket({ vehicleCode: 'EB-9', description: 'Flat tyre.' })).toEqual({
+      ...ticket,
+      outOfSla: false,
     });
   });
 
@@ -590,13 +588,13 @@ describe('live backend: tickets and stays', () => {
       vehicleStatus: 'MAINTENANCE',
       maintenancePending: false,
     };
-    route('GET', '/api/v1/tickets/open', json([elsewhere]));
+    route('GET', '/api/v1/tickets', json([elsewhere]));
 
-    expect(await backend.tickets()).toEqual([elsewhere]);
+    expect(await backend.tickets()).toEqual([{ ...elsewhere, outOfSla: false }]);
   });
 
   it('rejects an open ticket list that is not an array', async () => {
-    route('GET', '/api/v1/tickets/open', json({ not: 'a list' }));
+    route('GET', '/api/v1/tickets', json({ not: 'a list' }));
 
     await expect(backend.tickets()).rejects.toThrow('The backend returned an invalid tickets');
   });
@@ -726,11 +724,12 @@ describe('live backend: ticket assignment (RIA-93)', () => {
     expect(await backend.technicians()).toEqual([{ id: BRUNO, name: 'Bruno Costa' }]);
   });
 
-  it('assigns a ticket with a PUT', async () => {
+  // The ticket list is read from the API (RIA-95), which returns the assignment from then on.
+  it('assigns a ticket', async () => {
     const assigned = { ...TICKET, technicianId: BRUNO, assignedAt: '2026-11-25T11:00:00Z' };
     route('PUT', '/api/v1/tickets/t-1/technician', json(assigned));
 
-    expect(await backend.assignTicket('t-1', BRUNO)).toEqual(assigned);
+    expect(await backend.assignTicket('t-1', BRUNO)).toEqual({ ...assigned, outOfSla: false });
 
     expect(JSON.parse(String(requestTo('PUT', '/api/v1/tickets/t-1/technician').body))).toEqual({
       technicianId: BRUNO,
@@ -741,7 +740,7 @@ describe('live backend: ticket assignment (RIA-93)', () => {
     const mine = { ...TICKET, technicianId: BRUNO, assignedAt: '2026-11-25T11:00:00Z' };
     route('GET', '/api/v1/tickets/assigned-to-me', json([mine]));
 
-    expect(await backend.myTickets()).toEqual([mine]);
+    expect(await backend.myTickets()).toEqual([{ ...mine, outOfSla: false }]);
   });
 
   it('reports a refused assignment as a problem', async () => {
@@ -778,7 +777,7 @@ describe('live backend: closing a ticket (RIA-94)', () => {
   it('closes the ticket with a POST and no body', async () => {
     route('POST', '/api/v1/tickets/t-1/close', json(CLOSED));
 
-    expect(await backend.closeTicket('t-1')).toEqual(CLOSED);
+    expect(await backend.closeTicket('t-1')).toEqual({ ...CLOSED, outOfSla: false });
 
     expect(requestTo('POST', '/api/v1/tickets/t-1/close').body).toBeUndefined();
   });
@@ -791,6 +790,38 @@ describe('live backend: closing a ticket (RIA-94)', () => {
     );
 
     await expect(backend.closeTicket('t-1')).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe('live backend: the dashboard tickets (RIA-95)', () => {
+  requirement('RIA-95');
+
+  const OPEN = {
+    id: 't-7',
+    vehicleCode: 'EB-911',
+    status: 'OPEN',
+    description: 'Display does not turn on.',
+    openedAt: '2026-11-25T10:00:00Z',
+    slaDueAt: '2026-11-26T10:00:00Z',
+    vehicleStatus: 'MAINTENANCE',
+    maintenancePending: false,
+    outOfSla: true,
+    outOfSlaAt: '2026-11-26T10:01:00Z',
+  };
+
+  it('lists the open tickets from GET /api/v1/tickets, with their out-of-SLA mark', async () => {
+    route('GET', '/api/v1/tickets', json([OPEN]));
+
+    expect(await backend.tickets()).toEqual([OPEN]);
+  });
+
+  it('lists the tickets the platform has, not the ones this browser opened', async () => {
+    route('POST', '/api/v1/tickets', json({ ...OPEN, id: 't-8', outOfSla: false }, 201));
+    route('GET', '/api/v1/tickets', json([OPEN]));
+
+    await backend.openTicket({ vehicleCode: 'EB-911', description: 'Display does not turn on.' });
+
+    expect((await backend.tickets()).map((ticket) => ticket.id)).toEqual(['t-7']);
   });
 });
 

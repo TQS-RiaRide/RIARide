@@ -556,7 +556,7 @@ class TicketAssignmentApiIT {
   // --- Every open ticket (RIA-1090) ---------------------------------------------------------
 
   private ResultActions openTickets(String token) throws Exception {
-    var request = get("/api/v1/tickets/open");
+    var request = get("/api/v1/tickets");
     if (token != null) {
       request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
     }

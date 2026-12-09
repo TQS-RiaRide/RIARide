@@ -185,12 +185,6 @@ class RoleAccessMatrixIT {
               "/api/v1/tickets/{id}/technician",
               "/api/v1/tickets/" + ANY_ID + "/technician",
               Set.of(Role.OPERATOR, Role.ADMIN)),
-          // Every open ticket, for the operator to assign and the fleet dashboard (RIA-1090).
-          new Endpoint(
-              "GET",
-              "/api/v1/tickets/open",
-              "/api/v1/tickets/open",
-              Set.of(Role.OPERATOR, Role.ADMIN)),
           new Endpoint(
               "GET",
               "/api/v1/tickets/assigned-to-me",
@@ -202,6 +196,9 @@ class RoleAccessMatrixIT {
               "/api/v1/tickets/{id}/close",
               "/api/v1/tickets/" + ANY_ID + "/close",
               Set.of(Role.TECHNICIAN)),
+          // The dashboard's open tickets with their out-of-SLA mark (RIA-95).
+          new Endpoint(
+              "GET", "/api/v1/tickets", "/api/v1/tickets", Set.of(Role.OPERATOR, Role.ADMIN)),
           new Endpoint(
               "GET",
               "/api/v1/technicians",

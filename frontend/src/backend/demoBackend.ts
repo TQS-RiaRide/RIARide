@@ -310,6 +310,17 @@ export function createDemoBackend({
     }
   };
 
+  // What SlaBreachJob does on the platform (RIA-95): an open ticket whose deadline has been
+  // reached, the exact deadline included, is marked out of SLA once. The demo marks it at its
+  // deadline, as if the job ran at that moment.
+  const markOutOfSla = () => {
+    state.tickets = state.tickets.map((t) =>
+      t.status === 'OPEN' && !t.outOfSla && now() >= Date.parse(t.slaDueAt)
+        ? { ...t, outOfSla: true, outOfSlaAt: t.slaDueAt }
+        : t,
+    );
+  };
+
   // A trip is confirmed by telemetry a moment after it is requested.
   const withTelemetry = (trip: Trip): Trip => {
     if (trip.status !== 'STARTING') return trip;
@@ -634,11 +645,12 @@ export function createDemoBackend({
     },
 
     tickets: () =>
-      settle(() =>
-        state.tickets
+      settle(() => {
+        markOutOfSla();
+        return state.tickets
           .filter((t) => t.status === 'OPEN')
-          .sort((a, b) => a.slaDueAt.localeCompare(b.slaDueAt)),
-      ),
+          .sort((a, b) => a.slaDueAt.localeCompare(b.slaDueAt));
+      }),
 
     openTicket(request) {
       return settle(() => {
@@ -668,6 +680,7 @@ export function createDemoBackend({
           slaDueAt: new Date(opened + SLA_HOURS * 3_600_000).toISOString(),
           vehicleStatus: pending ? 'IN_USE' : 'MAINTENANCE',
           maintenancePending: pending,
+          outOfSla: false,
         };
         state.tickets = [...state.tickets, ticket];
         return ticket;
@@ -697,11 +710,12 @@ export function createDemoBackend({
     },
 
     myTickets: () =>
-      settle(() =>
-        state.tickets
+      settle(() => {
+        markOutOfSla();
+        return state.tickets
           .filter((t) => t.status === 'OPEN' && t.technicianId === DEMO_TECHNICIAN_ID)
-          .sort((a, b) => a.slaDueAt.localeCompare(b.slaDueAt)),
-      ),
+          .sort((a, b) => a.slaDueAt.localeCompare(b.slaDueAt));
+      }),
 
     // The same rules as the platform (RIA-94): only the demo technician's own open ticket, and the
     // bike returns to service once none of its tickets is open.
@@ -724,8 +738,12 @@ export function createDemoBackend({
         if (vehicle && !othersOpen && vehicle.status === 'MAINTENANCE') {
           replaceVehicle({ ...vehicle, status: 'AVAILABLE' });
         }
+        const late = now() >= Date.parse(current.slaDueAt);
         const closed: Ticket = {
           ...current,
+          ...(late && !current.outOfSla
+            ? { outOfSla: true, outOfSlaAt: new Date(now()).toISOString() }
+            : {}),
           status: 'CLOSED',
           resolvedAt: new Date(now()).toISOString(),
           vehicleStatus:

@@ -32,7 +32,7 @@ export type DataMode = 'live' | 'demo';
  * Everything the screens need from the platform: one port, two adapters.
  *
  * - live: the real REST API. Where the API has no read endpoint yet (trip
- *   history, ticket list, technical metrics: RIA-118, RIA-120, RIA-123), it lists what this
+ *   history, technical metrics: RIA-118, RIA-123), it lists what this
  *   browser created or read, and returns null where nothing can be known.
  * - demo: an in-memory Vila Ria with synthetic data, so the UI runs with no backend.
  *

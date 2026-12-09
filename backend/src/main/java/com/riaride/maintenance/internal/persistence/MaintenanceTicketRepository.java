@@ -33,20 +33,6 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
       """)
   List<MaintenanceTicket> findOpenByTechnicianId(@Param("technicianId") String technicianId);
 
-  /**
-   * Lists every open ticket, assigned or not, in the same order (RIA-1090).
-   *
-   * <p>The operator assigns from it and the fleet dashboard lists it by SLA deadline. Uses V18's
-   * partial index too.
-   */
-  @Query(
-      """
-      select t from MaintenanceTicket t
-      where t.status = com.riaride.maintenance.internal.domain.TicketStatus.OPEN
-      order by t.slaDueAt asc, t.id asc
-      """)
-  List<MaintenanceTicket> findAllOpen();
-
   // The bike a ticket is for, read without loading or locking the ticket (RIA-94): the bike's row
   // is locked before the ticket's.
   @Query("select t.vehicleId from MaintenanceTicket t where t.id = :id")
@@ -55,6 +41,29 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
   // Whether another ticket of the bike has this status (RIA-94): a bike returns to service only
   // when the ticket being closed was its last open one.
   boolean existsByVehicleIdAndStatusAndIdNot(UUID vehicleId, TicketStatus status, UUID id);
+
+  // The open tickets not yet marked out of SLA whose deadline has been reached, the exact deadline
+  // included (RIA-95), for SlaBreachJob. OPEN is a literal, so PostgreSQL can use V29's partial
+  // index (ix_maintenance_ticket_sla_watch).
+  @Query(
+      """
+      select t.id from MaintenanceTicket t
+      where t.status = com.riaride.maintenance.internal.domain.TicketStatus.OPEN
+        and t.outOfSlaAt is null
+        and t.slaDueAt <= :now
+      order by t.slaDueAt asc, t.id asc
+      """)
+  List<UUID> findIdsOfOpenUnmarkedDueBy(@Param("now") Instant now);
+
+  // Every open ticket, earliest deadline first and then by id, for the dashboard's list (RIA-95;
+  // RIA-120 extends it).
+  @Query(
+      """
+      select t from MaintenanceTicket t
+      where t.status = com.riaride.maintenance.internal.domain.TicketStatus.OPEN
+      order by t.slaDueAt asc, t.id asc
+      """)
+  List<MaintenanceTicket> findOpen();
 
   // Whether a ticket was already opened for this fault message (RIA-97): a fault is delivered at
   // least once, so a redelivery must not open a second ticket.

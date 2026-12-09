@@ -215,9 +215,9 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
       );
     },
 
-    // RIA-1090: every open ticket, earliest deadline first, whoever opened it and wherever.
+    // The dashboard's open tickets, with their out-of-SLA mark (RIA-95).
     async tickets() {
-      return list(await call('/api/v1/tickets/open'), parseTicket, 'tickets');
+      return list(await call('/api/v1/tickets'), parseTicket, 'tickets');
     },
 
     async openTicket(request) {
