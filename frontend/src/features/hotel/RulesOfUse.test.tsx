@@ -104,14 +104,16 @@ describe('Hub capacity', () => {
     expect(within(panel).getByLabelText('Capacity of Farol da Barra')).toBeInTheDocument();
   });
 
-  it('changes the capacity of a hub with Enter', async () => {
+  it('changes the capacity of a hub with its Save button', async () => {
     const backend = createDemoBackend({ latencyMs: 0 });
     const panel = await hubCapacity({ ...personaUser('manager'), hotelId: HOTELS[1].id }, backend);
     const field = await within(panel).findByLabelText('Capacity of Marés Praia');
     await type(field, '14');
 
     await act(async () => {
-      fireEvent.submit(field);
+      fireEvent.click(
+        within(panel).getByRole('button', { name: 'Save the capacity of Marés Praia' }),
+      );
     });
 
     expect(await within(panel).findByRole('status')).toHaveTextContent(
@@ -132,7 +134,9 @@ describe('Hub capacity', () => {
     await type(field, '1');
 
     await act(async () => {
-      fireEvent.submit(field);
+      fireEvent.click(
+        within(panel).getByRole('button', { name: 'Save the capacity of Marés Centro' }),
+      );
     });
 
     expect(await within(panel).findByRole('alert')).toHaveTextContent(
@@ -150,7 +154,9 @@ describe('Hub capacity', () => {
     await type(field, '0');
 
     await act(async () => {
-      fireEvent.submit(field);
+      fireEvent.click(
+        within(panel).getByRole('button', { name: 'Save the capacity of Marés Centro' }),
+      );
     });
 
     expect(field).toHaveAccessibleDescription('Enter a whole number of bikes, at least 1.');
