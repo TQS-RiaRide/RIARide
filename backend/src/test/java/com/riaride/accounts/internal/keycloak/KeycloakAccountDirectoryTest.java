@@ -41,7 +41,8 @@ class KeycloakAccountDirectoryTest {
       "{\"id\": \""
           + BRUNO
           + "\", \"username\": \"bruno.costa\", \"firstName\": \"Bruno\","
-          + " \"lastName\": \"Costa\", \"email\": \"bruno.costa@rodaleve.test\", \"enabled\": true}";
+          + " \"lastName\": \"Costa\", \"email\": \"bruno.costa@rodaleve.test\","
+          + " \"enabled\": true}";
 
   private MockRestServiceServer keycloak;
   private KeycloakAccountDirectory directory;

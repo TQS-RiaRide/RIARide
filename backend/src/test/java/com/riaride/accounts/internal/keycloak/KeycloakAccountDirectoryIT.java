@@ -144,7 +144,7 @@ class KeycloakAccountDirectoryIT {
 
   private CreatedUser user(String firstName, String role) {
     var username = "ria113-" + UUID.randomUUID();
-    var password = UUID.randomUUID().toString();
+    final var password = UUID.randomUUID().toString();
     var user = new UserRepresentation();
     user.setUsername(username);
     user.setEmail(username + "@example.test");
