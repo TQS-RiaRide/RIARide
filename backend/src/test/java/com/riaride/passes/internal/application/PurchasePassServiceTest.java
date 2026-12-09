@@ -329,6 +329,25 @@ class PurchasePassServiceTest {
     assertThat(refund.getValue().idempotencyKey()).isEqualTo(SCOPED_KEY + ":refund");
   }
 
+  // The request that reserved the pass releases it after the refund, so the guest can buy again.
+  @Requirement("RIA-52")
+  @Test
+  void shouldReleaseItsReservationWhenThePassCannotBeStoredAfterwards() {
+    givenGuestCanBuy(PassType.STAY, 2500, 5000);
+    when(gateway.purchase(any())).thenReturn(PAID);
+    doThrow(new IllegalStateException("database down"))
+        .when(book)
+        .confirm(any(Pass.class), any(), any());
+    when(gateway.refund(any())).thenReturn(new RefundResult("re_1", false));
+    var reserved = ArgumentCaptor.forClass(Pass.class);
+    var command = buy(PassType.STAY);
+
+    assertThatThrownBy(() -> service.purchase(command)).isInstanceOf(PassNotCreatedException.class);
+
+    verify(book).reserve(reserved.capture(), any());
+    verify(book).releasePending(reserved.getValue());
+  }
+
   @Requirement("RIA-52")
   @Test
   void shouldKeepTheOriginalErrorWhenTheRefundAlsoFails() {

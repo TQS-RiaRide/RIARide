@@ -387,6 +387,35 @@ The 50 virtual users stand for a peak above the expected demand of three hotels,
 
 **GBFS contract test (T9).** If the GBFS extension is adopted, the public feed is validated against the official GBFS v3.0 JSON schemas in an integration test.
 
+**Mutation testing.** Coverage shows that a line ran, not that a test would notice it change. Section 6.7 warns that AI-written tests can reach the coverage threshold with weak assertions, so [PIT](https://pitest.org/) measures how strong the assertions are. PIT changes the code one small edit at a time (a mutant: a flipped condition, a removed call, a changed return value) and runs the unit tests against each mutant. A mutant the tests fail on is killed; one they still pass is a gap.
+
+PIT runs on demand, not on every build, because it runs the tests once per mutant: `./mvnw -Pmutation test-compile org.pitest:pitest-maven:mutationCoverage` from `backend/` ([RIA-1113](https://riaride.atlassian.net/browse/RIA-1113)). It mutates the domain and application code of the trips, passes and maintenance modules, takes about 30 seconds, and writes its report to `backend/target/pit-reports/`. It runs only the unit tests, so code that only integration tests check counts as not covered.
+
+Results on 9 December 2026:
+
+| Module | Mutants killed | Mutation score | Test strength (killed among mutants that tests reach) |
+|---|---|---|---|
+| trips | 268 / 283 | 95 % | 100 % |
+| passes | 182 / 200 | 91 % | 98 % |
+| maintenance | 86 / 96 | 90 % | 99 % |
+
+Before RIA-1113, trips and passes scored 92 % (444 of 483). Three new unit tests killed the mutants that showed real gaps:
+
+- **A failed purchase did not have to free the guest's reservation.** No test checked that a purchase whose pass cannot be stored after the payment releases the reservation it made.
+- **A cancelled booking could still start a trip.** No test checked that an unlock confirmed for a booking already cancelled fails the trip.
+- **A deposit could be refunded twice.** No test checked that a refund is not requested again when a concurrent run has already settled the deposit.
+
+The five mutants that survive are accepted:
+
+- **`isNew` of `PassQuote` and `MaintenanceTicket`.** It tells Spring Data whether to insert or update, which only the integration tests against PostgreSQL exercise.
+- **The lower bound in `Pass.depositRefunded`.** Changing `< 0` to `<= 0` only refuses a refund of zero, which never happens: nothing left to refund withholds the deposit instead.
+- **The `PENDING` filter in `PurchasePassService`.** A pass found under the key that is not pending has been confirmed, so the purchase is in the ledger and the method has already returned it.
+- **The empty result in `DepositRefundJob`.** Returning `null` instead fails inside the job's own error handling, so the deposit stays held either way; only the log message differs.
+
+The mutants with no coverage are mostly record accessors, `orElseThrow` messages and code that only integration tests reach, such as the ticket read model `TicketViews`.
+
+**Agent-written code (AI5).** The maintenance module holds the code an implementer agent wrote for RIA-93. `AssignTechnicianService`, which its unit tests cover, kills all 5 of its mutants. `TicketViews`, which the agent started and people extended in #157 and #174, has no unit test, so PIT does not reach any of its mutants; its integration tests (`TicketAssignmentApiIT`) cover it instead. The human-written rest of the module scores 98 %. With one agent-generated story, this compares too little code to say that agent-written tests are weaker or stronger; it shows that both kinds reach the same mutation score where they have unit tests.
+
 ### 5.6 Exploratory testing
 
 From I3, each member runs one 60-minute session per iteration, guided by a written charter (for example, "explore trip end when the hub is full, to find wrong charges"). At least one session per iteration uses the guest flow with the keyboard only (section 3.4). Notes are kept in the story or a Jira task. Each defect found becomes a Jira bug, and each gap in the automated tests becomes a new test.
