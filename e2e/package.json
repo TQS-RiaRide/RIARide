@@ -7,16 +7,20 @@
     "node": "^22.22.2 || >=24.15.0"
   },
   "scripts": {
-    "test": "playwright test",
-    "typecheck": "tsc --noEmit",
+    "test": "npm run test:core; core=$?; npm run test:global-settings && exit $core",
+    "test:core": "bddgen && E2E_RUN=core playwright test --project=chromium --project=bdd",
+    "test:global-settings": "E2E_RUN=global-settings playwright test --project=global-settings",
+    "typecheck": "bddgen && tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
-    "prettier": "^3.10.1",
+    "mqtt": "5.16.1",
+    "playwright-bdd": "^9.2.1",
+    "prettier": "^3.10.2",
     "typescript": "^7.0.2"
   }
 }
