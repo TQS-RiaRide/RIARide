@@ -8,6 +8,8 @@
 
 # Java
 target/
+# jqwik's record of failed samples, rerun first on the next run (RIA-1114)
+.jqwik-database
 build/
 .gradle/
 *.class
