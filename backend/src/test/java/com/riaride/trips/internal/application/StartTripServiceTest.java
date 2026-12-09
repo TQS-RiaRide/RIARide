@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -86,15 +85,23 @@ class StartTripServiceTest {
             events,
             Clock.fixed(NOW, ZoneOffset.UTC),
             PROPERTIES);
-    lenient()
-        .when(guests.findActiveGuest(KEYCLOAK_ID))
+    when(guests.findActiveGuest(KEYCLOAK_ID))
         .thenReturn(
             Optional.of(new ActiveGuest(GUEST, UUID.randomUUID(), LocalDate.parse("2026-12-02"))));
-    lenient().when(passes.findUsablePass(GUEST)).thenReturn(Optional.of(new UsablePass(PASS)));
-    lenient()
-        .when(reservations.saveAndFlush(any(Reservation.class)))
-        .thenAnswer(call -> call.getArgument(0));
-    lenient().when(trips.saveAndFlush(any(Trip.class))).thenAnswer(call -> call.getArgument(0));
+  }
+
+  private void givenAUsablePass() {
+    when(passes.findUsablePass(GUEST)).thenReturn(Optional.of(new UsablePass(PASS)));
+  }
+
+  // A new hold is saved only when the bike is reserved afresh.
+  private void givenTheNewHoldIsSaved() {
+    when(reservations.saveAndFlush(any(Reservation.class))).thenAnswer(call -> call.getArgument(0));
+  }
+
+  // A trip is saved only once the bike is held for the pass.
+  private void givenTheTripIsSaved() {
+    when(trips.saveAndFlush(any(Trip.class))).thenAnswer(call -> call.getArgument(0));
   }
 
   private static StartTripCommand start(String vehicleCode) {
@@ -104,6 +111,9 @@ class StartTripServiceTest {
   @Requirement("RIA-54")
   @Test
   void shouldReserveBikeAndCreateStartingTrip() {
+    givenAUsablePass();
+    givenTheNewHoldIsSaved();
+    givenTheTripIsSaved();
     when(reservations.findByPassIdAndStatus(PASS, ReservationStatus.ACTIVE))
         .thenReturn(Optional.empty());
     when(vehicles.reserve("EB-201")).thenReturn(EB_201);
@@ -126,6 +136,7 @@ class StartTripServiceTest {
   @Requirement("RIA-54")
   @Test
   void shouldRefuseWhenTripAlreadyInProgress() {
+    givenAUsablePass();
     when(trips.existsByPassIdAndStatusIn(PASS, TripStatus.ACTIVE)).thenReturn(true);
 
     assertThatThrownBy(() -> service.start(start("EB-202")))
@@ -162,6 +173,8 @@ class StartTripServiceTest {
   @Requirement("RIA-54")
   @Test
   void shouldReuseActiveReservationForSameBikeAfterFailedStart() {
+    givenAUsablePass();
+    givenTheTripIsSaved();
     var held = Reservation.hold(PASS, EB_201, NOW.minusSeconds(120), Duration.ofMinutes(15));
     when(reservations.findByPassIdAndStatus(PASS, ReservationStatus.ACTIVE))
         .thenReturn(Optional.of(held));
@@ -183,6 +196,8 @@ class StartTripServiceTest {
   @Requirement("RIA-92")
   @Test
   void shouldRefuseToReuseHoldWhoseBikeIsNoLongerReserved() {
+    givenAUsablePass();
+    givenTheNewHoldIsSaved();
     var held = Reservation.hold(PASS, EB_201, NOW.minusSeconds(120), Duration.ofMinutes(15));
     when(reservations.findByPassIdAndStatus(PASS, ReservationStatus.ACTIVE))
         .thenReturn(Optional.of(held));
@@ -201,6 +216,9 @@ class StartTripServiceTest {
   @Requirement("RIA-92")
   @Test
   void shouldCancelHoldWhoseBikeIsNoLongerReservedAndReserveAnotherBike() {
+    givenAUsablePass();
+    givenTheNewHoldIsSaved();
+    givenTheTripIsSaved();
     var held = Reservation.hold(PASS, EB_201, NOW.minusSeconds(120), Duration.ofMinutes(15));
     var eb202 = new ReservedVehicle(UUID.randomUUID(), "EB-202", HUB);
     when(reservations.findByPassIdAndStatus(PASS, ReservationStatus.ACTIVE))
@@ -222,6 +240,7 @@ class StartTripServiceTest {
   @Requirement("RIA-54")
   @Test
   void shouldRefuseOtherBikeWhileReservationHeld() {
+    givenAUsablePass();
     var held = Reservation.hold(PASS, EB_201, NOW.minusSeconds(120), Duration.ofMinutes(15));
     when(reservations.findByPassIdAndStatus(PASS, ReservationStatus.ACTIVE))
         .thenReturn(Optional.of(held));
@@ -238,6 +257,7 @@ class StartTripServiceTest {
   @Requirement("RIA-54")
   @Test
   void shouldNotRequestAnUnlockWhenTheBikeCannotBeReserved() {
+    givenAUsablePass();
     when(reservations.findByPassIdAndStatus(PASS, ReservationStatus.ACTIVE))
         .thenReturn(Optional.empty());
     when(vehicles.reserve("EB-201")).thenThrow(new VehicleNotBookableException());
@@ -253,6 +273,9 @@ class StartTripServiceTest {
   @Requirement("RIA-54")
   @Test
   void shouldExpireHeldReservationAndReserveAnotherBikeOnceTheHoldEnded() {
+    givenAUsablePass();
+    givenTheNewHoldIsSaved();
+    givenTheTripIsSaved();
     var held =
         Reservation.hold(PASS, EB_201, NOW.minus(Duration.ofMinutes(15)), Duration.ofMinutes(15));
     var eb202 = new ReservedVehicle(UUID.randomUUID(), "EB-202", HUB);
@@ -275,6 +298,9 @@ class StartTripServiceTest {
   @Requirement("RIA-54")
   @Test
   void shouldReserveTheSameBikeAfreshOnceItsHoldEnded() {
+    givenAUsablePass();
+    givenTheNewHoldIsSaved();
+    givenTheTripIsSaved();
     var held =
         Reservation.hold(PASS, EB_201, NOW.minus(Duration.ofMinutes(20)), Duration.ofMinutes(15));
     when(reservations.findByPassIdAndStatus(PASS, ReservationStatus.ACTIVE))
