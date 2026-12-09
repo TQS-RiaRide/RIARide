@@ -81,7 +81,9 @@ export interface Hub {
 }
 
 /** A bike as a hub lists it (GET /api/v1/hubs/{id}/vehicles). */
+/** A bike at a hub; id is null only when an older backend does not report it. */
 export interface HubVehicle {
+  id: string | null;
   code: string;
   type: VehicleType;
   status: VehicleStatus;
@@ -89,9 +91,8 @@ export interface HubVehicle {
   bookable: boolean;
 }
 
-/** A bike in the operator's fleet view; id is null when this app does not know it yet. */
+/** A bike in the operator's fleet view. */
 export interface FleetVehicle extends HubVehicle {
-  id: string | null;
   hubId: string | null;
   hubName: string | null;
 }
@@ -239,4 +240,32 @@ export interface SignUpRequest {
 export interface OpenTicketRequest {
   vehicleCode: string;
   description: string;
+}
+
+export type ReservationStatus = 'ACTIVE' | 'USED' | 'EXPIRED';
+
+/** A bike booked in advance and held for the guest until expiresAt (RIA-90, BR11). */
+export interface Reservation {
+  id: string;
+  status: ReservationStatus;
+  vehicleCode: string;
+  hubId: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+/** The rules of use of the hotel group (RIA-96): one maximum trip duration for every hotel (BR7).
+ * effectiveFrom is when it took effect; trips that start from then on follow it. */
+export interface UsageRule {
+  maxTripDurationMinutes: number;
+  effectiveFrom: string;
+}
+
+/** A hub after its capacity changed (RIA-96, BR10). */
+export interface HubCapacity {
+  id: string;
+  name: string;
+  capacity: number;
+  dockedBikes: number;
+  freeSlots: number;
 }

@@ -101,6 +101,7 @@ class HubVehiclesApiIT {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer GUEST"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[*].code").value(contains("EB-601", "EB-602", "EB-603", "EB-604")))
+        .andExpect(jsonPath("$[0].id").isString())
         .andExpect(jsonPath("$[0].status").value("AVAILABLE"))
         .andExpect(jsonPath("$[0].batteryPct").value(18))
         .andExpect(jsonPath("$[0].bookable").value(false))

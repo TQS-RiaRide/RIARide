@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { HOTELS } from '../../backend/hotels';
 import { useRegisterStay } from '../../backend/queries';
+import { useAuth } from '../auth/useAuth';
 import type { Stay } from '../../backend/types';
 import { Button, Icon } from '../../components/ui/ui';
 import { refusedFields, useErrorText } from '../../lib/errors';
@@ -15,15 +16,21 @@ function isoDate(offsetDays: number): string {
   return local.toISOString().slice(0, 10);
 }
 
+// A manager may only register stays at the hotel they manage (RIA-1092), so the form starts there.
+function initialHotel(managedHotelId: string | null): string {
+  return HOTELS.find((hotel) => hotel.id === managedHotelId)?.id ?? HOTELS[0].id;
+}
+
 // At check-in the hotel registers the stay and gets the code the guest signs up with (RIA-50, BR1).
 export default function RegisterStayForm() {
   const { t, i18n } = useTranslation('hotel');
   const register = useRegisterStay();
   const errorText = useErrorText();
+  const { state } = useAuth();
   const ids = { name: useId(), hotel: useId(), in: useId(), out: useId(), error: useId() };
   const [values, setValues] = useState({
     guestName: '',
-    hotelId: HOTELS[0].id as string,
+    hotelId: initialHotel(state.status === 'authenticated' ? state.user.hotelId : null),
     checkIn: isoDate(0),
     checkOut: isoDate(3),
   });

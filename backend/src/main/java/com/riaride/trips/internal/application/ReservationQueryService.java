@@ -3,7 +3,9 @@ package com.riaride.trips.internal.application;
 import com.riaride.accounts.GuestDirectory;
 import com.riaride.passes.PassUsage;
 import com.riaride.trips.internal.domain.Reservation;
+import com.riaride.trips.internal.domain.ReservationStatus;
 import com.riaride.trips.internal.persistence.ReservationRepository;
+import java.time.Clock;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -19,12 +21,14 @@ public class ReservationQueryService {
   private final GuestDirectory guests;
   private final PassUsage passes;
   private final ReservationRepository reservations;
+  private final Clock clock;
 
   public ReservationQueryService(
-      GuestDirectory guests, PassUsage passes, ReservationRepository reservations) {
+      GuestDirectory guests, PassUsage passes, ReservationRepository reservations, Clock clock) {
     this.guests = guests;
     this.passes = passes;
     this.reservations = reservations;
+    this.clock = clock;
   }
 
   // Empty when the reservation does not exist or its pass is another guest's.
@@ -36,5 +40,22 @@ public class ReservationQueryService {
             reservations
                 .findById(reservationId)
                 .filter(reservation -> passes.belongsTo(reservation.getPassId(), guestId)));
+  }
+
+  /**
+   * Finds the booking that holds a bike for the guest now (RIA-1098).
+   *
+   * <p>The active one of their usable pass, as starting a trip uses it. A hold that is over (BR11)
+   * is left out even before the expiry job marks it EXPIRED.
+   */
+  @Transactional(readOnly = true)
+  public Optional<Reservation> currentForGuest(String keycloakId) {
+    var now = clock.instant();
+    return guests
+        .findGuestId(keycloakId)
+        .flatMap(passes::findUsablePass)
+        .flatMap(
+            pass -> reservations.readByPassIdAndStatus(pass.passId(), ReservationStatus.ACTIVE))
+        .filter(reservation -> !reservation.isExpiredAt(now));
   }
 }
