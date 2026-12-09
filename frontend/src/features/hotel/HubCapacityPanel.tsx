@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { HOTELS } from '../../backend/hotels';
 import { useChangeHubCapacity, useHubs } from '../../backend/queries';
 import type { Hub } from '../../backend/types';
-import { Panel, Skeleton } from '../../components/ui/ui';
+import { Button, Panel, Skeleton } from '../../components/ui/ui';
 import { useErrorText } from '../../lib/errors';
 import { useAuth } from '../auth/useAuth';
 
@@ -89,7 +89,7 @@ function CapacityRow({
   }
   const [invalid, setInvalid] = useState(false);
 
-  // Enter saves the field (a form with one input and no button submits on Enter).
+  // The button saves, and so does Enter. A phone's numeric keypad may have no Enter key.
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     onStart();
@@ -124,8 +124,15 @@ function CapacityRow({
             onChange={(event) => setValue(event.target.value)}
             aria-invalid={failed || undefined}
             aria-describedby={failed ? ids.error : undefined}
-            aria-busy={change.isPending || undefined}
           />
+          <Button
+            type="submit"
+            busy={change.isPending}
+            disabled={change.isPending}
+            aria-label={t('capacity.saveLabel', { hub: hub.name })}
+          >
+            {t('capacity.save')}
+          </Button>
         </form>
         {failed && (
           <p id={ids.error} role="alert" className="form-error">

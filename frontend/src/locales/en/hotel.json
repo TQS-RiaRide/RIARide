@@ -70,7 +70,9 @@
   },
   "capacity": {
     "title": "Hub capacity",
-    "intro": "How many bikes each hub takes. Type a number and press Enter.",
+    "intro": "How many bikes each hub takes. Type a number and save.",
+    "save": "Save",
+    "saveLabel": "Save the capacity of {{hub}}",
     "label": "Capacity of {{hub}}",
     "docked_one": "{{count}} bike docked now",
     "docked_other": "{{count}} bikes docked now",

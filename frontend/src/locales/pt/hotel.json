@@ -70,7 +70,9 @@
   },
   "capacity": {
     "title": "Capacidade dos hubs",
-    "intro": "Quantas bicicletas cabe em cada hub. Escreva um número e prima Enter.",
+    "intro": "Quantas bicicletas cabe em cada hub. Escreva um número e guarde.",
+    "save": "Guardar",
+    "saveLabel": "Guardar a capacidade de {{hub}}",
     "label": "Capacidade de {{hub}}",
     "docked_one": "{{count}} bicicleta estacionada agora",
     "docked_other": "{{count}} bicicletas estacionadas agora",
