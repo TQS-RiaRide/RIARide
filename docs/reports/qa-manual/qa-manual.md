@@ -26,11 +26,11 @@ A practice counts only when its evidence link shows it working. Expected (E) pra
 | T1 | BDD: Gherkin scenarios automated with Cucumber | E | Done | Section 5.3. [Feature files](https://github.com/TQS-RiaRide/RIARide/tree/dev/backend/src/test/resources/features) for the I2 and I3 stories, run by `CucumberIT` in the integration tests of every CI run since [PR #22](https://github.com/TQS-RiaRide/RIARide/pull/22); the scenarios of the stories moved to I4 (RIA-58's main scenario, RIA-95 and RIA-97) stay tagged `@wip` until they are implemented |
 | T2 | Unit tests for business logic | E | Done | Section 5.2. The backend unit tests (Surefire), Vitest and pytest run in the [CI pipeline](https://github.com/TQS-RiaRide/RIARide/actions/workflows/ci.yml) on every push; JaCoCo, Vitest and pytest-cov coverage is imported into SonarQube |
 | T3 | Integration tests, run separately | E | Done | Section 5.2. `*IT` classes run by Failsafe in their own CI step, with PostgreSQL, Keycloak and Mosquitto in Testcontainers and Stripe stubbed by WireMock; every repository, the Flyway migrations, unusable telemetry and a whole trip over the broker are covered ([PR #88](https://github.com/TQS-RiaRide/RIARide/pull/88)); the simulator runs its broker tests separately with `pytest -m integration` ([PR #37](https://github.com/TQS-RiaRide/RIARide/pull/37)) |
-| T4 | End-to-end tests of the web UI | E | Partial | Section 5.3. Playwright suite in [`e2e/`](../../../e2e/README.md): log out, open a maintenance ticket (RIA-92) and close it (RIA-94), run by [`e2e.yml`](../../../.github/workflows/e2e.yml) nightly on `main`, on demand and before each tag. The guest flow follows in I4 |
+| T4 | End-to-end tests of the web UI | E | Partial | Section 5.3. Playwright suite in [`e2e/`](../../../e2e/README.md), one spec per story (RIA-125): register a stay, sign up with a stay code, buy a pass, find bikes, start and end a trip, the pass and the trips, the fleet dashboard, bike states, tickets (open, assign, close), suggested routes, roles, languages, the KPIs and base prices, and the guest flow on a phone. The tests stand in for the bikes over MQTT, so unlocks and batteries are part of the arrange step. Run by [`e2e.yml`](../../../.github/workflows/e2e.yml) nightly on `main`, on demand and on each iteration tag |
 | T5 | SLOs checked by a k6 load test | E | Decided (I4) | Section 5.4; SLOs in Product Specification section 4.2 |
 | T6 | Test-driven development | V | Done | Section 5.1. Failing tests committed before the implementation and kept visible by merge commits, for example [PR #36](https://github.com/TQS-RiaRide/RIARide/pull/36) (RIA-52), [PR #48](https://github.com/TQS-RiaRide/RIARide/pull/48) (RIA-57) and [PR #37](https://github.com/TQS-RiaRide/RIARide/pull/37) (RIA-60) |
 | T7 | Pairwise testing | V | Done | Section 5.5. PICT [model](https://github.com/TQS-RiaRide/RIARide/blob/dev/backend/src/test/resources/pict/overtime.pict), [generated cases](https://github.com/TQS-RiaRide/RIARide/blob/dev/backend/src/test/resources/pict/overtime-cases.csv) and [`OvertimePairwiseTest`](https://github.com/TQS-RiaRide/RIARide/blob/dev/backend/src/test/java/com/riaride/trips/internal/domain/OvertimePairwiseTest.java) (RIA-128), run by Surefire in the CI pipeline |
-| T8 | Automated accessibility checks | V | Partial | Sections 3.4 and 5.4. The Playwright specs of RIA-92 and RIA-94 run axe on their pages in English and Portuguese and fail on a serious or critical violation; the other core pages follow in I4 (RIA-129) |
+| T8 | Automated accessibility checks | V | Partial | Sections 3.4 and 5.4. Every Playwright spec of a core page runs axe on it in English and Portuguese, on the page at rest, and fails on a serious or critical violation, naming the elements (RIA-129, RIA-125) |
 | T9 | GBFS feed contract test | V | Decided (I4) | Section 5.5; depends on the Product Owner adopting the GBFS extension |
 | T10 | Further non-functional tests | V | Decided (I5) | Section 5.4 |
 | Q1 | Static analysis and coverage dashboard | E | Done | Section 3.3. [SonarQube Cloud dashboard](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide), analysed by the SonarQube job of [`ci.yml`](../../../.github/workflows/ci.yml) on every push and pull request, with the coverage exclusions in [`sonar-project.properties`](../../../sonar-project.properties); linked from the [README](../../../README.md). Agents read its results (section 6.4) |
@@ -181,7 +181,7 @@ Coverage says which lines ran, not whether a test would catch a bug, and AI-gene
 | Check | Tool | When | Fails on |
 |---|---|---|---|
 | Code issues and hotspots | SonarQube | Every PR and push | Quality gate (section 3.3) |
-| Backend dependencies | OWASP Dependency-Check | Every build (planned for I4, not yet in `ci.yml`) | CVSS ≥ 7 |
+| Backend dependencies | OWASP Dependency-Check | Every pull request and every push to `dev` and `main` (a push to another branch skips it: its pull request scans the same code) | CVSS ≥ 7 |
 | Frontend dependencies | `npm audit --audit-level=high` | Every build (planned for I4, not yet in `ci.yml`) | High or critical |
 | Simulator dependencies | `pip-audit` | Every build | Any known vulnerability (pip-audit has no severity filter; the simulator has few dependencies, so this stays manageable) |
 | Dependency updates | Dependabot (Maven, npm, pip, GitHub Actions) | Weekly | Opens PRs |
@@ -261,7 +261,7 @@ A story is done when all of the following hold:
 | Job | Steps |
 |---|---|
 | Backend | Spotless check → unit tests (Surefire) → integration and Cucumber tests (Failsafe, Testcontainers) → JaCoCo → SonarQube |
-| Backend dependency scan | OWASP Dependency-Check (`./mvnw dependency-check:check`), in its own job so the NVD download does not hold up the tests; the NVD data is cached between runs |
+| Backend dependency scan | OWASP Dependency-Check (`./mvnw dependency-check:check`), in its own job so the NVD download does not hold up the tests; the NVD data is cached between runs, never from a cancelled run. Skipped on pushes to branches other than `dev` and `main`, which cannot restore the cache |
 | Frontend | `npm audit` → ESLint and Prettier check → Vitest with coverage → build → SonarQube |
 | Simulator | ruff → pytest with coverage → `pip-audit` → SonarQube |
 | Tools | ruff → pytest with coverage → SonarQube, for the AI review findings script (section 6.7); it has no runtime dependencies to audit |
@@ -315,7 +315,7 @@ Most tests are fast developer tests; fewer, slower tests cover acceptance, the U
 | Integration (API, persistence, adapters) | Spring Boot Test with MockMvc, Testcontainers, REST Assured (role matrix), WireMock | Every push, after unit tests |
 | Acceptance (BDD) | Cucumber JVM with REST Assured | Every push, with integration tests |
 | Contract (simulator messages) | JSON Schema, checked in Java and Python | Every push |
-| End-to-end and accessibility | Playwright, axe | Nightly on `main`, on demand, and before each tag |
+| End-to-end and accessibility | Playwright, axe | Nightly on `main`, on demand, and on each iteration tag |
 | Load | k6 | Before each tag from I4 |
 | Stress and soak | k6 | Before the final tag |
 
@@ -348,7 +348,7 @@ Failing tests fail the job, and the failed job blocks the merge through the requ
 - **Which stories:** every core story, that is, every story of the common MVP core.
 - **Who and when:** the developer drafts the Gherkin scenarios with the Product Owner at grooming; the Product Owner approves them before the story enters a sprint.
 - **Automation:** Cucumber JVM runs the scenarios against the REST API, with REST Assured, on the application started with Testcontainers. Scenarios are tagged with the story key and the business rules they cover (`@RIA-31 @BR1`).
-- **Web UI:** Playwright with TypeScript drives the core use cases in a browser against the Compose stack: register with a stay code, buy a pass, book and start a trip, end it at a hub, open a maintenance ticket, view the KPIs. These tests do not use Cucumber; they cover the UI path, while Cucumber covers the rules.
+- **Web UI:** Playwright with TypeScript drives the core use cases in a browser against the Compose stack: register with a stay code, buy a pass, book and start a trip, end it at a hub, open a maintenance ticket, view the KPIs. These tests do not use Cucumber; they cover the UI path, while Cucumber covers the rules. Each Playwright test mirrors a scenario of the story's feature file (same wording, with its `@BR` tags in the title) or, for a story without one yet, its acceptance criterion in Jira. The tests are black box: they use only the UI, the public API (to arrange data) and the MQTT contract (`contracts/mqtt/`), standing in for the bikes they create, never the application code or the database. A scenario that needs a fixed clock (expiry, overtime, an ended stay) stays in Cucumber. A test that fails on a product defect stays as written, and the defect is a Jira bug linked to the story.
 - **Xray:** see section 2.3.
 
 ### 5.4 Non-functional testing
