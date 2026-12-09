@@ -25,6 +25,8 @@ public class MaintenanceTicket implements Persistable<UUID> {
 
   public static final int MAX_DESCRIPTION_LENGTH = 500;
 
+  private static final int MAX_FAULT_CODE_LENGTH = 20;
+
   // A Keycloak user id: a canonical lowercase UUID, 36 characters with hyphens (RIA-93).
   private static final Pattern TECHNICIAN_ID =
       Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
@@ -63,6 +65,16 @@ public class MaintenanceTicket implements Persistable<UUID> {
   @Column(name = "resolved_at")
   private Instant resolvedAt;
 
+  // The telemetry message that reported the fault; null for an operator's ticket (RIA-97). It
+  // identifies the fault, so a redelivered message opens no second ticket.
+  @Column(name = "fault_message_id", updatable = false)
+  private UUID faultMessageId;
+
+  // The fault code the bike reported (BRAKES, FLAT_TYRE, ...); null for an operator's ticket
+  // (RIA-97). A bike has at most one open ticket per fault code, so repeated faults do not pile up.
+  @Column(name = "fault_code", updatable = false, length = MAX_FAULT_CODE_LENGTH)
+  private String faultCode;
+
   // The id is assigned in the domain, so JPA cannot tell a new ticket from an existing one.
   @Transient private boolean isNew;
 
@@ -70,10 +82,19 @@ public class MaintenanceTicket implements Persistable<UUID> {
     // for JPA
   }
 
-  private MaintenanceTicket(UUID vehicleId, String description, Instant now, Duration sla) {
+  private MaintenanceTicket(
+      UUID vehicleId,
+      TicketSource source,
+      UUID faultMessageId,
+      String faultCode,
+      String description,
+      Instant now,
+      Duration sla) {
     this.id = UUID.randomUUID();
     this.vehicleId = vehicleId;
-    this.source = TicketSource.OPERATOR;
+    this.source = source;
+    this.faultMessageId = faultMessageId;
+    this.faultCode = faultCode;
     this.status = TicketStatus.OPEN;
     this.description = description;
     this.openedAt = now;
@@ -88,7 +109,38 @@ public class MaintenanceTicket implements Persistable<UUID> {
     if (vehicleId == null || now == null || sla == null) {
       throw new IllegalArgumentException("A ticket needs a bike, an opening time and an SLA");
     }
-    return new MaintenanceTicket(vehicleId, validDescription(description), now, sla);
+    return new MaintenanceTicket(
+        vehicleId, TicketSource.OPERATOR, null, null, validDescription(description), now, sla);
+  }
+
+  // A bike reports a fault through telemetry (RIA-97). The description is the fault code followed
+  // by the bike's text, cut to the maximum length; with no text it is the code alone.
+  public static MaintenanceTicket openFromTelemetry(
+      UUID vehicleId,
+      UUID faultMessageId,
+      String faultCode,
+      String description,
+      Instant now,
+      Duration sla) {
+    if (vehicleId == null
+        || faultMessageId == null
+        || faultCode == null
+        || now == null
+        || sla == null) {
+      throw new IllegalArgumentException(
+          "A telemetry ticket needs a bike, a fault message, a fault code, a time and an SLA");
+    }
+    var text = description == null ? "" : description.strip();
+    var full = text.isEmpty() ? faultCode : faultCode + ": " + text;
+    var cut = full.substring(0, Math.min(full.length(), MAX_DESCRIPTION_LENGTH));
+    return new MaintenanceTicket(
+        vehicleId,
+        TicketSource.TELEMETRY,
+        faultMessageId,
+        faultCode,
+        validDescription(cut),
+        now,
+        sla);
   }
 
   // Also used before the bike is touched, so that an invalid request changes nothing.
@@ -170,6 +222,14 @@ public class MaintenanceTicket implements Persistable<UUID> {
 
   public TicketSource getSource() {
     return source;
+  }
+
+  public UUID getFaultMessageId() {
+    return faultMessageId;
+  }
+
+  public String getFaultCode() {
+    return faultCode;
   }
 
   public TicketStatus getStatus() {
