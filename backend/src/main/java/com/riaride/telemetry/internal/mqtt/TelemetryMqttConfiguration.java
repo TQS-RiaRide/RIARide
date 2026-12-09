@@ -17,7 +17,8 @@ class TelemetryMqttConfiguration {
 
   @Bean
   TelemetryMessageHandler telemetryMessageHandler(JsonMapper json, TelemetryReceiver receiver) {
-    return new TelemetryMessageHandler(new TelemetryMessageMapper(json), receiver);
+    return new TelemetryMessageHandler(
+        new TelemetryMessageMapper(json), new FaultMessageMapper(json), receiver);
   }
 
   @Bean
