@@ -101,6 +101,10 @@ class SecurityConfiguration {
                 // that the caller is the ticket's technician.
                 .requestMatchers(HttpMethod.POST, "/api/v1/tickets/*/close")
                 .hasRole("TECHNICIAN")
+                // The dashboard's open tickets with their out-of-SLA mark (RIA-95): operators and
+                // admins only. An exact path, so it never matches GET /api/v1/tickets/*.
+                .requestMatchers(HttpMethod.GET, "/api/v1/tickets")
+                .hasAnyRole("OPERATOR", "ADMIN")
                 // A technician's own open tickets (RIA-93). Must stay before any later rule for
                 // GET /api/v1/tickets/*, which would also match this path.
                 .requestMatchers(HttpMethod.GET, "/api/v1/tickets/assigned-to-me")
@@ -108,6 +112,9 @@ class SecurityConfiguration {
                 // The technicians an operator can give a ticket to (RIA-93).
                 .requestMatchers(HttpMethod.GET, "/api/v1/technicians")
                 .hasAnyRole("OPERATOR", "ADMIN")
+                // Account administration (RIA-113): admins only.
+                .requestMatchers("/api/v1/admin/**")
+                .hasRole("ADMIN")
                 // Buying a pass (RIA-52): guests only.
                 .requestMatchers(HttpMethod.POST, "/api/v1/passes")
                 .hasRole("GUEST")

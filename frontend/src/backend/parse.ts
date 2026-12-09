@@ -1,4 +1,6 @@
 import type {
+  Account,
+  AccountRole,
   HotelKpis,
   Hub,
   HubVehicle,
@@ -17,7 +19,7 @@ import type {
   Vehicle,
   VehicleStatus,
 } from './types';
-import { OVERTIME_STATUSES, PASS_TYPES, VEHICLE_STATUSES } from './types';
+import { ACCOUNT_ROLES, OVERTIME_STATUSES, PASS_TYPES, VEHICLE_STATUSES } from './types';
 
 // Bodies come from outside the app, so each one is checked before the UI uses it.
 
@@ -192,6 +194,7 @@ export function parseTicket(value: unknown): Ticket {
     maintenancePending: r.maintenancePending === true,
     ...assignmentOf(r),
     ...resolutionOf(r),
+    ...slaBreachOf(r),
   };
 }
 
@@ -206,6 +209,32 @@ function assignmentOf(r: Json): Pick<Ticket, 'technicianId' | 'assignedAt'> {
 function resolutionOf(r: Json): Pick<Ticket, 'resolvedAt'> {
   const resolvedAt = optStr(r, 'resolvedAt');
   return resolvedAt ? { resolvedAt } : {};
+}
+
+// The out-of-SLA mark the platform stored (RIA-95); a ticket without it is within its deadline.
+function slaBreachOf(r: Json): Pick<Ticket, 'outOfSla' | 'outOfSlaAt'> {
+  const outOfSlaAt = optStr(r, 'outOfSlaAt');
+  return { outOfSla: r.outOfSla === true, ...(outOfSlaAt ? { outOfSlaAt } : {}) };
+}
+
+function isAccountRole(value: unknown): value is AccountRole {
+  return typeof value === 'string' && (ACCOUNT_ROLES as readonly string[]).includes(value);
+}
+
+// A role this version of the app does not know is left out instead of failing the whole list.
+export function parseAccount(value: unknown): Account {
+  const r = object(value, 'account');
+  const { active, roles } = r;
+  if (typeof active !== 'boolean' || !Array.isArray(roles))
+    throw new InvalidResponseError('account');
+  return {
+    id: str(r, 'id', 'account'),
+    username: str(r, 'username', 'account'),
+    name: str(r, 'name', 'account'),
+    email: optStr(r, 'email'),
+    active,
+    roles: roles.filter(isAccountRole),
+  };
 }
 
 export function parseTechnician(value: unknown): Technician {

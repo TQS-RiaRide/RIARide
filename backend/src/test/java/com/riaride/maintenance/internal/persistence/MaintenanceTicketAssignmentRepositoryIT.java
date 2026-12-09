@@ -105,9 +105,9 @@ class MaintenanceTicketAssignmentRepositoryIT {
   @Requirement("RIA-93")
   @Test
   void shouldReadATechniciansOpenTicketsEarliestDeadlineFirst() {
-    var dueLast = ticket(Duration.ofHours(26), BRUNO);
-    var dueFirst = ticket(Duration.ofHours(22), BRUNO);
-    var dueSecond = ticket(Duration.ofHours(24), BRUNO);
+    final var dueLast = ticket(Duration.ofHours(26), BRUNO);
+    final var dueFirst = ticket(Duration.ofHours(22), BRUNO);
+    final var dueSecond = ticket(Duration.ofHours(24), BRUNO);
     ticket(Duration.ofHours(20), CARLA);
     ticket(Duration.ofHours(21), null);
     entityManager.clear();

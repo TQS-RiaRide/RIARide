@@ -74,7 +74,7 @@ public class TechMetricsSteps {
   // Another user's request, so the manager stays logged in afterwards.
   @Given("a guest's pass purchase has been answered with status {int}")
   public void aPassPurchaseHasBeenAnswered(int status) {
-    var managerToken = context.accessToken();
+    final var managerToken = context.accessToken();
     passSteps.aGuestWithAnActiveStayIsLoggedIn("Rita Almeida", "Marés Centro");
     passSteps.theGuestBuysAPass("1-day");
     assertThat(context.lastResponse().statusCode()).isEqualTo(status);

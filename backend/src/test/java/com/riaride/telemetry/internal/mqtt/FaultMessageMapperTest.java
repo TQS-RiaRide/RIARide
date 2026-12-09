@@ -8,9 +8,11 @@ import com.riaride.MqttContracts;
 import com.riaride.telemetry.internal.application.FaultCode;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -61,8 +63,16 @@ class FaultMessageMapperTest {
 
   @Requirement("RIA-97")
   @ParameterizedTest
-  @ValueSource(
-      strings = {
+  @MethodSource("payloadsTheSchemaRejects")
+  void shouldRejectPayloadTheSchemaRejects(String payload) {
+    assertThat(MqttContracts.faultEventViolations(payload)).isNotEmpty();
+
+    assertThatThrownBy(() -> mapper.map(TOPIC, TelemetryMessageMapperTest.payload(payload)))
+        .isInstanceOf(InvalidTelemetryMessageException.class);
+  }
+
+  static Stream<String> payloadsTheSchemaRejects() {
+    return Stream.of(
         """
         {"messageId": "7b1e5c3a-2d4f-4a6b-8c9d-1e2f3a4b5c6d", "emittedAt": "2026-12-06T09:30:00Z",
          "faultCode": "ENGINE", "description": "x"}
@@ -90,13 +100,7 @@ class FaultMessageMapperTest {
         """
         {"messageId": "1-1-1-1-1", "emittedAt": "2026-12-06T09:30:00Z",
          "faultCode": "BRAKES", "description": "x"}
-        """
-      })
-  void shouldRejectPayloadTheSchemaRejects(String payload) {
-    assertThat(MqttContracts.faultEventViolations(payload)).isNotEmpty();
-
-    assertThatThrownBy(() -> mapper.map(TOPIC, TelemetryMessageMapperTest.payload(payload)))
-        .isInstanceOf(InvalidTelemetryMessageException.class);
+        """);
   }
 
   @Requirement("RIA-97")

@@ -145,6 +145,28 @@ export interface Ticket {
   assignedAt?: string;
   /** When the technician closed the ticket (RIA-94); absent while it is open. */
   resolvedAt?: string;
+  /** Whether the ticket went past its SLA deadline, as the platform marked it (RIA-95). */
+  outOfSla: boolean;
+  /** When the platform marked it out of SLA; absent while it is within its deadline. */
+  outOfSlaAt?: string;
+}
+
+/** The platform roles, in the order the backend lists them (RIA-86). */
+export const ACCOUNT_ROLES = ['GUEST', 'OPERATOR', 'TECHNICIAN', 'HOTEL_MANAGER', 'ADMIN'] as const;
+export type AccountRole = (typeof ACCOUNT_ROLES)[number];
+
+/** The staff roles an admin gives or takes away (RIA-113); guest comes with a stay and hotel
+ * manager with a hotel, so they are only shown. */
+export const ASSIGNABLE_ROLES: readonly AccountRole[] = ['OPERATOR', 'TECHNICIAN', 'ADMIN'];
+
+/** A user account as the admin sees it (RIA-113): its Keycloak id, platform roles and state. */
+export interface Account {
+  id: string;
+  username: string;
+  name: string;
+  email: string | null;
+  active: boolean;
+  roles: AccountRole[];
 }
 
 /** A technician a ticket can be given to (RIA-93): their Keycloak user id and name. */

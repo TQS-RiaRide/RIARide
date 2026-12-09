@@ -50,15 +50,15 @@ final class InvalidParams {
     return problem(HttpStatus.BAD_REQUEST, title, "The request body is not valid JSON.");
   }
 
-  static ProblemDetail problem(HttpStatus status, String title, String detail) {
-    var problem = ProblemDetail.forStatusAndDetail(status, detail);
-    problem.setTitle(title);
-    return problem;
-  }
-
   private static ProblemDetail of(String title, String detail, List<Map<String, String>> params) {
     var problem = problem(HttpStatus.BAD_REQUEST, title, detail);
     problem.setProperty(INVALID_PARAMS, params);
+    return problem;
+  }
+
+  static ProblemDetail problem(HttpStatus status, String title, String detail) {
+    var problem = ProblemDetail.forStatusAndDetail(status, detail);
+    problem.setTitle(title);
     return problem;
   }
 

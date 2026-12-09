@@ -783,6 +783,93 @@ describe('demo backend: latency', () => {
   });
 });
 
+describe('demo backend: out of SLA (RIA-95)', () => {
+  requirement('RIA-95');
+
+  async function nearestDeadline() {
+    const [first] = await backend.tickets();
+    if (!first) throw new Error('No demo ticket');
+    return first;
+  }
+
+  it('starts with every demo ticket within its deadline', async () => {
+    expect((await backend.tickets()).every((ticket) => !ticket.outOfSla)).toBe(true);
+  });
+
+  // As SlaBreachJob does on the platform, from the exact moment of the deadline.
+  it('marks an open ticket out of SLA once its deadline is reached', async () => {
+    const ticket = await nearestDeadline();
+    advance(Date.parse(ticket.slaDueAt) - clock - 60_000);
+    expect((await nearestDeadline()).outOfSla).toBe(false);
+
+    advance(60_000);
+
+    expect(await nearestDeadline()).toMatchObject({
+      id: ticket.id,
+      outOfSla: true,
+      outOfSlaAt: ticket.slaDueAt,
+    });
+  });
+
+  it('marks a ticket closed after its deadline', async () => {
+    const ticket = await nearestDeadline();
+    await backend.assignTicket(ticket.id, 'technician');
+    advance(Date.parse(ticket.slaDueAt) - clock + 3_600_000);
+
+    const closed = await backend.closeTicket(ticket.id);
+
+    expect(closed.outOfSla).toBe(true);
+  });
+
+  it('never marks a ticket closed in time', async () => {
+    const ticket = await nearestDeadline();
+    await backend.assignTicket(ticket.id, 'technician');
+
+    const closed = await backend.closeTicket(ticket.id);
+
+    expect(closed.outOfSla).toBe(false);
+  });
+});
+
+describe('demo backend: account administration (RIA-113)', () => {
+  it('lists the demo accounts, and only those that match the search', async () => {
+    expect((await backend.accounts('')).map((a) => a.name)).toContain('Rui Matos');
+    expect((await backend.accounts('sara')).map((a) => a.name)).toEqual(['Sara Lopes']);
+  });
+
+  it('gives a staff role and keeps the roles that are not given here', async () => {
+    const [manager] = await backend.accounts('Ana Ribeiro');
+    if (!manager) throw new Error('No demo hotel manager');
+
+    const updated = await backend.changeAccountRoles(manager.id, ['OPERATOR']);
+
+    expect(updated.roles).toEqual(['OPERATOR', 'HOTEL_MANAGER']);
+    expect((await backend.accounts('Ana Ribeiro'))[0]?.roles).toEqual([
+      'OPERATOR',
+      'HOTEL_MANAGER',
+    ]);
+  });
+
+  it('refuses a role that is not given from account administration', async () => {
+    const [rui] = await backend.accounts('Rui Matos');
+    if (!rui) throw new Error('No demo operator');
+
+    expect((await problemOf(backend.changeAccountRoles(rui.id, ['GUEST']))).status).toBe(400);
+  });
+
+  it('deactivates and reactivates an account', async () => {
+    const [rui] = await backend.accounts('Rui Matos');
+    if (!rui) throw new Error('No demo operator');
+
+    expect((await backend.changeAccountStatus(rui.id, false)).active).toBe(false);
+    expect((await backend.changeAccountStatus(rui.id, true)).active).toBe(true);
+  });
+
+  it('answers 404 for an unknown account', async () => {
+    expect((await problemOf(backend.changeAccountStatus('nobody', false))).status).toBe(404);
+  });
+});
+
 describe('demo backend: suggested routes (RIA-115, RIA-116)', () => {
   it('has routes from the hotels, each with the bikes to book at its first hub', async () => {
     const routes = await backend.routes();

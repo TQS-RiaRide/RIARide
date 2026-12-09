@@ -29,6 +29,8 @@
 		<testcontainers-keycloak.version>4.4.1</testcontainers-keycloak.version>
 		<spotless.version>3.12.0</spotless.version>
 		<google-java-format.version>2.0.0</google-java-format.version>
+		<maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
+		<checkstyle.version>10.26.1</checkstyle.version>
 		<paho-mqttv3.version>1.2.5</paho-mqttv3.version>
 		<json-schema-validator.version>3.0.9</json-schema-validator.version>
 		<dependency-check.version>12.1.3</dependency-check.version>
@@ -294,6 +296,39 @@
 						<removeUnusedImports/>
 					</java>
 				</configuration>
+				<executions>
+					<execution>
+						<goals>
+							<goal>check</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+
+			<!-- The Google Java Style rules google-java-format does not apply, such as naming, the
+			     100-column limit for string literals and the order of overloads (QA Manual 3.1).
+			     ./mvnw checkstyle:check runs it alone; it also runs in verify and fails the build. -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-checkstyle-plugin</artifactId>
+				<version>${maven-checkstyle-plugin.version}</version>
+				<configuration>
+					<configLocation>config/checkstyle/google_checks.xml</configLocation>
+					<suppressionsLocation>config/checkstyle/checkstyle-suppressions.xml</suppressionsLocation>
+					<suppressionsFileExpression>org.checkstyle.google.suppressionfilter.config</suppressionsFileExpression>
+					<includeTestSourceDirectory>true</includeTestSourceDirectory>
+					<consoleOutput>true</consoleOutput>
+					<!-- google_checks.xml reports every rule as a warning. -->
+					<violationSeverity>warning</violationSeverity>
+					<failOnViolation>true</failOnViolation>
+				</configuration>
+				<dependencies>
+					<dependency>
+						<groupId>com.puppycrawl.tools</groupId>
+						<artifactId>checkstyle</artifactId>
+						<version>${checkstyle.version}</version>
+					</dependency>
+				</dependencies>
 				<executions>
 					<execution>
 						<goals>

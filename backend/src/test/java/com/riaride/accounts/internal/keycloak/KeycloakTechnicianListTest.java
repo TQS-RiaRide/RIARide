@@ -208,7 +208,9 @@ class KeycloakTechnicianListTest {
     givenToken();
     var users = new StringBuilder("[");
     for (var i = 0; i < 500; i++) {
-      if (i > 0) users.append(',');
+      if (i > 0) {
+        users.append(',');
+      }
       var id = "00000000-0000-4000-8000-%012d".formatted(i);
       users.append(user(id, "tech" + i, "Tech", String.valueOf(i), true));
     }

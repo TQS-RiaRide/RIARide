@@ -195,11 +195,27 @@ class RoleAccessMatrixIT {
               "/api/v1/tickets/{id}/close",
               "/api/v1/tickets/" + ANY_ID + "/close",
               Set.of(Role.TECHNICIAN)),
+          // The dashboard's open tickets with their out-of-SLA mark (RIA-95).
+          new Endpoint(
+              "GET", "/api/v1/tickets", "/api/v1/tickets", Set.of(Role.OPERATOR, Role.ADMIN)),
           new Endpoint(
               "GET",
               "/api/v1/technicians",
               "/api/v1/technicians",
-              Set.of(Role.OPERATOR, Role.ADMIN)));
+              Set.of(Role.OPERATOR, Role.ADMIN)),
+          // Account administration (RIA-113): admins only.
+          new Endpoint(
+              "GET", "/api/v1/admin/accounts", "/api/v1/admin/accounts", Set.of(Role.ADMIN)),
+          new Endpoint(
+              "PUT",
+              "/api/v1/admin/accounts/{id}/roles",
+              "/api/v1/admin/accounts/" + ANY_ID + "/roles",
+              Set.of(Role.ADMIN)),
+          new Endpoint(
+              "PUT",
+              "/api/v1/admin/accounts/{id}/status",
+              "/api/v1/admin/accounts/" + ANY_ID + "/status",
+              Set.of(Role.ADMIN)));
 
   // Forbidden roles get 403 even when the path or query is malformed, before it is converted.
   private static final List<Endpoint> MALFORMED_REQUESTS =

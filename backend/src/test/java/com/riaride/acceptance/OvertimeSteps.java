@@ -109,7 +109,8 @@ public class OvertimeSteps {
                     .withStatus(500)
                     .withHeader("Content-Type", "application/json")
                     .withBody(
-                        "{\"error\": {\"type\": \"api_error\", \"message\": \"Something went wrong.\"}}")));
+                        "{\"error\": {\"type\": \"api_error\", \"message\": \"Something went "
+                            + "wrong.\"}}")));
   }
 
   @Given("the trip has lasted {int} h {int} min")
@@ -164,7 +165,8 @@ public class OvertimeSteps {
     var cents = new BigDecimal(euros).movePointRight(2).longValueExact();
     assertThat(
             jdbc.queryForList(
-                "select amount_cents from payment where kind = 'OVERTIME' and status = 'FAILED' and idempotency_key = ?",
+                "select amount_cents from payment where kind = 'OVERTIME' and status = 'FAILED' "
+                    + "and idempotency_key = ?",
                 Long.class,
                 overtimeKey()))
         .containsExactly(cents);
@@ -186,7 +188,8 @@ public class OvertimeSteps {
         .untilAsserted(() ->
             assertThat(
                     jdbc.queryForList(
-                        "select amount_cents from payment where kind = 'OVERTIME' and status = 'SUCCEEDED'",
+                        "select amount_cents from payment where kind = 'OVERTIME' and status = "
+                            + "'SUCCEEDED'",
                         Long.class))
                 .containsExactly((long) cents));
     CucumberSpringConfiguration.STRIPE.verify(

@@ -1,5 +1,6 @@
 import type { Backend } from './Backend';
 import {
+  demoAccounts,
   DEMO_HUBS,
   DEMO_KPIS,
   DEMO_PASS_PRICES,
@@ -16,7 +17,11 @@ import {
 import { VILA_RIA_TIME_ZONE } from '../lib/format';
 import { ProblemError, type NearbyHub } from './problem';
 import {
+  ACCOUNT_ROLES,
+  ASSIGNABLE_ROLES,
   MIN_BOOKABLE_BATTERY,
+  type Account,
+  type AccountRole,
   type FleetVehicle,
   type Hub,
   type HubVehicle,
@@ -101,8 +106,15 @@ interface DemoState {
   trips: Trip[];
   tickets: Ticket[];
   stays: Stay[];
+  accounts: Account[];
   routes: { id: string; name: string; hotelId: string; publishedAt: string; hubIds: string[] }[];
   purchases: Map<string, Pass>;
+}
+
+/** Roles in the backend's order, so lists compare and read the same in both adapters. */
+function inRoleOrder(roles: Iterable<AccountRole>): AccountRole[] {
+  const set = new Set(roles);
+  return ACCOUNT_ROLES.filter((role) => set.has(role));
 }
 
 function problem(
@@ -159,6 +171,7 @@ export function createDemoBackend({
     trips: demoTrips(now()),
     tickets: demoTickets(now()),
     stays: demoStays(now()),
+    accounts: demoAccounts(),
     routes: DEMO_ROUTES.map((route) => ({
       ...route,
       hubIds: [...route.hubIds],
@@ -166,6 +179,17 @@ export function createDemoBackend({
       publishedAt: new Date(now()).toISOString(),
     })),
     purchases: new Map(),
+  };
+
+  const findAccount = (accountId: string): Account => {
+    const found = state.accounts.find((a) => a.id === accountId);
+    if (!found) throw problem(404, 'Account not found', 'No account has this id');
+    return found;
+  };
+
+  const replaceAccount = (updated: Account): Account => {
+    state.accounts = state.accounts.map((a) => (a.id === updated.id ? updated : a));
+    return updated;
   };
 
   const settle = <T>(value: () => T): Promise<T> =>
@@ -250,6 +274,17 @@ export function createDemoBackend({
 
   const replaceVehicle = (next: Vehicle) => {
     state.vehicles = state.vehicles.map((v) => (v.id === next.id ? next : v));
+  };
+
+  // What SlaBreachJob does on the platform (RIA-95): an open ticket whose deadline has been
+  // reached, the exact deadline included, is marked out of SLA once. The demo marks it at its
+  // deadline, as if the job ran at that moment.
+  const markOutOfSla = () => {
+    state.tickets = state.tickets.map((t) =>
+      t.status === 'OPEN' && !t.outOfSla && now() >= Date.parse(t.slaDueAt)
+        ? { ...t, outOfSla: true, outOfSlaAt: t.slaDueAt }
+        : t,
+    );
   };
 
   // A trip is confirmed by telemetry a moment after it is requested.
@@ -496,11 +531,12 @@ export function createDemoBackend({
     },
 
     tickets: () =>
-      settle(() =>
-        state.tickets
+      settle(() => {
+        markOutOfSla();
+        return state.tickets
           .filter((t) => t.status === 'OPEN')
-          .sort((a, b) => a.slaDueAt.localeCompare(b.slaDueAt)),
-      ),
+          .sort((a, b) => a.slaDueAt.localeCompare(b.slaDueAt));
+      }),
 
     openTicket(request) {
       return settle(() => {
@@ -530,6 +566,7 @@ export function createDemoBackend({
           slaDueAt: new Date(opened + SLA_HOURS * 3_600_000).toISOString(),
           vehicleStatus: pending ? 'IN_USE' : 'MAINTENANCE',
           maintenancePending: pending,
+          outOfSla: false,
         };
         state.tickets = [...state.tickets, ticket];
         return ticket;
@@ -559,11 +596,12 @@ export function createDemoBackend({
     },
 
     myTickets: () =>
-      settle(() =>
-        state.tickets
+      settle(() => {
+        markOutOfSla();
+        return state.tickets
           .filter((t) => t.status === 'OPEN' && t.technicianId === DEMO_TECHNICIAN_ID)
-          .sort((a, b) => a.slaDueAt.localeCompare(b.slaDueAt)),
-      ),
+          .sort((a, b) => a.slaDueAt.localeCompare(b.slaDueAt));
+      }),
 
     // The same rules as the platform (RIA-94): only the demo technician's own open ticket, and the
     // bike returns to service once none of its tickets is open.
@@ -586,8 +624,12 @@ export function createDemoBackend({
         if (vehicle && !othersOpen && vehicle.status === 'MAINTENANCE') {
           replaceVehicle({ ...vehicle, status: 'AVAILABLE' });
         }
+        const late = now() >= Date.parse(current.slaDueAt);
         const closed: Ticket = {
           ...current,
+          ...(late && !current.outOfSla
+            ? { outOfSla: true, outOfSlaAt: new Date(now()).toISOString() }
+            : {}),
           status: 'CLOSED',
           resolvedAt: new Date(now()).toISOString(),
           vehicleStatus:
@@ -649,6 +691,37 @@ export function createDemoBackend({
         state.stays = [stay, ...state.stays];
         return stay;
       });
+    },
+
+    accounts(search) {
+      return settle(() => {
+        const needle = search.trim().toLowerCase();
+        return state.accounts.filter((a) =>
+          [a.username, a.name, a.email ?? ''].some((text) => text.toLowerCase().includes(needle)),
+        );
+      });
+    },
+
+    // The same rules as the platform (RIA-113): only staff roles are given here, and the others
+    // stay as they are.
+    changeAccountRoles(accountId, roles) {
+      return settle(() => {
+        const current = findAccount(accountId);
+        const refused = roles.find((role) => !ASSIGNABLE_ROLES.includes(role));
+        if (refused) {
+          throw problem(
+            400,
+            'Role not assignable',
+            `The role ${refused} cannot be given from account administration`,
+          );
+        }
+        const kept = current.roles.filter((role) => !ASSIGNABLE_ROLES.includes(role));
+        return replaceAccount({ ...current, roles: inRoleOrder([...kept, ...roles]) });
+      });
+    },
+
+    changeAccountStatus(accountId, active) {
+      return settle(() => replaceAccount({ ...findAccount(accountId), active }));
     },
 
     kpis: () => settle(() => DEMO_KPIS),

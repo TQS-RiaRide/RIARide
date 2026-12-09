@@ -74,7 +74,8 @@ public class StaySteps {
     assertThat(response.getString("checkOut")).isEqualTo(checkOut);
     var stored =
         jdbc.queryForMap(
-            "select check_in::text as check_in, check_out::text as check_out from stay where id = ?::uuid",
+            "select check_in::text as check_in, check_out::text as check_out from stay where id = "
+                + "?::uuid",
             response.getString("id"));
     assertThat(stored).containsEntry("check_in", checkIn).containsEntry("check_out", checkOut);
   }

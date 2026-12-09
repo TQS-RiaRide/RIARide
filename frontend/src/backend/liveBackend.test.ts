@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { requirement } from '../test/xray';
 import type { Backend } from './Backend';
 import { createLiveBackend, isActiveTrip } from './liveBackend';
 import { InvalidResponseError } from './parse';
@@ -428,7 +429,7 @@ describe('live backend: hubs and fleet', () => {
 });
 
 describe('live backend: tickets and stays', () => {
-  it('opens a ticket and lists it', async () => {
+  it('opens a ticket', async () => {
     const ticket = {
       id: 't-1',
       vehicleCode: 'EB-9',
@@ -441,9 +442,10 @@ describe('live backend: tickets and stays', () => {
     };
     route('POST', '/api/v1/tickets', json(ticket, 201));
 
-    await backend.openTicket({ vehicleCode: 'EB-9', description: 'Flat tyre.' });
-
-    expect(await backend.tickets()).toEqual([ticket]);
+    expect(await backend.openTicket({ vehicleCode: 'EB-9', description: 'Flat tyre.' })).toEqual({
+      ...ticket,
+      outOfSla: false,
+    });
   });
 
   it('registers a stay and lists it', async () => {
@@ -495,16 +497,6 @@ describe('live backend: tickets and stays', () => {
 
 describe('live backend: registry', () => {
   it('replaces a remembered entry with the same id instead of duplicating it', async () => {
-    const ticket = {
-      id: 't-1',
-      vehicleCode: 'EB-9',
-      status: 'OPEN',
-      description: 'Flat tyre.',
-      openedAt: '2026-11-25T10:00:00Z',
-      slaDueAt: '2026-11-26T10:00:00Z',
-      vehicleStatus: 'MAINTENANCE' as const,
-      maintenancePending: false,
-    };
     const stay = {
       id: 's-1',
       hotelId: 'hotel-1',
@@ -518,7 +510,6 @@ describe('live backend: registry', () => {
       ...current,
       hubs: [{ ...HUB, name: 'Old name' }],
       vehicles: [{ id: 'v-9', code: 'EB-9', hubId: null }],
-      tickets: [{ ...ticket, status: 'OLD' }],
       stays: [{ ...stay, guestName: 'Old name' }],
     }));
     route('POST', '/api/v1/hubs', json(HUB, 201));
@@ -527,12 +518,10 @@ describe('live backend: registry', () => {
       '/api/v1/hubs/h-farol/vehicles',
       json({ id: 'v-9', code: 'EB-9', type: 'E_BIKE', status: 'AVAILABLE', hubId: 'h-farol' }),
     );
-    route('POST', '/api/v1/tickets', json(ticket, 201));
     route('POST', '/api/v1/stays', json(stay, 201));
 
     await backend.registerHub({ ...HUB, hotel: null });
     await backend.registerVehicle('h-farol', 'EB-9');
-    await backend.openTicket({ vehicleCode: 'EB-9', description: 'Flat tyre.' });
     await backend.registerStay({
       hotelId: 'hotel-1',
       guestName: 'Ana Ficticia',
@@ -543,7 +532,6 @@ describe('live backend: registry', () => {
     const remembered = registry.read();
     expect(remembered.hubs).toEqual([HUB]);
     expect(remembered.vehicles).toEqual([{ id: 'v-9', code: 'EB-9', hubId: 'h-farol' }]);
-    expect(remembered.tickets).toEqual([ticket]);
     expect(remembered.stays).toEqual([stay]);
   });
 });
@@ -585,25 +573,23 @@ describe('live backend: ticket assignment (RIA-93)', () => {
     expect(await backend.technicians()).toEqual([{ id: BRUNO, name: 'Bruno Costa' }]);
   });
 
-  it('assigns a ticket and keeps the assignment in the ticket list', async () => {
-    route('POST', '/api/v1/tickets', json(TICKET, 201));
+  // The ticket list is read from the API (RIA-95), which returns the assignment from then on.
+  it('assigns a ticket', async () => {
     const assigned = { ...TICKET, technicianId: BRUNO, assignedAt: '2026-11-25T11:00:00Z' };
     route('PUT', '/api/v1/tickets/t-1/technician', json(assigned));
-    await backend.openTicket({ vehicleCode: 'EB-9', description: 'Flat tyre.' });
 
-    expect(await backend.assignTicket('t-1', BRUNO)).toEqual(assigned);
+    expect(await backend.assignTicket('t-1', BRUNO)).toEqual({ ...assigned, outOfSla: false });
 
     expect(JSON.parse(String(requestTo('PUT', '/api/v1/tickets/t-1/technician').body))).toEqual({
       technicianId: BRUNO,
     });
-    expect(await backend.tickets()).toEqual([assigned]);
   });
 
   it("reads the technician's own tickets from the API", async () => {
     const mine = { ...TICKET, technicianId: BRUNO, assignedAt: '2026-11-25T11:00:00Z' };
     route('GET', '/api/v1/tickets/assigned-to-me', json([mine]));
 
-    expect(await backend.myTickets()).toEqual([mine]);
+    expect(await backend.myTickets()).toEqual([{ ...mine, outOfSla: false }]);
   });
 
   it('reports a refused assignment as a problem', async () => {
@@ -637,15 +623,12 @@ describe('live backend: closing a ticket (RIA-94)', () => {
     resolvedAt: '2026-11-25T13:00:00Z',
   };
 
-  it('closes the ticket with a POST and no body, and drops it from the open tickets', async () => {
-    route('POST', '/api/v1/tickets', json(TICKET, 201));
+  it('closes the ticket with a POST and no body', async () => {
     route('POST', '/api/v1/tickets/t-1/close', json(CLOSED));
-    await backend.openTicket({ vehicleCode: 'EB-9', description: 'Flat tyre.' });
 
-    expect(await backend.closeTicket('t-1')).toEqual(CLOSED);
+    expect(await backend.closeTicket('t-1')).toEqual({ ...CLOSED, outOfSla: false });
 
     expect(requestTo('POST', '/api/v1/tickets/t-1/close').body).toBeUndefined();
-    expect(await backend.tickets()).toEqual([]);
   });
 
   it('reports a refused close as a problem', async () => {
@@ -656,6 +639,107 @@ describe('live backend: closing a ticket (RIA-94)', () => {
     );
 
     await expect(backend.closeTicket('t-1')).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe('live backend: the dashboard tickets (RIA-95)', () => {
+  requirement('RIA-95');
+
+  const OPEN = {
+    id: 't-7',
+    vehicleCode: 'EB-911',
+    status: 'OPEN',
+    description: 'Display does not turn on.',
+    openedAt: '2026-11-25T10:00:00Z',
+    slaDueAt: '2026-11-26T10:00:00Z',
+    vehicleStatus: 'MAINTENANCE',
+    maintenancePending: false,
+    outOfSla: true,
+    outOfSlaAt: '2026-11-26T10:01:00Z',
+  };
+
+  it('lists the open tickets from GET /api/v1/tickets, with their out-of-SLA mark', async () => {
+    route('GET', '/api/v1/tickets', json([OPEN]));
+
+    expect(await backend.tickets()).toEqual([OPEN]);
+  });
+
+  it('lists the tickets the platform has, not the ones this browser opened', async () => {
+    route('POST', '/api/v1/tickets', json({ ...OPEN, id: 't-8', outOfSla: false }, 201));
+    route('GET', '/api/v1/tickets', json([OPEN]));
+
+    await backend.openTicket({ vehicleCode: 'EB-911', description: 'Display does not turn on.' });
+
+    expect((await backend.tickets()).map((ticket) => ticket.id)).toEqual(['t-7']);
+  });
+});
+
+describe('live backend: account administration (RIA-113)', () => {
+  const BRUNO = '3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b';
+  const ACCOUNT = {
+    id: BRUNO,
+    username: 'bruno.costa',
+    name: 'Bruno Costa',
+    email: 'bruno.costa@rodaleve.test',
+    active: true,
+    roles: ['OPERATOR'],
+  };
+
+  it('lists the accounts that match the search', async () => {
+    route('GET', '/api/v1/admin/accounts?search=bruno+costa&max=100', json([ACCOUNT]));
+
+    expect(await backend.accounts('bruno costa')).toEqual([ACCOUNT]);
+  });
+
+  it('lists every account when the search is blank', async () => {
+    route('GET', '/api/v1/admin/accounts?search=&max=100', json([]));
+
+    expect(await backend.accounts('  ')).toEqual([]);
+  });
+
+  it('keeps an account without an email and drops roles it does not know', async () => {
+    route(
+      'GET',
+      '/api/v1/admin/accounts?search=&max=100',
+      json([{ ...ACCOUNT, email: null, roles: ['OPERATOR', 'SUPERUSER'] }]),
+    );
+
+    expect(await backend.accounts('')).toEqual([{ ...ACCOUNT, email: null, roles: ['OPERATOR'] }]);
+  });
+
+  it('rejects an account the backend described badly', async () => {
+    route('GET', '/api/v1/admin/accounts?search=&max=100', json([{ id: BRUNO }]));
+
+    await expect(backend.accounts('')).rejects.toBeInstanceOf(InvalidResponseError);
+  });
+
+  it('sends the roles the account must have', async () => {
+    const updated = { ...ACCOUNT, roles: ['OPERATOR', 'TECHNICIAN'] };
+    route('PUT', `/api/v1/admin/accounts/${BRUNO}/roles`, json(updated));
+
+    expect(await backend.changeAccountRoles(BRUNO, ['OPERATOR', 'TECHNICIAN'])).toEqual(updated);
+    expect(
+      JSON.parse(String(requestTo('PUT', `/api/v1/admin/accounts/${BRUNO}/roles`).body)),
+    ).toEqual({ roles: ['OPERATOR', 'TECHNICIAN'] });
+  });
+
+  it('deactivates an account', async () => {
+    route('PUT', `/api/v1/admin/accounts/${BRUNO}/status`, json({ ...ACCOUNT, active: false }));
+
+    expect((await backend.changeAccountStatus(BRUNO, false)).active).toBe(false);
+    expect(
+      JSON.parse(String(requestTo('PUT', `/api/v1/admin/accounts/${BRUNO}/status`).body)),
+    ).toEqual({ active: false });
+  });
+
+  it('reports a self-lockout as a problem', async () => {
+    route(
+      'PUT',
+      `/api/v1/admin/accounts/${BRUNO}/roles`,
+      problem(409, { status: 409, title: 'Admin self-lockout' }),
+    );
+
+    await expect(backend.changeAccountRoles(BRUNO, [])).rejects.toMatchObject({ status: 409 });
   });
 });
 

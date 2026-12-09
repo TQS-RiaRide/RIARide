@@ -8,8 +8,9 @@ export function testData(): TestData {
   return JSON.parse(readFileSync('.auth/data.json', 'utf8')) as TestData;
 }
 
-// Logs in through the real Keycloak page, as a person would.
-export async function logIn(
+// Fills in the real Keycloak login page, as a person would, without waiting for the app: for a
+// login that may be refused (RIA-113, a deactivated account).
+export async function submitLogIn(
   page: Page,
   username: string,
   password = devUserPassword(),
@@ -17,6 +18,15 @@ export async function logIn(
   await page.goto('/');
   await page.getByRole('button', { name: 'Log in', exact: true }).click();
   await fillKeycloakLogin(page, username, password);
+}
+
+// Logs in through the real Keycloak page, as a person would.
+export async function logIn(
+  page: Page,
+  username: string,
+  password = devUserPassword(),
+): Promise<void> {
+  await submitLogIn(page, username, password);
   // Staff land on their workspaces; a guest on the guest tabs ("Main").
   await expect(page.getByRole('navigation', { name: /^(Workspaces|Main)$/ })).toBeVisible();
 }

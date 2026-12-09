@@ -160,7 +160,8 @@ class DemoDataIT {
                 """
                 select count(*) from suggested_route r
                 where (select h.hotel_id from route_stop s join hub h on h.id = s.hub_id
-                       where s.route_id = r.id order by s.position limit 1) is distinct from r.hotel_id
+                       where s.route_id = r.id order by s.position limit 1)
+                         is distinct from r.hotel_id
                    or (select h.hotel_id from route_stop s join hub h on h.id = s.hub_id
                        where s.route_id = r.id order by s.position desc limit 1)
                       is distinct from r.hotel_id
@@ -340,12 +341,14 @@ class DemoDataIT {
                    (select count(*) from trip t join hub th on th.id = t.hub_id
                     where th.hotel_id = h.hotel_id
                       and t.started_at >= %1$s and t.started_at < %2$s) as trips,
-                   (select count(*) from maintenance_ticket mt join vehicle v on v.id = mt.vehicle_id
+                   (select count(*) from maintenance_ticket mt
+                     join vehicle v on v.id = mt.vehicle_id
                     join hub vh on vh.id = v.hub_id
                     where vh.hotel_id = h.hotel_id
                       and mt.resolved_at >= %1$s and mt.resolved_at < %2$s
                       and mt.resolved_at <= mt.sla_due_at) as on_time,
-                   (select count(*) from maintenance_ticket mt join vehicle v on v.id = mt.vehicle_id
+                   (select count(*) from maintenance_ticket mt
+                     join vehicle v on v.id = mt.vehicle_id
                     join hub vh on vh.id = v.hub_id
                     where vh.hotel_id = h.hotel_id
                       and mt.resolved_at >= %1$s and mt.resolved_at < %2$s

@@ -27,6 +27,8 @@
     "emptyBody": "Every bike is in service.",
     "overdue": "{{time}} late",
     "left": "{{time}} left",
+    "outOfSla": "Out of SLA",
+    "outOfSlaSince": "Out of SLA since {{time}}",
     "mineTitle": "My open tickets",
     "mineEmptyTitle": "No tickets assigned to you",
     "mineEmptyBody": "Tickets an operator gives you appear here, nearest deadline first."
