@@ -12,8 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
-import com.riaride.FixedClockConfiguration;
-import com.riaride.TestcontainersConfiguration;
+import com.riaride.IntegrationTest;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -24,22 +23,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 // Integration test (Failsafe): GET /api/v1/hubs/{hubId}/vehicles (RIA-59) through the real security
 // filter chain, with PostgreSQL in Testcontainers and only the JwtDecoder replaced. Each vehicle is
 // marked bookable by BR12; a bike below 20 % stays "available" but is not bookable.
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, FixedClockConfiguration.class})
+@IntegrationTest
 class HubVehiclesApiIT {
 
   private static final String PROBLEM_JSON = "application/problem+json";
@@ -49,7 +42,7 @@ class HubVehiclesApiIT {
 
   @Autowired private JdbcTemplate jdbc;
 
-  @MockitoBean private JwtDecoder jwtDecoder;
+  @Autowired private JwtDecoder jwtDecoder;
 
   @BeforeEach
   void seedHubWithVehicles() {

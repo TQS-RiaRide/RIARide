@@ -13,7 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.FixedClockConfiguration;
-import com.riaride.TestcontainersConfiguration;
+import com.riaride.IntegrationTest;
 import com.riaride.accounts.TechnicianDirectory;
 import com.riaride.accounts.TechnicianDirectoryUnavailableException;
 import java.sql.Timestamp;
@@ -29,15 +29,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -48,9 +44,7 @@ import org.springframework.test.web.servlet.ResultActions;
 // KeycloakTechnicianDirectoryIT) are replaced, so each test decides who is a technician and can
 // prove Keycloak was not asked. Checks run in the order 401/403, 400, 404, 422/503; every error is
 // a problem detail that leaves the ticket as it was and never repeats the submitted values.
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, FixedClockConfiguration.class})
+@IntegrationTest
 class TicketAssignmentApiIT {
 
   private static final String PROBLEM_JSON = "application/problem+json";
@@ -69,9 +63,9 @@ class TicketAssignmentApiIT {
 
   @Autowired private JdbcTemplate jdbc;
 
-  @MockitoBean private JwtDecoder jwtDecoder;
+  @Autowired private JwtDecoder jwtDecoder;
 
-  @MockitoBean private TechnicianDirectory technicians;
+  @Autowired private TechnicianDirectory technicians;
 
   private UUID bike;
 
