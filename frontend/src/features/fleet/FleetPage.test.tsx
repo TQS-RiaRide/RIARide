@@ -4,9 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Backend } from '../../backend/Backend';
 import { createDemoBackend } from '../../backend/demoBackend';
 import { ProblemError } from '../../backend/problem';
-import type { Vehicle } from '../../backend/types';
+import type { DashboardHub, Ticket, Vehicle } from '../../backend/types';
 import i18n from '../../i18n';
 import { renderApp } from '../../testing/renderApp';
+import { requirement } from '../../test/xray';
 
 // Screen tests of the operator dashboard (RIA-120): filters kept in the URL, hub selection, the
 // optimistic status change with undo, and opening a ticket from a bike's row.
@@ -71,8 +72,36 @@ async function chooseStatus(code: string, status: string) {
   });
 }
 
+function dashboardHub(name: string, dockedBikes: number, occupancy: DashboardHub['occupancy']) {
+  return {
+    id: name,
+    name,
+    hotel: null,
+    capacity: 10,
+    dockedBikes,
+    freeSlots: 10 - dockedBikes,
+    occupancy,
+  } satisfies DashboardHub;
+}
+
+function openTicket(code: string, hours: number): Ticket {
+  return {
+    id: `t-${code}`,
+    vehicleCode: code,
+    status: 'OPEN',
+    description: `Fault on ${code}`,
+    openedAt: '2026-12-01T09:00:00Z',
+    slaDueAt: new Date(Date.UTC(2030, 0, 1, hours)).toISOString(),
+    vehicleStatus: 'MAINTENANCE',
+    maintenancePending: false,
+    outOfSla: false,
+  };
+}
+
 describe('FleetPage', () => {
-  it('shows every bike, hub occupancy, the redistribution tip and the nearest SLA tickets', async () => {
+  requirement('RIA-120');
+
+  it('shows every bike, hub occupancy, the redistribution tip and the open tickets', async () => {
     await renderApp({ path: '/fleet', user: 'operator' });
 
     const table = await bikesTable();
@@ -453,8 +482,58 @@ describe('FleetPage', () => {
     expect(screen.queryByRole('navigation', { name: 'Bikes, pages' })).not.toBeInTheDocument();
   });
 
+  it('shows each hub occupancy and the open tickets from the fleet dashboard', async () => {
+    const backend = demoWith({
+      fleetDashboard: async () => ({
+        hubs: [dashboardHub('Hub Cheio', 10, 'FULL'), dashboardHub('Hub Vazio', 2, 'ALMOST_EMPTY')],
+        openTickets: [openTicket('EB-901', 1), openTicket('EB-902', 2)],
+      }),
+    });
+    await renderApp({ path: '/fleet', user: 'operator', backend });
+
+    const hubs = await screen.findByRole('region', { name: 'Hub occupancy' });
+    expect(
+      await within(hubs).findByRole('button', { name: 'Hub Cheio Full 10 of 10 slots taken' }),
+    ).toBeInTheDocument();
+    expect(
+      within(hubs).getByRole('button', { name: 'Hub Vazio Almost empty 2 of 10 slots taken' }),
+    ).toBeInTheDocument();
+    const sla = screen.getByRole('region', { name: 'Tickets by SLA deadline' });
+    expect(await within(sla).findByText('EB-901')).toBeInTheDocument();
+    expect(within(sla).getByText('EB-902')).toBeInTheDocument();
+  });
+
+  it('lists every open ticket, not only the first four', async () => {
+    const codes = ['EB-911', 'EB-912', 'EB-913', 'EB-914', 'EB-915', 'EB-916'];
+    const backend = demoWith({
+      fleetDashboard: async () => ({
+        hubs: [],
+        openTickets: codes.map((code, i) => openTicket(code, i + 1)),
+      }),
+    });
+    await renderApp({ path: '/fleet', user: 'operator', backend });
+
+    const sla = await screen.findByRole('region', { name: 'Tickets by SLA deadline' });
+    await within(sla).findByText('EB-911');
+    for (const code of codes) {
+      expect(within(sla).getByText(code)).toBeInTheDocument();
+    }
+  });
+
+  it('the ticket list can be reached with the keyboard', async () => {
+    await renderApp({ path: '/fleet', user: 'operator' });
+
+    const list = await screen.findByRole('group', { name: 'Tickets by SLA deadline' });
+
+    expect(list).toHaveAttribute('tabindex', '0');
+  });
+
   it('offers to register the first hub and explains an empty fleet', async () => {
-    const backend = demoWith({ hubs: async () => [], fleet: async () => [] });
+    const backend = demoWith({
+      hubs: async () => [],
+      fleet: async () => [],
+      fleetDashboard: async () => ({ hubs: [], openTickets: [] }),
+    });
     await renderApp({ path: '/fleet', user: 'operator', backend });
 
     expect(await screen.findByText('No hubs yet')).toBeInTheDocument();
