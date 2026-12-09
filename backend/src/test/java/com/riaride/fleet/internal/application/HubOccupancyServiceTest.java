@@ -39,10 +39,18 @@ class HubOccupancyServiceTest {
     var views = service.all();
 
     assertThat(views)
-        .extracting(v -> v.name(), v -> v.hotelName(), v -> v.level(), v -> v.freeSlots())
+        .extracting(
+            v -> v.hubId(),
+            v -> v.name(),
+            v -> v.hotelName(),
+            v -> v.capacity(),
+            v -> v.dockedBikes(),
+            v -> v.level(),
+            v -> v.freeSlots())
         .containsExactly(
-            tuple("Marés Centro", "Marés Centro", HubOccupancyLevel.FULL, 0),
-            tuple("Miradouro", null, HubOccupancyLevel.ALMOST_EMPTY, 8));
+            tuple(
+                centro.getId(), "Marés Centro", "Marés Centro", 10, 10, HubOccupancyLevel.FULL, 0),
+            tuple(miradouro.getId(), "Miradouro", null, 10, 2, HubOccupancyLevel.ALMOST_EMPTY, 8));
   }
 
   @Test

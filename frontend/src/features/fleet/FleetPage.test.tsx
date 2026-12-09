@@ -99,8 +99,6 @@ function openTicket(code: string, hours: number): Ticket {
 }
 
 describe('FleetPage', () => {
-  requirement('RIA-120');
-
   it('shows every bike, hub occupancy, the redistribution tip and the open tickets', async () => {
     await renderApp({ path: '/fleet', user: 'operator' });
 
@@ -482,54 +480,61 @@ describe('FleetPage', () => {
     expect(screen.queryByRole('navigation', { name: 'Bikes, pages' })).not.toBeInTheDocument();
   });
 
-  it('shows each hub occupancy and the open tickets from the fleet dashboard', async () => {
-    const backend = demoWith({
-      fleetDashboard: async () => ({
-        hubs: [dashboardHub('Hub Cheio', 10, 'FULL'), dashboardHub('Hub Vazio', 2, 'ALMOST_EMPTY')],
-        openTickets: [openTicket('EB-901', 1), openTicket('EB-902', 2)],
-      }),
+  describe('the fleet dashboard', () => {
+    requirement('RIA-120');
+
+    it('shows each hub occupancy and the open tickets from the fleet dashboard', async () => {
+      const backend = demoWith({
+        fleetDashboard: async () => ({
+          hubs: [
+            dashboardHub('Hub Cheio', 10, 'FULL'),
+            dashboardHub('Hub Vazio', 2, 'ALMOST_EMPTY'),
+          ],
+          openTickets: [openTicket('EB-901', 1), openTicket('EB-902', 2)],
+        }),
+      });
+      await renderApp({ path: '/fleet', user: 'operator', backend });
+
+      const hubs = await screen.findByRole('region', { name: 'Hub occupancy' });
+      expect(
+        await within(hubs).findByRole('button', {
+          name: /^Hub Cheio\s*Full\s*10 of 10 slots taken$/,
+        }),
+      ).toBeInTheDocument();
+      expect(
+        within(hubs).getByRole('button', {
+          name: /^Hub Vazio\s*Almost empty\s*2 of 10 slots taken$/,
+        }),
+      ).toBeInTheDocument();
+      const sla = screen.getByRole('region', { name: 'Tickets by SLA deadline' });
+      expect(await within(sla).findByText('EB-901')).toBeInTheDocument();
+      expect(within(sla).getByText('EB-902')).toBeInTheDocument();
     });
-    await renderApp({ path: '/fleet', user: 'operator', backend });
 
-    const hubs = await screen.findByRole('region', { name: 'Hub occupancy' });
-    expect(
-      await within(hubs).findByRole('button', {
-        name: /^Hub Cheio\s*Full\s*10 of 10 slots taken$/,
-      }),
-    ).toBeInTheDocument();
-    expect(
-      within(hubs).getByRole('button', {
-        name: /^Hub Vazio\s*Almost empty\s*2 of 10 slots taken$/,
-      }),
-    ).toBeInTheDocument();
-    const sla = screen.getByRole('region', { name: 'Tickets by SLA deadline' });
-    expect(await within(sla).findByText('EB-901')).toBeInTheDocument();
-    expect(within(sla).getByText('EB-902')).toBeInTheDocument();
-  });
+    it('lists every open ticket, not only the first four', async () => {
+      const codes = ['EB-911', 'EB-912', 'EB-913', 'EB-914', 'EB-915', 'EB-916'];
+      const backend = demoWith({
+        fleetDashboard: async () => ({
+          hubs: [],
+          openTickets: codes.map((code, i) => openTicket(code, i + 1)),
+        }),
+      });
+      await renderApp({ path: '/fleet', user: 'operator', backend });
 
-  it('lists every open ticket, not only the first four', async () => {
-    const codes = ['EB-911', 'EB-912', 'EB-913', 'EB-914', 'EB-915', 'EB-916'];
-    const backend = demoWith({
-      fleetDashboard: async () => ({
-        hubs: [],
-        openTickets: codes.map((code, i) => openTicket(code, i + 1)),
-      }),
+      const sla = await screen.findByRole('region', { name: 'Tickets by SLA deadline' });
+      await within(sla).findByText('EB-911');
+      for (const code of codes) {
+        expect(within(sla).getByText(code)).toBeInTheDocument();
+      }
     });
-    await renderApp({ path: '/fleet', user: 'operator', backend });
 
-    const sla = await screen.findByRole('region', { name: 'Tickets by SLA deadline' });
-    await within(sla).findByText('EB-911');
-    for (const code of codes) {
-      expect(within(sla).getByText(code)).toBeInTheDocument();
-    }
-  });
+    it('the ticket list can be reached with the keyboard', async () => {
+      await renderApp({ path: '/fleet', user: 'operator' });
 
-  it('the ticket list can be reached with the keyboard', async () => {
-    await renderApp({ path: '/fleet', user: 'operator' });
+      const list = await screen.findByRole('group', { name: 'Tickets by SLA deadline' });
 
-    const list = await screen.findByRole('group', { name: 'Tickets by SLA deadline' });
-
-    expect(list).toHaveAttribute('tabindex', '0');
+      expect(list).toHaveAttribute('tabindex', '0');
+    });
   });
 
   it('offers to register the first hub and explains an empty fleet', async () => {

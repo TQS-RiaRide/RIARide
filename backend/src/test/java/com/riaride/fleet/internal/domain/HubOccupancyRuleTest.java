@@ -10,8 +10,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 // Unit test (Surefire): a hub is full when no slot is free (BR10), almost empty when at most 20 %
-// of
-// its capacity is docked, and normal otherwise (RIA-120).
+// of its capacity is docked, and normal otherwise (RIA-120).
 @Requirement("RIA-120")
 class HubOccupancyRuleTest {
 
