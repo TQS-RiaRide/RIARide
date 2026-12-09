@@ -33,7 +33,7 @@
 		<checkstyle.version>10.26.1</checkstyle.version>
 		<paho-mqttv3.version>1.2.5</paho-mqttv3.version>
 		<json-schema-validator.version>3.0.9</json-schema-validator.version>
-		<dependency-check.version>12.1.3</dependency-check.version>
+		<dependency-check.version>13.0.0</dependency-check.version>
 		<!-- Local copy of the NVD data used by OWASP Dependency-Check; CI caches it between runs. -->
 		<dependency-check.dataDirectory>${user.home}/.dependency-check/data</dependency-check.dataDirectory>
 		<!-- Set to true to run only integration tests: ./mvnw verify -DskipUnitTests=true -->
