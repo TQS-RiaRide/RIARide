@@ -180,6 +180,7 @@ function ticket(
     slaDueAt,
     vehicleStatus: 'MAINTENANCE',
     maintenancePending: false,
+    outOfSla: false,
   };
 }
 

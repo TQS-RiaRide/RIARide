@@ -35,6 +35,17 @@ public class TicketViews {
     return withVehicles(tickets.findOpenByTechnicianId(technicianId));
   }
 
+  /**
+   * Lists every open ticket, earliest SLA deadline first, for the dashboard (RIA-95; RIA-120
+   * extends it).
+   *
+   * @return the open tickets with their bikes and out-of-SLA marks
+   */
+  @Transactional(readOnly = true)
+  public List<TicketView> openTickets() {
+    return withVehicles(tickets.findOpen());
+  }
+
   private List<TicketView> withVehicles(List<MaintenanceTicket> found) {
     if (found.isEmpty()) {
       return List.of();

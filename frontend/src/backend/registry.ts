@@ -1,4 +1,4 @@
-import type { Hub, Pass, Stay, Ticket } from './types';
+import type { Hub, Pass, Stay } from './types';
 
 // What this browser created or read through the live API, kept until the API can list it
 // (RIA-107). Stays stay in memory only: a stay code lets someone sign up (BR1), so neither it nor
@@ -15,13 +15,12 @@ export interface Registry {
   vehicles: KnownVehicle[];
   pass: Pass | null;
   tripIds: string[];
-  tickets: Ticket[];
   stays: Stay[];
 }
 
 export const REGISTRY_KEY = 'riaride.registry.v1';
 
-const EMPTY: Registry = { hubs: [], vehicles: [], pass: null, tripIds: [], tickets: [], stays: [] };
+const EMPTY: Registry = { hubs: [], vehicles: [], pass: null, tripIds: [], stays: [] };
 
 export interface RegistryStore {
   read(): Registry;

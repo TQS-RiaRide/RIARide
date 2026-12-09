@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { Technician, Ticket } from '../../backend/types';
 import { EmptyState, Skeleton } from '../../components/ui/ui';
-import { formatDuration } from '../../lib/format';
+import { formatDateTime, formatDuration } from '../../lib/format';
 import { useNow } from '../../lib/hooks';
 import Pagination from '../../components/ui/Pagination';
 import { usePagination } from '../../lib/pagination';
@@ -91,6 +91,7 @@ export default function TicketList({
                 {!compact && ticket.maintenancePending && (
                   <span className="ticket-sub">{t('pending')}</span>
                 )}
+                {ticket.outOfSla && <OutOfSlaBadge outOfSlaAt={ticket.outOfSlaAt} />}
               </span>
               {assignment && !compact && <AssignSelect ticket={ticket} assignment={assignment} />}
               {closing && !compact && <CloseButton ticket={ticket} closing={closing} />}
@@ -113,6 +114,22 @@ export default function TicketList({
         />
       )}
     </>
+  );
+}
+
+// The mark the platform stored once the ticket went past its SLA deadline (RIA-95). Only the stored
+// mark counts, never the browser's clock. Screen readers hear when it was marked.
+function OutOfSlaBadge({ outOfSlaAt }: { outOfSlaAt: string | undefined }) {
+  const { t, i18n } = useTranslation('maintenance');
+  return (
+    <span className="ticket-out-of-sla">
+      <span aria-hidden={outOfSlaAt ? true : undefined}>{t('list.outOfSla')}</span>
+      {outOfSlaAt && (
+        <span className="visually-hidden">
+          {t('list.outOfSlaSince', { time: formatDateTime(outOfSlaAt, i18n.language) })}
+        </span>
+      )}
+    </span>
   );
 }
 
