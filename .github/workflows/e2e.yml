@@ -35,7 +35,8 @@ jobs:
     timeout-minutes: 45
     # A schedule only ever runs on the default branch, so the nightly run checks out main and dev
     # itself: a regression on dev shows the next morning, not at the end of the iteration. Any
-    # other event runs only the ref that started it (an empty ref).
+    # other event runs only the ref that started it (an empty ref). The steps are always those of
+    # this file on main, so a change to them reaches the nightly run of dev only at the next release.
     strategy:
       fail-fast: false
       matrix:
