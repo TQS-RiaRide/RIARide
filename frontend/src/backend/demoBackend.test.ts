@@ -1055,3 +1055,38 @@ describe('demo backend: rules of use and hub capacity', () => {
     expect(await problemOf(backend.changeHubCapacity(hub.id, 0))).toMatchObject({ status: 400 });
   });
 });
+
+describe('demo backend: the fleet dashboard (RIA-120)', () => {
+  requirement('RIA-120');
+
+  it("computes each hub's occupancy level as the backend does", async () => {
+    const { hubs } = await backend.fleetDashboard();
+    const level = (name: string) => hubs.find((h) => h.name === name)?.occupancy;
+
+    expect(level('Marés Centro')).toBe('FULL'); // 12 of 12
+    expect(level('Marés Salinas')).toBe('ALMOST_EMPTY'); // 1 of 8
+    expect(level('Marés Praia')).toBe('NORMAL'); // 7 of 10
+  });
+
+  it('lists the hubs by name with their free slots', async () => {
+    const { hubs } = await backend.fleetDashboard();
+
+    expect(hubs.map((h) => h.name)).toEqual(
+      [...hubs.map((h) => h.name)].sort((a, b) => a.localeCompare(b)),
+    );
+    expect(hubs.find((h) => h.name === 'Marés Centro')).toMatchObject({
+      capacity: 12,
+      dockedBikes: 12,
+      freeSlots: 0,
+    });
+  });
+
+  it('lists the open tickets with their out-of-SLA mark, as tickets() does', async () => {
+    advance(30 * 24 * 3_600_000);
+
+    const { openTickets } = await backend.fleetDashboard();
+
+    expect(openTickets).toEqual(await backend.tickets());
+    expect(openTickets.some((t) => t.outOfSla)).toBe(true);
+  });
+});

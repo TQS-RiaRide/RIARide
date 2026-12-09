@@ -4,6 +4,7 @@ import {
   InvalidResponseError,
   list,
   parseHub,
+  parseFleetDashboard,
   parseHubVehicle,
   parsePass,
   parseReservation,
@@ -323,5 +324,54 @@ describe('parseTicket: out of SLA (RIA-95)', () => {
 
     expect(ticket.outOfSla).toBe(false);
     expect(ticket).not.toHaveProperty('outOfSlaAt');
+  });
+});
+
+describe('parseFleetDashboard (RIA-120)', () => {
+  requirement('RIA-120');
+
+  const DASHBOARD_HUB = {
+    id: 'h-1',
+    name: 'Marés Centro',
+    hotel: 'Marés Centro',
+    capacity: 10,
+    dockedBikes: 10,
+    freeSlots: 0,
+    occupancy: 'FULL',
+  };
+
+  it('parses the fleet dashboard', () => {
+    expect(parseFleetDashboard({ hubs: [DASHBOARD_HUB], openTickets: [TICKET] })).toEqual({
+      hubs: [DASHBOARD_HUB],
+      openTickets: [{ ...TICKET, maintenancePending: false, outOfSla: false }],
+    });
+  });
+
+  it('reads a hub without a hotel as a null hotel', () => {
+    const { hubs } = parseFleetDashboard({
+      hubs: [{ ...DASHBOARD_HUB, hotel: null }],
+      openTickets: [],
+    });
+
+    expect(hubs[0]?.hotel).toBeNull();
+  });
+
+  it('rejects a hub with an unknown occupancy level', () => {
+    expect(() =>
+      parseFleetDashboard({ hubs: [{ ...DASHBOARD_HUB, occupancy: 'EMPTY' }], openTickets: [] }),
+    ).toThrow(InvalidResponseError);
+  });
+
+  it('rejects a hub without a capacity', () => {
+    expect(() =>
+      parseFleetDashboard({
+        hubs: [{ ...DASHBOARD_HUB, capacity: undefined }],
+        openTickets: [],
+      }),
+    ).toThrow(InvalidResponseError);
+  });
+
+  it('rejects a dashboard without its tickets', () => {
+    expect(() => parseFleetDashboard({ hubs: [DASHBOARD_HUB] })).toThrow(InvalidResponseError);
   });
 });
