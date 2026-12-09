@@ -3,6 +3,7 @@ import type {
   AccountRole,
   HotelKpis,
   Hub,
+  HubCapacity,
   HubVehicle,
   Kpis,
   TechMetrics,
@@ -10,12 +11,15 @@ import type {
   PassPrice,
   PassStatus,
   PassType,
+  Reservation,
+  ReservationStatus,
   Stay,
   SuggestedRoute,
   Technician,
   Ticket,
   Trip,
   TripStatus,
+  UsageRule,
   Vehicle,
   VehicleStatus,
 } from './types';
@@ -127,6 +131,7 @@ export function parseHub(value: unknown): Hub {
 export function parseHubVehicle(value: unknown): HubVehicle {
   const r = object(value, 'vehicle');
   return {
+    id: optStr(r, 'id'),
     code: str(r, 'code', 'vehicle'),
     type: oneOf(r, 'type', ['E_BIKE'] as const, 'vehicle'),
     status: oneOf<VehicleStatus>(r, 'status', VEHICLE_STATUSES, 'vehicle'),
@@ -301,5 +306,38 @@ export function parseTechMetrics(value: unknown): TechMetrics {
     apiP95Ms: num(r, 'apiP95Ms', 'technical metrics'),
     errorRatePct: num(r, 'errorRatePct', 'technical metrics'),
     telemetryLagSeconds: num(r, 'telemetryLagSeconds', 'technical metrics'),
+  };
+}
+
+const RESERVATION_STATUSES: readonly ReservationStatus[] = ['ACTIVE', 'USED', 'EXPIRED'];
+
+export function parseReservation(value: unknown): Reservation {
+  const r = object(value, 'booking');
+  return {
+    id: str(r, 'id', 'booking'),
+    status: oneOf<ReservationStatus>(r, 'status', RESERVATION_STATUSES, 'booking'),
+    vehicleCode: str(r, 'vehicleCode', 'booking'),
+    hubId: str(r, 'hubId', 'booking'),
+    createdAt: str(r, 'createdAt', 'booking'),
+    expiresAt: str(r, 'expiresAt', 'booking'),
+  };
+}
+
+export function parseUsageRule(value: unknown): UsageRule {
+  const r = object(value, 'rules of use');
+  return {
+    maxTripDurationMinutes: num(r, 'maxTripDurationMinutes', 'rules of use'),
+    effectiveFrom: str(r, 'effectiveFrom', 'rules of use'),
+  };
+}
+
+export function parseHubCapacity(value: unknown): HubCapacity {
+  const r = object(value, 'hub capacity');
+  return {
+    id: str(r, 'id', 'hub capacity'),
+    name: str(r, 'name', 'hub capacity'),
+    capacity: num(r, 'capacity', 'hub capacity'),
+    dockedBikes: num(r, 'dockedBikes', 'hub capacity'),
+    freeSlots: num(r, 'freeSlots', 'hub capacity'),
   };
 }

@@ -16,6 +16,7 @@ const operator = {
   email: 'rui.almeida@example.test',
   roles: ['OPERATOR'],
   workspaces: ['OPERATOR_DASHBOARD', 'MAINTENANCE_TICKETS'],
+  hotelId: null,
 };
 
 describe('fetchCurrentUser', () => {
@@ -44,6 +45,25 @@ describe('fetchCurrentUser', () => {
     expect(user.workspaces).toEqual(['OPERATOR_DASHBOARD']);
   });
 
+  // RIA-1092: the stay form starts at the hotel the manager manages.
+  it('gives the hotel a manager manages', async () => {
+    const user = await fetchCurrentUser(
+      'access-token',
+      respond(200, { ...operator, roles: ['HOTEL_MANAGER'], hotelId: 'hotel-praia' }),
+    );
+
+    expect(user.hotelId).toBe('hotel-praia');
+  });
+
+  it('treats a missing hotel as no hotel', async () => {
+    const user = await fetchCurrentUser(
+      'access-token',
+      respond(200, { ...operator, hotelId: undefined }),
+    );
+
+    expect(user.hotelId).toBeNull();
+  });
+
   it('accepts a user without a name or email', async () => {
     const user = await fetchCurrentUser(
       'access-token',
@@ -65,6 +85,7 @@ describe('fetchCurrentUser', () => {
     ['no id', { ...operator, id: undefined }],
     ['workspaces not a list', { ...operator, workspaces: 'OPERATOR_DASHBOARD' }],
     ['roles not a list', { ...operator, roles: null }],
+    ['hotel not a string', { ...operator, hotelId: 42 }],
   ])('fails when the body is invalid (%s)', async (_case, body) => {
     await expect(fetchCurrentUser('access-token', respond(200, body))).rejects.toThrow(
       'GET /api/v1/me returned an invalid user',

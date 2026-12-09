@@ -14,13 +14,12 @@ export interface Registry {
   hubs: Hub[];
   vehicles: KnownVehicle[];
   pass: Pass | null;
-  tripIds: string[];
   stays: Stay[];
 }
 
 export const REGISTRY_KEY = 'riaride.registry.v1';
 
-const EMPTY: Registry = { hubs: [], vehicles: [], pass: null, tripIds: [], stays: [] };
+const EMPTY: Registry = { hubs: [], vehicles: [], pass: null, stays: [] };
 
 export interface RegistryStore {
   read(): Registry;

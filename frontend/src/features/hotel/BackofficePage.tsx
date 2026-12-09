@@ -4,7 +4,9 @@ import { useStays } from '../../backend/queries';
 import { EmptyState, Panel, Skeleton } from '../../components/ui/ui';
 import { formatDay } from '../../lib/format';
 import KpiPanel from './KpiPanel';
+import HubCapacityPanel from './HubCapacityPanel';
 import PassPricesPanel from './PassPricesPanel';
+import UsageRulesPanel from './UsageRulesPanel';
 import RoutesPanel from './RoutesPanel';
 import RegisterStayForm from './RegisterStayForm';
 import './hotel.css';
@@ -12,7 +14,8 @@ import Pagination from '../../components/ui/Pagination';
 import { usePagination } from '../../lib/pagination';
 
 // The hotel group's backoffice (scenario 3): register stays at check-in, follow the service's KPIs
-// against the SLA, and set the base prices of the passes (RIA-121).
+// against the SLA, set the base prices of the passes (RIA-121), and the rules of use and the
+// capacity of the hubs (RIA-96).
 export const STAYS_PAGE_SIZE = 6;
 
 export default function BackofficePage() {
@@ -73,6 +76,10 @@ export default function BackofficePage() {
       <RoutesPanel />
 
       <PassPricesPanel />
+
+      <UsageRulesPanel />
+
+      <HubCapacityPanel />
     </div>
   );
 }

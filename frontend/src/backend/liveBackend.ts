@@ -5,16 +5,19 @@ import {
   list,
   parseAccount,
   parseHub,
+  parseHubCapacity,
   parseHubVehicle,
   parseKpis,
   parseTechMetrics,
   parsePass,
+  parseReservation,
   parsePassPrice,
   parseRoute,
   parseStay,
   parseTechnician,
   parseTicket,
   parseTrip,
+  parseUsageRule,
   parseVehicle,
 } from './parse';
 import { upsertBy, type RegistryStore } from './registry';
@@ -102,15 +105,24 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
 
     hubVehicles,
 
-    async startTrip(vehicleCode) {
-      const started = parseTrip(
-        await call('/api/v1/trips', { method: 'POST', body: { vehicleCode } }),
+    async bookBike(vehicleCode) {
+      return parseReservation(
+        await call('/api/v1/reservations', { method: 'POST', body: { vehicleCode } }),
       );
-      registry.update((current) => ({
-        ...current,
-        tripIds: [started.id, ...current.tripIds.filter((id) => id !== started.id)],
-      }));
-      return started;
+    },
+
+    // RIA-1098: read from the API, so the held bike shows on any device and after a reload.
+    async currentReservation() {
+      try {
+        return parseReservation(await call('/api/v1/reservations/current'));
+      } catch (error) {
+        if (isProblem(error, 404)) return null;
+        throw error;
+      }
+    },
+
+    async startTrip(vehicleCode) {
+      return parseTrip(await call('/api/v1/trips', { method: 'POST', body: { vehicleCode } }));
     },
 
     trip,
@@ -124,9 +136,9 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
       );
     },
 
+    // RIA-1097: every trip of the guest, newest first, whichever device started it.
     async myTrips() {
-      const results = await Promise.allSettled(registry.read().tripIds.map(trip));
-      return results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+      return list(await call('/api/v1/trips'), parseTrip, 'trips');
     },
 
     async fleet() {
@@ -137,7 +149,7 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
           try {
             return (await hubVehicles(hub.id)).map((vehicle): FleetVehicle => ({
               ...vehicle,
-              id: known.find((k) => k.code === vehicle.code)?.id ?? null,
+              id: vehicle.id ?? known.find((k) => k.code === vehicle.code)?.id ?? null,
               hubId: hub.id,
               hubName: hub.name,
             }));
@@ -147,6 +159,25 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
         }),
       );
       return perHub.flat();
+    },
+
+    async changeHubCapacity(hubId, capacity) {
+      return parseHubCapacity(
+        await call(`/api/v1/hubs/${encodeURIComponent(hubId)}/capacity`, {
+          method: 'PUT',
+          body: { capacity },
+        }),
+      );
+    },
+
+    async usageRule() {
+      return parseUsageRule(await call('/api/v1/usage-rules'));
+    },
+
+    async changeUsageRule(maxTripDurationMinutes) {
+      return parseUsageRule(
+        await call('/api/v1/usage-rules', { method: 'PUT', body: { maxTripDurationMinutes } }),
+      );
     },
 
     async registerHub(request) {

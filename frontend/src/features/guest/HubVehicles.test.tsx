@@ -23,6 +23,7 @@ function withVehicles(vehicles: Backend['hubVehicles']): Backend {
 
 function bike(code: string, overrides: Partial<HubVehicle> = {}): HubVehicle {
   return {
+    id: `v-${code}`,
     code,
     type: 'E_BIKE',
     status: 'AVAILABLE',

@@ -52,6 +52,19 @@ class ListHubVehiclesServiceTest {
             tuple("EB-601", 18, false), tuple("EB-602", 20, true), tuple("EB-603", 90, true));
   }
 
+  // RIA-1091: the operator changes a bike's state by its id, so the listing carries it.
+  @Requirement("RIA-91")
+  @Test
+  void shouldGiveTheIdOfEachVehicle() {
+    var vehicle = withBattery("EB-701", 80);
+    when(hubs.existsById(HUB)).thenReturn(true);
+    when(vehicles.findByHubIdOrderByCode(HUB)).thenReturn(List.of(vehicle));
+
+    var listed = service.list(HUB);
+
+    assertThat(listed).extracting(HubVehicle::id).containsExactly(vehicle.getId());
+  }
+
   @Requirement("RIA-59")
   @Test
   void shouldRejectAnUnknownHub() {

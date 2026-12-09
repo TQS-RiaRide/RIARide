@@ -90,6 +90,8 @@
     "range": "~ {{km}} km",
     "unlock": "Desbloquear",
     "unlockBike": "Desbloquear {{code}}",
+    "book": "Reservar",
+    "bookBike": "Reservar {{code}}",
     "unavailable_one": "+{{count}} indisponível",
     "unavailable_other": "+{{count}} indisponíveis",
     "loadError": "Não foi possível carregar as bicicletas. Mostramos a última lista.",
@@ -97,6 +99,14 @@
     "emptyBody": "Experimente outra estação. As bicicletas vão voltando ao longo do dia.",
     "noHubsTitle": "Ainda não há estações para mostrar",
     "noHubsBody": "Está ao lado de uma bicicleta? Comece com o código no quadro."
+  },
+  "booking": {
+    "title": "A sua reserva",
+    "held": "A {{code}} fica guardada para si durante {{minutes}} min, até às {{time}}.",
+    "booked": "A {{code}} ficou reservada para si.",
+    "errors": {
+      "alreadyHeld": "Já tem uma reserva. Use-a ou espere que termine."
+    }
   },
   "code": {
     "title": "Começar com o código",
