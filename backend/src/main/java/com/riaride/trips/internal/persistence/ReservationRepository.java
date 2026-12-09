@@ -19,6 +19,13 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   Optional<Reservation> findByPassIdAndStatus(UUID passId, ReservationStatus status);
 
+  /**
+   * Finds the pass's reservation in this status without a lock, for a read-only answer (RIA-1098).
+   */
+  @Query("select r from Reservation r where r.passId = :passId and r.status = :status")
+  Optional<Reservation> readByPassIdAndStatus(
+      @Param("passId") UUID passId, @Param("status") ReservationStatus status);
+
   // Ids only: ReservationExpiryJob then expires each reservation in a transaction of its own.
   @Query("select r.id from Reservation r where r.status = :status and r.expiresAt <= :now")
   List<UUID> findIdsByStatusAndExpiresAtLessThanEqual(

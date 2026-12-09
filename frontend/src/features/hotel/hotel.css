@@ -244,3 +244,9 @@
   margin: 0;
   font-weight: 600;
 }
+
+/* RIA-1099: the maximum trip duration (RIA-96), with its label above the field. */
+.rules-form {
+  display: grid;
+  gap: var(--space-2);
+}

@@ -166,6 +166,12 @@ class RoleAccessMatrixIT {
               "/api/v1/trips/" + ANY_ID + "/end",
               Set.of(Role.GUEST)),
           new Endpoint("POST", "/api/v1/reservations", "/api/v1/reservations", Set.of(Role.GUEST)),
+          // The guest's current booking (RIA-1098).
+          new Endpoint(
+              "GET",
+              "/api/v1/reservations/current",
+              "/api/v1/reservations/current",
+              Set.of(Role.GUEST)),
           new Endpoint(
               "GET",
               "/api/v1/reservations/{id}",
