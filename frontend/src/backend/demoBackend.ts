@@ -23,6 +23,7 @@ import {
   type Account,
   type AccountRole,
   type FleetVehicle,
+  type OccupancyLevel,
   type Hub,
   type HubVehicle,
   type Pass,
@@ -228,6 +229,19 @@ export function createDemoBackend({
   const hubWithOccupancy = (hub: Hub): Hub => {
     const count = docked(hub.id).length;
     return { ...hub, dockedBikes: count, freeSlots: Math.max(hub.capacity - count, 0) };
+  };
+
+  // Mirrors the backend's HubOccupancyRule, for the sample data only: the live backend decides.
+  const demoOccupancy = (dockedBikes: number, capacity: number): OccupancyLevel => {
+    if (dockedBikes >= capacity) return 'FULL';
+    return dockedBikes * 5 <= capacity ? 'ALMOST_EMPTY' : 'NORMAL';
+  };
+
+  const openTickets = () => {
+    markOutOfSla();
+    return state.tickets
+      .filter((t) => t.status === 'OPEN')
+      .sort((a, b) => a.slaDueAt.localeCompare(b.slaDueAt));
   };
 
   const nearbyHubs = (full: Hub): NearbyHub[] =>
@@ -644,13 +658,24 @@ export function createDemoBackend({
       });
     },
 
-    tickets: () =>
-      settle(() => {
-        markOutOfSla();
-        return state.tickets
-          .filter((t) => t.status === 'OPEN')
-          .sort((a, b) => a.slaDueAt.localeCompare(b.slaDueAt));
-      }),
+    tickets: () => settle(openTickets),
+
+    fleetDashboard: () =>
+      settle(() => ({
+        hubs: state.hubs
+          .map(hubWithOccupancy)
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map(({ id, name, hotel, capacity, dockedBikes, freeSlots }) => ({
+            id,
+            name,
+            hotel,
+            capacity,
+            dockedBikes,
+            freeSlots,
+            occupancy: demoOccupancy(dockedBikes, capacity),
+          })),
+        openTickets: openTickets(),
+      })),
 
     openTicket(request) {
       return settle(() => {
