@@ -15,11 +15,20 @@ public final class MqttContracts {
 
   private static final String COMMAND_SCHEMA = "/contracts/mqtt/command.schema.json";
 
+  private static final String FAULT_EVENT_SCHEMA = "/contracts/mqtt/fault-event.schema.json";
+
   private MqttContracts() {}
 
   // The reasons a command payload breaks command.schema.json; empty when it follows it.
   public static List<String> commandViolations(String payload) {
     return load(COMMAND_SCHEMA).validate(payload, InputFormat.JSON).stream()
+        .map(Error::getMessage)
+        .toList();
+  }
+
+  // The reasons a fault event payload breaks fault-event.schema.json; empty when it follows it.
+  public static List<String> faultEventViolations(String payload) {
+    return load(FAULT_EVENT_SCHEMA).validate(payload, InputFormat.JSON).stream()
         .map(Error::getMessage)
         .toList();
   }

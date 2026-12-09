@@ -42,6 +42,15 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
   // when the ticket being closed was its last open one.
   boolean existsByVehicleIdAndStatusAndIdNot(UUID vehicleId, TicketStatus status, UUID id);
 
+  // Whether a ticket was already opened for this fault message (RIA-97): a fault is delivered at
+  // least once, so a redelivery must not open a second ticket.
+  boolean existsByFaultMessageId(UUID faultMessageId);
+
+  // Whether the bike has a ticket with this status for this fault code (RIA-97): while one is open,
+  // the same fault reported again opens no other ticket.
+  boolean existsByVehicleIdAndFaultCodeAndStatus(
+      UUID vehicleId, String faultCode, TicketStatus status);
+
   // The tickets closed in [from, to), for availability against the SLA and time to repair
   // (RIA-122).
   @Query(
