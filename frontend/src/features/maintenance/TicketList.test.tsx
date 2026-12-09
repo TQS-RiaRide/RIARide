@@ -1,7 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Ticket } from '../../backend/types';
 import i18n from '../../i18n';
+import { formatDateTime } from '../../lib/format';
+import { requirement } from '../../test/xray';
 import TicketList, { slaTone, TICKETS_PAGE_SIZE, URGENT_HOURS } from './TicketList';
 
 const NOW = Date.parse('2026-11-25T10:00:00Z');
@@ -42,6 +44,7 @@ function tickets(count: number): Ticket[] {
     slaDueAt: new Date(Date.now() + (i + 1) * HOUR).toISOString(),
     vehicleStatus: 'MAINTENANCE',
     maintenancePending: false,
+    outOfSla: false,
   }));
 }
 
@@ -110,5 +113,75 @@ describe('TicketList pagination', () => {
 
     expect(shownCodes()).toHaveLength(20);
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+});
+
+describe('TicketList out of SLA (RIA-95)', () => {
+  requirement('RIA-95');
+
+  const MARKED_AT = '2026-11-25T09:01:00Z';
+
+  beforeEach(async () => {
+    await i18n.changeLanguage('en');
+  });
+
+  function rowOf(code: string): HTMLElement {
+    const row = screen.getByText(code).closest('li');
+    if (!row) throw new Error(`No row for ${code}`);
+    return row;
+  }
+
+  // The first ticket went past its deadline an hour ago and the platform marked it.
+  function oneMarked(): Ticket[] {
+    const [first, second] = tickets(2);
+    return [
+      {
+        ...first,
+        slaDueAt: new Date(Date.now() - HOUR).toISOString(),
+        outOfSla: true,
+        outOfSlaAt: MARKED_AT,
+      },
+      second,
+    ];
+  }
+
+  it('marks a ticket the platform marked as out of SLA, with the time it was marked', () => {
+    render(<TicketList tickets={oneMarked()} loading={false} />);
+
+    const row = rowOf('EB-301');
+    expect(within(row).getByText('Out of SLA')).toBeInTheDocument();
+    expect(
+      within(row).getByText(`Out of SLA since ${formatDateTime(MARKED_AT, 'en')}`),
+    ).toBeInTheDocument();
+    expect(within(rowOf('EB-302')).queryByText('Out of SLA')).not.toBeInTheDocument();
+  });
+
+  it('shows the mark on the compact list of the fleet dashboard', () => {
+    render(<TicketList tickets={oneMarked()} loading={false} compact />);
+
+    expect(within(rowOf('EB-301')).getByText('Out of SLA')).toBeInTheDocument();
+  });
+
+  it('shows the mark in Portuguese', async () => {
+    await i18n.changeLanguage('pt');
+    render(<TicketList tickets={oneMarked()} loading={false} />);
+
+    expect(within(rowOf('EB-301')).getByText('Fora do SLA')).toBeInTheDocument();
+  });
+
+  // Only the stored mark counts: the browser's clock may be wrong, and the job marks the ticket
+  // within a minute of its deadline.
+  it('does not mark a ticket past its deadline that the platform has not marked yet', () => {
+    const [first] = tickets(1);
+    render(
+      <TicketList
+        tickets={[{ ...first, slaDueAt: new Date(Date.now() - 1000).toISOString() }]}
+        loading={false}
+      />,
+    );
+
+    const row = rowOf('EB-301');
+    expect(within(row).queryByText('Out of SLA')).not.toBeInTheDocument();
+    expect(within(row).getByText(/late$/)).toBeInTheDocument();
   });
 });

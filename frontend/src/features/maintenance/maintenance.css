@@ -83,6 +83,21 @@
   font-weight: 600;
 }
 
+/* A ticket the platform marked out of SLA (RIA-95). */
+.ticket-out-of-sla {
+  justify-self: start;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-danger);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 0 0.5em;
+}
+
+.ticket-overdue .ticket-out-of-sla {
+  color: var(--color-on-action);
+}
+
 .tickets-panel {
   padding-top: var(--space-2);
 }
