@@ -1,17 +1,20 @@
-# PICT model for the overtime calculation (RIA-128, QA Manual 5.5, practice T7).
+# PICT model for the overtime calculation (RIA-128, reworked in RIA-1108; QA Manual 5.5, T7).
+# Every factor is an input of OvertimePolicy, so each pair PICT covers reaches the code under test.
 # Offsets are minutes after the trip started; the trip length is in seconds.
 # Regenerate the cases with generate.sh. See README.md.
 
-PassType:        ONE_DAY, THREE_DAY, STAY
+# BR7: the maximum trip duration, 3 h by default; a hotel can change it in its rules of use (RIA-96).
+MaxTripMinutes:  120, 180
+
+# The grace period before overtime is charged; the Product Owner set none (RIA-88), 10 min tests it.
+GraceMinutes:    0, 10
+
+# BR8: when the pass expires; BR9: when the stay ends.
 PassExpiry:      60, 240, 2000
 StayEnd:         60, 240, 2000
-TripSeconds:     7200, 10800, 10801, 11700, 11701, 18000
 
-# BR2, RIA-87: a pass never outlasts the stay.
-IF [PassType] <> "STAY" THEN [PassExpiry] <= [StayEnd];
+# Around 2 h and 3 h (each maximum), 3 h 10 min (3 h plus the grace) and the 15-minute blocks.
+TripSeconds:     7200, 7201, 10800, 10801, 11400, 11401, 18000
 
-# BR2: a stay pass has no expiry of its own, it ends with the stay.
-IF [PassType] = "STAY" THEN [PassExpiry] = [StayEnd];
-
-# BR2: a 1-day pass lasts 24 h (1440 min) after activation, and activation is at or before the trip start.
-IF [PassType] = "ONE_DAY" THEN [PassExpiry] <= 1440;
+# BR2, RIA-87: a pass never outlasts the stay, whatever its type.
+[PassExpiry] <= [StayEnd];
