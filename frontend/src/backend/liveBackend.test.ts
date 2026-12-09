@@ -645,6 +645,75 @@ describe('live backend: closing a ticket (RIA-94)', () => {
   });
 });
 
+describe('live backend: account administration (RIA-113)', () => {
+  const BRUNO = '3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b';
+  const ACCOUNT = {
+    id: BRUNO,
+    username: 'bruno.costa',
+    name: 'Bruno Costa',
+    email: 'bruno.costa@rodaleve.test',
+    active: true,
+    roles: ['OPERATOR'],
+  };
+
+  it('lists the accounts that match the search', async () => {
+    route('GET', '/api/v1/admin/accounts?search=bruno+costa&max=100', json([ACCOUNT]));
+
+    expect(await backend.accounts('bruno costa')).toEqual([ACCOUNT]);
+  });
+
+  it('lists every account when the search is blank', async () => {
+    route('GET', '/api/v1/admin/accounts?search=&max=100', json([]));
+
+    expect(await backend.accounts('  ')).toEqual([]);
+  });
+
+  it('keeps an account without an email and drops roles it does not know', async () => {
+    route(
+      'GET',
+      '/api/v1/admin/accounts?search=&max=100',
+      json([{ ...ACCOUNT, email: null, roles: ['OPERATOR', 'SUPERUSER'] }]),
+    );
+
+    expect(await backend.accounts('')).toEqual([{ ...ACCOUNT, email: null, roles: ['OPERATOR'] }]);
+  });
+
+  it('rejects an account the backend described badly', async () => {
+    route('GET', '/api/v1/admin/accounts?search=&max=100', json([{ id: BRUNO }]));
+
+    await expect(backend.accounts('')).rejects.toBeInstanceOf(InvalidResponseError);
+  });
+
+  it('sends the roles the account must have', async () => {
+    const updated = { ...ACCOUNT, roles: ['OPERATOR', 'TECHNICIAN'] };
+    route('PUT', `/api/v1/admin/accounts/${BRUNO}/roles`, json(updated));
+
+    expect(await backend.changeAccountRoles(BRUNO, ['OPERATOR', 'TECHNICIAN'])).toEqual(updated);
+    expect(
+      JSON.parse(String(requestTo('PUT', `/api/v1/admin/accounts/${BRUNO}/roles`).body)),
+    ).toEqual({ roles: ['OPERATOR', 'TECHNICIAN'] });
+  });
+
+  it('deactivates an account', async () => {
+    route('PUT', `/api/v1/admin/accounts/${BRUNO}/status`, json({ ...ACCOUNT, active: false }));
+
+    expect((await backend.changeAccountStatus(BRUNO, false)).active).toBe(false);
+    expect(
+      JSON.parse(String(requestTo('PUT', `/api/v1/admin/accounts/${BRUNO}/status`).body)),
+    ).toEqual({ active: false });
+  });
+
+  it('reports a self-lockout as a problem', async () => {
+    route(
+      'PUT',
+      `/api/v1/admin/accounts/${BRUNO}/roles`,
+      problem(409, { status: 409, title: 'Admin self-lockout' }),
+    );
+
+    await expect(backend.changeAccountRoles(BRUNO, [])).rejects.toMatchObject({ status: 409 });
+  });
+});
+
 describe('live backend: suggested routes (RIA-115, RIA-116)', () => {
   const ROUTE = {
     id: 'r-1',
