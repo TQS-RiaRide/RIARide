@@ -3,6 +3,7 @@ import { requestJson, type TokenSource } from './http';
 import { isProblem } from './problem';
 import {
   list,
+  parseAccount,
   parseHub,
   parseHubVehicle,
   parseKpis,
@@ -19,6 +20,9 @@ import { upsertBy, type RegistryStore } from './registry';
 import type { FleetVehicle, Hub, Trip } from './types';
 
 const ACTIVE_TRIP = new Set(['STARTING', 'IN_USE']);
+
+// The admin screen shows one page of accounts; the search narrows it (RIA-113).
+const ACCOUNTS_PAGE = 100;
 
 export interface LiveBackendOptions {
   getToken: TokenSource;
@@ -235,6 +239,33 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
         stays: upsertBy(current.stays, stay, (a, b) => a.id === b.id),
       }));
       return stay;
+    },
+
+    async accounts(search) {
+      const query = new URLSearchParams({ search: search.trim(), max: String(ACCOUNTS_PAGE) });
+      return list(
+        await call(`/api/v1/admin/accounts?${query.toString()}`),
+        parseAccount,
+        'accounts',
+      );
+    },
+
+    async changeAccountRoles(accountId, roles) {
+      return parseAccount(
+        await call(`/api/v1/admin/accounts/${encodeURIComponent(accountId)}/roles`, {
+          method: 'PUT',
+          body: { roles },
+        }),
+      );
+    },
+
+    async changeAccountStatus(accountId, active) {
+      return parseAccount(
+        await call(`/api/v1/admin/accounts/${encodeURIComponent(accountId)}/status`, {
+          method: 'PUT',
+          body: { active },
+        }),
+      );
     },
 
     async kpis() {

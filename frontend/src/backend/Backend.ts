@@ -1,4 +1,6 @@
 import type {
+  Account,
+  AccountRole,
   FleetVehicle,
   Hub,
   HubVehicle,
@@ -87,6 +89,14 @@ export interface Backend {
 
   stays(): Promise<Stay[]>;
   registerStay(request: RegisterStayRequest): Promise<Stay>;
+
+  /** The accounts whose username, name or email contains the search; all when it is blank
+   * (RIA-113, admins only). */
+  accounts(search: string): Promise<Account[]>;
+  /** Sets the staff roles the account has; the roles that are not given here are kept (RIA-113). */
+  changeAccountRoles(accountId: string, roles: AccountRole[]): Promise<Account>;
+  /** Deactivates or reactivates an account; a deactivated account cannot log in (RIA-113). */
+  changeAccountStatus(accountId: string, active: boolean): Promise<Account>;
 
   /** Last month's service KPIs per hotel the caller sees (RIA-122); null when unavailable. */
   kpis(): Promise<Kpis | null>;
