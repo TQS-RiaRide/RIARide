@@ -114,9 +114,8 @@ describe('live backend: requests', () => {
     expect((await backend.trip('a/b')).id).toBe('a/b');
   });
 
-  it('reports the mode and has no technical metrics yet', async () => {
+  it('reports the mode', () => {
     expect(backend.mode).toBe('live');
-    expect(await backend.techMetrics()).toBeNull();
   });
 
   it("reads last month's service KPIs per hotel (RIA-122)", async () => {

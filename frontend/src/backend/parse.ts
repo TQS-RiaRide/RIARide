@@ -3,6 +3,7 @@ import type {
   Hub,
   HubVehicle,
   Kpis,
+  TechMetrics,
   Pass,
   PassPrice,
   PassStatus,
@@ -262,5 +263,14 @@ export function parseKpis(value: unknown): Kpis {
   return {
     month: str(r, 'month', 'KPIs'),
     hotels: list(r.hotels, parseHotelKpis, 'KPIs'),
+  };
+}
+
+export function parseTechMetrics(value: unknown): TechMetrics {
+  const r = object(value, 'technical metrics');
+  return {
+    apiP95Ms: num(r, 'apiP95Ms', 'technical metrics'),
+    errorRatePct: num(r, 'errorRatePct', 'technical metrics'),
+    telemetryLagSeconds: num(r, 'telemetryLagSeconds', 'technical metrics'),
   };
 }
