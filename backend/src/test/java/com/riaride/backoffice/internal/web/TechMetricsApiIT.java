@@ -31,7 +31,6 @@ import org.springframework.test.web.servlet.ResultActions;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
-@Requirement("RIA-123")
 class TechMetricsApiIT {
 
   private static final String MANAGER = "manager-token";
@@ -69,6 +68,7 @@ class TechMetricsApiIT {
   }
 
   @ParameterizedTest(name = "{0} sees the technical metrics")
+  @Requirement("RIA-123")
   @ValueSource(strings = {MANAGER, ADMIN})
   void shouldShowTheThreeMetricsToManagersAndAdmins(String token) throws Exception {
     getMetrics(token)
@@ -80,12 +80,14 @@ class TechMetricsApiIT {
   }
 
   @ParameterizedTest(name = "{0} cannot see the technical metrics")
+  @Requirement("RIA-123")
   @ValueSource(strings = {"GUEST", "OPERATOR", "TECHNICIAN"})
   void shouldRefuseOtherRoles(String role) throws Exception {
     getMetrics(role).andExpect(status().isForbidden());
   }
 
   @Test
+  @Requirement("RIA-123")
   void shouldRefuseAnAnonymousCaller() throws Exception {
     getMetrics(null).andExpect(status().isUnauthorized());
   }

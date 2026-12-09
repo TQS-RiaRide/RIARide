@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Test;
 
 // Unit test (Surefire): the technical metrics of the platform (RIA-123): API latency (p95), error
 // rate and telemetry lag, from what the platform itself observed.
-@Requirement("RIA-123")
 class ServiceMetricsTest {
 
   private static final Instant NOW = Instant.parse("2026-12-09T10:00:00Z");
@@ -27,6 +26,7 @@ class ServiceMetricsTest {
   }
 
   @Test
+  @Requirement("RIA-123")
   void shouldReportZerosBeforeAnythingWasObserved() {
     var snapshot = metrics.snapshot();
 
@@ -37,6 +37,7 @@ class ServiceMetricsTest {
   }
 
   @Test
+  @Requirement("RIA-123")
   void shouldReportTheNinetyFifthPercentileOfTheApiLatency() {
     for (var millis = 1; millis <= 100; millis++) {
       metrics.recordRequest(Duration.ofMillis(millis), 200);
@@ -46,6 +47,7 @@ class ServiceMetricsTest {
   }
 
   @Test
+  @Requirement("RIA-123")
   void shouldReportTheShareOfServerErrorsAsAPercentageWithOneDecimal() {
     for (var request = 0; request < 7; request++) {
       metrics.recordRequest(Duration.ofMillis(10), 200);
@@ -59,6 +61,7 @@ class ServiceMetricsTest {
   }
 
   @Test
+  @Requirement("RIA-123")
   void shouldNotCountClientErrorsAsErrors() {
     metrics.recordRequest(Duration.ofMillis(10), 401);
     metrics.recordRequest(Duration.ofMillis(10), 422);
@@ -67,6 +70,7 @@ class ServiceMetricsTest {
   }
 
   @Test
+  @Requirement("RIA-123")
   void shouldReportTheLagOfTheLatestTelemetryReading() {
     metrics.on(reading(NOW.minusMillis(3500)));
     metrics.on(reading(NOW.minusMillis(1400)));
@@ -75,6 +79,7 @@ class ServiceMetricsTest {
   }
 
   @Test
+  @Requirement("RIA-123")
   void shouldReportZeroLagForAReadingStampedInTheFuture() {
     metrics.on(reading(NOW.plusSeconds(5)));
 
