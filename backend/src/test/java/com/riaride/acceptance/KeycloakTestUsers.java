@@ -3,6 +3,7 @@ package com.riaride.acceptance;
 import static io.restassured.RestAssured.given;
 
 import io.cucumber.spring.ScenarioScope;
+import io.restassured.response.Response;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -79,6 +80,26 @@ public class KeycloakTestUsers {
         "user-" + UUID.randomUUID(), UUID.randomUUID().toString(), fullName, role, null);
   }
 
+  // A synthetic account whose credentials the test keeps, so the user can log in again (RIA-113).
+  public record Account(String id, String username, String password) {}
+
+  // Creates a user with one realm role and keeps their credentials, without logging them in.
+  public Account createAccount(String fullName, String role) {
+    var username = "user-" + UUID.randomUUID();
+    var password = UUID.randomUUID().toString();
+    return new Account(createUser(username, password, fullName, role, null), username, password);
+  }
+
+  // A new access token for the account, carrying the realm roles it has now.
+  public String logIn(Account account) {
+    return accessToken(account.username(), account.password());
+  }
+
+  // The HTTP status of a login attempt: 200 when Keycloak accepts it.
+  public int loginStatus(Account account) {
+    return tokenRequest(account.username(), account.password()).statusCode();
+  }
+
   // Disables the user's account in Keycloak: they keep their roles but can no longer sign in.
   public void disable(String userId) {
     var user = realm.users().get(userId);
@@ -88,6 +109,10 @@ public class KeycloakTestUsers {
   }
 
   private String accessToken(String username, String password) {
+    return tokenRequest(username, password).then().statusCode(200).extract().path("access_token");
+  }
+
+  private Response tokenRequest(String username, String password) {
     return given()
         .baseUri(CucumberSpringConfiguration.KEYCLOAK.getAuthServerUrl())
         .port(CucumberSpringConfiguration.KEYCLOAK.getHttpPort())
@@ -100,11 +125,7 @@ public class KeycloakTestUsers {
                 "username", username,
                 "password", password))
         .when()
-        .post("/realms/" + CucumberSpringConfiguration.REALM + "/protocol/openid-connect/token")
-        .then()
-        .statusCode(200)
-        .extract()
-        .path("access_token");
+        .post("/realms/" + CucumberSpringConfiguration.REALM + "/protocol/openid-connect/token");
   }
 
   private String createUser(

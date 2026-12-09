@@ -121,8 +121,7 @@ describe('StaffShell', () => {
     expect(within(help).getByText('Go to Accounts and roles')).toBeInTheDocument();
   });
 
-  // RIA-1096: the menu lists every workspace /me gives the admin (RIA-86).
-  it('lists account administration in the admin menu and opens it', async () => {
+  it('offers account administration in the menu of an admin (RIA-113)', async () => {
     await renderApp({ path: '/admin', user: 'admin' });
 
     const menu = screen.getByRole('navigation', { name: 'Workspaces' });

@@ -185,7 +185,7 @@ describe('CommandMenu', () => {
     expect(within(menu).queryByText('On this page')).not.toBeInTheDocument();
   });
 
-  it('offers account administration as a place and only the shortcuts hint', async () => {
+  it('offers account administration as a place, with only the shortcuts hint', async () => {
     await renderApp({ path: '/hotel', user: 'admin' });
     const menu = await openMenu();
 
