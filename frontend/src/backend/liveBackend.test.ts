@@ -146,6 +146,8 @@ describe('live backend: requests', () => {
 });
 
 describe('live backend: technical metrics (RIA-123)', () => {
+  requirement('RIA-123');
+
   it('reads the three technical metrics with the token', async () => {
     const metrics = { apiP95Ms: 182, errorRatePct: 0.3, telemetryLagSeconds: 1.4 };
     route('GET', '/api/v1/tech-metrics', json(metrics));
