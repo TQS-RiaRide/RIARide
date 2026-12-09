@@ -145,6 +145,21 @@ describe('live backend: requests', () => {
   });
 });
 
+describe('live backend: technical metrics (RIA-123)', () => {
+  it('reads the three technical metrics with the token', async () => {
+    const metrics = { apiP95Ms: 182, errorRatePct: 0.3, telemetryLagSeconds: 1.4 };
+    route('GET', '/api/v1/tech-metrics', json(metrics));
+
+    expect(await backend.techMetrics()).toEqual(metrics);
+  });
+
+  it('rejects metrics that lack a value', async () => {
+    route('GET', '/api/v1/tech-metrics', json({ apiP95Ms: 182 }));
+
+    await expect(backend.techMetrics()).rejects.toBeInstanceOf(InvalidResponseError);
+  });
+});
+
 describe('live backend: pass prices (RIA-121)', () => {
   const ONE_DAY = { passType: 'ONE_DAY', priceCents: 1000, depositCents: 5000, currency: 'EUR' };
   const STAY = { passType: 'STAY', priceCents: 4000, depositCents: 5000, currency: 'EUR' };
