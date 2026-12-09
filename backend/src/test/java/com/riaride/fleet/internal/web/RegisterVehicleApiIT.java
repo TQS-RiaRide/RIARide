@@ -114,7 +114,8 @@ class RegisterVehicleApiIT {
   private void dockBikes(int count) {
     for (int i = 1; i <= count; i++) {
       jdbc.update(
-          "insert into vehicle (id, code, type, status, hub_id) values (?, ?, 'E_BIKE', 'AVAILABLE', ?)",
+          "insert into vehicle (id, code, type, status, hub_id) values (?, ?, 'E_BIKE', "
+              + "'AVAILABLE', ?)",
           UUID.randomUUID(),
           "EB-49" + i,
           SALINAS);

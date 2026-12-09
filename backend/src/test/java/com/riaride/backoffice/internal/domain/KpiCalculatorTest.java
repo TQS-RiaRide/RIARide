@@ -108,12 +108,25 @@ class KpiCalculatorTest {
     assertThat(kpis.utilizationPct()).isEqualByComparingTo("10.0");
   }
 
+  // A ticket is out of SLA from the exact moment of its deadline (RIA-95, Product Owner
+  // decision), as MaintenanceTicket.close and SlaBreachJob mark it.
+  @Requirement("RIA-95")
   @Test
-  void shouldCountATicketClosedExactlyAtItsDeadlineAsOnTime() {
+  void shouldCountATicketClosedExactlyAtItsDeadlineAsLate() {
     HotelKpis kpis = calculator.calculate(NOVEMBER, tickets(repairedAfter(NOV_3, SLA)));
 
-    assertThat(kpis.availabilityPct()).isEqualByComparingTo("100.0");
+    assertThat(kpis.availabilityPct()).isEqualByComparingTo("0.0");
     assertThat(kpis.avgHoursToRepair()).isEqualByComparingTo("24.0");
+  }
+
+  @Requirement("RIA-95")
+  @Test
+  void shouldCountATicketClosedOneMicrosecondBeforeItsDeadlineAsOnTime() {
+    HotelKpis kpis =
+        calculator.calculate(
+            NOVEMBER, tickets(repairedAfter(NOV_3, SLA.minus(Duration.ofNanos(1_000)))));
+
+    assertThat(kpis.availabilityPct()).isEqualByComparingTo("100.0");
   }
 
   @Test

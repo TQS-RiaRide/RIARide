@@ -55,7 +55,8 @@ class FaultTicketOverMqttIT {
   @AfterEach
   void cleanUp() {
     jdbc.update(
-        "delete from maintenance_ticket where vehicle_id in (select id from vehicle where code = ?)",
+        "delete from maintenance_ticket where vehicle_id"
+            + " in (select id from vehicle where code = ?)",
         BIKE);
     jdbc.update("delete from vehicle where code = ?", BIKE);
     jdbc.update("delete from hub where id = ?", hub);

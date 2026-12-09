@@ -65,6 +65,11 @@ public class KeycloakTestUsers {
     return logInUser(fullName, role, hotelId).accessToken();
   }
 
+  // A new access token for the account, carrying the realm roles it has now.
+  public String logIn(Account account) {
+    return accessToken(account.username(), account.password());
+  }
+
   // As logIn, also returning the user's Keycloak id, for steps that name the user in a request
   // (a ticket's technician, RIA-93).
   public LoggedInUser logInUser(String fullName, String role, String hotelId) {
@@ -80,6 +85,34 @@ public class KeycloakTestUsers {
         "user-" + UUID.randomUUID(), UUID.randomUUID().toString(), fullName, role, null);
   }
 
+  private String createUser(
+      String username, String password, String fullName, String role, String hotelId) {
+    var names = fullName.split(" ", 2);
+    var user = new UserRepresentation();
+    user.setUsername(username);
+    user.setEmail(username + "@example.test");
+    user.setEmailVerified(true);
+    user.setFirstName(names[0]);
+    user.setLastName(names.length > 1 ? names[1] : names[0]);
+    user.setEnabled(true);
+    if (hotelId != null) {
+      user.setAttributes(Map.of("hotel_id", List.of(hotelId)));
+    }
+    var credential = new CredentialRepresentation();
+    credential.setType(CredentialRepresentation.PASSWORD);
+    credential.setValue(password);
+    credential.setTemporary(false);
+    user.setCredentials(List.of(credential));
+
+    String userId;
+    try (var response = realm.users().create(user)) {
+      userId = CreatedResponseUtil.getCreatedId(response);
+    }
+    var realmRole = realm.roles().get(role).toRepresentation();
+    realm.users().get(userId).roles().realmLevel().add(List.of(realmRole));
+    return userId;
+  }
+
   // A synthetic account whose credentials the test keeps, so the user can log in again (RIA-113).
   public record Account(String id, String username, String password) {}
 
@@ -88,11 +121,6 @@ public class KeycloakTestUsers {
     var username = "user-" + UUID.randomUUID();
     var password = UUID.randomUUID().toString();
     return new Account(createUser(username, password, fullName, role, null), username, password);
-  }
-
-  // A new access token for the account, carrying the realm roles it has now.
-  public String logIn(Account account) {
-    return accessToken(account.username(), account.password());
   }
 
   // The HTTP status of a login attempt: 200 when Keycloak accepts it.
@@ -126,33 +154,5 @@ public class KeycloakTestUsers {
                 "password", password))
         .when()
         .post("/realms/" + CucumberSpringConfiguration.REALM + "/protocol/openid-connect/token");
-  }
-
-  private String createUser(
-      String username, String password, String fullName, String role, String hotelId) {
-    var names = fullName.split(" ", 2);
-    var user = new UserRepresentation();
-    user.setUsername(username);
-    user.setEmail(username + "@example.test");
-    user.setEmailVerified(true);
-    user.setFirstName(names[0]);
-    user.setLastName(names.length > 1 ? names[1] : names[0]);
-    user.setEnabled(true);
-    if (hotelId != null) {
-      user.setAttributes(Map.of("hotel_id", List.of(hotelId)));
-    }
-    var credential = new CredentialRepresentation();
-    credential.setType(CredentialRepresentation.PASSWORD);
-    credential.setValue(password);
-    credential.setTemporary(false);
-    user.setCredentials(List.of(credential));
-
-    String userId;
-    try (var response = realm.users().create(user)) {
-      userId = CreatedResponseUtil.getCreatedId(response);
-    }
-    var realmRole = realm.roles().get(role).toRepresentation();
-    realm.users().get(userId).roles().realmLevel().add(List.of(realmRole));
-    return userId;
   }
 }

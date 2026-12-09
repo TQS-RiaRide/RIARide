@@ -443,7 +443,7 @@ class TicketAssignmentApiIT {
   @ValueSource(strings = {"GUEST", "HOTEL_MANAGER", "TECHNICIAN"})
   void shouldRefuseOtherRolesWith403BeforeReadingTheBody(String role) throws Exception {
     var ticketId = unassignedTicket();
-    var before = stored(ticketId);
+    final var before = stored(ticketId);
 
     assign(role, ticketId, "not json").andExpect(status().isForbidden());
     assign(role, ticketId, technician(BRUNO))

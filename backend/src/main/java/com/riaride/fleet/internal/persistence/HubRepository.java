@@ -24,6 +24,7 @@ public interface HubRepository extends JpaRepository<Hub, UUID> {
 
   // The hubs of the hotels, for the service KPIs (RIA-122).
   @Query(
-      "select new com.riaride.fleet.HotelHub(h.id, h.hotelId) from Hub h where h.hotelId is not null")
+      "select new com.riaride.fleet.HotelHub(h.id, h.hotelId) from Hub h"
+          + " where h.hotelId is not null")
   List<HotelHub> findHotelHubs();
 }
