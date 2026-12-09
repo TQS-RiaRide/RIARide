@@ -29,8 +29,10 @@ export default function VehicleActions({
   const changes = allowedChanges(vehicle.status);
   const canChange = vehicle.id !== null && changes.length > 0;
 
+  // Not modal (RIA-1094): a modal menu sets aria-hidden on the rest of the page, which stays
+  // focusable (axe aria-hidden-focus). Escape and a click outside still close it.
   return (
-    <Menu.Root>
+    <Menu.Root modal={false}>
       <Menu.Trigger
         className="icon-btn hit-slop sq"
         aria-label={t('table.actionsFor', { code: vehicle.code })}

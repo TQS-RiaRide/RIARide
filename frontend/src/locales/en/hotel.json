@@ -55,6 +55,37 @@
       "load": "The prices could not be loaded. Try again in a moment."
     }
   },
+  "rules": {
+    "title": "Rules of use",
+    "intro": "One rule for the three hotels. Trips that start from now on follow it; a trip in progress keeps its rule.",
+    "maxDuration": "Maximum trip duration (hours)",
+    "save": "Save",
+    "changed": "Trips that start from now on can last up to {{hours}} h.",
+    "errors": {
+      "invalid": "Enter a duration from 0.25 to 24 hours.",
+      "forbidden": "Your account cannot change the rules of use.",
+      "concurrent": "Someone changed the rules at the same time. Reload and try again.",
+      "load": "The rules of use could not be loaded. Try again in a moment."
+    }
+  },
+  "capacity": {
+    "title": "Hub capacity",
+    "intro": "How many bikes each hub takes. Type a number and save.",
+    "save": "Save",
+    "saveLabel": "Save the capacity of {{hub}}",
+    "label": "Capacity of {{hub}}",
+    "docked_one": "{{count}} bike docked now",
+    "docked_other": "{{count}} bikes docked now",
+    "changed_one": "{{hub}} now takes {{count}} bike.",
+    "changed_other": "{{hub}} now takes {{count}} bikes.",
+    "none": "There are no hubs at your hotel yet.",
+    "errors": {
+      "invalid": "Enter a whole number of bikes, at least 1.",
+      "forbidden": "You can only change the hubs of your hotel.",
+      "belowDocked": "More bikes are docked there now. Move some first.",
+      "load": "The hubs could not be loaded. Try again in a moment."
+    }
+  },
   "routes": {
     "title": "Suggested routes",
     "name": "Route name",

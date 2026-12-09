@@ -61,9 +61,11 @@ test.describe('Set the rules of use @RIA-96', { annotation: STORY }, () => {
     );
     await logIn(page, MANAGER_PRAIA);
 
-    const capacity = backoffice(page).getByLabel(new RegExp(`${hub.name}`));
+    const capacity = backoffice(page).getByLabel(`Capacity of ${hub.name}`, { exact: true });
     await capacity.fill('8');
-    await capacity.press('Enter');
+    await backoffice(page)
+      .getByRole('button', { name: `Save the capacity of ${hub.name}` })
+      .click();
 
     const manager = await tokenFor(MANAGER_PRAIA);
     await expect

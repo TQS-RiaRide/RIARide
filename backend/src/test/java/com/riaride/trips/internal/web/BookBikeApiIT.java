@@ -459,4 +459,66 @@ class BookBikeApiIT {
         .andExpect(status().isBadRequest())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON));
   }
+
+  // --- The guest's current booking (RIA-1098) -------------------------------------------------
+
+  private ResultActions current(String token) throws Exception {
+    return read(token, RESERVATIONS + "/current");
+  }
+
+  // The web app shows the held bike on any device, also after a reload, so the guest can unlock it.
+  @Requirement("RIA-90")
+  @Test
+  void shouldGiveTheGuestTheirCurrentBooking() throws Exception {
+    book(RITA, "EB-701").andExpect(status().isCreated());
+
+    current(RITA)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("ACTIVE"))
+        .andExpect(jsonPath("$.vehicleCode").value("EB-701"))
+        .andExpect(jsonPath("$.hubId").value(hubId.toString()))
+        .andExpect(jsonPath("$.expiresAt").value("2026-11-30T10:15:00Z"));
+  }
+
+  @Requirement("RIA-90")
+  @Test
+  void shouldAnswer404WhenTheGuestHoldsNoBooking() throws Exception {
+    book(RITA, "EB-701").andExpect(status().isCreated());
+
+    current(TOMAS)
+        .andExpect(status().isNotFound())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value("Booking not found"));
+    current(NO_PASS).andExpect(status().isNotFound());
+  }
+
+  // A booking a trip used, or one whose hold is over, is no longer the current one.
+  @Requirement("RIA-90")
+  @Test
+  void shouldNotGiveABookingThatATripUsed() throws Exception {
+    book(RITA, "EB-701").andExpect(status().isCreated());
+    startTrip(RITA, "EB-701").andExpect(status().isAccepted());
+    events.publishEvent(
+        new VehicleUnlocked(
+            "EB-701", UUID.randomUUID().toString(), FixedClockConfiguration.NOW.plusSeconds(5)));
+
+    current(RITA).andExpect(status().isNotFound());
+  }
+
+  @Requirement("RIA-90")
+  @Test
+  void shouldNotGiveABookingWhoseHoldIsOver() throws Exception {
+    book(RITA, "EB-701").andExpect(status().isCreated());
+    jdbc.update("update reservation set expires_at = ?::timestamptz", "2026-11-30T10:00:00Z");
+
+    current(RITA).andExpect(status().isNotFound());
+  }
+
+  @Requirement("RIA-90")
+  @Test
+  void shouldRefuseTheCurrentBookingToAnOperatorWith403() throws Exception {
+    current(OPERATOR)
+        .andExpect(status().isForbidden())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON));
+  }
 }

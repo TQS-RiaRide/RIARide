@@ -5,7 +5,8 @@ import type { Backend } from '../../backend/Backend';
 import { createDemoBackend } from '../../backend/demoBackend';
 import { ProblemError } from '../../backend/problem';
 import i18n from '../../i18n';
-import { renderApp } from '../../testing/renderApp';
+import { HOTELS } from '../../backend/hotels';
+import { personaUser, renderApp } from '../../testing/renderApp';
 
 // At check-in the hotel registers the stay and gets the code the guest signs up with (RIA-50, BR1).
 
@@ -56,6 +57,24 @@ describe('RegisterStayForm', () => {
     const checkOut = within(form).getByLabelText<HTMLInputElement>('Check-out').value;
     expect(checkIn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(Date.parse(checkOut) - Date.parse(checkIn)).toBe(3 * 86_400_000);
+  });
+
+  // RIA-1092: a manager may only register stays at their own hotel, so the form starts there.
+  it('starts at the hotel the manager manages', async () => {
+    await renderApp({
+      path: '/hotel',
+      user: { ...personaUser('manager'), hotelId: HOTELS[1].id },
+    });
+    const form = await screen.findByRole('region', { name: 'Register a stay' });
+
+    expect(within(form).getByLabelText('Hotel')).toHaveDisplayValue('Marés Praia');
+  });
+
+  it('starts at the first hotel for a user who manages no hotel', async () => {
+    await renderApp({ path: '/hotel', user: { ...personaUser('admin'), hotelId: null } });
+    const form = await screen.findByRole('region', { name: 'Register a stay' });
+
+    expect(within(form).getByLabelText('Hotel')).toHaveDisplayValue('Marés Centro');
   });
 
   it('asks for the guest name before sending', async () => {
