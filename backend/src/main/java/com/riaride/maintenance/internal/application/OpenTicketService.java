@@ -1,13 +1,8 @@
 package com.riaride.maintenance.internal.application;
 
 import com.riaride.fleet.VehicleMaintenance;
-import com.riaride.maintenance.MaintenanceTicketOpened;
 import com.riaride.maintenance.internal.domain.InvalidTicketException;
 import com.riaride.maintenance.internal.domain.MaintenanceTicket;
-import com.riaride.maintenance.internal.persistence.MaintenanceTicketRepository;
-import java.time.Clock;
-import java.time.temporal.ChronoUnit;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,23 +17,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class OpenTicketService {
 
   private final VehicleMaintenance fleet;
-  private final MaintenanceTicketRepository tickets;
-  private final ApplicationEventPublisher events;
-  private final MaintenanceProperties properties;
-  private final Clock clock;
+  private final TicketOpener opener;
 
-  /** Creates the service with its collaborators; the SLA comes from the properties. */
-  public OpenTicketService(
-      VehicleMaintenance fleet,
-      MaintenanceTicketRepository tickets,
-      ApplicationEventPublisher events,
-      MaintenanceProperties properties,
-      Clock clock) {
+  /** Creates the service with the fleet's maintenance port and the opener that creates tickets. */
+  public OpenTicketService(VehicleMaintenance fleet, TicketOpener opener) {
     this.fleet = fleet;
-    this.tickets = tickets;
-    this.events = events;
-    this.properties = properties;
-    this.clock = clock;
+    this.opener = opener;
   }
 
   /**
@@ -63,14 +47,8 @@ public class OpenTicketService {
     MaintenanceTicket.validDescription(description);
     // The operator may copy the code with spaces around it; codes never contain spaces.
     var vehicle = fleet.reportFault(vehicleCode.strip());
-    // timestamptz keeps microseconds: the answer shows the times as they are stored.
-    var now = clock.instant().truncatedTo(ChronoUnit.MICROS);
-    var ticket =
-        tickets.save(
-            MaintenanceTicket.openByOperator(
-                vehicle.vehicleId(), description, now, properties.sla()));
-    events.publishEvent(
-        new MaintenanceTicketOpened(ticket.getId(), vehicle.vehicleId(), ticket.getOpenedAt()));
-    return new OpenedTicket(ticket, vehicle.code(), vehicle.handling());
+    return opener.open(
+        vehicle,
+        (now, sla) -> MaintenanceTicket.openByOperator(vehicle.vehicleId(), description, now, sla));
   }
 }

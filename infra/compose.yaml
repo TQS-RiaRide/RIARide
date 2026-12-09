@@ -144,7 +144,9 @@ services:
       MQTT_HOST: mosquitto
       MQTT_PORT: "1883"
       TELEMETRY_INTERVAL_SECONDS: "5"
-      FAULT_PROBABILITY: "0.001"
+      # About 4 faults a day across the 12 demo bikes (one round every 5 s), so the demo fleet
+      # is not mostly in maintenance.
+      FAULT_PROBABILITY: "0.00002"
     depends_on:
       mosquitto:
         condition: service_healthy
