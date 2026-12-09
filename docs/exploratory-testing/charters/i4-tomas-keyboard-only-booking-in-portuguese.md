@@ -9,7 +9,7 @@
 | Iteration | I4 |
 | Timebox | 60 minutes |
 | Jira task | [RIA-142](https://riaride.atlassian.net/browse/RIA-142) |
-| Stories and business rules | RIA-119, RIA-1098, RIA-117; BR1, BR6, BR10, BR11, BR12, BR13 |
+| Stories and business rules | RIA-119, RIA-1098; BR1, BR6, BR10, BR11, BR12, BR13 |
 
 **Why this area.** This is the iteration's keyboard-only guest session (QA Manual, section 3.4). Since I3 the guest home has changed: booking in advance, the held bike with its expiry, the language switch and the refusal messages. Booking also has a 15-minute hold and a 30-second unlock timeout, which the automated tests run on a fixed clock.
 
@@ -21,7 +21,7 @@
 - The held bike: its expiry shown and announced, what happens when the 15 minutes run out with the page open (BR11), and an unlock that is never confirmed (BR13).
 - Any text, date or amount still in English, or in the wrong format for Portugal.
 
-**Out of scope.** The guest's dashboard of past trips and charges (Martim's session) and the backoffice.
+**Out of scope.** The guest's dashboard: the pass, past trips and charges (RIA-117, RIA-118, Martim's session), and the backoffice.
 
 **Setup**
 
