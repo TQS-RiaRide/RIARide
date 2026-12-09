@@ -89,7 +89,8 @@ class OvertimeChargeRefusedKeyIT {
                     .withStatus(401)
                     .withHeader("Content-Type", "application/json")
                     .withBody(
-                        "{\"error\": {\"type\": \"invalid_request_error\", \"message\": \"Invalid API Key provided: sk_test_****\"}}")));
+                        "{\"error\": {\"type\": \"invalid_request_error\", \"message\": \"Invalid "
+                            + "API Key provided: sk_test_****\"}}")));
   }
 
   private void givenStripeAcceptsTheCharge() {

@@ -201,7 +201,8 @@ class RegisterHubApiIT {
     postHub(
             OPERATOR,
             """
-            {"name": "Miradouro das Salinas", "kind": "TOURIST_SPOT", "latitude": 40.6425, "longitude": -8.7479, "capacity": 6}
+            {"name": "Miradouro das Salinas", "kind": "TOURIST_SPOT", "latitude": 40.6425,
+              "longitude": -8.7479, "capacity": 6}
             """)
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.kind").value("TOURIST_SPOT"))
@@ -388,7 +389,8 @@ class RegisterHubApiIT {
     postHub(
             OPERATOR,
             """
-            {"name": "Miradouro das Salinas", "kind": "TOURIST_SPOT", "latitude": 40.6425, "longitude": -8.7479, "capacity": 6}
+            {"name": "Miradouro das Salinas", "kind": "TOURIST_SPOT", "latitude": 40.6425,
+              "longitude": -8.7479, "capacity": 6}
             """)
         .andExpect(status().isCreated());
 

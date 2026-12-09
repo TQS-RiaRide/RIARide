@@ -74,6 +74,12 @@ class OvertimeChargeService implements OvertimeCharges {
     return payments.findByIdempotencyKey(idempotencyKey).map(OvertimeChargeService::resultOf);
   }
 
+  private static OvertimeChargeResult resultOf(Payment payment) {
+    return payment.getStatus() == Payment.Status.SUCCEEDED
+        ? OvertimeChargeResult.CHARGED
+        : OvertimeChargeResult.FAILED;
+  }
+
   @Override
   public Optional<RecordedOvertime> recordedOf(String idempotencyKey) {
     return payments
@@ -88,11 +94,5 @@ class OvertimeChargeService implements OvertimeCharges {
     } catch (DataIntegrityViolationException recordedConcurrently) {
       log.info("Overtime payment {} was already recorded", payment.getIdempotencyKey());
     }
-  }
-
-  private static OvertimeChargeResult resultOf(Payment payment) {
-    return payment.getStatus() == Payment.Status.SUCCEEDED
-        ? OvertimeChargeResult.CHARGED
-        : OvertimeChargeResult.FAILED;
   }
 }

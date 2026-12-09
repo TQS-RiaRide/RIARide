@@ -96,7 +96,8 @@ class StayRepositoryIT {
     assertThatThrownBy(() ->
             jdbc.update(
                 """
-                insert into stay (id, hotel_id, guest_name, stay_code, check_in, check_out, status, created_at)
+                insert into stay (id, hotel_id, guest_name, stay_code, check_in, check_out, status,
+                  created_at)
                 values (?, ?, 'Rita Almeida', 'M2N3P4Q5', ?, ?, 'ACTIVE', now())
                 """,
                 UUID.randomUUID(),

@@ -43,7 +43,6 @@ describe('createRegistryStore', () => {
       vehicles: [],
       pass: null,
       tripIds: [],
-      tickets: [],
       stays: [],
     });
   });
