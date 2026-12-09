@@ -59,7 +59,7 @@ export default function TicketList({
   const { t, i18n } = useTranslation('maintenance');
   const now = useNow(30_000);
   const sorted = [...(tickets ?? [])].sort((a, b) => a.slaDueAt.localeCompare(b.slaDueAt));
-  // The dashboard's compact list is already cut to the nearest deadlines; the full list pages.
+  // The dashboard's compact list shows every open ticket in a scrolling box; the full list pages.
   const page = usePagination(sorted, compact ? Math.max(sorted.length, 1) : TICKETS_PAGE_SIZE);
 
   return (

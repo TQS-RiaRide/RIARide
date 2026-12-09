@@ -493,10 +493,14 @@ describe('FleetPage', () => {
 
     const hubs = await screen.findByRole('region', { name: 'Hub occupancy' });
     expect(
-      await within(hubs).findByRole('button', { name: 'Hub Cheio Full 10 of 10 slots taken' }),
+      await within(hubs).findByRole('button', {
+        name: /^Hub Cheio\s*Full\s*10 of 10 slots taken$/,
+      }),
     ).toBeInTheDocument();
     expect(
-      within(hubs).getByRole('button', { name: 'Hub Vazio Almost empty 2 of 10 slots taken' }),
+      within(hubs).getByRole('button', {
+        name: /^Hub Vazio\s*Almost empty\s*2 of 10 slots taken$/,
+      }),
     ).toBeInTheDocument();
     const sla = screen.getByRole('region', { name: 'Tickets by SLA deadline' });
     expect(await within(sla).findByText('EB-901')).toBeInTheDocument();
