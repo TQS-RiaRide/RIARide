@@ -75,6 +75,7 @@ class TechMetricsApiIT {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.apiP95Ms").isNumber())
         .andExpect(jsonPath("$.errorRatePct").isNumber())
+        .andExpect(jsonPath("$.serverErrors").isNumber())
         .andExpect(jsonPath("$.telemetryLagSeconds").isNumber());
   }
 

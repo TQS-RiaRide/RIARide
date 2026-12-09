@@ -31,6 +31,7 @@ class ServiceMetricsTest {
     var snapshot = metrics.snapshot();
 
     assertThat(snapshot.apiP95Ms()).isZero();
+    assertThat(snapshot.serverErrors()).isZero();
     assertThat(snapshot.errorRatePct()).isEqualByComparingTo(BigDecimal.ZERO);
     assertThat(snapshot.telemetryLagSeconds()).isEqualByComparingTo(BigDecimal.ZERO);
   }
@@ -54,6 +55,7 @@ class ServiceMetricsTest {
     metrics.recordRequest(Duration.ofMillis(10), 503);
 
     assertThat(metrics.snapshot().errorRatePct()).isEqualByComparingTo("20.0");
+    assertThat(metrics.snapshot().serverErrors()).isEqualTo(2);
   }
 
   @Test
