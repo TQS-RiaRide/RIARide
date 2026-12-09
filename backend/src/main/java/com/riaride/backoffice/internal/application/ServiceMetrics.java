@@ -59,7 +59,7 @@ public class ServiceMetrics {
 
   /** The metrics as observed now. */
   public TechMetrics snapshot() {
-    return new TechMetrics(p95Millis(), errorRatePct(), lagSeconds());
+    return new TechMetrics(p95Millis(), errorRatePct(), (long) serverErrors.count(), lagSeconds());
   }
 
   private long p95Millis() {
