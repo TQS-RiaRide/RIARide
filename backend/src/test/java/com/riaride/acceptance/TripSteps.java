@@ -197,7 +197,8 @@ public class TripSteps {
     var reservation =
         jdbc.queryForMap(
             """
-            select r.status, r.expires_at, t.requested_at from reservation r join trip t on t.reservation_id = r.id
+            select r.status, r.expires_at, t.requested_at from reservation r join trip t on
+              t.reservation_id = r.id
             where t.id = ?::uuid
             """,
             tripId());
@@ -268,7 +269,8 @@ public class TripSteps {
   private Map<String, Object> passOfTheTrip() {
     return jdbc.queryForMap(
         """
-        select p.status, p.activated_at, p.expires_at from pass p join trip t on t.pass_id = p.id where t.id = ?::uuid
+        select p.status, p.activated_at, p.expires_at from pass p join trip t on t.pass_id = p.id
+          where t.id = ?::uuid
         """,
         tripId());
   }

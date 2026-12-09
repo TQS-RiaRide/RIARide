@@ -19,6 +19,8 @@ import org.springframework.data.domain.Persistable;
 // opening time plus the SLA, a fixed duration (24 hours), so it does not depend on the time zone.
 // An open ticket is given to one technician, identified by their Keycloak user id, and can be given
 // to another one (RIA-93); it stays open. That technician closes it after the repair (RIA-94).
+// A ticket still open when its deadline is reached is out of SLA from that exact moment (RIA-95,
+// Product Owner decision); the mark is set once and kept.
 @Entity
 @Table(name = "maintenance_ticket")
 public class MaintenanceTicket implements Persistable<UUID> {
@@ -64,6 +66,11 @@ public class MaintenanceTicket implements Persistable<UUID> {
   // compute the time to repair from it (RIA-118).
   @Column(name = "resolved_at")
   private Instant resolvedAt;
+
+  // Null until the ticket is marked out of SLA (RIA-95): by SlaBreachJob while it is open, or when
+  // it is closed at or after its deadline. Never changed once set.
+  @Column(name = "out_of_sla_at")
+  private Instant outOfSlaAt;
 
   // The telemetry message that reported the fault; null for an operator's ticket (RIA-97). It
   // identifies the fault, so a redelivered message opens no second ticket.
@@ -198,6 +205,47 @@ public class MaintenanceTicket implements Persistable<UUID> {
     }
     this.status = TicketStatus.CLOSED;
     this.resolvedAt = now;
+    // Closed late before the job marked it: still out of SLA, never counted as in time (RIA-95).
+    if (outOfSlaAt == null && !now.isBefore(slaDueAt)) {
+      this.outOfSlaAt = now;
+    }
+  }
+
+  /**
+   * Marks the ticket out of SLA if it is still open and its deadline has been reached, the exact
+   * deadline included (RIA-95). A ticket closed, already marked or still within its deadline is
+   * left as it is.
+   *
+   * @param now the time of the check, which becomes the time of the mark
+   * @return whether the ticket was marked by this call
+   */
+  public boolean markOutOfSla(Instant now) {
+    if (now == null) {
+      throw new IllegalArgumentException("A mark needs a time");
+    }
+    if (status != TicketStatus.OPEN || outOfSlaAt != null || now.isBefore(slaDueAt)) {
+      return false;
+    }
+    this.outOfSlaAt = now;
+    return true;
+  }
+
+  /**
+   * Whether the ticket went past its SLA deadline (RIA-95).
+   *
+   * @return true once the ticket has been marked out of SLA
+   */
+  public boolean isOutOfSla() {
+    return outOfSlaAt != null;
+  }
+
+  /**
+   * When the platform marked the ticket out of SLA (RIA-95).
+   *
+   * @return the time of the mark, or null for a ticket within its deadline or resolved in time
+   */
+  public Instant getOutOfSlaAt() {
+    return outOfSlaAt;
   }
 
   @Override

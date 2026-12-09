@@ -58,7 +58,8 @@ class TripRepositoryIT {
     jdbc.update(
         """
         insert into stay (id, hotel_id, guest_name, stay_code, check_in, check_out, status)
-        values (?, ?::uuid, 'Rita Almeida', 'TRIP2345', date '2026-11-28', date '2026-12-02', 'ACTIVE')
+        values (?, ?::uuid, 'Rita Almeida', 'TRIP2345', date '2026-11-28', date '2026-12-02',
+          'ACTIVE')
         """,
         stayId,
         MARES_CENTRO);
@@ -89,7 +90,8 @@ class TripRepositoryIT {
     var id = UUID.randomUUID();
     jdbc.update(
         """
-        insert into pass (id, guest_id, pass_type, status, price_cents, deposit_cents, deposit_status, stay_ends_at)
+        insert into pass (id, guest_id, pass_type, status, price_cents, deposit_cents,
+          deposit_status, stay_ends_at)
         values (?, ?, 'STAY', ?, 4000, 5000, 'HELD', timestamptz '2026-12-03 00:00:00+00')
         """,
         id,

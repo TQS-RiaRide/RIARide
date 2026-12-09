@@ -79,7 +79,8 @@ public class PassSteps {
     jdbc.update(
         """
         insert into stay (id, hotel_id, guest_name, stay_code, check_in, check_out, status)
-        select ?::uuid, id, ?, ?, date '2026-11-28', date '2026-12-02', 'ACTIVE' from hotel where name = ?
+        select ?::uuid, id, ?, ?, date '2026-11-28', date '2026-12-02', 'ACTIVE' from hotel where
+          name = ?
         """,
         stayId,
         fullName,
@@ -88,7 +89,8 @@ public class PassSteps {
     guestId = UUID.randomUUID().toString();
     jdbc.update(
         """
-        insert into guest (id, keycloak_id, stay_id, email, locale) values (?::uuid, ?, ?::uuid, ?, 'pt')
+        insert into guest (id, keycloak_id, stay_id, email, locale) values (?::uuid, ?, ?::uuid, ?,
+          'pt')
         """,
         guestId,
         keycloakId,
@@ -143,7 +145,8 @@ public class PassSteps {
   private void insertPaidPass(String passType) {
     jdbc.update(
         """
-        insert into pass (id, guest_id, pass_type, status, price_cents, deposit_cents, deposit_status, stay_ends_at)
+        insert into pass (id, guest_id, pass_type, status, price_cents, deposit_cents,
+          deposit_status, stay_ends_at)
         select ?::uuid, g.id, p.pass_type, 'INACTIVE', p.price_cents, p.deposit_cents, 'HELD',
                (s.check_out + 1)::timestamp at time zone 'Europe/Lisbon'
         from pass_price p, guest g join stay s on s.id = g.stay_id
@@ -183,7 +186,8 @@ public class PassSteps {
                     .withStatus(402)
                     .withHeader("Content-Type", "application/json")
                     .withBody(
-                        "{\"error\": {\"type\": \"card_error\", \"code\": \"card_declined\", \"message\": \"Your card was declined.\"}}")));
+                        "{\"error\": {\"type\": \"card_error\", \"code\": \"card_declined\", "
+                            + "\"message\": \"Your card was declined.\"}}")));
   }
 
   @When("the guest buys a {string} pass")
@@ -221,7 +225,8 @@ public class PassSteps {
     assertThat(depositCents).isEqualTo(cents(deposit));
     var charged =
         jdbc.queryForObject(
-            "select amount_cents from payment p join pass s on s.id = p.pass_id where s.guest_id = ?::uuid and p.status = 'SUCCEEDED'",
+            "select amount_cents from payment p join pass s on s.id = p.pass_id where s.guest_id = "
+                + "?::uuid and p.status = 'SUCCEEDED'",
             Integer.class,
             guestId);
     assertThat(charged).isGreaterThanOrEqualTo(cents(deposit));

@@ -100,6 +100,7 @@ These guidelines are short on purpose: they state the key choices, and the refer
 **Backend (Java 21, Spring Boot)**
 
 - Style: [Google Java Style](https://google.github.io/styleguide/javaguide.html), applied by [Spotless](https://github.com/diffplug/spotless) with google-java-format. `./mvnw spotless:apply` formats the code; `spotless:check` fails the build when the code is not formatted.
+- The rules google-java-format does not apply, such as naming, the 100-column limit for string literals and the order of overloaded methods, are checked by [Checkstyle](https://checkstyle.org/) with Google's checks (`backend/config/checkstyle/google_checks.xml`, Checkstyle 10.26.1). `./mvnw checkstyle:check` runs it; it also runs in `verify` and CI, and fails the build on any violation, in main and test code. The copy differs from Checkstyle's in two properties, where the check is stricter than the guide: two capitals in a row are allowed (one-letter words in camel case, such as `notATechnician`, and the `IT` suffix of integration tests), and method names only need to be lowerCamelCase (`aPaidPass`). Every public type and method has Javadoc (guide 7.3). Until the existing code has it, the checks for missing Javadoc are suppressed; Javadoc that is written is already checked. The remaining exceptions, each with its reason, are in `backend/config/checkstyle/checkstyle-suppressions.xml`.
 - Package by domain module (Spring Modulith), not by layer. A module exposes only its API package; other modules must not use its internals. Ports and adapters are used only at external integrations (MQTT, Stripe, Keycloak).
 - Constructor injection only; no field injection.
 - Domain rules live in the domain classes and services, not in controllers. Controllers validate input (Bean Validation) and map to DTOs.
@@ -260,8 +261,8 @@ A story is done when all of the following hold:
 
 | Job | Steps |
 |---|---|
-| Backend | Spotless check → unit tests (Surefire) → integration and Cucumber tests (Failsafe, Testcontainers) → JaCoCo → SonarQube |
-| Backend dependency scan | OWASP Dependency-Check (`./mvnw dependency-check:check`), in its own job so the NVD download does not hold up the tests; the NVD data is cached between runs, never from a cancelled run. Skipped on pushes to branches other than `dev` and `main`, which cannot restore the cache |
+| Backend | Spotless check → Checkstyle → unit tests (Surefire) → integration and Cucumber tests (Failsafe, Testcontainers) → JaCoCo → SonarQube |
+| Backend dependency scan | OWASP Dependency-Check (`./mvnw dependency-check:check`), in its own job so the NVD download does not hold up the tests; the NVD data is cached between runs |
 | Frontend | `npm audit` → ESLint and Prettier check → Vitest with coverage → build → SonarQube |
 | Simulator | ruff → pytest with coverage → `pip-audit` → SonarQube |
 | Tools | ruff → pytest with coverage → SonarQube, for the AI review findings script (section 6.7); it has no runtime dependencies to audit |
