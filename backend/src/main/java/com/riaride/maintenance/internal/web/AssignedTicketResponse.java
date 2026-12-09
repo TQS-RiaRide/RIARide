@@ -7,9 +7,8 @@ import java.util.UUID;
 // A ticket with the current state of its bike, as RIA-92's TicketResponse, plus the technician it
 // is assigned to and since when (RIA-93). Both are null for a ticket assigned to nobody.
 // resolvedAt is when its technician closed it (RIA-94), null while it is open. outOfSla says
-// whether
-// the ticket went past its SLA deadline, and outOfSlaAt when the platform marked it (RIA-95), null
-// for a ticket within its deadline or resolved in time.
+// whether the ticket went past its SLA deadline, and outOfSlaAt when the platform marked it
+// (RIA-95), null for a ticket within its deadline or resolved in time.
 record AssignedTicketResponse(
     UUID id,
     String vehicleCode,

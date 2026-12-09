@@ -211,9 +211,14 @@ public class MaintenanceTicket implements Persistable<UUID> {
     }
   }
 
-  // Marks the ticket out of SLA if it is still open and its deadline has been reached, the exact
-  // deadline included (RIA-95). Returns whether it marked it: a ticket closed, already marked or
-  // still within its deadline is left as it is.
+  /**
+   * Marks the ticket out of SLA if it is still open and its deadline has been reached, the exact
+   * deadline included (RIA-95). A ticket closed, already marked or still within its deadline is
+   * left as it is.
+   *
+   * @param now the time of the check, which becomes the time of the mark
+   * @return whether the ticket was marked by this call
+   */
   public boolean markOutOfSla(Instant now) {
     if (now == null) {
       throw new IllegalArgumentException("A mark needs a time");
@@ -225,10 +230,20 @@ public class MaintenanceTicket implements Persistable<UUID> {
     return true;
   }
 
+  /**
+   * Whether the ticket went past its SLA deadline (RIA-95).
+   *
+   * @return true once the ticket has been marked out of SLA
+   */
   public boolean isOutOfSla() {
     return outOfSlaAt != null;
   }
 
+  /**
+   * When the platform marked the ticket out of SLA (RIA-95).
+   *
+   * @return the time of the mark, or null for a ticket within its deadline or resolved in time
+   */
   public Instant getOutOfSlaAt() {
     return outOfSlaAt;
   }

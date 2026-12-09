@@ -11,12 +11,14 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionOperations;
 
-// Marks the open tickets whose SLA deadline has been reached as out of SLA, the exact deadline
-// included (RIA-95), so the operator sees them on the dashboard. Each ticket is marked in a
-// transaction of its own, under its row lock, and checked again there: one closed in time in the
-// meantime, or already marked by a concurrent run, is left alone. It locks only the ticket row;
-// CloseTicketService locks the bike, then the ticket, so the two cannot deadlock. A ticket that
-// cannot be marked now is retried on the next run.
+/**
+ * Marks the open tickets whose SLA deadline has been reached as out of SLA, the exact deadline
+ * included (RIA-95), so the operator sees them on the dashboard. Each ticket is marked in a
+ * transaction of its own, under its row lock, and checked again there: one closed in time in the
+ * meantime, or already marked by a concurrent run, is left alone. It locks only the ticket row;
+ * CloseTicketService locks the bike, then the ticket, so the two cannot deadlock. A ticket that
+ * cannot be marked now is retried on the next run.
+ */
 @Component
 public class SlaBreachJob {
 
@@ -33,8 +35,12 @@ public class SlaBreachJob {
     this.transactions = transactions;
   }
 
-  // Returns how many tickets it marked. The first run also waits one interval: without an initial
-  // delay, Spring runs the job as soon as the context starts.
+  /**
+   * Marks every open ticket that is due and not yet marked. The first run also waits one interval:
+   * without an initial delay, Spring runs the job as soon as the context starts.
+   *
+   * @return how many tickets this run marked
+   */
   @Scheduled(
       initialDelayString = "${riaride.maintenance.sla-check-interval}",
       fixedDelayString = "${riaride.maintenance.sla-check-interval}")
