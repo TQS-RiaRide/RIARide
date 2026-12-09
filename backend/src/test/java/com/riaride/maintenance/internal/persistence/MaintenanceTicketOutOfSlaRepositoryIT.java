@@ -107,12 +107,12 @@ class MaintenanceTicketOutOfSlaRepositoryIT {
   @Requirement("RIA-95")
   @Test
   void shouldListOnlyOpenTicketsEarliestDeadlineFirst() {
-    var later = openTicket(OPENED_AT.plus(Duration.ofHours(2)));
-    var earlier = openTicket(OPENED_AT);
     var closed = openTicket(OPENED_AT.minus(Duration.ofHours(1)));
     closed.assignTo(BRUNO, OPENED_AT);
     closed.close(BRUNO, OPENED_AT.plus(Duration.ofHours(1)));
     tickets.saveAndFlush(closed);
+    var later = openTicket(OPENED_AT.plus(Duration.ofHours(2)));
+    var earlier = openTicket(OPENED_AT);
 
     assertThat(tickets.findOpen())
         .extracting(MaintenanceTicket::getId)
