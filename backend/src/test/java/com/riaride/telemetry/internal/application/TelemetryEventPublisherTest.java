@@ -10,9 +10,11 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import com.riaride.telemetry.VehicleFaultDetected;
 import com.riaride.telemetry.VehicleTelemetryReceived;
 import com.riaride.telemetry.VehicleUnlocked;
 import java.time.Instant;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -90,5 +92,23 @@ class TelemetryEventPublisherTest {
 
     assertThatThrownBy(() -> receiver.receive(ridden())).isInstanceOf(IllegalStateException.class);
     verify(events, never()).publishEvent(any(VehicleUnlocked.class));
+  }
+
+  // A fault is its own event: it is not a reading, so no VehicleTelemetryReceived goes with it.
+  @Requirement("RIA-97")
+  @Test
+  void shouldPublishFaultAsVehicleFaultDetected() {
+    var id = UUID.fromString("0b8f6c1e-5d2a-4f3b-8c7d-1e2f3a4b5c6d");
+
+    receiver.receiveFault(
+        new FaultReport(
+            "EB-921", id, EMITTED_AT, FaultCode.BRAKES, "Brake lever does not respond"));
+
+    verify(events)
+        .publishEvent(
+            new VehicleFaultDetected(
+                "EB-921", id, EMITTED_AT, "BRAKES", "Brake lever does not respond"));
+    verify(events, never()).publishEvent(any(VehicleTelemetryReceived.class));
+    verify(events, times(1)).publishEvent(any(Object.class));
   }
 }
