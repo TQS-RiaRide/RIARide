@@ -27,7 +27,8 @@ class CurrentUserController {
         token.getClaimAsString("name"),
         token.getClaimAsString("email"),
         List.copyOf(roles),
-        Workspace.availableTo(roles));
+        Workspace.availableTo(roles),
+        ManagedHotelClaim.of(token));
   }
 
   private static List<String> realmRoles(Jwt token) {
