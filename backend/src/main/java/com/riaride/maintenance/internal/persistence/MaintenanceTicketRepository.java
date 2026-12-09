@@ -56,6 +56,33 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
   boolean existsByVehicleIdAndStatusAndIdNot(UUID vehicleId, TicketStatus status, UUID id);
 
   /**
+   * Returns the ids of the open tickets not yet marked out of SLA whose deadline has been reached,
+   * the exact deadline included (RIA-95), for {@code SlaBreachJob}.
+   */
+  // OPEN is a literal, so PostgreSQL can use V29's partial index (ix_maintenance_ticket_sla_watch).
+  @Query(
+      """
+      select t.id from MaintenanceTicket t
+      where t.status = com.riaride.maintenance.internal.domain.TicketStatus.OPEN
+        and t.outOfSlaAt is null
+        and t.slaDueAt <= :now
+      order by t.slaDueAt asc, t.id asc
+      """)
+  List<UUID> findIdsOfOpenUnmarkedDueBy(@Param("now") Instant now);
+
+  /**
+   * Returns every open ticket, earliest deadline first and then by id, for the dashboard's list
+   * (RIA-95; RIA-120 extends it).
+   */
+  @Query(
+      """
+      select t from MaintenanceTicket t
+      where t.status = com.riaride.maintenance.internal.domain.TicketStatus.OPEN
+      order by t.slaDueAt asc, t.id asc
+      """)
+  List<MaintenanceTicket> findOpen();
+
+  /**
    * Returns whether a ticket was already opened for this fault message (RIA-97): a fault is
    * delivered at least once, so a redelivery must not open a second ticket.
    */

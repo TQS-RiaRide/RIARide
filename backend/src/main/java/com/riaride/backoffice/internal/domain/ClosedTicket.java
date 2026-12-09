@@ -33,8 +33,9 @@ public record ClosedTicket(Instant openedAt, Instant resolvedAt, Instant slaDueA
     return Duration.between(openedAt, resolvedAt);
   }
 
-  // Closed at the deadline itself is still on time.
+  // A ticket is out of SLA from the exact moment of its deadline (RIA-95, Product Owner decision),
+  // so one closed at the deadline itself is late, as MaintenanceTicket.close marks it.
   boolean isWithinSla() {
-    return !resolvedAt.isAfter(slaDueAt);
+    return resolvedAt.isBefore(slaDueAt);
   }
 }
