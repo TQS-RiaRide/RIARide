@@ -62,7 +62,8 @@ public class DepositSteps {
             .withRequestBody(containing("amount=" + cents)));
     assertThat(
             jdbc.queryForList(
-                "select amount_cents from payment where kind = 'DEPOSIT_REFUND' and status = 'SUCCEEDED'",
+                "select amount_cents from payment where kind = 'DEPOSIT_REFUND' and status = "
+                    + "'SUCCEEDED'",
                 Long.class))
         .containsExactly(cents);
   }

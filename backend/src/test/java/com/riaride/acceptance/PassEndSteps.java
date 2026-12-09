@@ -61,7 +61,8 @@ public class PassEndSteps {
         };
     jdbc.update(
         """
-        insert into pass (id, guest_id, pass_type, status, price_cents, deposit_cents, deposit_status,
+        insert into pass (id, guest_id, pass_type, status, price_cents, deposit_cents,
+          deposit_status,
                           activated_at, expires_at, stay_ends_at)
         select ?::uuid, g.id, p.pass_type, 'ACTIVE', p.price_cents, p.deposit_cents, 'HELD',
                ?::timestamptz, ?::timestamptz,
