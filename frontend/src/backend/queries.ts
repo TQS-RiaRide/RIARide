@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBackend } from './BackendContext';
 import { isProblem } from './problem';
 import type {
+  Account,
+  AccountRole,
   FleetVehicle,
   OpenTicketRequest,
   PassPrice,
@@ -32,6 +34,8 @@ export const keys = {
   routes: ['routes'] as const,
   route: (id: string) => ['routes', id] as const,
   kpis: ['kpis'] as const,
+  accounts: ['accounts'] as const,
+  accountSearch: (search: string) => ['accounts', search] as const,
   techMetrics: ['techMetrics'] as const,
 };
 
@@ -352,4 +356,44 @@ export function useRegisterStay() {
     mutationFn: (request: RegisterStayRequest) => backend.registerStay(request),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.stays }),
   });
+}
+
+/** The accounts an admin manages (RIA-113); the search runs on the platform. */
+export function useAccounts(search: string) {
+  const backend = useBackend();
+  return useQuery({
+    queryKey: keys.accountSearch(search.trim()),
+    queryFn: () => backend.accounts(search),
+    placeholderData: (previous) => previous,
+    retry: false,
+  });
+}
+
+// The account as the platform stored it shows at once in every cached search; the refetch then
+// brings any other change.
+function useAccountMutation<V>(run: (variables: V) => Promise<Account>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSuccess: (account) => {
+      client.setQueriesData<Account[]>({ queryKey: keys.accounts }, (current) =>
+        current?.map((a) => (a.id === account.id ? account : a)),
+      );
+      void client.invalidateQueries({ queryKey: keys.accounts });
+    },
+  });
+}
+
+export function useChangeAccountRoles() {
+  const backend = useBackend();
+  return useAccountMutation(({ accountId, roles }: { accountId: string; roles: AccountRole[] }) =>
+    backend.changeAccountRoles(accountId, roles),
+  );
+}
+
+export function useChangeAccountStatus() {
+  const backend = useBackend();
+  return useAccountMutation(({ accountId, active }: { accountId: string; active: boolean }) =>
+    backend.changeAccountStatus(accountId, active),
+  );
 }

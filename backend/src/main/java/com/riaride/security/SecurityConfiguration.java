@@ -105,6 +105,9 @@ class SecurityConfiguration {
                 // The technicians an operator can give a ticket to (RIA-93).
                 .requestMatchers(HttpMethod.GET, "/api/v1/technicians")
                 .hasAnyRole("OPERATOR", "ADMIN")
+                // Account administration (RIA-113): admins only.
+                .requestMatchers("/api/v1/admin/**")
+                .hasRole("ADMIN")
                 // Buying a pass (RIA-52): guests only.
                 .requestMatchers(HttpMethod.POST, "/api/v1/passes")
                 .hasRole("GUEST")
