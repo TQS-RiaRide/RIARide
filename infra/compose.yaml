@@ -100,6 +100,8 @@ services:
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-sk_test_placeholder_local_only}
       # The backend's telemetry adapter subscribes here (RIA-59).
       MQTT_URL: tcp://mosquitto:1883
+      # SPRING_PROFILES_ACTIVE=demo in .env loads the representative demo data (RIA-124).
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
     depends_on:
@@ -144,8 +146,8 @@ services:
       MQTT_HOST: mosquitto
       MQTT_PORT: "1883"
       TELEMETRY_INTERVAL_SECONDS: "5"
-      # About 4 faults a day across the 12 demo bikes (one round every 5 s), so the demo fleet
-      # is not mostly in maintenance.
+      # Per bike and 5-second round: about 15 faults a day across the 43 demo bikes, so automatic
+      # tickets (RIA-97) stay readable on the dashboard. The simulator's own default is 0.001.
       FAULT_PROBABILITY: "0.00002"
     depends_on:
       mosquitto:
