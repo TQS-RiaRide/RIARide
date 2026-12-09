@@ -52,9 +52,13 @@ test.describe('Fleet dashboard @RIA-120', { annotation: STORY }, () => {
     await expect(hubOccupancy(page, almostEmpty.hub)).toHaveAccessibleName(
       `${almostEmpty.hub.name} Almost empty 1 of 10 slots taken`,
     );
+    // The dashboard shows the four tickets due first; other tests open tickets on the same stack,
+    // so the two new ones are looked for in the full list it links to.
     const tickets = page.getByRole('region', { name: 'Tickets by SLA deadline' });
-    await expect(tickets).toContainText(full.codes[0]);
-    await expect(tickets).toContainText(almostEmpty.codes[0]);
+    await tickets.getByRole('link', { name: 'All tickets' }).click();
+    const openTickets = page.getByRole('region', { name: 'Open tickets' });
+    await expect(openTickets).toContainText(full.codes[0]);
+    await expect(openTickets).toContainText(almostEmpty.codes[0]);
   });
 
   test('the operator registers a hub with 10 slots @BR10', async ({ page }) => {

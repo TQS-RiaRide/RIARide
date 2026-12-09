@@ -10,6 +10,9 @@ interface HubVehiclesProps {
   hubsLoading: boolean;
   startingCode: string | undefined;
   onStart: (code: string) => void;
+  /** Books a bike in advance (RIA-1098); left out while the guest already holds one. */
+  onBook?: (code: string) => void;
+  bookingCode?: string;
   onUseCode: () => void;
   /** Without a usable pass, Unlock is not the main action, so it is not drawn as one. */
   quiet?: boolean;
@@ -41,9 +44,12 @@ export default function HubVehicles({
   hubsLoading,
   startingCode,
   onStart,
+  onBook,
+  bookingCode,
   onUseCode,
   quiet = false,
 }: HubVehiclesProps) {
+  const busy = startingCode !== undefined || bookingCode !== undefined;
   const { t } = useTranslation('guest');
   const vehicles = useHubVehicles(hubId);
   const bookable = (vehicles.data ?? [])
@@ -97,15 +103,28 @@ export default function HubVehicles({
                 )}
               </span>
             </span>
-            <Button
-              variant={quiet ? 'secondary' : 'primary'}
-              onClick={() => onStart(vehicle.code)}
-              busy={startingCode === vehicle.code}
-              disabled={startingCode !== undefined}
-              aria-label={t('bikes.unlockBike', { code: vehicle.code })}
-            >
-              {t('bikes.unlock')}
-            </Button>
+            <span className="bike-actions">
+              {onBook && (
+                <Button
+                  variant="secondary"
+                  onClick={() => onBook(vehicle.code)}
+                  busy={bookingCode === vehicle.code}
+                  disabled={busy}
+                  aria-label={t('bikes.bookBike', { code: vehicle.code })}
+                >
+                  {t('bikes.book')}
+                </Button>
+              )}
+              <Button
+                variant={quiet ? 'secondary' : 'primary'}
+                onClick={() => onStart(vehicle.code)}
+                busy={startingCode === vehicle.code}
+                disabled={busy}
+                aria-label={t('bikes.unlockBike', { code: vehicle.code })}
+              >
+                {t('bikes.unlock')}
+              </Button>
+            </span>
           </li>
         ))}
         {unavailable > 0 && (

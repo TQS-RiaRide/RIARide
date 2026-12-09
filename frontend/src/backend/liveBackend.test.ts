@@ -275,8 +275,7 @@ describe('live backend: passes', () => {
 });
 
 describe('live backend: trips', () => {
-  it('starts a trip and keeps its id first in the trip list without duplicates', async () => {
-    registry.update((current) => ({ ...current, tripIds: ['trip-old', 'trip-new'] }));
+  it('starts a trip with a POST', async () => {
     route('POST', '/api/v1/trips', json(trip('trip-new'), 201));
 
     const started = await backend.startTrip('EB-101');
@@ -285,7 +284,6 @@ describe('live backend: trips', () => {
     expect(JSON.parse(String(requestTo('POST', '/api/v1/trips').body))).toEqual({
       vehicleCode: 'EB-101',
     });
-    expect(registry.read().tripIds).toEqual(['trip-new', 'trip-old']);
   });
 
   it('ends a trip at a hub', async () => {
@@ -299,14 +297,134 @@ describe('live backend: trips', () => {
     });
   });
 
-  it('lists the remembered trips and skips the ones that cannot be read', async () => {
-    registry.update((current) => ({ ...current, tripIds: ['trip-1', 'trip-gone', 'trip-2'] }));
-    route('GET', '/api/v1/trips/trip-1', json(trip('trip-1', 'IN_USE')));
-    route('GET', '/api/v1/trips/trip-2', json(trip('trip-2', 'ENDED')));
+  // RIA-1097: the trips belong to the guest, not to the browser, so one started on another
+  // device is listed (and can be ended) here too.
+  it('lists the guest trips from the API, also ones this browser never started', async () => {
+    route(
+      'GET',
+      '/api/v1/trips',
+      json([trip('trip-elsewhere', 'IN_USE'), trip('trip-2', 'ENDED')]),
+    );
 
     const trips = await backend.myTrips();
 
-    expect(trips.map((t) => t.id)).toEqual(['trip-1', 'trip-2']);
+    expect(trips.map((t) => t.id)).toEqual(['trip-elsewhere', 'trip-2']);
+    expect(trips[0]?.status).toBe('IN_USE');
+  });
+
+  it('reports a failure to read the trips', async () => {
+    route('GET', '/api/v1/trips', problem(503, { status: 503, title: 'Unavailable' }));
+
+    await expect(backend.myTrips()).rejects.toMatchObject({ status: 503 });
+  });
+
+  it('rejects a trip list that is not an array', async () => {
+    route('GET', '/api/v1/trips', json({ not: 'a list' }));
+
+    await expect(backend.myTrips()).rejects.toThrow('The backend returned an invalid trips');
+  });
+});
+
+// RIA-1098: a guest books a bike in advance; the booking is read from the API on any device.
+describe('live backend: bookings', () => {
+  const BOOKING = {
+    id: 'r-1',
+    status: 'ACTIVE',
+    vehicleCode: 'EB-701',
+    hubId: 'h-farol',
+    createdAt: '2026-11-30T10:00:00Z',
+    expiresAt: '2026-11-30T10:15:00Z',
+  };
+
+  it('books a bike with a POST', async () => {
+    route('POST', '/api/v1/reservations', json(BOOKING, 201));
+
+    expect(await backend.bookBike('EB-701')).toEqual(BOOKING);
+    expect(JSON.parse(String(requestTo('POST', '/api/v1/reservations').body))).toEqual({
+      vehicleCode: 'EB-701',
+    });
+  });
+
+  it('reads the current booking', async () => {
+    route('GET', '/api/v1/reservations/current', json(BOOKING));
+
+    expect(await backend.currentReservation()).toEqual(BOOKING);
+  });
+
+  it('has no current booking when the API answers 404', async () => {
+    route(
+      'GET',
+      '/api/v1/reservations/current',
+      problem(404, { status: 404, title: 'Booking not found' }),
+    );
+
+    expect(await backend.currentReservation()).toBeNull();
+  });
+
+  it('reports any other failure to read the current booking', async () => {
+    route('GET', '/api/v1/reservations/current', problem(503, { status: 503, title: 'Down' }));
+
+    await expect(backend.currentReservation()).rejects.toMatchObject({ status: 503 });
+  });
+});
+
+// RIA-1099: the hotel backoffice sets the rules of use and the capacity of a hub (RIA-96).
+describe('live backend: rules of use and hub capacity', () => {
+  it('reads the rules of use', async () => {
+    route(
+      'GET',
+      '/api/v1/usage-rules',
+      json({ maxTripDurationMinutes: 180, effectiveFrom: '2026-11-30T10:00:00Z' }),
+    );
+
+    expect(await backend.usageRule()).toEqual({
+      maxTripDurationMinutes: 180,
+      effectiveFrom: '2026-11-30T10:00:00Z',
+    });
+  });
+
+  it('changes the maximum trip duration with a PUT', async () => {
+    route(
+      'PUT',
+      '/api/v1/usage-rules',
+      json({ maxTripDurationMinutes: 120, effectiveFrom: '2026-11-30T11:00:00Z' }),
+    );
+
+    const rule = await backend.changeUsageRule(120);
+
+    expect(rule.maxTripDurationMinutes).toBe(120);
+    expect(JSON.parse(String(requestTo('PUT', '/api/v1/usage-rules').body))).toEqual({
+      maxTripDurationMinutes: 120,
+    });
+  });
+
+  it('changes the capacity of a hub with a PUT', async () => {
+    route(
+      'PUT',
+      '/api/v1/hubs/h-farol/capacity',
+      json({ id: 'h-farol', name: 'Farol', capacity: 8, dockedBikes: 3, freeSlots: 5 }),
+    );
+
+    expect(await backend.changeHubCapacity('h-farol', 8)).toEqual({
+      id: 'h-farol',
+      name: 'Farol',
+      capacity: 8,
+      dockedBikes: 3,
+      freeSlots: 5,
+    });
+    expect(JSON.parse(String(requestTo('PUT', '/api/v1/hubs/h-farol/capacity').body))).toEqual({
+      capacity: 8,
+    });
+  });
+
+  it('reports a capacity below the docked bikes as a problem', async () => {
+    route(
+      'PUT',
+      '/api/v1/hubs/h-farol/capacity',
+      problem(409, { status: 409, title: 'Capacity below docked bikes' }),
+    );
+
+    await expect(backend.changeHubCapacity('h-farol', 1)).rejects.toMatchObject({ status: 409 });
   });
 });
 
@@ -398,6 +516,29 @@ describe('live backend: hubs and fleet', () => {
     ]);
   });
 
+  // RIA-1091: the operator changes the state of any bike, also one registered elsewhere.
+  it('gives each bike in the fleet the id the API reports, even one this browser never saw', async () => {
+    route('GET', '/api/v1/hubs', json([HUB]));
+    route(
+      'GET',
+      '/api/v1/hubs/h-farol/vehicles',
+      json([
+        {
+          id: 'v-elsewhere',
+          code: 'EB-7',
+          type: 'E_BIKE',
+          status: 'AVAILABLE',
+          batteryPct: 80,
+          bookable: true,
+        },
+      ]),
+    );
+
+    const fleet = await backend.fleet();
+
+    expect(fleet).toEqual([expect.objectContaining({ code: 'EB-7', id: 'v-elsewhere' })]);
+  });
+
   it('changes a vehicle status with a PUT', async () => {
     route(
       'PUT',
@@ -432,6 +573,30 @@ describe('live backend: tickets and stays', () => {
       ...ticket,
       outOfSla: false,
     });
+  });
+
+  // RIA-1090: every open ticket comes from the API, also one opened in another browser or by
+  // another operator, so it can still be assigned.
+  it('lists every open ticket from the API, also ones opened elsewhere', async () => {
+    const elsewhere = {
+      id: 't-elsewhere',
+      vehicleCode: 'EB-7',
+      status: 'OPEN',
+      description: 'Brakes squeak.',
+      openedAt: '2026-11-25T09:00:00Z',
+      slaDueAt: '2026-11-26T09:00:00Z',
+      vehicleStatus: 'MAINTENANCE',
+      maintenancePending: false,
+    };
+    route('GET', '/api/v1/tickets', json([elsewhere]));
+
+    expect(await backend.tickets()).toEqual([{ ...elsewhere, outOfSla: false }]);
+  });
+
+  it('rejects an open ticket list that is not an array', async () => {
+    route('GET', '/api/v1/tickets', json({ not: 'a list' }));
+
+    await expect(backend.tickets()).rejects.toThrow('The backend returned an invalid tickets');
   });
 
   it('registers a stay and lists it', async () => {
