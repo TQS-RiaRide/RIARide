@@ -43,7 +43,7 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
   boolean existsByVehicleIdAndStatusAndIdNot(UUID vehicleId, TicketStatus status, UUID id);
 
   // The open tickets not yet marked out of SLA whose deadline has been reached, the exact deadline
-  // included (RIA-95), for SlaBreachJob. OPEN is a literal, so PostgreSQL can use V24's partial
+  // included (RIA-95), for SlaBreachJob. OPEN is a literal, so PostgreSQL can use V29's partial
   // index (ix_maintenance_ticket_sla_watch).
   @Query(
       """
@@ -64,6 +64,15 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
       order by t.slaDueAt asc, t.id asc
       """)
   List<MaintenanceTicket> findOpen();
+
+  // Whether a ticket was already opened for this fault message (RIA-97): a fault is delivered at
+  // least once, so a redelivery must not open a second ticket.
+  boolean existsByFaultMessageId(UUID faultMessageId);
+
+  // Whether the bike has a ticket with this status for this fault code (RIA-97): while one is open,
+  // the same fault reported again opens no other ticket.
+  boolean existsByVehicleIdAndFaultCodeAndStatus(
+      UUID vehicleId, String faultCode, TicketStatus status);
 
   // The tickets closed in [from, to), for availability against the SLA and time to repair
   // (RIA-122).
