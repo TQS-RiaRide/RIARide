@@ -1,5 +1,6 @@
 package com.riaride.maintenance.internal.web;
 
+import static org.hamcrest.Matchers.contains;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -170,10 +171,8 @@ class FleetDashboardApiIT {
         .andExpect(jsonPath(hubField("Marés Praia", "occupancy")).value("ALMOST_EMPTY"))
         .andExpect(jsonPath(hubField("Salinas Miradouro", "dockedBikes")).value(1))
         .andExpect(jsonPath(hubField("Salinas Miradouro", "occupancy")).value("ALMOST_EMPTY"))
-        .andExpect(
-            jsonPath(hubField("Salinas Miradouro", "hotel"))
-                .value(org.hamcrest.Matchers.contains((Object) null)))
-        .andExpect(jsonPath("$.openTickets[*].vehicleCode").value(List.of("EB-601", "EB-602")));
+        .andExpect(jsonPath(hubField("Salinas Miradouro", "hotel")).value(contains((Object) null)))
+        .andExpect(jsonPath("$.openTickets[*].vehicleCode").value(contains("EB-601", "EB-602")));
   }
 
   @Requirement("RIA-120")

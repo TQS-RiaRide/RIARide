@@ -55,8 +55,8 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
       """)
   List<UUID> findIdsOfOpenUnmarkedDueBy(@Param("now") Instant now);
 
-  // Every open ticket, earliest deadline first and then by id, for the dashboard's list (RIA-95;
-  // RIA-120 extends it).
+  // Every open ticket, earliest deadline first and then by id, for the tickets page's list
+  // (RIA-95) and the fleet dashboard (RIA-120).
   @Query(
       """
       select t from MaintenanceTicket t
