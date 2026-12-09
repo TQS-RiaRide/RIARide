@@ -42,7 +42,6 @@ describe('createRegistryStore', () => {
       hubs: [],
       vehicles: [],
       pass: null,
-      tripIds: [],
       stays: [],
     });
   });
@@ -63,11 +62,11 @@ describe('createRegistryStore', () => {
   });
 
   it('fills missing fields of an older stored registry', () => {
-    window.localStorage.setItem(`${REGISTRY_KEY}:guest-a`, JSON.stringify({ tripIds: ['t-1'] }));
+    window.localStorage.setItem(`${REGISTRY_KEY}:guest-a`, JSON.stringify({ pass: PASS }));
 
     const registry = createRegistryStore(() => 'guest-a').read();
 
-    expect(registry.tripIds).toEqual(['t-1']);
+    expect(registry.pass).toEqual(PASS);
     expect(registry.hubs).toEqual([]);
   });
 
@@ -95,7 +94,7 @@ describe('createRegistryStore', () => {
   });
 
   it('reads the new value, not an older stored one, once the storage refuses a write', () => {
-    const older = JSON.stringify({ pass: null, tripIds: ['trip-old'] });
+    const older = JSON.stringify({ pass: null, hubs: [] });
     const storage = {
       getItem: () => older,
       setItem: () => {
@@ -104,10 +103,9 @@ describe('createRegistryStore', () => {
     };
     const store = createRegistryStore(() => 'guest-a', storage);
 
-    store.update((current) => ({ ...withPass(current), tripIds: ['trip-new'] }));
+    store.update(withPass);
 
     expect(store.read().pass).toEqual(PASS);
-    expect(store.read().tripIds).toEqual(['trip-new']);
   });
 
   it('never writes stay codes or guest names to storage', () => {

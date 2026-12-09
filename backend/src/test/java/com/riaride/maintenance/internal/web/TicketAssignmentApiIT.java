@@ -1,6 +1,7 @@
 package com.riaride.maintenance.internal.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -550,5 +551,102 @@ class TicketAssignmentApiIT {
   @Test
   void shouldRefuseTheListWithoutATokenWith401() throws Exception {
     assignedToMe(null).andExpect(status().isUnauthorized());
+  }
+
+  // --- Every open ticket (RIA-1090) ---------------------------------------------------------
+
+  private ResultActions openTickets(String token) throws Exception {
+    var request = get("/api/v1/tickets");
+    if (token != null) {
+      request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+    }
+    return mvc.perform(request);
+  }
+
+  private void closedTicket() {
+    jdbc.update(
+        """
+        insert into maintenance_ticket
+            (id, vehicle_id, source, status, description, opened_at, sla_due_at, technician_id,
+             assigned_at, resolved_at)
+        values (?, ?, 'OPERATOR', 'CLOSED', 'Fixed already', ?, ?, ?, ?, ?)
+        """,
+        UUID.randomUUID(),
+        bike,
+        Timestamp.from(OPENED_AT),
+        Timestamp.from(Instant.parse("2026-12-01T07:00:00Z")),
+        BRUNO,
+        Timestamp.from(EARLIER),
+        Timestamp.from(NOW));
+  }
+
+  // An operator sees every open ticket, assigned or not and opened by anyone, earliest deadline
+  // first, so one not assigned right away can still be assigned (RIA-93) and the fleet dashboard
+  // lists it by SLA deadline (RIA-120).
+  @Requirement("RIA-93")
+  @ParameterizedTest
+  @ValueSource(strings = {"OPERATOR", "ADMIN"})
+  void shouldListEveryOpenTicketByDeadlineThenById(String role) throws Exception {
+    var dueAtTen = Instant.parse("2026-12-01T10:00:00Z");
+    var noon =
+        ticket(
+            UUID.fromString("00000000-0000-0000-0000-0000000090a3"),
+            Instant.parse("2026-12-01T12:00:00Z"),
+            BRUNO,
+            NOW);
+    var tenB =
+        ticket(UUID.fromString("00000000-0000-0000-0000-0000000090a2"), dueAtTen, null, null);
+    var tenA =
+        ticket(UUID.fromString("00000000-0000-0000-0000-0000000090a1"), dueAtTen, CARLA, NOW);
+    closedTicket();
+
+    openTickets(role)
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+        .andExpect(jsonPath("$.length()").value(3))
+        .andExpect(jsonPath("$[0].id").value(tenA.toString()))
+        .andExpect(jsonPath("$[0].technicianId").value(CARLA))
+        .andExpect(jsonPath("$[1].id").value(tenB.toString()))
+        .andExpect(jsonPath("$[1].technicianId").value(nullValue()))
+        .andExpect(jsonPath("$[2].id").value(noon.toString()));
+  }
+
+  @Requirement("RIA-93")
+  @Test
+  void shouldDescribeEachOpenTicketWithTheStateOfItsBike() throws Exception {
+    var ticketId = unassignedTicket();
+
+    openTickets("OPERATOR")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].id").value(ticketId.toString()))
+        .andExpect(jsonPath("$[0].vehicleCode").value("RIA93-501"))
+        .andExpect(jsonPath("$[0].status").value("OPEN"))
+        .andExpect(jsonPath("$[0].description").value("Rear brake does not work"))
+        .andExpect(jsonPath("$[0].slaDueAt").value("2026-12-01T08:00:00Z"))
+        .andExpect(jsonPath("$[0].vehicleStatus").value("MAINTENANCE"))
+        .andExpect(jsonPath("$[0].maintenancePending").value(false));
+  }
+
+  @Requirement("RIA-93")
+  @Test
+  void shouldGiveAnEmptyListWhenNoTicketIsOpen() throws Exception {
+    closedTicket();
+
+    openTickets("OPERATOR").andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+  }
+
+  @Requirement("RIA-93")
+  @ParameterizedTest
+  @ValueSource(strings = {"GUEST", "TECHNICIAN", "HOTEL_MANAGER"})
+  void shouldRefuseEveryOpenTicketToOtherRolesWith403(String role) throws Exception {
+    openTickets(role)
+        .andExpect(status().isForbidden())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON));
+  }
+
+  @Requirement("RIA-93")
+  @Test
+  void shouldRefuseEveryOpenTicketWithoutATokenWith401() throws Exception {
+    openTickets(null).andExpect(status().isUnauthorized());
   }
 }
