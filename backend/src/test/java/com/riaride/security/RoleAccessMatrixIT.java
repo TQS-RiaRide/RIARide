@@ -135,11 +135,6 @@ class RoleAccessMatrixIT {
               Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
           new Endpoint(
               "GET", "/api/v1/kpis", "/api/v1/kpis", Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
-          new Endpoint(
-              "GET",
-              "/api/v1/tech-metrics",
-              "/api/v1/tech-metrics",
-              Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
           // Suggested routes (RIA-115, RIA-116): the empty body is refused with 400, and an
           // unknown route is a 404, so nothing changes.
           new Endpoint(

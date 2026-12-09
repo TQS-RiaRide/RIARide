@@ -76,9 +76,6 @@ class SecurityConfiguration {
                 // Service KPIs (RIA-122): hotel managers see their hotel's, admins every hotel's.
                 .requestMatchers(HttpMethod.GET, "/api/v1/kpis")
                 .hasAnyRole("HOTEL_MANAGER", "ADMIN")
-                // Technical metrics (RIA-123): the same roles.
-                .requestMatchers(HttpMethod.GET, "/api/v1/tech-metrics")
-                .hasAnyRole("HOTEL_MANAGER", "ADMIN")
                 // Suggested routes (RIA-115, RIA-116): hotel managers and admins publish them;
                 // guests, hotel managers and admins read them.
                 .requestMatchers(HttpMethod.POST, "/api/v1/routes")
