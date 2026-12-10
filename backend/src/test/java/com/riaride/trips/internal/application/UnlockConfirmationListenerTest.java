@@ -229,4 +229,22 @@ class UnlockConfirmationListenerTest {
     verify(passes, never()).activateOnFirstTrip(any(), any());
     assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.ACTIVE);
   }
+
+  // The booking was cancelled while the unlock was pending (the bike went to maintenance, RIA-92):
+  // the trip fails and the bike is locked, as when the bike is no longer reserved.
+  @Requirement("RIA-54")
+  @Test
+  void shouldFailAndLockWhenTheReservationIsNoLongerHeld() {
+    when(trips.findFirstByVehicleCodeOrderByRequestedAtDesc("EB-201"))
+        .thenReturn(Optional.of(trip));
+    reservation.cancel();
+    when(reservations.findById(reservation.getId())).thenReturn(Optional.of(reservation));
+    var now = REQUESTED.plusSeconds(10);
+
+    listenerAt(10).on(unlockedAt(now.minusSeconds(1)));
+
+    assertThat(trip.getStatus()).isEqualTo(TripStatus.FAILED);
+    verify(events).publishEvent(new TripFailed("EB-201", HUB));
+    verifyNoInteractions(passes, vehicles);
+  }
 }
