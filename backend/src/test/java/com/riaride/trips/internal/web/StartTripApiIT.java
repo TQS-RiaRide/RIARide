@@ -13,7 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.jayway.jsonpath.JsonPath;
 import com.riaride.FixedClockConfiguration;
-import com.riaride.TestcontainersConfiguration;
+import com.riaride.IntegrationTest;
 import com.riaride.telemetry.VehicleCommands;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -26,15 +26,11 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -44,9 +40,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 // MQTT commands are replaced, so the tests choose the caller and see the UNLOCK sent after commit.
 // Concurrent starts are settled by the database: one pass gets one trip in progress (BR6), and one
 // bike goes to one guest. Today is fixed at 30 November 2026, 10:00 in Vila Ria.
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, FixedClockConfiguration.class})
+@IntegrationTest
 class StartTripApiIT {
 
   private static final String TRIPS = "/api/v1/trips";
@@ -64,9 +58,9 @@ class StartTripApiIT {
 
   @Autowired private JdbcTemplate jdbc;
 
-  @MockitoBean private JwtDecoder jwtDecoder;
+  @Autowired private JwtDecoder jwtDecoder;
 
-  @MockitoBean private VehicleCommands vehicleCommands;
+  @Autowired private VehicleCommands vehicleCommands;
 
   @BeforeEach
   void guestsAndBikes() {

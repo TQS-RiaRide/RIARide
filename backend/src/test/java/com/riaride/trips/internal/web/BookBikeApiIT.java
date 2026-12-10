@@ -10,7 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.FixedClockConfiguration;
-import com.riaride.TestcontainersConfiguration;
+import com.riaride.IntegrationTest;
 import com.riaride.telemetry.VehicleCommands;
 import com.riaride.telemetry.VehicleUnlocked;
 import com.riaride.trips.internal.application.ReservationExpiryJob;
@@ -22,18 +22,16 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -43,9 +41,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 // JwtDecoder and the MQTT commands are replaced. A booking holds the bike for 15 minutes, a trip
 // started on the same bike uses it, and a pass holds one bike at a time (BR6), also when two
 // bookings run at the same moment. Today is fixed at 30 November 2026, 10:00 in Vila Ria.
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, FixedClockConfiguration.class})
+@IntegrationTest
 class BookBikeApiIT {
 
   private static final String RESERVATIONS = "/api/v1/reservations";
@@ -67,9 +63,9 @@ class BookBikeApiIT {
 
   @Autowired private ReservationExpiryJob expiryJob;
 
-  @MockitoBean private JwtDecoder jwtDecoder;
+  @Autowired private JwtDecoder jwtDecoder;
 
-  @MockitoBean private VehicleCommands vehicleCommands;
+  @Autowired private VehicleCommands vehicleCommands;
 
   private UUID hubId;
 
@@ -346,6 +342,49 @@ class BookBikeApiIT {
     assertThat(statuses).containsExactlyInAnyOrder(201, 409);
     assertThat(activeBookings()).isEqualTo(1);
     assertThat(bikeStatus("EB-701")).isEqualTo("RESERVED");
+  }
+
+  // BR6 and BR11 across operations: one guest books a bike while another starts a trip on it at
+  // the same moment. Exactly one of them gets the bike and the other is refused with a problem.
+  // A started trip keeps its own hold on the bike (an active reservation of the same pass), so the
+  // check counts the passes holding the bike, not the rows. Repeated to try several interleavings.
+  @Requirement("RIA-90")
+  @RepeatedTest(10)
+  void onlyOneOfABookingAndAStartForTheSameBikeSucceeds() throws Exception {
+    var go = new CountDownLatch(1);
+    MockHttpServletResponse booking;
+    MockHttpServletResponse start;
+    try (var threads = Executors.newFixedThreadPool(2)) {
+      var booked =
+          threads.submit(() -> {
+            go.await();
+            return book(RITA, "EB-701").andReturn().getResponse();
+          });
+      var started =
+          threads.submit(() -> {
+            go.await();
+            return startTrip(TOMAS, "EB-701").andReturn().getResponse();
+          });
+      go.countDown();
+      booking = booked.get();
+      start = started.get();
+    }
+
+    assertThat(List.of(booking.getStatus(), start.getStatus()))
+        .isIn(List.of(201, 409), List.of(409, 202));
+    var refused = booking.getStatus() == 409 ? booking : start;
+    assertThat(refused.getContentType()).startsWith(PROBLEM_JSON);
+    assertThat(bikeStatus("EB-701")).isEqualTo("RESERVED");
+    assertThat(
+            jdbc.queryForObject(
+                """
+                select count(distinct pass_id) from (
+                  select pass_id from reservation where status = 'ACTIVE'
+                  union all
+                  select pass_id from trip where status in ('STARTING', 'IN_USE')) holders
+                """,
+                Integer.class))
+        .isEqualTo(1);
   }
 
   private List<Integer> bookTogether(
