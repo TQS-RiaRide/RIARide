@@ -24,6 +24,7 @@ Run from `backend/`, with JDK 21 active (`java -version`).
 | Rewrite the committed OpenAPI contract (`contracts/openapi/`) after a deliberate API change; `OpenApiContractIT` fails while they differ | `./mvnw verify -DskipUnitTests=true -Dit.test=OpenApiContractIT -Dopenapi.update=true`, then `npm run api:types` in `frontend/` |
 | Acceptance tests (Cucumber, Failsafe; needs Docker) | `./mvnw verify -DskipUnitTests=true -Dit.test=CucumberIT` (reports in `target/cucumber-reports/`; `@wip` scenarios are excluded) |
 | Run the app | Start `infra/compose.yaml` first (below), then `DB_PASSWORD=<POSTGRES_PASSWORD from infra/.env> ./mvnw spring-boot:run` (health at `http://localhost:8080/actuator/health`). Without an MQTT broker the backend still starts and retries every 5 s; `MQTT_ENABLED=false` turns the telemetry adapter off |
+| Mutation testing (PIT, on demand; trips, passes and maintenance; report in `target/pit-reports/`) | `./mvnw -Pmutation test-compile org.pitest:pitest-maven:mutationCoverage` |
 | Dependency vulnerabilities (OWASP Dependency-Check, fails on CVSS ≥ 7; report in `target/dependency-check-report.html`; the first run downloads the NVD data, faster with `NVD_API_KEY` set) | `./mvnw dependency-check:check` |
 | Docker image | `docker build -t riaride-backend .` |
 

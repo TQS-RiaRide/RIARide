@@ -26,6 +26,9 @@
 		<stripe-java.version>34.2.0</stripe-java.version>
 		<wiremock.version>3.13.2</wiremock.version>
 		<xray-junit-extensions.version>1.1.0</xray-junit-extensions.version>
+		<!-- Kept below 1.10: from 1.10 jqwik forbids use by AI coding agents and prints text aimed at
+		     them into the test output (RIA-1114, see .github/dependabot.yml). -->
+		<jqwik.version>1.9.3</jqwik.version>
 		<testcontainers-keycloak.version>4.4.1</testcontainers-keycloak.version>
 		<spotless.version>3.12.0</spotless.version>
 		<google-java-format.version>2.0.0</google-java-format.version>
@@ -181,6 +184,13 @@
 			<groupId>app.getxray</groupId>
 			<artifactId>xray-junit-extensions</artifactId>
 			<version>${xray-junit-extensions.version}</version>
+			<scope>test</scope>
+		</dependency>
+		<!-- Property-based tests (RIA-1114): jqwik runs on the JUnit Platform, in Surefire. -->
+		<dependency>
+			<groupId>net.jqwik</groupId>
+			<artifactId>jqwik</artifactId>
+			<version>${jqwik.version}</version>
 			<scope>test</scope>
 		</dependency>
 		<dependency>
@@ -407,4 +417,53 @@
 		</plugins>
 	</build>
 
+	<profiles>
+		<!--
+			Mutation testing with PIT (RIA-1113), on demand and not on every build:
+			./mvnw -Pmutation test-compile org.pitest:pitest-maven:mutationCoverage
+			It mutates the domain and application code of the trips, passes and maintenance modules and
+			runs their unit tests against each mutant; the HTML report is in target/pit-reports/.
+		-->
+		<profile>
+			<id>mutation</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.pitest</groupId>
+						<artifactId>pitest-maven</artifactId>
+						<version>1.30.2</version>
+						<dependencies>
+							<dependency>
+								<groupId>org.pitest</groupId>
+								<artifactId>pitest-junit5-plugin</artifactId>
+								<version>1.2.3</version>
+							</dependency>
+						</dependencies>
+						<configuration>
+							<targetClasses>
+								<param>com.riaride.trips.internal.domain.*</param>
+								<param>com.riaride.trips.internal.application.*</param>
+								<param>com.riaride.passes.internal.domain.*</param>
+								<param>com.riaride.passes.internal.application.*</param>
+								<!-- Holds the code an implementer agent wrote (RIA-93), for the comparison of AI5. -->
+								<param>com.riaride.maintenance.internal.domain.*</param>
+								<param>com.riaride.maintenance.internal.application.*</param>
+							</targetClasses>
+							<targetTests>
+								<param>com.riaride.trips.*Test</param>
+								<param>com.riaride.passes.*Test</param>
+								<param>com.riaride.maintenance.*Test</param>
+							</targetTests>
+							<outputFormats>
+								<param>HTML</param>
+								<param>XML</param>
+							</outputFormats>
+							<timestampedReports>false</timestampedReports>
+							<threads>4</threads>
+						</configuration>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 </project>
