@@ -171,6 +171,10 @@ jobs:
       # Fails on high or critical advisories (QA Manual 3.4).
       - name: Dependency vulnerabilities (npm audit)
         run: npm audit --audit-level=high
+      # The API types must be the ones generated from the committed OpenAPI
+      # contract, which OpenApiContractIT checks against the backend (RIA-1107).
+      - name: API types match the OpenAPI contract
+        run: npm run api:types:check
       - run: npm run lint --if-present
       - run: npm run format:check --if-present
       # Runs the tests with coverage: coverage/lcov.info is imported by SonarQube.
