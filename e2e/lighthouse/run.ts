@@ -85,7 +85,11 @@ async function measure(context: BrowserContext, page: GuestPage): Promise<Result
   if (run.lhr.runtimeError) {
     throw new Error(`${page.name}: ${run.lhr.runtimeError.code} ${run.lhr.runtimeError.message}`);
   }
-  if (page.loggedIn && new URL(run.lhr.finalDisplayedUrl).origin !== new URL(APP_URL).origin) {
+  // A guest who is not logged in is sent to the landing page on the same origin, so the path is
+  // compared too: otherwise the landing page would be measured under the guest page's name.
+  const final = new URL(run.lhr.finalDisplayedUrl);
+  const expected = new URL(page.url);
+  if (page.loggedIn && (final.origin !== expected.origin || final.pathname !== expected.pathname)) {
     throw new Error(
       `${page.name} ended on ${run.lhr.finalDisplayedUrl}: the guest is not logged in`,
     );
