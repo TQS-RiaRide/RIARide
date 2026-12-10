@@ -6,6 +6,7 @@ import {
   parseHub,
   parseHubVehicle,
   parsePass,
+  parseReservation,
   parseStay,
   parseTicket,
   parseTrip,
@@ -120,6 +121,7 @@ describe('parseHubVehicle', () => {
   it('reads a bookable bike', () => {
     expect(
       parseHubVehicle({
+        id: 'v-1',
         code: 'EB-1',
         type: 'E_BIKE',
         status: 'AVAILABLE',
@@ -127,6 +129,7 @@ describe('parseHubVehicle', () => {
         bookable: true,
       }),
     ).toEqual({
+      id: 'v-1',
       code: 'EB-1',
       type: 'E_BIKE',
       status: 'AVAILABLE',
@@ -138,6 +141,7 @@ describe('parseHubVehicle', () => {
   it('treats a missing battery as unknown and a missing flag as not bookable', () => {
     const vehicle = parseHubVehicle({ code: 'EB-1', type: 'E_BIKE', status: 'AVAILABLE' });
 
+    expect(vehicle.id).toBeNull();
     expect(vehicle.batteryPct).toBeNull();
     expect(vehicle.bookable).toBe(false);
   });
@@ -213,7 +217,7 @@ describe('parseTrip', () => {
 
 describe('parseTicket', () => {
   it('reads a ticket and defaults maintenancePending to false', () => {
-    expect(parseTicket(TICKET)).toEqual({ ...TICKET, maintenancePending: false });
+    expect(parseTicket(TICKET)).toEqual({ ...TICKET, maintenancePending: false, outOfSla: false });
   });
 
   it('keeps a pending maintenance flag', () => {
@@ -269,5 +273,55 @@ describe('list', () => {
     expect(() => list({ items: [] }, parsePass, 'passes')).toThrow(
       'The backend returned an invalid passes',
     );
+  });
+});
+
+// RIA-1098: a booking holds a bike for the guest for 15 minutes (BR11).
+describe('parseReservation', () => {
+  const BOOKING = {
+    id: 'r-1',
+    status: 'ACTIVE',
+    vehicleCode: 'EB-701',
+    hubId: 'h-1',
+    createdAt: '2026-11-30T10:00:00Z',
+    expiresAt: '2026-11-30T10:15:00Z',
+  };
+
+  it('reads a booking', () => {
+    expect(parseReservation(BOOKING)).toEqual(BOOKING);
+  });
+
+  it('rejects an unknown status', () => {
+    expect(() => parseReservation({ ...BOOKING, status: 'PAUSED' })).toThrow(InvalidResponseError);
+  });
+
+  it('rejects a booking without an expiry', () => {
+    expect(() => parseReservation({ ...BOOKING, expiresAt: undefined })).toThrow(
+      InvalidResponseError,
+    );
+  });
+});
+
+describe('parseTicket: out of SLA (RIA-95)', () => {
+  requirement('RIA-95');
+
+  it('keeps the out-of-SLA mark and when it was set', () => {
+    expect(
+      parseTicket({ ...TICKET, outOfSla: true, outOfSlaAt: '2026-11-26T10:00:30Z' }),
+    ).toMatchObject({ outOfSla: true, outOfSlaAt: '2026-11-26T10:00:30Z' });
+  });
+
+  it('reads a ticket without the mark as within its deadline', () => {
+    const ticket = parseTicket(TICKET);
+
+    expect(ticket.outOfSla).toBe(false);
+    expect(ticket).not.toHaveProperty('outOfSlaAt');
+  });
+
+  it('reads a null mark time as within its deadline', () => {
+    const ticket = parseTicket({ ...TICKET, outOfSla: false, outOfSlaAt: null });
+
+    expect(ticket.outOfSla).toBe(false);
+    expect(ticket).not.toHaveProperty('outOfSlaAt');
   });
 });

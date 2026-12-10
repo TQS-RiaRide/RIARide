@@ -81,7 +81,9 @@ export interface Hub {
 }
 
 /** A bike as a hub lists it (GET /api/v1/hubs/{id}/vehicles). */
+/** A bike at a hub; id is null only when an older backend does not report it. */
 export interface HubVehicle {
+  id: string | null;
   code: string;
   type: VehicleType;
   status: VehicleStatus;
@@ -89,9 +91,8 @@ export interface HubVehicle {
   bookable: boolean;
 }
 
-/** A bike in the operator's fleet view; id is null when this app does not know it yet. */
+/** A bike in the operator's fleet view. */
 export interface FleetVehicle extends HubVehicle {
-  id: string | null;
   hubId: string | null;
   hubName: string | null;
 }
@@ -145,6 +146,28 @@ export interface Ticket {
   assignedAt?: string;
   /** When the technician closed the ticket (RIA-94); absent while it is open. */
   resolvedAt?: string;
+  /** Whether the ticket went past its SLA deadline, as the platform marked it (RIA-95). */
+  outOfSla: boolean;
+  /** When the platform marked it out of SLA; absent while it is within its deadline. */
+  outOfSlaAt?: string;
+}
+
+/** The platform roles, in the order the backend lists them (RIA-86). */
+export const ACCOUNT_ROLES = ['GUEST', 'OPERATOR', 'TECHNICIAN', 'HOTEL_MANAGER', 'ADMIN'] as const;
+export type AccountRole = (typeof ACCOUNT_ROLES)[number];
+
+/** The staff roles an admin gives or takes away (RIA-113); guest comes with a stay and hotel
+ * manager with a hotel, so they are only shown. */
+export const ASSIGNABLE_ROLES: readonly AccountRole[] = ['OPERATOR', 'TECHNICIAN', 'ADMIN'];
+
+/** A user account as the admin sees it (RIA-113): its Keycloak id, platform roles and state. */
+export interface Account {
+  id: string;
+  username: string;
+  name: string;
+  email: string | null;
+  active: boolean;
+  roles: AccountRole[];
 }
 
 /** A technician a ticket can be given to (RIA-93): their Keycloak user id and name. */
@@ -217,4 +240,32 @@ export interface SignUpRequest {
 export interface OpenTicketRequest {
   vehicleCode: string;
   description: string;
+}
+
+export type ReservationStatus = 'ACTIVE' | 'USED' | 'EXPIRED';
+
+/** A bike booked in advance and held for the guest until expiresAt (RIA-90, BR11). */
+export interface Reservation {
+  id: string;
+  status: ReservationStatus;
+  vehicleCode: string;
+  hubId: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+/** The rules of use of the hotel group (RIA-96): one maximum trip duration for every hotel (BR7).
+ * effectiveFrom is when it took effect; trips that start from then on follow it. */
+export interface UsageRule {
+  maxTripDurationMinutes: number;
+  effectiveFrom: string;
+}
+
+/** A hub after its capacity changed (RIA-96, BR10). */
+export interface HubCapacity {
+  id: string;
+  name: string;
+  capacity: number;
+  dockedBikes: number;
+  freeSlots: number;
 }

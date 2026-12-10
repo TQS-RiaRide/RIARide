@@ -83,7 +83,8 @@ public class FleetSteps {
         insert into hub (id, name, kind, hotel_id, latitude, longitude, capacity)
         select ?, name, 'HOTEL', id, ?, ?, ? from hotel where name = ?
         on conflict (name) do update
-        set latitude = excluded.latitude, longitude = excluded.longitude, capacity = excluded.capacity
+        set latitude = excluded.latitude, longitude = excluded.longitude, capacity =
+          excluded.capacity
         """,
         UUID.randomUUID(),
         latitude,

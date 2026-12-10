@@ -24,19 +24,25 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
-// Buys a pass for a guest with an active stay (BR1): charges its base price and deposit once
-// (BR3, BR5) and stores it as inactive until the first trip (BR4).
-//
-// No charge is ever left without a pass:
-// - the pass is reserved (PENDING) before the charge, so the one-open-pass index refuses a
-//   concurrent purchase before its card is charged;
-// - a failed payment releases the reservation;
-// - if the pass cannot be stored after the charge, the charge is refunded.
-// The idempotency key is scoped by guest, and the pass id is derived from it, so a retry with the
-// same key sends the provider the same parameters and gets its cached result, and a recorded
-// purchase is returned instead of charging again. The amounts are the same too: the first use of a
-// key stores its quote, and a retry charges the quote (or the pending pass), not the current price,
-// so a price change between the two never makes the provider refuse the key (review of #128).
+/**
+ * Buys a pass for a guest with an active stay (BR1): charges its base price and deposit once (BR3,
+ * BR5) and stores it as inactive until the first trip (BR4).
+ *
+ * <p>No charge is ever left without a pass:
+ *
+ * <ul>
+ *   <li>the pass is reserved (PENDING) before the charge, so the one-open-pass index refuses a
+ *       concurrent purchase before its card is charged;
+ *   <li>a failed payment releases the reservation;
+ *   <li>if the pass cannot be stored after the charge, the charge is refunded.
+ * </ul>
+ *
+ * <p>The idempotency key is scoped by guest, and the pass id is derived from it, so a retry with
+ * the same key sends the provider the same parameters and gets its cached result, and a recorded
+ * purchase is returned instead of charging again. The amounts are the same too: the first use of a
+ * key stores its quote, and a retry charges the quote (or the pending pass), not the current price,
+ * so a price change between the two never makes the provider refuse the key (review of #128).
+ */
 @Service
 public class PurchasePassService {
 
@@ -51,6 +57,7 @@ public class PurchasePassService {
   private final PassBook book;
   private final Clock clock;
 
+  /** Creates the service with its repositories, the payment gateway and ledger, and the clock. */
   public PurchasePassService(
       GuestDirectory guests,
       PassPriceRepository prices,
@@ -70,6 +77,21 @@ public class PurchasePassService {
     this.clock = clock;
   }
 
+  /**
+   * Buys a pass, or returns the pass that an earlier purchase with the same idempotency key bought.
+   *
+   * <p>The pass lasts no later than the end of the guest's check-out day in Vila Ria (RIA-87).
+   *
+   * @return the paid pass, inactive until its first trip
+   * @throws NoActiveStayException if the user is not a guest with an active stay
+   * @throws IdempotencyKeyReusedException if the key was already used for another pass type
+   * @throws PassPriceNotSetException if the pass type has no base price
+   * @throws PassPriceChangedException if the guest was shown a total that is no longer the price
+   * @throws PassAlreadyOpenException if the guest already holds an open pass
+   * @throws PaymentException if the payment fails; a reservation made by this call is released
+   * @throws PassNotCreatedException if the pass could not be stored after the charge, which is then
+   *     refunded
+   */
   public Pass purchase(PurchasePassCommand command) {
     var guestId = guests.findGuestId(command.keycloakId()).orElseThrow(NoActiveStayException::new);
     var key = guestId + ":" + command.idempotencyKey();

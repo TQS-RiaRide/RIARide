@@ -51,7 +51,8 @@ public final class TestRows {
     var id = UUID.randomUUID();
     jdbc.update(
         """
-        insert into pass (id, guest_id, pass_type, status, price_cents, deposit_cents, deposit_status,
+        insert into pass (id, guest_id, pass_type, status, price_cents, deposit_cents,
+          deposit_status,
                           stay_ends_at)
         select ?, g.id, 'STAY', ?, 4000, 5000, 'HELD',
                (s.check_out + 1)::timestamp at time zone 'Europe/Lisbon'

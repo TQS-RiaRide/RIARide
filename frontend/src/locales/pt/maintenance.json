@@ -27,6 +27,8 @@
     "emptyBody": "Todas as bicicletas estão em serviço.",
     "overdue": "{{time}} em atraso",
     "left": "faltam {{time}}",
+    "outOfSla": "Fora do SLA",
+    "outOfSlaSince": "Fora do SLA desde {{time}}",
     "mineTitle": "Os meus pedidos abertos",
     "mineEmptyTitle": "Não tem pedidos atribuídos",
     "mineEmptyBody": "Os pedidos que um operador lhe atribuir aparecem aqui, o prazo mais próximo primeiro."

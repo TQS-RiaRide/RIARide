@@ -135,6 +135,11 @@ class RoleAccessMatrixIT {
               Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
           new Endpoint(
               "GET", "/api/v1/kpis", "/api/v1/kpis", Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
+          new Endpoint(
+              "GET",
+              "/api/v1/tech-metrics",
+              "/api/v1/tech-metrics",
+              Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
           // Suggested routes (RIA-115, RIA-116): the empty body is refused with 400, and an
           // unknown route is a 404, so nothing changes.
           new Endpoint(
@@ -166,6 +171,12 @@ class RoleAccessMatrixIT {
               "/api/v1/trips/" + ANY_ID + "/end",
               Set.of(Role.GUEST)),
           new Endpoint("POST", "/api/v1/reservations", "/api/v1/reservations", Set.of(Role.GUEST)),
+          // The guest's current booking (RIA-1098).
+          new Endpoint(
+              "GET",
+              "/api/v1/reservations/current",
+              "/api/v1/reservations/current",
+              Set.of(Role.GUEST)),
           new Endpoint(
               "GET",
               "/api/v1/reservations/{id}",
@@ -190,11 +201,27 @@ class RoleAccessMatrixIT {
               "/api/v1/tickets/{id}/close",
               "/api/v1/tickets/" + ANY_ID + "/close",
               Set.of(Role.TECHNICIAN)),
+          // The dashboard's open tickets with their out-of-SLA mark (RIA-95).
+          new Endpoint(
+              "GET", "/api/v1/tickets", "/api/v1/tickets", Set.of(Role.OPERATOR, Role.ADMIN)),
           new Endpoint(
               "GET",
               "/api/v1/technicians",
               "/api/v1/technicians",
-              Set.of(Role.OPERATOR, Role.ADMIN)));
+              Set.of(Role.OPERATOR, Role.ADMIN)),
+          // Account administration (RIA-113): admins only.
+          new Endpoint(
+              "GET", "/api/v1/admin/accounts", "/api/v1/admin/accounts", Set.of(Role.ADMIN)),
+          new Endpoint(
+              "PUT",
+              "/api/v1/admin/accounts/{id}/roles",
+              "/api/v1/admin/accounts/" + ANY_ID + "/roles",
+              Set.of(Role.ADMIN)),
+          new Endpoint(
+              "PUT",
+              "/api/v1/admin/accounts/{id}/status",
+              "/api/v1/admin/accounts/" + ANY_ID + "/status",
+              Set.of(Role.ADMIN)));
 
   // Forbidden roles get 403 even when the path or query is malformed, before it is converted.
   private static final List<Endpoint> MALFORMED_REQUESTS =

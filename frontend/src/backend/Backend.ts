@@ -1,6 +1,9 @@
 import type {
+  Account,
+  AccountRole,
   FleetVehicle,
   Hub,
+  HubCapacity,
   HubVehicle,
   Kpis,
   OpenTicketRequest,
@@ -10,13 +13,15 @@ import type {
   PublishRouteRequest,
   RegisterHubRequest,
   RegisterStayRequest,
+  Reservation,
   SignUpRequest,
   Stay,
-  TechMetrics,
   SuggestedRoute,
+  TechMetrics,
   Technician,
   Ticket,
   Trip,
+  UsageRule,
   Vehicle,
   VehicleStatus,
 } from './types';
@@ -27,7 +32,7 @@ export type DataMode = 'live' | 'demo';
  * Everything the screens need from the platform: one port, two adapters.
  *
  * - live: the real REST API. Where the API has no read endpoint yet (trip
- *   history, ticket list, technical metrics: RIA-118, RIA-120, RIA-123), it lists what this
+ *   history, technical metrics: RIA-118, RIA-123), it lists what this
  *   browser created or read, and returns null where nothing can be known.
  * - demo: an in-memory Vila Ria with synthetic data, so the UI runs with no backend.
  *
@@ -57,6 +62,11 @@ export interface Backend {
   hubs(): Promise<Hub[]>;
   hubVehicles(hubId: string): Promise<HubVehicle[]>;
 
+  /** Books a bike in advance; it is held for the guest for 15 minutes (RIA-90, BR11). */
+  bookBike(vehicleCode: string): Promise<Reservation>;
+  /** The booking that holds a bike for the guest now, or null (RIA-1098). */
+  currentReservation(): Promise<Reservation | null>;
+
   startTrip(vehicleCode: string): Promise<Trip>;
   trip(id: string): Promise<Trip>;
   endTrip(id: string, hubId: string): Promise<Trip>;
@@ -64,6 +74,12 @@ export interface Backend {
 
   fleet(): Promise<FleetVehicle[]>;
   registerHub(request: RegisterHubRequest): Promise<Hub>;
+  /** A hotel manager (their hotel's hubs) or admin sets how many bikes a hub takes (RIA-96). */
+  changeHubCapacity(hubId: string, capacity: number): Promise<HubCapacity>;
+  /** The rules of use of the hotel group (RIA-96): the maximum trip duration (BR7). */
+  usageRule(): Promise<UsageRule>;
+  /** Applies to trips that start from now on; a trip in progress keeps its rule. */
+  changeUsageRule(maxTripDurationMinutes: number): Promise<UsageRule>;
   registerVehicle(hubId: string, code: string): Promise<Vehicle>;
   changeVehicleStatus(vehicleId: string, status: VehicleStatus): Promise<Vehicle>;
 
@@ -87,6 +103,14 @@ export interface Backend {
 
   stays(): Promise<Stay[]>;
   registerStay(request: RegisterStayRequest): Promise<Stay>;
+
+  /** The accounts whose username, name or email contains the search; all when it is blank
+   * (RIA-113, admins only). */
+  accounts(search: string): Promise<Account[]>;
+  /** Sets the staff roles the account has; the roles that are not given here are kept (RIA-113). */
+  changeAccountRoles(accountId: string, roles: AccountRole[]): Promise<Account>;
+  /** Deactivates or reactivates an account; a deactivated account cannot log in (RIA-113). */
+  changeAccountStatus(accountId: string, active: boolean): Promise<Account>;
 
   /** Last month's service KPIs per hotel the caller sees (RIA-122); null when unavailable. */
   kpis(): Promise<Kpis | null>;

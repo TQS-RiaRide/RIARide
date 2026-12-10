@@ -55,6 +55,37 @@
       "load": "Não foi possível carregar os preços. Tente de novo daqui a pouco."
     }
   },
+  "rules": {
+    "title": "Regras de utilização",
+    "intro": "Uma regra para os três hotéis. As viagens que começam a partir de agora seguem-na; uma viagem em curso mantém a sua regra.",
+    "maxDuration": "Duração máxima da viagem (horas)",
+    "save": "Guardar",
+    "changed": "As viagens que começam a partir de agora podem durar até {{hours}} h.",
+    "errors": {
+      "invalid": "Indique uma duração de 0,25 a 24 horas.",
+      "forbidden": "A sua conta não pode alterar as regras de utilização.",
+      "concurrent": "Alguém alterou as regras ao mesmo tempo. Recarregue e tente de novo.",
+      "load": "Não foi possível carregar as regras de utilização. Tente daqui a pouco."
+    }
+  },
+  "capacity": {
+    "title": "Capacidade dos hubs",
+    "intro": "Quantas bicicletas cabe em cada hub. Escreva um número e guarde.",
+    "save": "Guardar",
+    "saveLabel": "Guardar a capacidade de {{hub}}",
+    "label": "Capacidade de {{hub}}",
+    "docked_one": "{{count}} bicicleta estacionada agora",
+    "docked_other": "{{count}} bicicletas estacionadas agora",
+    "changed_one": "{{hub}} passa a ter lugar para {{count}} bicicleta.",
+    "changed_other": "{{hub}} passa a ter lugar para {{count}} bicicletas.",
+    "none": "O seu hotel ainda não tem hubs.",
+    "errors": {
+      "invalid": "Indique um número inteiro de bicicletas, pelo menos 1.",
+      "forbidden": "Só pode alterar os hubs do seu hotel.",
+      "belowDocked": "Há mais bicicletas estacionadas lá agora. Retire algumas primeiro.",
+      "load": "Não foi possível carregar os hubs. Tente daqui a pouco."
+    }
+  },
   "routes": {
     "title": "Rotas sugeridas",
     "name": "Nome da rota",
