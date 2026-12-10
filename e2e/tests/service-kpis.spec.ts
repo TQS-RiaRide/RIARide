@@ -82,4 +82,23 @@ test.describe('Technical metrics @RIA-123', { annotation: METRICS }, () => {
       await expectIndicatorWithValue(page, label);
     }
   });
+
+  // The backend serves /actuator/prometheus without a token, because Prometheus reaches it inside
+  // the Compose network. The frontend's nginx forwards the raw URI under /api/v1/, so the public
+  // site must not reach it, by path or by a `;` trick: nginx answers 404 for any /actuator URI and
+  // Spring's StrictHttpFirewall rejects `..;`. Encoded dots are not tried: the client normalises them.
+  test('the Prometheus metrics are not served through the public site', async ({ request }) => {
+    const paths = [
+      '/actuator/prometheus',
+      '/api/v1/actuator/prometheus',
+      '/api/v1/..;/..;/actuator/prometheus',
+    ];
+
+    for (const path of paths) {
+      const response = await request.get(path, { failOnStatusCode: false });
+      const body = await response.text();
+      expect(body, path).not.toContain('# HELP');
+      expect(body, path).not.toContain('riaride_');
+    }
+  });
 });

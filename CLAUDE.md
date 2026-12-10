@@ -41,6 +41,7 @@ Run from the repository root; details in [`infra/README.md`](infra/README.md).
 | First time | `cp infra/.env.example infra/.env`, then set every password |
 | Start | `docker compose -f infra/compose.yaml up -d` |
 | Start the whole platform in containers (backend, frontend, simulator) | `docker compose -f infra/compose.yaml --profile app --profile sim up -d --build` |
+| Start Prometheus and Grafana (technical metrics dashboard) | `docker compose -f infra/compose.yaml --profile monitoring up -d` |
 | Create synthetic users (idempotent) | `infra/keycloak/create-dev-users.sh` |
 | Reset (re-imports the realm) | `docker compose -f infra/compose.yaml down -v` |
 
@@ -85,6 +86,14 @@ Run from `e2e/` against the Compose stack started with the `app` profile, after 
 | Install | `npm ci` then `npx playwright install chromium` |
 | Run (Playwright and axe) | `npm test` |
 | On demand in CI | Add the label `e2e` to the pull request, or `gh workflow run e2e.yml --ref <branch>` once the workflow is on `main`; it also runs on each iteration tag. It reads the repository secret `STRIPE_SECRET_KEY` (test mode) |
+
+### Load tests
+
+Run from the repository root with Docker, against a running backend (`BASE_URL`, default `http://localhost:8080`). Details and the comparison with the technical metrics in [`load/README.md`](load/README.md). `load/api-metrics.js` loads the public `pass-prices` endpoint; it is not yet the book-and-start load test.
+
+| Task | Command |
+|---|---|
+| k6 at 50 virtual users on `pass-prices` (summary in `load/results/`, git-ignored) | `docker run --rm --user "$(id -u):$(id -g)" --network host -e BASE_URL=http://localhost:8080 -v "$PWD/load:/load:ro" -v "$PWD/load/results:/load/results" grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e run /load/api-metrics.js` |
 
 ### Simulator commands
 

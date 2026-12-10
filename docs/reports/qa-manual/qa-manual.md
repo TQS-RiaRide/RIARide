@@ -275,7 +275,7 @@ The workflow always starts, and every component job runs in parallel on every pu
 
 **Continuous delivery**
 
-- **Infrastructure as code:** Docker Compose files in the repository describe each environment: reverse proxy with the frontend build, backend, PostgreSQL, Keycloak, Mosquitto, simulator, Prometheus and Grafana. Environment differences live in `.env` files on the VM, never in the repository.
+- **Infrastructure as code:** Docker Compose files in the repository describe each environment: reverse proxy with the frontend build, backend, PostgreSQL, Keycloak, Mosquitto, simulator, Prometheus and Grafana. Environment differences live in `.env` files on the VM, never in the repository. Not in place yet: Prometheus and Grafana run only in the local stack (`monitoring` profile of `infra/compose.yaml`), not in staging or production.
 - **Images:** a merge to `main` builds the images, scans them with Trivy and pushes them to the GitHub Container Registry.
 - **Staging:** every merge to `main` deploys automatically to staging.
 - **Production:** an iteration tag (`iter1`, ..., `final_v1`) promotes the images already running in staging to production, after a manual approval in a GitHub Environment. The same image goes to both environments; nothing is rebuilt.
@@ -287,9 +287,9 @@ Pipeline definition: [`publish.yml`](../../../.github/workflows/publish.yml) (st
 
 ### 4.3 System observability
 
-- **Collection:** Spring Boot Actuator and Micrometer expose metrics in Prometheus format: API latency and error rate per endpoint, JVM and database pool health, and custom metrics for telemetry lag (time from the simulator's event timestamp to its processing), active trips and bookings.
-- **Dashboards:** Grafana, with dashboards versioned in the repository and provisioned on start. The hotel backoffice reads the technical metrics (API latency, error rate, telemetry lag) from the same source.
-- **Alerts:** Grafana alert rules on the SLOs, sent by email to the team through an SMTP account configured in the VM's `.env`.
+- **Collection:** the meters are exposed in Prometheus format at `/actuator/prometheus`, which is not reachable from outside the host (the frontend's nginx does not serve it, which an E2E test checks). The RIA-123 meters are the global API latency p95, the request and server error counters, and the latest telemetry lag (time from the simulator's event timestamp to its processing); the metrics page reads the same meters. The default JVM (`jvm_*`, `process_*`, `system_*`), HikariCP (`hikaricp_*`), Tomcat and `http_server_requests` meters that Actuator registers are exposed on the same endpoint. Not in place yet: latency per endpoint as a custom meter, active trips and bookings, and the alert rules (D6).
+- **Dashboards:** Grafana, with dashboards versioned in the repository and provisioned on start. For now they run only in the local stack (`monitoring` profile); monitoring on the VM is not in place yet. The hotel backoffice reads the technical metrics (API latency, error rate, telemetry lag) from the same source.
+- **Alerts:** Grafana alert rules on the SLOs, sent by email to the team through an SMTP account configured in the VM's `.env`. Not in place yet: there is no monitoring on the VM and no alert rules.
 
 The SLOs, with their targets and the tests that check them, are defined in section 4.2 of the Product Specification report. Each has a Grafana alert rule:
 
@@ -373,6 +373,8 @@ A threshold miss fails the k6 run. Results are kept as workflow artifacts and su
 - a database reset from the seed before each run, so runs are comparable.
 
 The 50 virtual users stand for a peak above the expected demand of three hotels, to leave margin. The runs target staging from a GitHub-hosted runner, so the load generator does not share the VM with the system under test. If staging does not accept connections from outside the university (open risk in architecture section 13), k6 runs from the self-hosted runner or another host inside the network instead, and the results say so, since a generator on the same VM competes with the system for resources.
+
+**Check of the technical metrics (T5, RIA-123).** [`load/api-metrics.js`](../../../load/api-metrics.js) loads the public `GET /api/v1/pass-prices` at 50 virtual users for 3 minutes, and the p95 latency, error rate and telemetry lag of the backend's meters (the source of the hotel backoffice metrics page) and of the Grafana dashboard are compared with k6's own numbers. The [record of the run of 10 December](../../../load/results/RIA-123-metrics-match.md) passed every criterion as applied to the backend meters (the backoffice page itself was not read; a browser check is pending): p95 of 4.9 ms on the meters and in Grafana against 5.9 ms in k6, no errors anywhere, and a request count equal to k6's. The latencies were a few milliseconds with no errors, so the run says little about the percentile window or the counting of errors (`PrometheusMetricsIT` covers the counting). The endpoint is not book-and-start, so T5 is only partly evidenced until the SLO1 load test exists and the comparison is repeated with it.
 
 **Accessibility (T8).** axe runs inside the Playwright suite on the core pages in both languages, with zero `serious` or `critical` violations allowed.
 

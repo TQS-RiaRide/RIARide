@@ -2,6 +2,7 @@ package com.riaride.backoffice.internal.application;
 
 import com.riaride.telemetry.VehicleTelemetryReceived;
 import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.math.BigDecimal;
@@ -15,8 +16,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * Observes the platform for the technical metrics (RIA-123): the latency and outcome of each API
- * request, and the lag of each telemetry reading. The latency percentile covers Micrometer's recent
- * window, so it follows the platform's current state; the error rate covers the time since startup.
+ * request, and the lag of each telemetry reading. The three are Micrometer meters, exposed in
+ * Prometheus format. The latency percentile covers Micrometer's recent window, so it follows the
+ * platform's current state; the error rate covers the time since startup.
  */
 @Component
 public class ServiceMetrics {
@@ -39,6 +41,11 @@ public class ServiceMetrics {
             .register(registry);
     this.requests = Counter.builder("riaride.api.requests").register(registry);
     this.serverErrors = Counter.builder("riaride.api.server.errors").register(registry);
+    Gauge.builder("riaride.telemetry.lag", telemetryLag, ref -> ref.get().toMillis() / 1000.0)
+        .baseUnit("seconds")
+        .description(
+            "Seconds between the emission and the reception of the latest telemetry reading")
+        .register(registry);
   }
 
   /** Records one answered API request. */
