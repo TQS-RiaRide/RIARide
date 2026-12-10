@@ -27,16 +27,20 @@ class TelemetryEventPublisherTest {
   private static final String MESSAGE_ID = "3f6c1d2e-7a4b-4c1d-9e2f-0a1b2c3d4e5f";
   private static final Instant EMITTED_AT = Instant.parse("2026-11-30T10:00:05.123Z");
   private static final String HUB = "ded64655-0ca3-5c5c-9dd8-c641407a63c5";
+  private static final double LAT = 40.6405;
+  private static final double LON = -8.6538;
 
   private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
   private final TelemetryReceiver receiver = new TelemetryEventPublisher(events);
 
   private static TelemetryReading docked() {
-    return new TelemetryReading(VEHICLE, MESSAGE_ID, EMITTED_AT, 64, HUB, LockState.LOCKED);
+    return new TelemetryReading(
+        VEHICLE, MESSAGE_ID, EMITTED_AT, 64, HUB, LockState.LOCKED, LAT, LON);
   }
 
   private static TelemetryReading ridden() {
-    return new TelemetryReading(VEHICLE, MESSAGE_ID, EMITTED_AT, 64, null, LockState.UNLOCKED);
+    return new TelemetryReading(
+        VEHICLE, MESSAGE_ID, EMITTED_AT, 64, null, LockState.UNLOCKED, LAT, LON);
   }
 
   @Requirement("RIA-59")
@@ -46,7 +50,8 @@ class TelemetryEventPublisherTest {
 
     verify(events)
         .publishEvent(
-            new VehicleTelemetryReceived(VEHICLE, MESSAGE_ID, EMITTED_AT, 64, HUB, "LOCKED"));
+            new VehicleTelemetryReceived(
+                VEHICLE, MESSAGE_ID, EMITTED_AT, 64, HUB, "LOCKED", LAT, LON));
   }
 
   @Requirement("RIA-54")
@@ -58,7 +63,8 @@ class TelemetryEventPublisherTest {
     verify(events, times(2)).publishEvent(published.capture());
     assertThat(published.getAllValues())
         .containsExactly(
-            new VehicleTelemetryReceived(VEHICLE, MESSAGE_ID, EMITTED_AT, 64, null, "UNLOCKED"),
+            new VehicleTelemetryReceived(
+                VEHICLE, MESSAGE_ID, EMITTED_AT, 64, null, "UNLOCKED", LAT, LON),
             new VehicleUnlocked(VEHICLE, MESSAGE_ID, EMITTED_AT));
   }
 
