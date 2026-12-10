@@ -1,0 +1,108 @@
+package com.riaride.fleet.internal.application;
+
+import static java.util.stream.Collectors.groupingBy;
+
+import com.riaride.fleet.internal.domain.BookingBatteryPolicy;
+import com.riaride.fleet.internal.domain.Hub;
+import com.riaride.fleet.internal.domain.Vehicle;
+import com.riaride.fleet.internal.persistence.HubRepository;
+import com.riaride.fleet.internal.persistence.VehicleRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Reads the hubs and their bikes for the public GBFS feed (RIA-1116).
+ *
+ * <p>Each hub is a GBFS station. A bike counts as available only when a guest could book it now
+ * (BR12): docked, available and with enough battery. Every other docked bike, reserved, in
+ * maintenance or with low battery, counts as disabled, so available and disabled add up to the
+ * docked bikes, and the free docks are the hub's free slots (BR10).
+ */
+@Service
+public class GbfsFeedService {
+
+  private final HubRepository hubs;
+  private final VehicleRepository vehicles;
+  private final BookingBatteryPolicy policy;
+  private final Clock clock;
+
+  /** Creates the service with its repositories, the booking battery policy and the clock. */
+  public GbfsFeedService(
+      HubRepository hubs, VehicleRepository vehicles, BookingBatteryPolicy policy, Clock clock) {
+    this.hubs = hubs;
+    this.vehicles = vehicles;
+    this.policy = policy;
+    this.clock = clock;
+  }
+
+  /**
+   * Returns every hub with its bikes now, ordered by name.
+   *
+   * @return the hubs as GBFS stations, and when they were read, to the second
+   */
+  @Transactional(readOnly = true)
+  public Snapshot snapshot() {
+    var all = hubs.findAll();
+    var docked =
+        all.isEmpty()
+            ? Map.<UUID, List<Vehicle>>of()
+            : vehicles.findByHubIdIn(all.stream().map(Hub::getId).toList()).stream()
+                .collect(groupingBy(Vehicle::getHubId));
+    var stations =
+        all.stream()
+            .sorted(Comparator.comparing(Hub::getName))
+            .map(hub -> station(hub, docked.getOrDefault(hub.getId(), List.of())))
+            .toList();
+    return new Snapshot(clock.instant().truncatedTo(ChronoUnit.SECONDS), stations);
+  }
+
+  private Station station(Hub hub, List<Vehicle> bikes) {
+    var available = (int) bikes.stream().filter(bike -> bike.isBookable(policy)).count();
+    return new Station(
+        hub.getId(),
+        hub.getName(),
+        hub.getLatitude(),
+        hub.getLongitude(),
+        hub.getCapacity(),
+        available,
+        bikes.size() - available,
+        Math.max(0, hub.getCapacity() - bikes.size()));
+  }
+
+  /**
+   * The hubs as GBFS stations at one moment.
+   *
+   * @param readAt when they were read, to the second
+   * @param stations the hubs, ordered by name
+   */
+  public record Snapshot(Instant readAt, List<Station> stations) {}
+
+  /**
+   * One hub as a GBFS station.
+   *
+   * @param id the hub's id, the station id
+   * @param name the hub's name
+   * @param latitude the hub's latitude
+   * @param longitude the hub's longitude
+   * @param capacity the hub's slots
+   * @param availableBikes the docked bikes a guest could book now (BR12)
+   * @param disabledBikes the other docked bikes
+   * @param freeDocks the free slots, where a trip can end (BR10)
+   */
+  public record Station(
+      UUID id,
+      String name,
+      double latitude,
+      double longitude,
+      int capacity,
+      int availableBikes,
+      int disabledBikes,
+      int freeDocks) {}
+}
