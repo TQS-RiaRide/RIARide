@@ -18,9 +18,12 @@ import java.util.Objects;
 import java.util.UUID;
 import org.springframework.data.domain.Persistable;
 
-// A route the hotel group suggests to guests (RIA-115): an ordered list of hubs that starts at a
-// hotel's hub and comes back to the same hotel (Product Owner, 2 December), published when saved.
-// The stops are checked first, so a request with no stops is told about them before its name.
+/**
+ * A route the hotel group suggests to guests (RIA-115): an ordered list of hubs that starts at a
+ * hotel's hub and comes back to the same hotel (Product Owner, 2 December), published when saved.
+ *
+ * <p>The stops are checked first, so a request with no stops is told about them before its name.
+ */
 @Entity
 @Table(name = "suggested_route")
 public class SuggestedRoute implements Persistable<UUID> {
@@ -52,6 +55,7 @@ public class SuggestedRoute implements Persistable<UUID> {
   // The id is assigned in the domain, so JPA cannot tell a new route from an existing one.
   @Transient private boolean isNew;
 
+  /** Creates an empty route for JPA. */
   protected SuggestedRoute() {
     // for JPA
   }
@@ -65,6 +69,20 @@ public class SuggestedRoute implements Persistable<UUID> {
     this.isNew = true;
   }
 
+  /**
+   * Creates a new route with a fresh id, from the hotel of its first stop.
+   *
+   * <p>A route has from {@value #MIN_STOPS} to {@value #MAX_STOPS} stops, starts at a hotel's hub,
+   * ends at the same hotel and never visits the same hub twice in a row. Its name is trimmed and
+   * must have from 1 to {@value #MAX_NAME_LENGTH} characters.
+   *
+   * @param name the route's name
+   * @param stops the stops in order, with their hotels
+   * @param at when the route is published
+   * @return the new route, not yet saved
+   * @throws InvalidRouteException if the stops break a rule (field {@code hubIds}), checked first,
+   *     or the name does (field {@code name})
+   */
   public static SuggestedRoute publish(String name, List<RouteHub> stops, Instant at) {
     checkStops(stops);
     var trimmed = name == null ? "" : name.trim();

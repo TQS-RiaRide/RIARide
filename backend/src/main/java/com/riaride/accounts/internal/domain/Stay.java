@@ -13,7 +13,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 import org.springframework.data.domain.Persistable;
 
-// A guest's stay at a hotel of the group, registered at check-in.
+/** A guest's stay at a hotel of the group, registered at check-in. */
 @Entity
 @Table(name = "stay")
 public class Stay implements Persistable<UUID> {
@@ -42,6 +42,7 @@ public class Stay implements Persistable<UUID> {
   // The id is assigned in the domain, so JPA cannot tell a new stay from an existing one.
   @Transient private boolean isNew;
 
+  /** Creates an empty stay for JPA. */
   protected Stay() {
     // for JPA
   }
@@ -58,8 +59,16 @@ public class Stay implements Persistable<UUID> {
     this.isNew = true;
   }
 
-  // today is the current date at the hotel. A stay may be registered late, after check-in,
-  // but not once it has ended; on the check-out day it is still active.
+  /**
+   * Registers a new active stay, not yet stored.
+   *
+   * <p>A stay may be registered late, after check-in, but not once it has ended; on the check-out
+   * day it is still active.
+   *
+   * @param today the current date at the hotel
+   * @throws InvalidStayDatesException when check-out is not after check-in
+   * @throws StayAlreadyEndedException when today is after the check-out date
+   */
   public static Stay register(
       UUID hotelId,
       String guestName,
@@ -76,8 +85,14 @@ public class Stay implements Persistable<UUID> {
     return new Stay(hotelId, guestName, stayCode, checkIn, checkOut);
   }
 
-  // BR1: the stay code can be used to sign up until the end of the check-out day, unless the
-  // hotel has already checked the guest out.
+  /**
+   * Tells whether the stay has ended, so its code can no longer be used to sign up (BR1).
+   *
+   * <p>The code can be used until the end of the check-out day, unless the hotel has already
+   * checked the guest out.
+   *
+   * @param today the current date at the hotel
+   */
   public boolean hasEndedOn(LocalDate today) {
     return status == StayStatus.CHECKED_OUT || today.isAfter(checkOut);
   }
