@@ -212,8 +212,8 @@ Tests are linked to stories in Xray (scenario tag `@RIA-n`, JUnit `@Requirement(
 ### Quality and CI
 
 - CI on every push and pull request: build, unit and integration tests, quality gate, with a status badge and author notification on failure.
-- SonarQube Cloud with JaCoCo, Vitest LCOV and pytest-cov ([dashboard](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide)). Coverage exclusions are by path only, and a file with logic is always measured. They are listed in `sonar-project.properties`, mirrored in the JaCoCo, Vitest and coverage.py configs (QA Manual 3.3). Quality gate on new code: coverage ≥ 80 %, duplication ≤ 3 %, A ratings, 100 % hotspots reviewed. It is a required check and blocks the merge.
-- Dependency vulnerability scanning: Dependabot on `main`; on every build only `pip-audit` runs today. OWASP Dependency-Check (fails on CVSS ≥ 7) and `npm audit --audit-level=high` are not in CI yet (QA Manual 3.4). Trivy scans images before they are pushed.
+- SonarQube Cloud with JaCoCo, Vitest LCOV and pytest-cov ([dashboard](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide)). Coverage exclusions are by path only, and a file with logic is always measured. They are listed in `sonar-project.properties`, mirrored in the JaCoCo, Vitest and coverage.py configs (QA Manual 3.3). Quality gate on new code: coverage ≥ 80 %, duplication ≤ 3 %, A ratings, 100 % hotspots reviewed. It is part of the required `CI result` check and blocks the merge; Dependabot and fork pull requests get no secrets, so their analysis is skipped and the gate runs on the next push to `main`.
+- Dependency vulnerability scanning (QA Manual 3.4): Dependabot opens weekly update pull requests to `dev`; `npm audit --audit-level=high` and `pip-audit` run on every build; OWASP Dependency-Check (fails on CVSS ≥ 7) runs on every pull request and every push to `dev` and `main`. Trivy scans images before they are pushed.
 - Never weaken or delete a test, or lower a threshold, to make a build pass.
 
 ### Code style
@@ -227,7 +227,7 @@ Full guidelines and review checklist: QA Manual, section 3.1 and 3.2.
 
 ### Definition of done
 
-A story is done when: acceptance criteria met (Gherkin + Cucumber for core stories); unit tests for new business logic; integration tests for what it touches (API, persistence with Testcontainers, simulator or payment adapter); a Playwright E2E test if a core UI flow changes; CI green (build, tests, quality gate, no unresolved HIGH/CRITICAL dependency finding); approved by another member with the AI findings table filled in; tests linked in Xray; affected docs updated (API docs, this file, QA Manual); deployed from `main` (from I3); accepted by the Product Owner.
+A story is done when: acceptance criteria met (Gherkin + Cucumber for core stories); unit tests for new business logic; integration tests for what it touches (API, persistence with Testcontainers, simulator or payment adapter); a Playwright E2E test if a core UI flow changes; CI green (build, tests, quality gate, no unresolved HIGH/CRITICAL dependency finding); approved by another member with the AI findings table filled in; tests linked in Xray; affected docs updated (API docs, this file, QA Manual); deployed from `main` (from I4); accepted by the Product Owner.
 
 ### AI rules
 
