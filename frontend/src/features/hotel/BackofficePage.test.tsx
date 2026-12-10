@@ -2,6 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Backend } from '../../backend/Backend';
 import { createDemoBackend } from '../../backend/demoBackend';
+import { ProblemError } from '../../backend/problem';
 import type { Stay } from '../../backend/types';
 import i18n from '../../i18n';
 import { renderApp } from '../../testing/renderApp';
@@ -39,6 +40,23 @@ describe('BackofficePage', () => {
     await renderApp({ path: '/hotel', user: 'manager', backend: empty });
 
     expect(await screen.findByText('No stays yet')).toBeInTheDocument();
+  });
+
+  // The stays come from the API (RIA-1106), so the list can fail: it must not look like an empty
+  // hotel.
+  it('says the stays could not be loaded when the backend fails', async () => {
+    const demo = createDemoBackend({ latencyMs: 0 });
+    const failing: Backend = {
+      ...demo,
+      stays: () => Promise.reject(new ProblemError(503, 'Service unavailable', null, [])),
+    };
+    await renderApp({ path: '/hotel', user: 'manager', backend: failing });
+
+    const stays = screen.getByRole('region', { name: 'Stays' });
+    expect(await within(stays).findByRole('alert')).toHaveTextContent(
+      'The stays could not be loaded. Try again later.',
+    );
+    expect(within(stays).queryByText('No stays yet')).not.toBeInTheDocument();
   });
 
   it('names a stay of a hotel outside the group with a dash', async () => {
