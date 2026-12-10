@@ -287,7 +287,7 @@ Pipeline definition: [`publish.yml`](../../../.github/workflows/publish.yml) (st
 
 ### 4.3 System observability
 
-- **Collection:** the RIA-123 meters are exposed in Prometheus format at `/actuator/prometheus`, reachable only inside the Compose network (the frontend's nginx does not serve it, which an E2E test checks): the global API latency p95, the request and server error counters, and the latest telemetry lag (time from the simulator's event timestamp to its processing). The metrics page reads the same meters. Not in place yet: latency per endpoint, active trips and bookings, JVM and database pool metrics beyond the Actuator defaults, and the alert rules (D6).
+- **Collection:** the meters are exposed in Prometheus format at `/actuator/prometheus`, which is not reachable from outside the host (the frontend's nginx does not serve it, which an E2E test checks). The RIA-123 meters are the global API latency p95, the request and server error counters, and the latest telemetry lag (time from the simulator's event timestamp to its processing); the metrics page reads the same meters. The default JVM (`jvm_*`, `process_*`, `system_*`), HikariCP (`hikaricp_*`), Tomcat and `http_server_requests` meters that Actuator registers are exposed on the same endpoint. Not in place yet: latency per endpoint as a custom meter, active trips and bookings, and the alert rules (D6).
 - **Dashboards:** Grafana, with dashboards versioned in the repository and provisioned on start. The hotel backoffice reads the technical metrics (API latency, error rate, telemetry lag) from the same source.
 - **Alerts:** Grafana alert rules on the SLOs, sent by email to the team through an SMTP account configured in the VM's `.env`.
 
