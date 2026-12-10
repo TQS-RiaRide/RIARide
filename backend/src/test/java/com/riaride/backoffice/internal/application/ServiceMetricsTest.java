@@ -22,7 +22,15 @@ class ServiceMetricsTest {
       new ServiceMetrics(new SimpleMeterRegistry(), Clock.fixed(NOW, ZoneOffset.UTC));
 
   private static VehicleTelemetryReceived reading(Instant emittedAt) {
-    return new VehicleTelemetryReceived("EB-601", "m-1", emittedAt, 64, null, "UNLOCKED");
+    return new VehicleTelemetryReceived(
+        "EB-601",
+        "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b",
+        emittedAt,
+        64,
+        null,
+        "UNLOCKED",
+        40.6405,
+        -8.7538);
   }
 
   @Test
