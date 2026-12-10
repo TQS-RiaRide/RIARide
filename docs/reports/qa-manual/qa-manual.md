@@ -287,7 +287,7 @@ Pipeline definition: [`publish.yml`](../../../.github/workflows/publish.yml) (st
 
 ### 4.3 System observability
 
-- **Collection:** Spring Boot Actuator and Micrometer expose metrics in Prometheus format: API latency and error rate per endpoint, JVM and database pool health, and custom metrics for telemetry lag (time from the simulator's event timestamp to its processing), active trips and bookings.
+- **Collection:** the RIA-123 meters are exposed in Prometheus format at `/actuator/prometheus`, reachable only inside the Compose network (the frontend's nginx does not serve it, which an E2E test checks): the global API latency p95, the request and server error counters, and the latest telemetry lag (time from the simulator's event timestamp to its processing). The metrics page reads the same meters. Not in place yet: latency per endpoint, active trips and bookings, JVM and database pool metrics beyond the Actuator defaults, and the alert rules (D6).
 - **Dashboards:** Grafana, with dashboards versioned in the repository and provisioned on start. The hotel backoffice reads the technical metrics (API latency, error rate, telemetry lag) from the same source.
 - **Alerts:** Grafana alert rules on the SLOs, sent by email to the team through an SMTP account configured in the VM's `.env`.
 
