@@ -41,6 +41,7 @@ Run from the repository root; details in [`infra/README.md`](infra/README.md).
 | First time | `cp infra/.env.example infra/.env`, then set every password |
 | Start | `docker compose -f infra/compose.yaml up -d` |
 | Start the whole platform in containers (backend, frontend, simulator) | `docker compose -f infra/compose.yaml --profile app --profile sim up -d --build` |
+| Start Prometheus and Grafana (technical metrics dashboard) | `docker compose -f infra/compose.yaml --profile monitoring up -d` |
 | Create synthetic users (idempotent) | `infra/keycloak/create-dev-users.sh` |
 | Reset (re-imports the realm) | `docker compose -f infra/compose.yaml down -v` |
 

@@ -1,6 +1,6 @@
 # Infrastructure
 
-Docker Compose for the local development stack. By default it runs the infrastructure (PostgreSQL, Keycloak and Mosquitto), so the backend and frontend can run from the IDE. Two profiles add the rest of the platform in containers: `app` (backend and frontend) and `sim` (vehicle simulator). Monitoring joins when its story lands (architecture, section 4).
+Docker Compose for the local development stack. By default it runs the infrastructure (PostgreSQL, Keycloak and Mosquitto), so the backend and frontend can run from the IDE. Two profiles add the rest of the platform in containers: `app` (backend and frontend) and `sim` (vehicle simulator). A third, `monitoring`, adds Prometheus and Grafana (below; architecture, section 4).
 
 ## Start
 
@@ -26,9 +26,11 @@ Pass the same profiles to `down`, or the profile services keep running.
 | Mosquitto | `localhost:1883` | MQTT broker for the simulator (ADR 0006); anonymous access, local stack only. Watch with `docker compose -f infra/compose.yaml exec mosquitto mosquitto_sub -t 'riaride/#' -v` |
 | Backend (`app`) | `http://localhost:8080` | Health at `/actuator/health` |
 | Frontend (`app`) | `http://localhost:8081` | nginx; forwards `/api/v1` to the backend |
+| Prometheus (`monitoring`) | `http://localhost:9090` | Scrapes `/actuator/prometheus` every 5 s |
+| Grafana (`monitoring`) | `http://localhost:3000` | Dashboard *RiaRide technical metrics*; anonymous viewers, admin password `GRAFANA_ADMIN_PASSWORD` |
 | Simulator (`sim`) | none | Publishes the demo fleet over MQTT to `mosquitto:1883` ([`simulator/README.md`](../simulator/README.md)) |
 
-Ports bind to `127.0.0.1` only. Set `POSTGRES_PORT`, `KEYCLOAK_PORT`, `MQTT_PORT`, `BACKEND_PORT` or `FRONTEND_PORT` in `.env` if the defaults are taken; a backend run from the IDE then needs `DB_URL` and `KEYCLOAK_ISSUER_URI` pointed at them.
+Ports bind to `127.0.0.1` only. Set `POSTGRES_PORT`, `KEYCLOAK_PORT`, `MQTT_PORT`, `BACKEND_PORT` or `FRONTEND_PORT` (and `PROMETHEUS_PORT` or `GRAFANA_PORT` with `monitoring`) in `.env` if the defaults are taken; a backend run from the IDE then needs `DB_URL` and `KEYCLOAK_ISSUER_URI` pointed at them.
 
 In the `app` profile the backend reaches the other services through the Compose network. Keycloak sets `KC_HOSTNAME` to `http://localhost:8180`, so tokens carry the same issuer whether the browser or the backend container asked for them. `STRIPE_SECRET_KEY` may stay empty: the backend container then starts with a placeholder test mode key, and only pass purchases fail.
 
@@ -49,6 +51,16 @@ Set `SPRING_PROFILES_ACTIVE=demo` in `.env` before starting the `app` profile, t
 The seed cannot know Keycloak's ids, so `guest.demo` and `technician.rodaleve` appear as placeholders until `create-dev-users.sh` links them. Signing up a new guest also needs the `riaride-backend` client secret in `.env` (see *Keycloak* below). The payment references in the seed are made up: the passes and refunds shown are history, never sent to Stripe. Dates are relative to the day the data was loaded, and Flyway applies a repeatable migration again only when the file changes, so they stay as loaded: the active stays last two weeks, and the KPIs show the month before the one the data was loaded in, so a stack loaded in December shows November's KPIs until the end of December. `down -v` loads them again for today. The demo data is never applied without the `demo` profile, so the backend's tests do not see it; `DemoDataIT` checks it on a database of its own. Once a database has the demo data, the backend no longer starts without the `demo` profile: Flyway finds an applied migration it cannot resolve and stops, so turning the profile off needs `down -v`. Everything in the data is synthetic, so its free stay codes are public on purpose, and a stack with real guests must never set the profile.
 
 The deployed environment (D4, RIA-98 to RIA-100) does not load the demo data yet: it still has to set the profile, create and link the users (this script only runs against a local Docker), and reload the data before the presentation. That is agreed with the deployment work and written here when it is in place.
+## Monitoring (technical metrics, RIA-123)
+
+```sh
+docker compose -f infra/compose.yaml --profile monitoring up -d
+```
+
+Grafana opens at `http://localhost:3000` (set `GRAFANA_PORT` if taken) and loads the dashboard *RiaRide technical metrics* (uid `riaride-technical-metrics`) from [`monitoring/grafana/`](monitoring/grafana/); anyone can view it, and `admin` with `GRAFANA_ADMIN_PASSWORD` can explore. It refreshes every 5 s over the last 15 minutes and has three panels, the technical metrics of the hotel backoffice page: API latency (p95, in ms), error rate (server errors as a percentage of requests) and telemetry lag (latest reading, in s). They read the backend's `riaride_api_latency_seconds`, `riaride_api_server_errors_total`, `riaride_api_requests_total` and `riaride_telemetry_lag_seconds`, so the dashboard and the page show the same numbers.
+
+Prometheus (`http://localhost:9090`, `PROMETHEUS_PORT`) scrapes `/actuator/prometheus` every 5 s from two targets, [`monitoring/prometheus.yml`](monitoring/prometheus.yml): `backend:8080`, the `app` profile's container, and `host.docker.internal:8080`, a backend run from the IDE. The one not running shows as down. Reaching the host works because `./mvnw spring-boot:run` binds `0.0.0.0`, which also makes `/actuator/prometheus` reachable from the local network while it runs. A host firewall (ufw, for example) may block the Docker host gateway: allow the Compose network to reach port 8080 if the target stays down. The profile is local only; staging and production do not run it.
+
 ## Deployment
 
 Staging and production run on the university VM with the same Compose file plus [`compose.deploy.yaml`](compose.deploy.yaml): GHCR images, HTTPS through an edge proxy, and Keycloak under `/auth`. Pipeline, VM setup and operations: [`deploy/README.md`](deploy/README.md).
