@@ -10,14 +10,23 @@ import tools.jackson.databind.json.JsonMapper;
 // Turns a simulator telemetry message into a TelemetryReading for the telemetry port. The vehicle
 // code is only in the topic (riaride/vehicles/{code}/telemetry); the payload follows
 // contracts/mqtt/telemetry.schema.json. This is the only class that knows the simulator's format.
-// Here only the fields the reading needs are checked; validating the adapter against the full JSON
-// Schema (the backend half of the contract test, CLAUDE.md) is RIA-58.
+// Every field the fleet stores is checked, so a reading the database would refuse is dropped here
+// instead of being redelivered forever (QoS 1). The hub and message ids must be UUIDs, the
+// platform's ids, which is stricter than the schema for hubId. TelemetryMessageMapperTest checks
+// its fixture against the schema (the backend half of the contract test, RIA-58).
 class TelemetryMessageMapper {
 
   private static final Pattern TOPIC =
       Pattern.compile("riaride/vehicles/([A-Za-z0-9-]{1,32})/telemetry");
   private static final int MIN_BATTERY = 0;
   private static final int MAX_BATTERY = 100;
+  // The canonical text of a UUID, in either case (the schema's uuid format). UUID.fromString alone
+  // also takes short forms such as 1-1-1-1-1.
+  private static final Pattern UUID_TEXT =
+      Pattern.compile(
+          "\\p{XDigit}{8}-\\p{XDigit}{4}-\\p{XDigit}{4}-\\p{XDigit}{4}-\\p{XDigit}{12}");
+  private static final double MAX_LATITUDE = 90;
+  private static final double MAX_LONGITUDE = 180;
 
   private final JsonMapper json;
 
@@ -28,13 +37,19 @@ class TelemetryMessageMapper {
   TelemetryReading map(String topic, byte[] payload) {
     var match = MessageFields.topic(TOPIC, topic, "Not a vehicle telemetry topic.");
     var reading = readTree(payload);
+    var position = reading.get("position");
+    if (position == null || !position.isObject()) {
+      throw new InvalidTelemetryMessageException("Missing or invalid field position.");
+    }
     return new TelemetryReading(
         match.group(1),
-        requiredText(reading, "messageId"),
+        uuid(requiredText(reading, "messageId"), "messageId"),
         instant(requiredText(reading, "emittedAt")),
         battery(reading),
-        optionalText(reading, "hubId"),
-        lockState(reading));
+        hubId(reading),
+        lockState(reading),
+        degrees(position, "lat", MAX_LATITUDE),
+        degrees(position, "lon", MAX_LONGITUDE));
   }
 
   private JsonNode readTree(byte[] payload) {
@@ -45,8 +60,31 @@ class TelemetryMessageMapper {
     return MessageFields.requiredText(reading, field);
   }
 
-  private static String optionalText(JsonNode reading, String field) {
-    return MessageFields.optionalText(reading, field);
+  private static String hubId(JsonNode reading) {
+    var node = reading.get("hubId");
+    if (node == null || node.isNull()) {
+      return null;
+    }
+    if (!node.isString()) {
+      throw new InvalidTelemetryMessageException("Invalid field hubId.");
+    }
+    return uuid(node.asString(), "hubId");
+  }
+
+  private static String uuid(String value, String field) {
+    if (!UUID_TEXT.matcher(value).matches()) {
+      throw new InvalidTelemetryMessageException("Invalid field " + field + ".");
+    }
+    return value;
+  }
+
+  private static double degrees(JsonNode position, String field, double max) {
+    var node = position.get(field);
+    if (node == null || !node.isNumber() || Math.abs(node.asDouble()) > max) {
+      throw new InvalidTelemetryMessageException(
+          "Missing or invalid field position." + field + ".");
+    }
+    return node.asDouble();
   }
 
   private static Instant instant(String value) {
