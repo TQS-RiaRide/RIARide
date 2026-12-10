@@ -376,6 +376,12 @@ The 50 virtual users stand for a peak above the expected demand of three hotels,
 
 **Accessibility (T8).** axe runs inside the Playwright suite on the core pages in both languages, with zero `serious` or `critical` violations allowed.
 
+**Lighthouse on the guest pages.** Guests use the app on their phones, so [Lighthouse](https://developer.chrome.com/docs/lighthouse) measures the guest pages with its mobile settings: a mid-range phone on a slow 4G network. It runs on the landing page, the login page (Keycloak's, drawn with the app's components), the guest home (the bikes at each hub and the card of the guest's pass) and the trips page ([RIA-1117](https://riaride.atlassian.net/browse/RIA-1117)). It measures the production image in the Compose stack, served by nginx, after a real login, not the demo mode: a production build is always live, because demo mode lets anyone in with any role. Each page is measured as a first visit, with the HTTP cache cleared.
+
+- **Budgets:** accessibility ≥ 95 and performance ≥ 80 on each page. Best practices and SEO are reported, not checked. A second accessibility score, from rules other than axe's, catches what one tool misses.
+- **When:** in the E2E workflow ([`e2e.yml`](../../../.github/workflows/e2e.yml)), after the Playwright tests, against the same stack, so nightly, on demand and on each iteration tag, never on every build. A missed budget shows as an error on the run without failing the job, which stands for the Playwright tests.
+- **Report:** the HTML report of each page and a summary table, in the run's `lighthouse-report` artifact and on the run's summary page. The script and its budgets are in [`e2e/lighthouse/run.ts`](../../../e2e/lighthouse/run.ts).
+
 ### 5.5 Other test techniques
 
 **Pairwise testing (T7).** Where several inputs interact, PICT generates the combinations: for example, pass type × pass state at trip start × expiry during the trip × check-out during the trip × trip duration around the 3 h limit. The PICT models are kept in the repository, and their output feeds JUnit parameterized tests.

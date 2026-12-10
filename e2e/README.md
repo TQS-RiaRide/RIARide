@@ -35,8 +35,13 @@ The tests open the frontend container at `http://localhost:8081`, the only addre
 | `npm test`                                | Runs every test: first `npm run test:core` (which generates the Gherkin specs first), then `npm run test:global-settings`, even if the first fails |
 | `npx playwright test -g "retired"`        | Runs the tests whose title matches                                                                                                                 |
 | `npm run test:global-settings`            | Runs only the tests of group-wide settings (base prices, rules of use), which must not run alongside others                                        |
+| `npm run lighthouse`                      | Measures the guest pages with Lighthouse (below)                                                                                                   |
 | `npm run typecheck`                       | Type checks the tests                                                                                                                              |
 | `npm run format` / `npm run format:check` | Formats / checks formatting (Prettier)                                                                                                             |
+
+## Lighthouse
+
+`npm run lighthouse` measures the guest pages with Lighthouse's mobile settings (RIA-1117, QA Manual 5.4): the landing page, the Keycloak login page, the guest home (bikes and the pass) and the trips page, logged in as `guest.demo`. Run it against the same stack as the tests, with `DEV_USER_PASSWORD` set. Each page must score at least 95 for accessibility and 80 for performance (`lighthouse/run.ts`); it exits with an error if one misses a budget. The HTML reports and a summary go to `lighthouse-report/` (not committed). The E2E workflow runs it after the tests; a missed budget does not fail the job.
 
 ## Tests
 
