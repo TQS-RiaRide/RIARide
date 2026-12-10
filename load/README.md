@@ -15,7 +15,7 @@ docker run --rm --user "$(id -u):$(id -g)" --network host -e BASE_URL=http://loc
   grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e run /load/api-metrics.js
 ```
 
-`--user` lets k6 write to `results/` (the image runs as another user, and the summary would fail with "permission denied"). `--network host` makes `localhost` the host. `results/` is mounted read-write: k6 writes `api-metrics-summary.json` there (git-ignored). The script imports k6's summary helper from `jslib.k6.io`, so it needs internet access.
+The `--user` form has not been run yet (the recorded run used the command without it). `--user` lets k6 write to `results/` (the image runs as another user, and the summary would fail with "permission denied"). `--network host` makes `localhost` the host. `results/` is mounted read-write: k6 writes `api-metrics-summary.json` there (git-ignored). The script imports k6's summary helper from `jslib.k6.io`, so it needs internet access.
 
 ### Comparison procedure
 

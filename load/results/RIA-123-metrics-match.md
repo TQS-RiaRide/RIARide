@@ -3,9 +3,9 @@
 Check for T5 (QA Manual 5.4), procedure in [`../README.md`](../README.md).
 
 - **Date:** 2026-12-10, k6 started about 15:00 UTC; values read at 15:03:06 and 15:03:13 UTC, inside the steady stage (3 minutes at 50 virtual users).
-- **Commit:** `6da6f050` (k6 script and README); the backend and dashboard queries are those of the branch `feat/RIA-123-metrics-prometheus-grafana` at that commit.
-- **How it ran:** backend from source (`./mvnw spring-boot:run`, JDK 21) on the host against a fresh database `riaride_k6` in the Compose PostgreSQL (the `riaride` database of the local volume has a Flyway checksum mismatch on migration 22, from an older checkout); started a few minutes before the run, so "since startup" equals "during the run". Compose services `postgres`, `keycloak`, `mosquitto`, `prometheus`, `grafana` and the `simulator` (43 vehicles) with `POSTGRES_PORT=5433`, `GRAFANA_PORT=3001`, `PROMETHEUS_PORT=9091`. Prometheus scraped `host.docker.internal:8080` (up); the `backend:8080` target was down, as expected without the `app` profile.
-- **k6** (`grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e`, `pass-prices`): 49 474 requests (220.8/s), `http_req_duration` p95 = 5.88 ms, `http_req_failed` = 0.00 %, all checks passed, both thresholds passed. The summary JSON could not be written (permission denied for the container user); the run itself is valid, and the README command now passes `--user`.
+- **Commit:** branch HEAD `6da6f050` when the script was committed and run (the record itself is committed after); the backend and dashboard queries are those of the branch `feat/RIA-123-metrics-prometheus-grafana` at that commit.
+- **How it ran:** backend from source (`./mvnw spring-boot:run`, JDK 21) on the host against a fresh database `riaride_k6` in the Compose PostgreSQL (the `riaride` database of the local volume has a Flyway checksum mismatch on migration 22, cause not investigated); started a few minutes before the run, so "since startup" equals "during the run". Compose services `postgres`, `keycloak`, `mosquitto`, `prometheus`, `grafana` and the `simulator` (43 vehicles) with `POSTGRES_PORT=5433`, `GRAFANA_PORT=3001`, `PROMETHEUS_PORT=9091`. Prometheus scraped `host.docker.internal:8080` (up); the `backend:8080` target was down, as expected without the `app` profile.
+- **k6** (`grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e`, `pass-prices`): 49 474 requests (220.8/s), `http_req_duration` p95 = 5.88 ms, `http_req_failed` = 0.00 %, all checks passed, both thresholds passed. This run did not use `--user`, so the summary JSON could not be written (permission denied for the container user) and none was saved; the run itself is valid. The `--user` form of the command, now in the README, has not been run yet.
 
 ## What was read
 
@@ -25,7 +25,7 @@ After the run, `riaride_api_requests_total` was 49 474, equal to k6's request co
 
 | Criterion | Result | Detail |
 |---|---|---|
-| API p95, meters vs Grafana within ±10 % | Pass | Identical (4.948 ms) in both readings |
+| API p95, meters vs Grafana within ±10 % (same meter, so agreement is expected) | Pass | Identical (4.948 ms) in both readings |
 | API p95, k6 within ±(20 ms or 25 %) of the meters | Pass | 5.88 ms against 4.95 ms: 0.93 ms apart (limit 20 ms) |
 | Error rate, meters equal Grafana to one decimal | Pass | 0.0 % and 0.0 % |
 | Error rate, k6 within 0.1 point | Pass | 0.00 % |
