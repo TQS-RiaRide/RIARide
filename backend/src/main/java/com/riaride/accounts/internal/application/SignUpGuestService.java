@@ -14,10 +14,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-// Signs a guest up with the stay code from check-in (ADR 0010): checks the stay, creates the
-// Keycloak user, then stores the guest. If storing fails, the Keycloak user is deleted.
-// Not transactional on purpose: the Keycloak call must not run inside a database transaction,
-// and saveAndFlush commits the insert, so a constraint violation surfaces here.
+/**
+ * Signs a guest up with the stay code from check-in (ADR 0010): checks the stay, creates the
+ * Keycloak user, then stores the guest.
+ *
+ * <p>If storing fails, the Keycloak user is deleted. Not transactional on purpose: the Keycloak
+ * call must not run inside a database transaction, and saveAndFlush commits the insert, so a
+ * constraint violation surfaces here.
+ */
 @Service
 public class SignUpGuestService {
 
@@ -28,6 +32,7 @@ public class SignUpGuestService {
   private final IdentityProvider identity;
   private final Clock clock;
 
+  /** Creates the service with its collaborators; the clock gives today's date. */
   public SignUpGuestService(
       StayRepository stays, GuestRepository guests, IdentityProvider identity, Clock clock) {
     this.stays = stays;
@@ -36,6 +41,23 @@ public class SignUpGuestService {
     this.clock = clock;
   }
 
+  /**
+   * Signs the guest up with the stay whose code they typed.
+   *
+   * <p>The email is stripped and lower-cased; the code is compared regardless of case and
+   * surrounding spaces. The stay's guest name gives the user's first and last names, and a one-word
+   * name is used as both. If storing the guest fails, the Keycloak user this sign-up created is
+   * deleted, unless a stored guest already uses it, and the original error is thrown.
+   *
+   * @return the stored guest
+   * @throws InvalidStayCodeException when the code is malformed, unknown or already used
+   * @throws StayAlreadyEndedException when the stay has ended or the hotel checked the guest out
+   * @throws EmailAlreadyRegisteredException when a guest or another identity provider user has the
+   *     email
+   * @throws IdentityRejectedException when the identity provider refuses the details
+   * @throws IdentityProviderUnavailableException when the identity provider cannot be reached or
+   *     answers with an error
+   */
   public Guest signUp(SignUpGuestCommand command) {
     var email = command.email().strip().toLowerCase(Locale.ROOT);
     var stay = usableStay(command.stayCode());

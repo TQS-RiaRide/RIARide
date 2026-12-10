@@ -24,13 +24,15 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
-// The service KPIs of a month per hotel (RIA-122, story 8.3). A trip counts for the hotel of the
-// hub it started at (Product Owner decision, RIA-127); a bike, and its tickets, for the hotel of
-// the hub it is docked at now (the only link from a bike to a hotel; architecture, section 7), so a
-// bike ridden, retired or deactivated when the KPIs are read counts for no hotel, nor do its
-// tickets. The
-// default month is the last one in Lisbon
-// time; a month that is not over is refused, as its KPIs would still change.
+/**
+ * Computes the service KPIs of a month per hotel (RIA-122, story 8.3).
+ *
+ * <p>A trip counts for the hotel of the hub it started at (Product Owner decision, RIA-127); a
+ * bike, and its tickets, for the hotel of the hub it is docked at now (the only link from a bike to
+ * a hotel; architecture, section 7), so a bike ridden, retired or deactivated when the KPIs are
+ * read counts for no hotel, nor do its tickets. The default month is the last one in Lisbon time; a
+ * month that is not over is refused, as its KPIs would still change.
+ */
 @Service
 public class KpiService {
 
@@ -56,7 +58,16 @@ public class KpiService {
     this.clock = clock;
   }
 
-  // month null: the last month.
+  /**
+   * Returns the KPIs of a month for every hotel the viewer may see, ordered by hotel name.
+   *
+   * <p>The month is taken in the clock's zone. A viewer who sees no hotel gets an empty list.
+   *
+   * @param viewer who is asking, which decides the hotels included
+   * @param month the month to report, or {@code null} for the last month
+   * @return the month and the KPIs of each visible hotel
+   * @throws MonthNotOverException if the month has not ended yet
+   */
   public ServiceKpis kpis(KpiViewer viewer, YearMonth month) {
     ReportingMonth period =
         month == null ? ReportingMonth.previous(clock) : new ReportingMonth(month, clock.getZone());

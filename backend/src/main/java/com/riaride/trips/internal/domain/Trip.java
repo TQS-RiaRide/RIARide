@@ -16,10 +16,14 @@ import java.util.OptionalLong;
 import java.util.UUID;
 import org.springframework.data.domain.Persistable;
 
-// A guest's trip on the bike their pass holds (Reservation). It is STARTING from the request until
-// telemetry confirms the unlock; it becomes IN_USE only if that happens before the unlock timeout,
-// and FAILED otherwise (RIA-54, BR13). The timeout is passed in, so the rule does not depend on
-// configuration. A trip in use is ENDED at a hub with a free slot (RIA-55, BR10).
+/**
+ * A guest's trip on the bike their pass holds (Reservation).
+ *
+ * <p>It is STARTING from the request until telemetry confirms the unlock; it becomes IN_USE only if
+ * that happens before the unlock timeout, and FAILED otherwise (RIA-54, BR13). The timeout is
+ * passed in, so the rule does not depend on configuration. A trip in use is ENDED at a hub with a
+ * free slot (RIA-55, BR10).
+ */
 @Entity
 @Table(name = "trip")
 public class Trip implements Persistable<UUID> {
@@ -83,6 +87,7 @@ public class Trip implements Persistable<UUID> {
   // The id is assigned in the domain, so JPA cannot tell a new trip from an existing one.
   @Transient private boolean isNew;
 
+  /** Creates an empty trip for JPA. */
   protected Trip() {
     // for JPA
   }
@@ -100,7 +105,16 @@ public class Trip implements Persistable<UUID> {
     this.isNew = true;
   }
 
-  // The trip starts on the bike its pass holds.
+  /**
+   * Requests a trip on the bike the reservation holds; it is STARTING until the unlock is
+   * confirmed.
+   *
+   * @param reservation the pass's reservation of the bike
+   * @param guestId the guest riding
+   * @param now when the start was requested
+   * @return a new STARTING trip, not yet stored
+   * @throws IllegalArgumentException if any argument is null
+   */
   public static Trip requestStart(Reservation reservation, UUID guestId, Instant now) {
     if (reservation == null || guestId == null || now == null) {
       throw new IllegalArgumentException("A trip needs a reservation, a guest and a request time");
@@ -108,15 +122,32 @@ public class Trip implements Persistable<UUID> {
     return new Trip(reservation, guestId, now);
   }
 
-  // Exactly at the timeout the unlock is already late: "within 30 seconds" means before 30 s.
+  /**
+   * Returns whether the unlock is overdue at {@code now}.
+   *
+   * <p>Exactly at the timeout the unlock is already late: "within 30 seconds" means before 30 s.
+   *
+   * @param now the current time
+   * @param timeout how long after the request telemetry has to confirm the unlock (BR13)
+   * @return true once {@code timeout} has passed since the request
+   */
   public boolean isUnlockOverdue(Instant now, Duration timeout) {
     return !now.isBefore(requestedAt.plus(timeout));
   }
 
-  // What an UNLOCKED reading emitted at emittedAt, handled at now, does to this trip. A reading
-  // emitted more than MAX_CLOCK_SKEW before the request was not caused by this trip's UNLOCK (a
-  // redelivered QoS 1 message) and changes nothing. A late unlock fails the trip, so the bike is
-  // locked again instead of starting a trip the guest was told had failed.
+  /**
+   * Applies an UNLOCKED reading emitted at {@code emittedAt} and handled at {@code now}.
+   *
+   * <p>A reading emitted more than MAX_CLOCK_SKEW (one minute) before the request was not caused by
+   * this trip's UNLOCK (a redelivered QoS 1 message) and changes nothing. A late unlock fails the
+   * trip, so the bike is locked again instead of starting a trip the guest was told had failed. An
+   * unlock in time puts the trip IN_USE, started at {@code now}.
+   *
+   * @param emittedAt when the bike emitted the reading
+   * @param now when the reading is handled
+   * @param timeout how long after the request telemetry has to confirm the unlock (BR13)
+   * @return what the reading did to this trip
+   */
   public UnlockOutcome confirmUnlock(Instant emittedAt, Instant now, Duration timeout) {
     if (emittedAt.isBefore(requestedAt.minus(MAX_CLOCK_SKEW))) {
       return UnlockOutcome.STALE;
@@ -138,8 +169,15 @@ public class Trip implements Persistable<UUID> {
     return UnlockOutcome.STARTED;
   }
 
-  // The unlock came in time, but the bike or the pass could no longer take the trip: it fails, so
-  // the bike is locked again. Called in the transaction that confirmed the unlock.
+  /**
+   * Fails the trip although the unlock came in time, because the bike or the pass could no longer
+   * take it, so the bike is locked again.
+   *
+   * <p>Called in the transaction that confirmed the unlock; the start time is cleared.
+   *
+   * @param now when the trip failed
+   * @throws IllegalStateException if the trip already failed
+   */
   public void failStart(Instant now) {
     if (status == TripStatus.FAILED) {
       throw new IllegalStateException("The trip already failed");
@@ -149,8 +187,16 @@ public class Trip implements Persistable<UUID> {
     this.failedAt = now;
   }
 
-  // The guest returned the bike at a hub with a free slot (RIA-55, BR10). Only a trip in use ends;
-  // the hub's free slot is checked by the fleet module, in the same transaction.
+  /**
+   * Ends the trip: the guest returned the bike at a hub with a free slot (RIA-55, BR10).
+   *
+   * <p>The hub's free slot is checked by the fleet module, in the same transaction.
+   *
+   * @param hubId the hub the bike was docked at
+   * @param now when the trip ended
+   * @throws IllegalArgumentException if the hub or the time is null
+   * @throws IllegalStateException if the trip is not in use
+   */
   public void end(UUID hubId, Instant now) {
     if (hubId == null || now == null) {
       throw new IllegalArgumentException("A trip ends at a hub and at a time");
@@ -163,7 +209,13 @@ public class Trip implements Persistable<UUID> {
     this.endHubId = hubId;
   }
 
-  // Returns true only when this call fails the trip.
+  /**
+   * Fails the trip if it is still starting and its unlock is overdue (BR13).
+   *
+   * @param now the current time
+   * @param timeout how long after the request telemetry has to confirm the unlock
+   * @return true only when this call fails the trip
+   */
   public boolean failIfUnlockOverdue(Instant now, Duration timeout) {
     if (status != TripStatus.STARTING || !isUnlockOverdue(now, timeout)) {
       return false;
@@ -173,6 +225,14 @@ public class Trip implements Persistable<UUID> {
     return true;
   }
 
+  /**
+   * Records the overtime due, fixed when the trip ends (RIA-114), so a later change to the overtime
+   * settings changes neither its charge nor the deposit refund.
+   *
+   * @param cents the overtime due, in euro cents
+   * @throws IllegalArgumentException if {@code cents} is negative
+   * @throws IllegalStateException if the trip has not ended or its overtime is already recorded
+   */
   public void recordOvertime(long cents) {
     if (cents < 0) {
       throw new IllegalArgumentException("Overtime is never negative");
@@ -183,6 +243,11 @@ public class Trip implements Persistable<UUID> {
     this.overtimeCents = cents;
   }
 
+  /**
+   * Returns the overtime recorded when the trip ended, in euro cents.
+   *
+   * @return the overtime, or empty for a trip not ended, or ended before overtime was recorded
+   */
   public OptionalLong recordedOvertimeCents() {
     return overtimeCents == null ? OptionalLong.empty() : OptionalLong.of(overtimeCents);
   }
