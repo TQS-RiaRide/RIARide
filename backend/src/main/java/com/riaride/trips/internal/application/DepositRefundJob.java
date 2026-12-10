@@ -16,13 +16,16 @@ import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-// Settles the deposit of each closed pass once every trip of it is settled (RIA-114, BR5;
-// architecture, section 5). A trip is settled once it never started, or ended with no overtime, or
-// with its overtime charged or left unpaid. The unpaid amount is the one the payment recorded, not
-// what today's overtime rules would compute, and it is taken from the deposit (Product Owner,
-// 3 December). It lives in trips, since passes cannot depend on trips. A pass whose trips are not
-// all settled yet, or whose refund failed for now, stays for the next run, so a retry needs no
-// event of its own.
+/**
+ * Settles the deposit of each closed pass once every trip of it is settled (RIA-114, BR5;
+ * architecture, section 5).
+ *
+ * <p>A trip is settled once it never started, or ended with no overtime, or with its overtime
+ * charged or left unpaid. The unpaid amount is the one the payment recorded, not what today's
+ * overtime rules would compute, and it is taken from the deposit (Product Owner, 3 December). It
+ * lives in trips, since passes cannot depend on trips. A pass whose trips are not all settled yet,
+ * or whose refund failed for now, stays for the next run, so a retry needs no event of its own.
+ */
 @Component
 public class DepositRefundJob {
 
@@ -51,6 +54,13 @@ public class DepositRefundJob {
     this.clock = clock;
   }
 
+  /**
+   * Settles the held deposit of every closed pass whose trips are all settled, keeping back their
+   * unpaid overtime.
+   *
+   * <p>Runs every {@code riaride.trips.deposit-refund-check-interval}. A pass that fails is logged
+   * and tried again on the next run; it never stops the others.
+   */
   @Scheduled(
       initialDelayString = "${riaride.trips.deposit-refund-check-interval}",
       fixedDelayString = "${riaride.trips.deposit-refund-check-interval}")
