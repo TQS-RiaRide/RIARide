@@ -7,6 +7,7 @@ import com.riaride.passes.internal.persistence.PassQuoteRepository;
 import com.riaride.passes.internal.persistence.PassRepository;
 import com.riaride.payments.PaymentLedger;
 import com.riaride.payments.PurchaseResult;
+import java.util.UUID;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,6 +19,10 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Component
 public class PassBook {
+
+  // The payment key of a purchase confirmed by the reconciliation (RIA-174), followed by the pass
+  // id: one per pass, so it never clashes with a guest's purchase key.
+  static final String RECONCILED_KEY = "reconciled:";
 
   private final PassRepository passes;
   private final PassQuoteRepository quotes;
@@ -69,6 +74,43 @@ public class PassBook {
     pass.confirmPayment();
     passes.saveAndFlush(stored);
     ledger.recordPurchase(stored.getId(), idempotencyKey, stored.amountToCharge(), result);
+  }
+
+  /**
+   * Confirms a purchase left pending whose payment the provider shows as succeeded (RIA-174).
+   *
+   * <p>The pass is locked and confirmed only while it is still PENDING, and its payment is recorded
+   * in the same transaction, under a key of its own: the guest's purchase key is not stored.
+   *
+   * @param passId the pending pass
+   * @param result the provider's references of the successful payment
+   * @return whether the pass was still pending and is now paid
+   */
+  @Transactional
+  public boolean confirmLeftPending(UUID passId, PurchaseResult result) {
+    var pending =
+        passes.findByIdForUpdate(passId).filter(pass -> pass.getStatus() == PassStatus.PENDING);
+    if (pending.isEmpty()) {
+      return false;
+    }
+    var pass = pending.get();
+    pass.confirmPayment();
+    passes.saveAndFlush(pass);
+    ledger.recordPurchase(
+        pass.getId(), RECONCILED_KEY + pass.getId(), pass.amountToCharge(), result);
+    return true;
+  }
+
+  /**
+   * Releases a purchase left pending with no successful payment (RIA-174), only while it is still
+   * PENDING, so the guest can buy a pass again.
+   *
+   * @param passId the pending pass
+   * @return whether the reservation was released
+   */
+  @Transactional
+  public boolean releaseLeftPending(UUID passId) {
+    return passes.deleteByIdAndStatus(passId, PassStatus.PENDING) > 0;
   }
 
   /**

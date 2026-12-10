@@ -190,7 +190,10 @@ public class PurchasePassService {
     try {
       return gateway.purchase(
           new PurchaseRequest(
-              pass.amountToCharge(), command.paymentMethod(), "pass-" + pass.getId(), key));
+              pass.amountToCharge(),
+              command.paymentMethod(),
+              Pass.providerReference(pass.getId()),
+              key));
     } catch (PaymentException failure) {
       if (reservedHere) {
         book.releasePending(pass);

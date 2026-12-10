@@ -1,5 +1,7 @@
 package com.riaride.payments;
 
+import java.util.Optional;
+
 /**
  * Port to the payment provider (ADR 0008).
  *
@@ -38,4 +40,20 @@ public interface PaymentGateway {
    * @throws PermanentPaymentException if the refund was refused for good
    */
   RefundResult refund(RefundRequest request);
+
+  /**
+   * Finds the successful purchase that was sent with this reference (RIA-174).
+   *
+   * <p>Used for a purchase whose outcome was never recorded, for example because the backend
+   * stopped between the charge and its record, so the caller can either keep the payment or release
+   * the reservation.
+   *
+   * @param reference the reference the purchase was sent with, such as {@code pass-<id>}
+   * @return the provider's references of the successful payment, or empty if no payment with this
+   *     reference succeeded
+   * @throws TransientPaymentException if a payment with this reference is still processing, or the
+   *     provider cannot answer now
+   * @throws PermanentPaymentException if the provider refuses the lookup for good
+   */
+  Optional<PurchaseResult> findSucceededPurchase(String reference);
 }

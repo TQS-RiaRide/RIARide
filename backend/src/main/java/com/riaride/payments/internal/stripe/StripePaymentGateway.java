@@ -14,7 +14,9 @@ import com.stripe.model.PaymentIntent;
 import com.stripe.net.RequestOptions;
 import com.stripe.param.CustomerCreateParams;
 import com.stripe.param.PaymentIntentCreateParams;
+import com.stripe.param.PaymentIntentSearchParams;
 import com.stripe.param.RefundCreateParams;
+import java.util.Optional;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -135,6 +137,47 @@ class StripePaymentGateway implements PaymentGateway {
     } catch (StripeException error) {
       throw StripeFailures.classify(error);
     }
+  }
+
+  // Searches the payment intents by the reference the purchase put in their metadata (RIA-174).
+  // Stripe's search index can lag behind by about a minute, so the caller asks only about
+  // purchases older than that. A succeeded intent wins over any other attempt with the same
+  // reference; one still processing is transient, so the purchase is asked about again later.
+  @Override
+  public Optional<PurchaseResult> findSucceededPurchase(String reference) {
+    if (reference == null || reference.isBlank()) {
+      throw new IllegalArgumentException("A reference is required");
+    }
+    try {
+      var found =
+          stripe
+              .v1()
+              .paymentIntents()
+              .search(
+                  PaymentIntentSearchParams.builder()
+                      .setQuery("metadata['reference']:'" + quoted(reference) + "'")
+                      .build());
+      var processing = false;
+      for (var intent : found.getData()) {
+        if (SUCCEEDED.equals(intent.getStatus())) {
+          return Optional.of(
+              new PurchaseResult(intent.getId(), intent.getCustomer(), intent.getPaymentMethod()));
+        }
+        processing |= PROCESSING.equals(intent.getStatus());
+      }
+      if (processing) {
+        throw new TransientPaymentException(
+            PROCESSING, "A Stripe payment for " + reference + " is processing", null);
+      }
+      return Optional.empty();
+    } catch (StripeException error) {
+      throw StripeFailures.classify(error);
+    }
+  }
+
+  // Stripe's search query language escapes a quote inside a quoted value with a backslash.
+  private static String quoted(String value) {
+    return value.replace("\\", "\\\\").replace("'", "\\'");
   }
 
   // Card payments only, confirmed without a redirect: the MVP has no return page.
