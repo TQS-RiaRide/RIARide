@@ -69,7 +69,9 @@ class ChangeVehicleStatusServiceTest {
     var unknown = UUID.randomUUID();
     when(vehicles.findByIdForUpdate(unknown)).thenReturn(Optional.empty());
 
+    // RIA-1127: looked up by id, so the message names the id, not a code.
     assertThatThrownBy(() -> service.change(unknown, VehicleStatus.RETIRED))
-        .isInstanceOf(VehicleNotFoundException.class);
+        .isInstanceOf(VehicleNotFoundException.class)
+        .hasMessage("No bike has this id.");
   }
 }
