@@ -12,10 +12,14 @@ import java.time.Instant;
 import java.util.UUID;
 import org.springframework.data.domain.Persistable;
 
-// The rules of use in force from a moment on (RIA-96). A change never edits a rule: it adds one
-// from the moment it is made, so the rule a trip started under can still be read when its overtime
-// is charged, or charged again after a failure (RIA-88). For now the rule holds the maximum trip
-// duration (BR7); the other thresholds stay in configuration (architecture, section 7).
+/**
+ * The rules of use in force from a moment on (RIA-96).
+ *
+ * <p>A change never edits a rule: it adds one from the moment it is made, so the rule a trip
+ * started under can still be read when its overtime is charged, or charged again after a failure
+ * (RIA-88). For now the rule holds the maximum trip duration (BR7); the other thresholds stay in
+ * configuration (architecture, section 7).
+ */
 @Entity
 @Table(name = "usage_rule")
 public class UsageRule implements Persistable<UUID> {
@@ -35,6 +39,7 @@ public class UsageRule implements Persistable<UUID> {
   // The id is assigned in the domain, so JPA cannot tell a new rule from an existing one.
   @Transient private boolean isNew;
 
+  /** Creates an empty rule for JPA. */
   protected UsageRule() {
     // for JPA
   }
@@ -46,6 +51,15 @@ public class UsageRule implements Persistable<UUID> {
     this.isNew = true;
   }
 
+  /**
+   * Creates a rule of use that applies from the given moment.
+   *
+   * @param effectiveFrom when the rule starts to apply
+   * @param maxTripDurationMinutes the maximum trip duration (BR7), from {@link
+   *     #MIN_MAX_TRIP_DURATION_MINUTES} to {@link #MAX_MAX_TRIP_DURATION_MINUTES} minutes
+   * @throws IllegalArgumentException if {@code effectiveFrom} is {@code null}
+   * @throws InvalidUsageRuleException if the duration is out of that range
+   */
   public static UsageRule from(Instant effectiveFrom, int maxTripDurationMinutes) {
     if (effectiveFrom == null) {
       throw new IllegalArgumentException("A rule of use applies from a moment");
@@ -83,6 +97,7 @@ public class UsageRule implements Persistable<UUID> {
     return maxTripDurationMinutes;
   }
 
+  /** Returns the maximum trip duration (BR7). */
   public Duration maxTripDuration() {
     return Duration.ofMinutes(maxTripDurationMinutes);
   }

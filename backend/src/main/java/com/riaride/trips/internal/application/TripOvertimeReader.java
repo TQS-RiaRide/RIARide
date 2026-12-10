@@ -10,10 +10,14 @@ import com.riaride.trips.internal.domain.TripStatus;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 
-// Reads a trip's overtime for the guest (RIA-88, RIA-89), with the same rule the charge uses
-// (OvertimeChargeListener): the maximum duration in force when the trip started, the pass expiry
-// and the end of the stay. Nothing for a trip that never started. An ended trip's charge status
-// comes from the payments ledger, under the key the charge uses.
+/**
+ * Reads a trip's overtime for the guest (RIA-88, RIA-89).
+ *
+ * <p>It uses the same rule the charge uses (OvertimeChargeListener): the maximum duration in force
+ * when the trip started, the pass expiry and the end of the stay. Nothing for a trip that never
+ * started. An ended trip's charge status comes from the payments ledger, under the key the charge
+ * uses.
+ */
 @Component
 public class TripOvertimeReader {
 
@@ -30,8 +34,13 @@ public class TripOvertimeReader {
     this.overtime = overtime;
   }
 
-  // The overtime due on an ended trip: the amount it recorded when it ended (RIA-114), or, for a
-  // trip that ended before that, the amount computed as above.
+  /**
+   * Returns the overtime due on an ended trip, in euro cents.
+   *
+   * @param trip an ended trip
+   * @return the amount the trip recorded when it ended (RIA-114), or, for a trip that ended before
+   *     that, the amount computed with the rule above
+   */
   public long overtimeCentsOf(Trip trip) {
     var recorded = trip.recordedOvertimeCents();
     if (recorded.isPresent()) {
@@ -43,6 +52,16 @@ public class TripOvertimeReader {
         .amountCents();
   }
 
+  /**
+   * Returns what the guest is told about the trip's overtime.
+   *
+   * <p>For a trip not ended yet only the time overtime starts is given. For an ended trip the
+   * outcome is computed with the rule above; its status is NONE without overtime, otherwise read
+   * from the payments ledger (PENDING while nothing is recorded).
+   *
+   * @param trip the trip to read
+   * @return the trip's overtime, or empty for a trip that never started
+   */
   public Optional<TripOvertime> of(Trip trip) {
     if (trip.getStartedAt() == null) {
       return Optional.empty();
