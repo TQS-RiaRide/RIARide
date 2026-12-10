@@ -381,6 +381,14 @@ The 50 virtual users stand for a peak above the expected demand of three hotels,
 - **Budgets:** accessibility ≥ 95 and performance ≥ 80 on each page. Best practices and SEO are reported, not checked. A second accessibility score, from rules other than axe's, catches what one tool misses.
 - **When:** in the E2E workflow ([`e2e.yml`](../../../.github/workflows/e2e.yml)), after the Playwright tests, against the same stack, so nightly, on demand and on each iteration tag, never on every build. A missed budget shows as an error on the run without failing the job, which stands for the Playwright tests.
 - **Report:** the HTML report of each page and a summary table, in the run's `lighthouse-report` artifact and on the run's summary page. The script and its budgets are in [`e2e/lighthouse/run.ts`](../../../e2e/lighthouse/run.ts).
+- **Results:** the first runs missed the performance budget on three pages (landing 78, login 67, guest home 77; the trips page scored 100): the 840 KB JavaScript bundle was sent uncompressed, and Keycloak's login page downloaded the whole app with it. nginx now compresses text responses (840 KB to 250 KB), and the app is loaded only outside Keycloak, so the login page downloads only React, i18n and the theme. After both, every page meets both budgets ([run on f65c042](https://github.com/TQS-RiaRide/RIARide/actions/runs/48616706802)):
+
+  | Page | Performance | Accessibility | Best practices | SEO |
+  |---|---|---|---|---|
+  | Landing page | 90 | 100 | 100 | 82 |
+  | Login | 100 | 100 | 100 | 50 |
+  | Find bikes and my pass | 88 | 100 | 96 | 82 |
+  | Trips | 100 | 100 | 96 | 82 |
 
 ### 5.5 Other test techniques
 
