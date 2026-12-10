@@ -13,19 +13,31 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+/** Stores the guests' passes. */
 public interface PassRepository extends JpaRepository<Pass, UUID> {
 
+  /** Tells whether the guest holds a pass in any of the given statuses. */
   boolean existsByGuestIdAndStatusIn(UUID guestId, Collection<PassStatus> statuses);
 
+  /** Tells whether the pass exists and belongs to the guest. */
   boolean existsByIdAndGuestId(UUID id, UUID guestId);
 
+  /**
+   * Deletes the pass only while it is in the given status.
+   *
+   * @return the number of passes deleted, zero or one
+   */
   long deleteByIdAndStatus(UUID id, PassStatus status);
 
+  /** Finds a pass of the guest in any of the given statuses. */
   Optional<Pass> findFirstByGuestIdAndStatusIn(UUID guestId, Collection<PassStatus> statuses);
 
-  // The passes that have ended by the given time (RIA-89): active ones past their expiry, and paid
-  // ones never used whose stay has ended. Ids only: EndedPassClosingJob then closes each pass in a
-  // transaction of its own.
+  /**
+   * Returns the ids of the passes that have ended by the given time (RIA-89).
+   *
+   * <p>These are active passes past their expiry, and paid passes never used whose stay has ended.
+   * Ids only: EndedPassClosingJob then closes each pass in a transaction of its own.
+   */
   @Query(
       """
       select p.id from Pass p
@@ -35,6 +47,16 @@ public interface PassRepository extends JpaRepository<Pass, UUID> {
       """)
   List<UUID> findIdsOfEndedPasses(@Param("at") Instant at);
 
+  /** Returns the ids of the closed passes whose deposit is still held (RIA-114). */
+  @Query(
+      """
+      select p.id from Pass p
+      where p.status = com.riaride.passes.internal.domain.PassStatus.CLOSED
+        and p.depositStatus = com.riaride.passes.internal.domain.DepositStatus.HELD
+      """)
+  List<UUID> findIdsOfClosedPassesWithHeldDeposit();
+
+  /** Finds the pass and locks its row for writing until the transaction ends. */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select p from Pass p where p.id = :id")
   Optional<Pass> findByIdForUpdate(@Param("id") UUID id);

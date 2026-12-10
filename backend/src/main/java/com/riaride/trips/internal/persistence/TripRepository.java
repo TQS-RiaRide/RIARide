@@ -13,43 +13,69 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+/** Stores the trips and answers the queries the trips module and its KPIs need. */
 public interface TripRepository extends JpaRepository<Trip, UUID> {
 
+  /** Returns whether the pass has a trip in one of these statuses. */
   boolean existsByPassIdAndStatusIn(UUID passId, Collection<TripStatus> statuses);
 
+  /** Returns every trip of a pass, to tell whether they are all settled (RIA-114). */
+  List<Trip> findByPassId(UUID passId);
+
+  /** Returns whether a trip on this reservation is in this status. */
   boolean existsByReservationIdAndStatus(UUID reservationId, TripStatus status);
 
-  // The bike's latest trip, which an UNLOCKED reading confirms or answers with LOCK. Locked
-  // (SELECT ... FOR UPDATE), so the unlock confirmation and the timeout job never decide the same
-  // trip at once. The vehicle code is the id telemetry reports.
+  /**
+   * Finds the bike's latest trip, which an UNLOCKED reading confirms or answers with LOCK.
+   *
+   * <p>Locked (SELECT ... FOR UPDATE), so the unlock confirmation and the timeout job never decide
+   * the same trip at once. The vehicle code is the id telemetry reports.
+   */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   Optional<Trip> findFirstByVehicleCodeOrderByRequestedAtDesc(String vehicleCode);
 
-  // Ids only: the timeout job then fails each trip in a transaction of its own.
+  /**
+   * Returns the ids of the trips in this status requested at or before {@code cutoff}.
+   *
+   * <p>Ids only: the timeout job then fails each trip in a transaction of its own.
+   */
   @Query("select t.id from Trip t where t.status = :status and t.requestedAt <= :cutoff")
   List<UUID> findIdsByStatusAndRequestedAtLessThanEqual(
       @Param("status") TripStatus status, @Param("cutoff") Instant cutoff);
 
+  /** Finds the trip by id, locked (SELECT ... FOR UPDATE). */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select t from Trip t where t.id = :id")
   Optional<Trip> findByIdForUpdate(@Param("id") UUID id);
 
+  /** Finds the trip by id when it is this guest's. */
   Optional<Trip> findByIdAndGuestId(UUID id, UUID guestId);
 
-  // A guest's trips, newest first (RIA-107); ix_trip_guest_id serves it. The id breaks a tie
-  // between trips requested at the same instant, so the order is the same on every call. Capped
-  // at 100, as a stay never comes near it (Product Specification, section 5).
+  /**
+   * Returns a guest's trips, newest first, at most 100 (RIA-107).
+   *
+   * <p>ix_trip_guest_id serves it. The id breaks a tie between trips requested at the same instant,
+   * so the order is the same on every call. Capped at 100, as a stay never comes near it (Product
+   * Specification, section 5).
+   */
   List<Trip> findTop100ByGuestIdOrderByRequestedAtDescIdDesc(UUID guestId);
 
-  // The guest's trip as a projection, read before the trip is locked (EndTripService, RIA-55).
+  /**
+   * Finds the guest's trip as a projection, read before the trip is locked (EndTripService,
+   * RIA-55).
+   */
   @Query(
       "select t.status as status, t.vehicleId as vehicleId from Trip t"
           + " where t.id = :id and t.guestId = :guestId")
   Optional<TripState> findStateByIdAndGuestId(@Param("id") UUID id, @Param("guestId") UUID guestId);
 
-  // The trips started in [from, to), per start hub, for the service KPIs (RIA-122, Product Owner
-  // decision in RIA-127). An ended trip adds its whole trip time, even past to; a trip still in
-  // use counts with no trip time yet.
+  /**
+   * Returns the trips started in [from, to), per start hub, for the service KPIs (RIA-122, Product
+   * Owner decision in RIA-127).
+   *
+   * <p>Only trips in use or ended count. An ended trip adds its whole trip time, even past {@code
+   * to}; a trip still in use counts with no trip time yet.
+   */
   @Query(
       value =
           """

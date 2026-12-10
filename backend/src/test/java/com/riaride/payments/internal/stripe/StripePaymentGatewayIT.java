@@ -62,7 +62,8 @@ class StripePaymentGatewayIT {
       """;
   private static final String REQUIRES_PAYMENT_METHOD =
       """
-      {"id": "pi_refused", "object": "payment_intent", "status": "requires_payment_method", "amount": 7500,
+      {"id": "pi_refused", "object": "payment_intent", "status": "requires_payment_method",
+        "amount": 7500,
        "currency": "eur", "customer": "cus_rita"}
       """;
   private static final String CANCELED =
@@ -99,7 +100,8 @@ class StripePaymentGatewayIT {
 
   private static String cardError(String code) {
     return """
-    {"error": {"type": "card_error", "code": "%s", "decline_code": "%s", "message": "The card was not charged."}}
+    {"error": {"type": "card_error", "code": "%s", "decline_code": "%s",
+      "message": "The card was not charged."}}
     """
         .formatted(code, code);
   }
@@ -207,7 +209,8 @@ class StripePaymentGatewayIT {
                     .withStatus(500)
                     .withHeader("Content-Type", "application/json")
                     .withBody(
-                        "{\"error\": {\"type\": \"api_error\", \"message\": \"Something went wrong.\"}}")));
+                        "{\"error\": {\"type\": \"api_error\", \"message\": \"Something went "
+                            + "wrong.\"}}")));
 
     assertThatThrownBy(() -> gateway.purchase(purchase()))
         .isInstanceOf(TransientPaymentException.class);
@@ -225,7 +228,8 @@ class StripePaymentGatewayIT {
                     .withStatus(401)
                     .withHeader("Content-Type", "application/json")
                     .withBody(
-                        "{\"error\": {\"type\": \"invalid_request_error\", \"message\": \"Invalid API Key provided: sk_test_****\"}}")));
+                        "{\"error\": {\"type\": \"invalid_request_error\", \"message\": \"Invalid "
+                            + "API Key provided: sk_test_****\"}}")));
 
     assertThatThrownBy(() -> gateway.purchase(purchase()))
         .isInstanceOf(TransientPaymentException.class);
@@ -242,7 +246,8 @@ class StripePaymentGatewayIT {
                     .withStatus(429)
                     .withHeader("Content-Type", "application/json")
                     .withBody(
-                        "{\"error\": {\"type\": \"invalid_request_error\", \"code\": \"rate_limit\", \"message\": \"Too many requests.\"}}")));
+                        "{\"error\": {\"type\": \"invalid_request_error\", \"code\": "
+                            + "\"rate_limit\", \"message\": \"Too many requests.\"}}")));
 
     assertThatThrownBy(() -> gateway.purchase(purchase()))
         .isInstanceOf(TransientPaymentException.class);
@@ -281,7 +286,8 @@ class StripePaymentGatewayIT {
                     .withStatus(500)
                     .withHeader("Content-Type", "application/json")
                     .withBody(
-                        "{\"error\": {\"type\": \"api_error\", \"message\": \"Something went wrong.\"}}")));
+                        "{\"error\": {\"type\": \"api_error\", \"message\": \"Something went "
+                            + "wrong.\"}}")));
 
     assertThatThrownBy(() -> gateway.purchase(purchase()))
         .isInstanceOf(TransientPaymentException.class);
@@ -480,7 +486,9 @@ class StripePaymentGatewayIT {
                     .withStatus(409)
                     .withHeader("Content-Type", "application/json")
                     .withBody(
-                        "{\"error\": {\"type\": \"idempotency_error\", \"code\": \"idempotency_key_in_use\", \"message\": \"There is currently another in-progress request using this key.\"}}")));
+                        "{\"error\": {\"type\": \"idempotency_error\", \"code\": "
+                            + "\"idempotency_key_in_use\", \"message\": \"There is currently "
+                            + "another in-progress request using this key.\"}}")));
 
     assertThatThrownBy(() -> gateway.purchase(purchase()))
         .isInstanceOf(TransientPaymentException.class);
@@ -522,7 +530,8 @@ class StripePaymentGatewayIT {
                     .withStatus(404)
                     .withHeader("Content-Type", "application/json")
                     .withBody(
-                        "{\"error\": {\"type\": \"invalid_request_error\", \"code\": \"resource_missing\", \"message\": \"No such payment_intent.\"}}")));
+                        "{\"error\": {\"type\": \"invalid_request_error\", \"code\": "
+                            + "\"resource_missing\", \"message\": \"No such payment_intent.\"}}")));
     var refund = new RefundRequest("pi_unknown", Money.cents(5000), "deposit-refund-1");
 
     assertThatThrownBy(() -> gateway.refund(refund))
@@ -541,7 +550,9 @@ class StripePaymentGatewayIT {
                     .withStatus(400)
                     .withHeader("Content-Type", "application/json")
                     .withBody(
-                        "{\"error\": {\"type\": \"invalid_request_error\", \"code\": \"charge_exceeds_source_limit\", \"message\": \"Refund amount is greater than the charge.\"}}")));
+                        "{\"error\": {\"type\": \"invalid_request_error\", \"code\": "
+                            + "\"charge_exceeds_source_limit\", \"message\": \"Refund amount is "
+                            + "greater than the charge.\"}}")));
     var refund = new RefundRequest("pi_purchase", Money.cents(999_999), "deposit-refund-1");
 
     assertThatThrownBy(() -> gateway.refund(refund)).isInstanceOf(PermanentPaymentException.class);
@@ -584,7 +595,8 @@ class StripePaymentGatewayIT {
                     .withStatus(401)
                     .withHeader("Content-Type", "application/json")
                     .withBody(
-                        "{\"error\": {\"type\": \"invalid_request_error\", \"message\": \"Invalid API Key provided: "
+                        "{\"error\": {\"type\": \"invalid_request_error\", \"message\": \"Invalid "
+                            + "API Key provided: "
                             + API_KEY
                             + "\"}}")));
 

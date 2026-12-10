@@ -32,7 +32,7 @@ updates:
     labels: ["dependencies", "javascript", "ai:none"]
     groups:
       playwright:
-        patterns: ["@playwright/test", "@axe-core/playwright"]
+        patterns: ["@playwright/test", "@axe-core/playwright", "playwright-bdd"]
   # Keeps pinned action SHAs (checkout, claude-code-action) up to date.
   - package-ecosystem: github-actions
     directory: /
@@ -52,3 +52,9 @@ updates:
     schedule: { interval: weekly }
     target-branch: dev
     labels: ["dependencies", "ai:none"]
+  # Images used as they are, such as the edge proxy of the deployed stacks (pinned by digest).
+  - package-ecosystem: docker-compose
+    directory: /infra
+    schedule: { interval: weekly }
+    target-branch: dev
+    labels: ["dependencies", "docker", "ai:none"]

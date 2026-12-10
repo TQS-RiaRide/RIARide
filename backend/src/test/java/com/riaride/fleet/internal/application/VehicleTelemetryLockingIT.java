@@ -45,7 +45,8 @@ class VehicleTelemetryLockingIT {
     jdbc.update(
         """
         insert into hub (id, name, kind, hotel_id, latitude, longitude, capacity)
-        values (?, 'Marés Centro', 'HOTEL', '00000000-0000-0000-0000-000000000001'::uuid, 40.6405, -8.6538, 10)
+        values (?, 'Marés Centro', 'HOTEL', '00000000-0000-0000-0000-000000000001'::uuid, 40.6405,
+          -8.6538, 10)
         """,
         hubId);
     jdbc.update(

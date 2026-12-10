@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.jayway.jsonpath.JsonPath;
 import java.util.List;
 import java.util.Locale;
@@ -42,7 +41,6 @@ class OpenApiDocumentationIT {
         .getContentAsString();
   }
 
-  @Requirement("RIA-107")
   @Test
   void shouldDocumentEveryEndpointOfTheApplication() throws Exception {
     var applicationEndpoints =
@@ -66,7 +64,6 @@ class OpenApiDocumentationIT {
     assertThat(documentedEndpoints).containsExactlyInAnyOrderElementsOf(applicationEndpoints);
   }
 
-  @Requirement("RIA-107")
   @Test
   void shouldDeclareTheKeycloakBearerToken() throws Exception {
     var docs = apiDocs();
@@ -78,7 +75,6 @@ class OpenApiDocumentationIT {
 
   // Sign-up is public (RIA-51): the document must not ask for a token there, or Swagger UI sends an
   // expired one and the bearer filter answers 401 on a permitAll endpoint.
-  @Requirement("RIA-107")
   @Test
   void shouldNotAskForATokenOnGuestSignUp() throws Exception {
     var docs = apiDocs();
@@ -88,13 +84,11 @@ class OpenApiDocumentationIT {
     assertThat(JsonPath.<List<Object>>read(docs, "$.security")).isNotEmpty();
   }
 
-  @Requirement("RIA-107")
   @Test
   void shouldServeTheYamlDocumentWithoutAToken() throws Exception {
     mvc.perform(get("/v3/api-docs.yaml")).andExpect(status().isOk());
   }
 
-  @Requirement("RIA-107")
   @Test
   void shouldServeSwaggerUiWithoutAToken() throws Exception {
     mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());

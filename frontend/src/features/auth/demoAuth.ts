@@ -1,3 +1,4 @@
+import { HOTELS } from '../../backend/hotels';
 import type { Workspace } from '../workspaces/workspace';
 import type { CurrentUser } from './api';
 import type { AuthClient } from './authClient';
@@ -13,6 +14,7 @@ export interface Persona {
   email: string;
   roles: string[];
   workspaces: Workspace[];
+  hotelId: string | null;
 }
 
 export const PERSONAS: readonly Persona[] = [
@@ -22,6 +24,7 @@ export const PERSONAS: readonly Persona[] = [
     email: 'sophie@example.test',
     roles: ['GUEST'],
     workspaces: ['GUEST_DASHBOARD'],
+    hotelId: null,
   },
   {
     id: 'operator',
@@ -29,6 +32,7 @@ export const PERSONAS: readonly Persona[] = [
     email: 'rui@rodaleve.test',
     roles: ['OPERATOR'],
     workspaces: ['OPERATOR_DASHBOARD', 'MAINTENANCE_TICKETS'],
+    hotelId: null,
   },
   {
     id: 'technician',
@@ -36,6 +40,7 @@ export const PERSONAS: readonly Persona[] = [
     email: 'sara@rodaleve.test',
     roles: ['TECHNICIAN'],
     workspaces: ['MAINTENANCE_TICKETS'],
+    hotelId: null,
   },
   {
     id: 'manager',
@@ -43,6 +48,7 @@ export const PERSONAS: readonly Persona[] = [
     email: 'ana@mares.test',
     roles: ['HOTEL_MANAGER'],
     workspaces: ['HOTEL_BACKOFFICE'],
+    hotelId: HOTELS[0].id,
   },
   {
     id: 'admin',
@@ -55,6 +61,7 @@ export const PERSONAS: readonly Persona[] = [
       'HOTEL_BACKOFFICE',
       'ACCOUNT_ADMINISTRATION',
     ],
+    hotelId: null,
   },
 ];
 
@@ -118,5 +125,6 @@ export async function loadDemoUser(token: string): Promise<CurrentUser> {
     email: persona.email,
     roles: [...persona.roles],
     workspaces: [...persona.workspaces],
+    hotelId: persona.hotelId,
   };
 }

@@ -3,9 +3,7 @@ package com.riaride.telemetry.internal.mqtt;
 import com.riaride.telemetry.internal.application.LockState;
 import com.riaride.telemetry.internal.application.TelemetryReading;
 import java.time.Instant;
-import java.time.format.DateTimeParseException;
 import java.util.regex.Pattern;
-import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -37,10 +35,7 @@ class TelemetryMessageMapper {
   }
 
   TelemetryReading map(String topic, byte[] payload) {
-    var match = TOPIC.matcher(topic == null ? "" : topic);
-    if (!match.matches()) {
-      throw new InvalidTelemetryMessageException("Not a vehicle telemetry topic.");
-    }
+    var match = MessageFields.topic(TOPIC, topic, "Not a vehicle telemetry topic.");
     var reading = readTree(payload);
     var position = reading.get("position");
     if (position == null || !position.isObject()) {
@@ -58,19 +53,11 @@ class TelemetryMessageMapper {
   }
 
   private JsonNode readTree(byte[] payload) {
-    try {
-      return json.readTree(payload);
-    } catch (JacksonException notJson) {
-      throw new InvalidTelemetryMessageException("The payload is not JSON.", notJson);
-    }
+    return MessageFields.readTree(json, payload);
   }
 
   private static String requiredText(JsonNode reading, String field) {
-    var node = reading.get(field);
-    if (node == null || !node.isString()) {
-      throw new InvalidTelemetryMessageException("Missing or invalid field " + field + ".");
-    }
-    return node.asString();
+    return MessageFields.requiredText(reading, field);
   }
 
   private static String hubId(JsonNode reading) {
@@ -101,11 +88,7 @@ class TelemetryMessageMapper {
   }
 
   private static Instant instant(String value) {
-    try {
-      return Instant.parse(value);
-    } catch (DateTimeParseException notATimestamp) {
-      throw new InvalidTelemetryMessageException("Invalid field emittedAt.", notATimestamp);
-    }
+    return MessageFields.instant(value);
   }
 
   private static LockState lockState(JsonNode reading) {

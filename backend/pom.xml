@@ -29,8 +29,13 @@
 		<testcontainers-keycloak.version>4.4.1</testcontainers-keycloak.version>
 		<spotless.version>3.12.0</spotless.version>
 		<google-java-format.version>2.0.0</google-java-format.version>
+		<maven-checkstyle-plugin.version>3.6.0</maven-checkstyle-plugin.version>
+		<checkstyle.version>10.26.1</checkstyle.version>
 		<paho-mqttv3.version>1.2.5</paho-mqttv3.version>
 		<json-schema-validator.version>3.0.9</json-schema-validator.version>
+		<dependency-check.version>12.1.3</dependency-check.version>
+		<!-- Local copy of the NVD data used by OWASP Dependency-Check; CI caches it between runs. -->
+		<dependency-check.dataDirectory>${user.home}/.dependency-check/data</dependency-check.dataDirectory>
 		<!-- Set to true to run only integration tests: ./mvnw verify -DskipUnitTests=true -->
 		<skipUnitTests>false</skipUnitTests>
 	</properties>
@@ -300,6 +305,39 @@
 				</executions>
 			</plugin>
 
+			<!-- The Google Java Style rules google-java-format does not apply, such as naming, the
+			     100-column limit for string literals and the order of overloads (QA Manual 3.1).
+			     ./mvnw checkstyle:check runs it alone; it also runs in verify and fails the build. -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-checkstyle-plugin</artifactId>
+				<version>${maven-checkstyle-plugin.version}</version>
+				<configuration>
+					<configLocation>config/checkstyle/google_checks.xml</configLocation>
+					<suppressionsLocation>config/checkstyle/checkstyle-suppressions.xml</suppressionsLocation>
+					<suppressionsFileExpression>org.checkstyle.google.suppressionfilter.config</suppressionsFileExpression>
+					<includeTestSourceDirectory>true</includeTestSourceDirectory>
+					<consoleOutput>true</consoleOutput>
+					<!-- google_checks.xml reports every rule as a warning. -->
+					<violationSeverity>warning</violationSeverity>
+					<failOnViolation>true</failOnViolation>
+				</configuration>
+				<dependencies>
+					<dependency>
+						<groupId>com.puppycrawl.tools</groupId>
+						<artifactId>checkstyle</artifactId>
+						<version>${checkstyle.version}</version>
+					</dependency>
+				</dependencies>
+				<executions>
+					<execution>
+						<goals>
+							<goal>check</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+
 			<!-- Coverage for unit and integration tests, imported by SonarQube. -->
 			<plugin>
 				<groupId>org.jacoco</groupId>
@@ -334,6 +372,37 @@
 						</configuration>
 					</execution>
 				</executions>
+			</plugin>
+
+			<!-- Dependency vulnerability scan (QA Manual 3.4): ./mvnw dependency-check:check.
+			     Not bound to a phase, so verify stays fast offline; CI runs it on every build.
+			     Fails on any finding with CVSS >= 7. Justified false positives go in
+			     dependency-check-suppressions.xml, each with a comment; never raise the threshold.
+			     Test-scope dependencies are skipped (the default): they are not in the image. -->
+			<plugin>
+				<groupId>org.owasp</groupId>
+				<artifactId>dependency-check-maven</artifactId>
+				<version>${dependency-check.version}</version>
+				<configuration>
+					<failBuildOnCVSS>7</failBuildOnCVSS>
+					<nvdApiKeyEnvironmentVariable>NVD_API_KEY</nvdApiKeyEnvironmentVariable>
+					<dataDirectory>${dependency-check.dataDirectory}</dataDirectory>
+					<suppressionFiles>
+						<suppressionFile>${project.basedir}/dependency-check-suppressions.xml</suppressionFile>
+					</suppressionFiles>
+					<formats>
+						<format>HTML</format>
+						<format>JSON</format>
+					</formats>
+					<!-- Sonatype OSS Index needs credentials the team does not have; the NVD and
+					     the CISA known exploited list are the sources. The .NET and Node analyzers
+					     have nothing to scan in a Maven project. -->
+					<ossindexAnalyzerEnabled>false</ossindexAnalyzerEnabled>
+					<assemblyAnalyzerEnabled>false</assemblyAnalyzerEnabled>
+					<nodeAnalyzerEnabled>false</nodeAnalyzerEnabled>
+					<nodeAuditAnalyzerEnabled>false</nodeAuditAnalyzerEnabled>
+					<retireJsAnalyzerEnabled>false</retireJsAnalyzerEnabled>
+				</configuration>
 			</plugin>
 		</plugins>
 	</build>

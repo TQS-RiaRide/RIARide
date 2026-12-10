@@ -41,6 +41,9 @@ jobs:
       - name: Format check (Spotless)
         run: ./mvnw -B spotless:check
 
+      - name: Style check (Checkstyle, Google checks)
+        run: ./mvnw -B checkstyle:check
+
       - name: Unit tests
         run: ./mvnw -B test
 
@@ -79,6 +82,75 @@ jobs:
       - name: Build Docker image
         run: docker build -t riaride-backend:ci .
 
+  # OWASP Dependency-Check on the backend's dependencies (QA Manual 3.4):
+  # fails on any finding with CVSS >= 7. Its own job, so the slow NVD
+  # download never holds up the tests. The NVD data is cached once a day and
+  # updated incrementally from the newest cache. NVD_API_KEY is optional:
+  # without it the NVD rate limit makes the first download take much longer.
+  # A pull request run only restores caches saved on its own merge ref, on
+  # its base branch or on main, so the push runs on dev and main are the ones
+  # that keep the cache warm for everyone; until a cache exists there, a pull
+  # request run downloads the whole NVD (about 40 min without a key).
+  # A push to any other branch could only restore its own caches or main's,
+  # so it would download the whole NVD on every new branch and duplicate the
+  # scan of its pull request: those pushes skip this job.
+  backend-dependencies:
+    name: Backend dependency scan
+    if: >-
+      github.event_name != 'push' ||
+      github.ref == 'refs/heads/dev' ||
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Cache key for the NVD data
+        id: nvd-cache
+        run: echo "day=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the NVD data
+        id: nvd-restore
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.dependency-check/data
+          key: dependency-check-${{ runner.os }}-${{ steps.nvd-cache.outputs.day }}
+          restore-keys: dependency-check-${{ runner.os }}-
+
+      - name: Dependency vulnerabilities (OWASP Dependency-Check)
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: ./mvnw -B dependency-check:check
+
+      # Saved even when the scan fails: the run that finds a real CVE has
+      # just downloaded the NVD data, and the next run should not start cold.
+      # Not saved when the run is cancelled: the download may be incomplete.
+      - name: Save the NVD data
+        if: "!cancelled() && steps.nvd-restore.outputs.cache-hit != 'true'"
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.dependency-check/data
+          key: dependency-check-${{ runner.os }}-${{ steps.nvd-cache.outputs.day }}
+
+      - name: Upload the Dependency-Check report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-dependency-check-report
+          path: |
+            backend/target/dependency-check-report.html
+            backend/target/dependency-check-report.json
+          if-no-files-found: ignore
+
   frontend:
     name: Frontend build & tests
     runs-on: ubuntu-latest
@@ -89,13 +161,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
       - run: npm ci
+      # Fails on high or critical advisories (QA Manual 3.4).
+      - name: Dependency vulnerabilities (npm audit)
+        run: npm audit --audit-level=high
       - run: npm run lint --if-present
       - run: npm run format:check --if-present
       # Runs the tests with coverage: coverage/lcov.info is imported by SonarQube.
@@ -312,7 +387,7 @@ jobs:
 
   result:
     name: CI result
-    needs: [backend, frontend, simulator, tools, sonar]
+    needs: [backend, backend-dependencies, frontend, simulator, tools, sonar]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -324,15 +399,25 @@ jobs:
       # SONAR_TOKEN. Its skip is accepted
       # only when the build jobs succeeded; if a build job fails, sonar is
       # skipped too, but that failure already fails this check.
+      # The dependency scan is skipped only on pushes to branches other than
+      # dev and main (its pull request run scans the same code); a skip in
+      # any other run fails this check.
       - name: Check job results
         env:
           BACKEND: ${{ needs.backend.result }}
+          BACKEND_DEPENDENCIES: ${{ needs.backend-dependencies.result }}
           FRONTEND: ${{ needs.frontend.result }}
           SIMULATOR: ${{ needs.simulator.result }}
           TOOLS: ${{ needs.tools.result }}
           SONAR: ${{ needs.sonar.result }}
+          SCAN_MAY_SKIP: ${{ github.event_name == 'push' && github.ref != 'refs/heads/dev' && github.ref != 'refs/heads/main' }}
         run: |
-          echo "backend=$BACKEND frontend=$FRONTEND simulator=$SIMULATOR tools=$TOOLS sonar=$SONAR"
+          echo "backend=$BACKEND backend-dependencies=$BACKEND_DEPENDENCIES frontend=$FRONTEND simulator=$SIMULATOR tools=$TOOLS sonar=$SONAR"
+          if [ "$BACKEND_DEPENDENCIES" = "skipped" ] && [ "$SCAN_MAY_SKIP" = "true" ]; then
+            echo "::notice::Backend dependency scan skipped (push to a branch other than dev or main): the pull request run scans the dependencies."
+          elif [ "$BACKEND_DEPENDENCIES" != "success" ]; then
+            exit 1
+          fi
           if [ "$BACKEND" != "success" ] || [ "$FRONTEND" != "success" ] || [ "$SIMULATOR" != "success" ] || [ "$TOOLS" != "success" ]; then
             exit 1
           fi

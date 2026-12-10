@@ -1,22 +1,29 @@
 import type {
+  Account,
+  AccountRole,
   HotelKpis,
   Hub,
+  HubCapacity,
   HubVehicle,
   Kpis,
+  TechMetrics,
   Pass,
   PassPrice,
   PassStatus,
   PassType,
+  Reservation,
+  ReservationStatus,
   Stay,
   SuggestedRoute,
   Technician,
   Ticket,
   Trip,
   TripStatus,
+  UsageRule,
   Vehicle,
   VehicleStatus,
 } from './types';
-import { OVERTIME_STATUSES, PASS_TYPES, VEHICLE_STATUSES } from './types';
+import { ACCOUNT_ROLES, OVERTIME_STATUSES, PASS_TYPES, VEHICLE_STATUSES } from './types';
 
 // Bodies come from outside the app, so each one is checked before the UI uses it.
 
@@ -88,6 +95,9 @@ export function parsePass(value: unknown): Pass {
     priceCents: num(r, 'priceCents', 'pass'),
     depositCents: num(r, 'depositCents', 'pass'),
     currency: str(r, 'currency', 'pass'),
+    activatedAt: optStr(r, 'activatedAt') ?? undefined,
+    expiresAt: optStr(r, 'expiresAt') ?? undefined,
+    stayEndsAt: optStr(r, 'stayEndsAt') ?? undefined,
   };
 }
 
@@ -121,6 +131,7 @@ export function parseHub(value: unknown): Hub {
 export function parseHubVehicle(value: unknown): HubVehicle {
   const r = object(value, 'vehicle');
   return {
+    id: optStr(r, 'id'),
     code: str(r, 'code', 'vehicle'),
     type: oneOf(r, 'type', ['E_BIKE'] as const, 'vehicle'),
     status: oneOf<VehicleStatus>(r, 'status', VEHICLE_STATUSES, 'vehicle'),
@@ -188,6 +199,7 @@ export function parseTicket(value: unknown): Ticket {
     maintenancePending: r.maintenancePending === true,
     ...assignmentOf(r),
     ...resolutionOf(r),
+    ...slaBreachOf(r),
   };
 }
 
@@ -202,6 +214,32 @@ function assignmentOf(r: Json): Pick<Ticket, 'technicianId' | 'assignedAt'> {
 function resolutionOf(r: Json): Pick<Ticket, 'resolvedAt'> {
   const resolvedAt = optStr(r, 'resolvedAt');
   return resolvedAt ? { resolvedAt } : {};
+}
+
+// The out-of-SLA mark the platform stored (RIA-95); a ticket without it is within its deadline.
+function slaBreachOf(r: Json): Pick<Ticket, 'outOfSla' | 'outOfSlaAt'> {
+  const outOfSlaAt = optStr(r, 'outOfSlaAt');
+  return { outOfSla: r.outOfSla === true, ...(outOfSlaAt ? { outOfSlaAt } : {}) };
+}
+
+function isAccountRole(value: unknown): value is AccountRole {
+  return typeof value === 'string' && (ACCOUNT_ROLES as readonly string[]).includes(value);
+}
+
+// A role this version of the app does not know is left out instead of failing the whole list.
+export function parseAccount(value: unknown): Account {
+  const r = object(value, 'account');
+  const { active, roles } = r;
+  if (typeof active !== 'boolean' || !Array.isArray(roles))
+    throw new InvalidResponseError('account');
+  return {
+    id: str(r, 'id', 'account'),
+    username: str(r, 'username', 'account'),
+    name: str(r, 'name', 'account'),
+    email: optStr(r, 'email'),
+    active,
+    roles: roles.filter(isAccountRole),
+  };
 }
 
 export function parseTechnician(value: unknown): Technician {
@@ -259,5 +297,47 @@ export function parseKpis(value: unknown): Kpis {
   return {
     month: str(r, 'month', 'KPIs'),
     hotels: list(r.hotels, parseHotelKpis, 'KPIs'),
+  };
+}
+
+export function parseTechMetrics(value: unknown): TechMetrics {
+  const r = object(value, 'technical metrics');
+  return {
+    apiP95Ms: num(r, 'apiP95Ms', 'technical metrics'),
+    errorRatePct: num(r, 'errorRatePct', 'technical metrics'),
+    telemetryLagSeconds: num(r, 'telemetryLagSeconds', 'technical metrics'),
+  };
+}
+
+const RESERVATION_STATUSES: readonly ReservationStatus[] = ['ACTIVE', 'USED', 'EXPIRED'];
+
+export function parseReservation(value: unknown): Reservation {
+  const r = object(value, 'booking');
+  return {
+    id: str(r, 'id', 'booking'),
+    status: oneOf<ReservationStatus>(r, 'status', RESERVATION_STATUSES, 'booking'),
+    vehicleCode: str(r, 'vehicleCode', 'booking'),
+    hubId: str(r, 'hubId', 'booking'),
+    createdAt: str(r, 'createdAt', 'booking'),
+    expiresAt: str(r, 'expiresAt', 'booking'),
+  };
+}
+
+export function parseUsageRule(value: unknown): UsageRule {
+  const r = object(value, 'rules of use');
+  return {
+    maxTripDurationMinutes: num(r, 'maxTripDurationMinutes', 'rules of use'),
+    effectiveFrom: str(r, 'effectiveFrom', 'rules of use'),
+  };
+}
+
+export function parseHubCapacity(value: unknown): HubCapacity {
+  const r = object(value, 'hub capacity');
+  return {
+    id: str(r, 'id', 'hub capacity'),
+    name: str(r, 'name', 'hub capacity'),
+    capacity: num(r, 'capacity', 'hub capacity'),
+    dockedBikes: num(r, 'dockedBikes', 'hub capacity'),
+    freeSlots: num(r, 'freeSlots', 'hub capacity'),
   };
 }

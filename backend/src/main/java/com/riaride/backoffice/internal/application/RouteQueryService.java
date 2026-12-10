@@ -10,22 +10,32 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// Reads the suggested routes (RIA-116). Every route is listed, since a pass is valid on the whole
-// network; those from the hotel of the guest's stay come first (Product Owner, 2 December), then
-// by name. Three queries whatever the number of routes: the routes with their stops, then the
-// hubs and their bikes.
+/**
+ * Reads the suggested routes (RIA-116).
+ *
+ * <p>Every route is listed, since a pass is valid on the whole network; those from the hotel of the
+ * guest's stay come first (Product Owner, 2 December), then by name. Three queries whatever the
+ * number of routes: the routes with their stops, then the hubs and their bikes.
+ */
 @Service
 public class RouteQueryService {
 
   private final SuggestedRouteRepository routes;
   private final HubLookup hubs;
 
+  /** Creates the service with its route repository and hub lookup. */
   public RouteQueryService(SuggestedRouteRepository routes, HubLookup hubs) {
     this.routes = routes;
     this.hubs = hubs;
   }
 
-  // preferredHotelId null: no hotel's routes come first.
+  /**
+   * Lists every suggested route: those from the preferred hotel first, then by name (ignoring
+   * case), then by publication time.
+   *
+   * @param preferredHotelId the hotel whose routes come first, or {@code null} for none
+   * @return the routes, empty when none is published
+   */
   @Transactional(readOnly = true)
   public List<RouteView> routes(UUID preferredHotelId) {
     var all = routes.findAll();
@@ -46,6 +56,13 @@ public class RouteQueryService {
         .toList();
   }
 
+  /**
+   * Returns one suggested route with its stops and the bikes bookable at its first stop.
+   *
+   * @param id the route's id
+   * @return the route
+   * @throws RouteNotFoundException if no route has this id
+   */
   @Transactional(readOnly = true)
   public RouteView route(UUID id) {
     var route = routes.findById(id).orElseThrow(RouteNotFoundException::new);

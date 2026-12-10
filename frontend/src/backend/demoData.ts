@@ -1,5 +1,6 @@
 import { HOTELS } from './hotels';
 import type {
+  Account,
   Hub,
   Kpis,
   PassPrice,
@@ -120,6 +121,29 @@ export const DEMO_TECHNICIANS: readonly Technician[] = [
   { id: DEMO_TECHNICIAN_ID, name: 'Sara Lopes' },
 ];
 
+// The accounts the demo admin manages (RIA-113). The persona ids are their account ids, so the
+// admin finds their own account and cannot lock themself out.
+export function demoAccounts(): Account[] {
+  return [
+    account('admin', 'admin.riaride', 'Ana Teixeira', 'admin@riaride.test', ['ADMIN']),
+    account('operator', 'rui.matos', 'Rui Matos', 'rui@rodaleve.test', ['OPERATOR']),
+    account('technician', 'sara.lopes', 'Sara Lopes', 'sara@rodaleve.test', ['TECHNICIAN']),
+    account('tech-tiago', 'tiago.reis', 'Tiago Reis', 'tiago@rodaleve.test', ['TECHNICIAN']),
+    account('manager', 'ana.ribeiro', 'Ana Ribeiro', 'ana@mares.test', ['HOTEL_MANAGER']),
+    account('guest', 'sophie.laurent', 'Sophie Laurent', 'sophie@example.test', ['GUEST']),
+  ];
+}
+
+function account(
+  id: string,
+  username: string,
+  name: string,
+  email: string,
+  roles: Account['roles'],
+): Account {
+  return { id, username, name, email, active: true, roles };
+}
+
 export function demoTickets(now: number): Ticket[] {
   return [
     ticket(
@@ -156,6 +180,7 @@ function ticket(
     slaDueAt,
     vehicleStatus: 'MAINTENANCE',
     maintenancePending: false,
+    outOfSla: false,
   };
 }
 
@@ -185,9 +210,9 @@ export function demoTrips(now: number): Trip[] {
 export function demoStays(now: number): Stay[] {
   const day = (offset: number) => new Date(now + offset * 86_400_000).toISOString().slice(0, 10);
   return [
-    stay('s-1', HOTELS[1].id, 'Sophie Laurent', 'PRAIA-7K4Q', day(-1), day(3)),
-    stay('s-2', HOTELS[1].id, 'Tomás Ferreira', 'PRAIA-2M9X', day(0), day(2)),
-    stay('s-3', HOTELS[0].id, 'Lena Fischer', 'CENTRO-8H3T', day(-2), day(1)),
+    stay('s-1', HOTELS[1].id, 'Sophie Laurent', 'Q7K4MPRA', day(-1), day(3)),
+    stay('s-2', HOTELS[1].id, 'Tomás Ferreira', 'T2M9XHWB', day(0), day(2)),
+    stay('s-3', HOTELS[0].id, 'Lena Fischer', 'C8H3TNVE', day(-2), day(1)),
   ];
 }
 

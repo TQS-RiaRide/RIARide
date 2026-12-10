@@ -80,9 +80,12 @@ class TelemetryMessageMapperTest {
       strings = {
         "not json",
         "{}",
-        "{\"messageId\": \"m1\", \"emittedAt\": \"2026-11-30T10:00:05Z\", \"lockState\": \"LOCKED\"}",
-        "{\"messageId\": \"m1\", \"emittedAt\": \"yesterday\", \"batteryPct\": 50, \"lockState\": \"LOCKED\"}",
-        "{\"messageId\": \"m1\", \"emittedAt\": \"2026-11-30T10:00:05Z\", \"batteryPct\": \"high\", \"lockState\": \"LOCKED\"}"
+        "{\"messageId\": \"m1\", \"emittedAt\": \"2026-11-30T10:00:05Z\", \"lockState\": "
+            + "\"LOCKED\"}",
+        "{\"messageId\": \"m1\", \"emittedAt\": \"yesterday\", \"batteryPct\": 50, \"lockState\": "
+            + "\"LOCKED\"}",
+        "{\"messageId\": \"m1\", \"emittedAt\": \"2026-11-30T10:00:05Z\", \"batteryPct\": "
+            + "\"high\", \"lockState\": \"LOCKED\"}"
       })
   void shouldRejectAPayloadThatIsNotAValidReading(String json) {
     assertThatThrownBy(() -> mapper.map("riaride/vehicles/EB-601/telemetry", payload(json)))

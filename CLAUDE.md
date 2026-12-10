@@ -18,10 +18,12 @@ Run from `backend/`, with JDK 21 active (`java -version`).
 | Integration tests only (Failsafe, `*IT.java`; need Docker for PostgreSQL and Keycloak containers) | `./mvnw verify -DskipUnitTests=true` |
 | All tests and JaCoCo report | `./mvnw verify` |
 | Format / check formatting (Spotless, Google Java Style; the check also runs in `verify` and CI) | `./mvnw spotless:apply` / `./mvnw spotless:check` |
+| Style rules the formatter does not apply (Checkstyle with Google checks, `config/checkstyle/`; also runs in `verify` and CI, main and test code) | `./mvnw checkstyle:check` |
 | Single unit test | `./mvnw test -Dtest=ModularityTests` (or `-Dtest=ModularityTests#verifiesModuleStructure`) |
 | Single integration test | `./mvnw verify -DskipUnitTests=true -Dit.test=HealthEndpointIT` |
 | Acceptance tests (Cucumber, Failsafe; needs Docker) | `./mvnw verify -DskipUnitTests=true -Dit.test=CucumberIT` (reports in `target/cucumber-reports/`; `@wip` scenarios are excluded) |
 | Run the app | Start `infra/compose.yaml` first (below), then `DB_PASSWORD=<POSTGRES_PASSWORD from infra/.env> ./mvnw spring-boot:run` (health at `http://localhost:8080/actuator/health`). Without an MQTT broker the backend still starts and retries every 5 s; `MQTT_ENABLED=false` turns the telemetry adapter off |
+| Dependency vulnerabilities (OWASP Dependency-Check, fails on CVSS ≥ 7; report in `target/dependency-check-report.html`; the first run downloads the NVD data, faster with `NVD_API_KEY` set) | `./mvnw dependency-check:check` |
 | Docker image | `docker build -t riaride-backend .` |
 
 Payments use Stripe test mode behind the `PaymentGateway` port (ADR 0008). The backend reads the secret key from `STRIPE_SECRET_KEY` and fails at startup if the key is missing or is not a test mode key (`sk_test_...`). To run the app without making payments, any `sk_test_` value works. The tests stub Stripe with WireMock and use a dummy key from `src/test/resources/config/application.yml`, so they need no real key or network access.
@@ -44,6 +46,17 @@ Run from the repository root; details in [`infra/README.md`](infra/README.md).
 
 The Keycloak realm is `infra/keycloak/riaride-realm.json`; the Cucumber tests import the same file. Hotel managers carry the hotel they manage in the `hotel_id` token claim.
 
+### Deployment (staging and production on the university VM)
+
+Details in [`infra/deploy/README.md`](infra/deploy/README.md). When CI passes on `main`, `.github/workflows/publish.yml` builds, scans (Trivy) and pushes images to GHCR, then deploys them to staging through `deploy.yml` on a self-hosted runner on the VM. An iteration tag runs `release.yml`, which tags the same images and deploys them to production after approval. Secrets are GitHub environment secrets (`staging`, `production`), never files on the VM.
+
+| Task | Command |
+|---|---|
+| One-time VM setup (over SSH, eduroam or VPN) | `sudo infra/deploy/bootstrap-vm.sh <vm-hostname>` |
+| Redeploy or roll back | Run the `Deploy` workflow (environment, image tag `sha-<commit>` or `iter<n>`) |
+| Logs or take a stack down | Run the `Logs` or `Clean` workflow |
+| Lint the workflows and deploy scripts | `actionlint` and `shellcheck -x infra/deploy/*.sh` |
+
 ### Frontend commands
 
 Run from `frontend/`, with Node.js 22.22.2 or later in the 22 line, or 24.15.0 or later (24 LTS recommended). Details in [`frontend/README.md`](frontend/README.md).
@@ -59,18 +72,19 @@ Run from `frontend/`, with Node.js 22.22.2 or later in the 22 line, or 24.15.0 o
 | Tests with LCOV coverage (`coverage/`, read by SonarQube) | `npm run test:coverage` |
 | Single test file or test | `npx vitest run src/features/health/api.test.ts -t "unreachable"` |
 | Type check and production build (`dist/`) | `npm run build` |
+| Dependency vulnerabilities (fails on high or critical) | `npm audit --audit-level=high` |
 | Keycloak login theme jar (`dist_keycloak/`; the app's components on Keycloak's pages; needs Maven and a JDK) | `npm run build:keycloak-theme` |
 | Docker image | `docker build -t riaride-frontend .` |
 
 ### End-to-end tests
 
-Run from `e2e/` against the Compose stack started with the `app` profile, after `infra/keycloak/create-dev-users.sh`, with `DEV_USER_PASSWORD` from `infra/.env` in the environment. Details in [`e2e/README.md`](e2e/README.md).
+Run from `e2e/` against the Compose stack started with the `app` profile, after `infra/keycloak/create-dev-users.sh` and `infra/keycloak/backend-client-secret.sh` (then restart the backend), with `DEV_USER_PASSWORD` from `infra/.env` in the environment. The tests that buy a pass need `STRIPE_SECRET_KEY=sk_test_...` in `infra/.env`; the tests answer for their bikes over MQTT, so the simulator is not needed. Details in [`e2e/README.md`](e2e/README.md).
 
 | Task | Command |
 |---|---|
 | Install | `npm ci` then `npx playwright install chromium` |
 | Run (Playwright and axe) | `npm test` |
-| On demand in CI | Add the label `e2e` to the pull request, or `gh workflow run e2e.yml --ref <branch>` once the workflow is on `main` |
+| On demand in CI | Add the label `e2e` to the pull request, or `gh workflow run e2e.yml --ref <branch>` once the workflow is on `main`; it also runs on each iteration tag. It reads the repository secret `STRIPE_SECRET_KEY` (test mode) |
 
 ### Simulator commands
 
@@ -187,25 +201,25 @@ Pending team review. Full rationale, diagrams and ADRs are in [`docs/architectur
 | Unit        | All business logic, with boundary values; JUnit 5, Mockito, AssertJ / Vitest, React Testing Library / pytest. Business rules are developed test first (TDD)            |
 | Integration | `*IT.java`, run by Failsafe separately from Surefire unit tests. Testcontainers for PostgreSQL and Mosquitto; WireMock for payments; never an in-memory database         |
 | Contract    | MQTT message formats are JSON Schemas in the repo, validated by the simulator's tests and the backend adapter's tests                                                 |
-| E2E         | Playwright (TypeScript) with axe accessibility checks, against the Compose stack; nightly on `main`, on demand and before tags, **not** on every build                 |
+| E2E         | Playwright (TypeScript) with axe accessibility checks, against the Compose stack; nightly on `main`, on demand and on each iteration tag, **not** on every build      |
 | Load        | k6 on book-and-start: p95 < 500 ms and errors < 1 % at 50 virtual users; stress and soak before the final tag                                                         |
 | Pairwise    | PICT models in the repo feed JUnit parameterized tests where inputs interact                                                                                          |
 | Exploratory | From I3, one 60-minute session per member per iteration, guided by a written charter (one keyboard-only guest flow); process and charters in `docs/exploratory-testing/`|
 
-Tests are linked to stories in Xray (scenario tag `@RIA-n`, JUnit `@Requirement("RIA-n")`, Vitest `requirement('RIA-n')`), and CI imports results from `main` there. Link tests to stories only: Xray rejects the whole report if a key names a task or epic.
+Tests are linked to stories in Xray (scenario tag `@RIA-n`, JUnit `@Requirement("RIA-n")`, Vitest `requirement('RIA-n')`), and CI imports the results of every push to `dev` and `main` there, into the Test Plan named by the organization variable `XRAY_TEST_PLAN_KEY` (update it when an iteration starts). Link tests to stories only: Xray rejects the whole report if a key names a task or epic.
 
 ### Quality and CI
 
 - CI on every push and pull request: build, unit and integration tests, quality gate, with a status badge and author notification on failure.
 - SonarQube Cloud with JaCoCo, Vitest LCOV and pytest-cov ([dashboard](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide)). Coverage exclusions are by path only, and a file with logic is always measured. They are listed in `sonar-project.properties`, mirrored in the JaCoCo, Vitest and coverage.py configs (QA Manual 3.3). Quality gate on new code: coverage ≥ 80 %, duplication ≤ 3 %, A ratings, 100 % hotspots reviewed. It is a required check and blocks the merge.
-- Dependency vulnerability scanning on every build: OWASP Dependency-Check (fails on CVSS ≥ 7), `npm audit --audit-level=high`, `pip-audit`. Trivy scans images before they are pushed.
+- Dependency vulnerability scanning: Dependabot on `main`; on every build only `pip-audit` runs today. OWASP Dependency-Check (fails on CVSS ≥ 7) and `npm audit --audit-level=high` are not in CI yet (QA Manual 3.4). Trivy scans images before they are pushed.
 - Never weaken or delete a test, or lower a threshold, to make a build pass.
 
 ### Code style
 
 Full guidelines and review checklist: QA Manual, section 3.1 and 3.2.
 
-- **Java:** Google Java Style, enforced by Spotless (google-java-format). Package by Spring Modulith module, not by layer; constructor injection only; business rules in the domain, not in controllers; errors as RFC 9457 problem details.
+- **Java:** Google Java Style, enforced by Spotless (google-java-format) and Checkstyle (Google checks; every public type and method in `src/main` has Javadoc; exceptions in `backend/config/checkstyle/`). Package by Spring Modulith module, not by layer; constructor injection only; business rules in the domain, not in controllers; errors as RFC 9457 problem details.
 - **TypeScript/React:** `strict` mode, typescript-eslint strict and react-hooks rules, Prettier. Organize by feature; UI text only through the translation files in `frontend/src/locales/<language>/<namespace>.json`, one namespace per feature (`frontend/src/i18n/README.md`).
 - **Python:** ruff for lint and format; type hints on public functions.
 - **Tests:** arrange, act, assert; names state the behaviour (`shouldRejectBookingWhenBatteryBelow20Percent`); fixed clocks for time rules, no sleeps; Gherkin scenarios tagged with the story key and business rule (`@RIA-31 @BR1`).

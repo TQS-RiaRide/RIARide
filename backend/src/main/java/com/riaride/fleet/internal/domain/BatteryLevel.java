@@ -7,6 +7,11 @@ public record BatteryLevel(int percent) {
 
   private static final int MAX_PERCENT = 100;
 
+  /**
+   * Validates the level.
+   *
+   * @throws IllegalArgumentException when the percent is outside 0 to 100
+   */
   public BatteryLevel {
     if (percent < MIN_PERCENT || percent > MAX_PERCENT) {
       throw new IllegalArgumentException(
@@ -15,6 +20,11 @@ public record BatteryLevel(int percent) {
     }
   }
 
+  /**
+   * Returns the level for this percent.
+   *
+   * @throws IllegalArgumentException when the percent is outside 0 to 100
+   */
   public static BatteryLevel of(int percent) {
     return new BatteryLevel(percent);
   }

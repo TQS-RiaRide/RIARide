@@ -20,6 +20,9 @@
     "buyFrom": "Comprar passe desde {{price}}",
     "buy": "Comprar passe",
     "deposit": "Caução, devolvida no fim",
+    "validUntil": "Válido até",
+    "validUntilLatest": "Válido, no máximo, até",
+    "endOfDay": "{{date}}, fim do dia",
     "status": {
       "PENDING": {
         "title": "Quase pronto",
@@ -71,7 +74,7 @@
     "activeTrip": "Viagem em curso na",
     "bikes": "Bicicletas",
     "haveCode": "Usar código da bicicleta",
-    "hubs": "Hubs"
+    "hubs": "Estações"
   },
   "start": {
     "errors": {
@@ -80,20 +83,30 @@
       "notFound": "Nenhuma bicicleta tem este código. Confirme o código no quadro.",
       "oneAtATime": "Já tem uma bicicleta. Termine essa viagem primeiro.",
       "reservedElsewhere": "Tem uma reserva para outra bicicleta.",
-      "unavailable": "Esta bicicleta não pode ser usada agora. Escolha outra."
+      "unavailable": "Esta bicicleta não está disponível agora. Escolha outra."
     }
   },
   "bikes": {
     "range": "~ {{km}} km",
     "unlock": "Desbloquear",
     "unlockBike": "Desbloquear {{code}}",
+    "book": "Reservar",
+    "bookBike": "Reservar {{code}}",
     "unavailable_one": "+{{count}} indisponível",
     "unavailable_other": "+{{count}} indisponíveis",
     "loadError": "Não foi possível carregar as bicicletas. Mostramos a última lista.",
     "emptyTitle": "Sem bicicletas aqui agora",
-    "emptyBody": "Experimente outro hub. As bicicletas vão voltando ao longo do dia.",
-    "noHubsTitle": "Ainda não há hubs para mostrar",
+    "emptyBody": "Experimente outra estação. As bicicletas vão voltando ao longo do dia.",
+    "noHubsTitle": "Ainda não há estações para mostrar",
     "noHubsBody": "Está ao lado de uma bicicleta? Comece com o código no quadro."
+  },
+  "booking": {
+    "title": "A sua reserva",
+    "held": "A {{code}} fica guardada para si durante {{minutes}} min, até às {{time}}.",
+    "booked": "A {{code}} ficou reservada para si.",
+    "errors": {
+      "alreadyHeld": "Já tem uma reserva. Use-a ou espere que termine."
+    }
   },
   "code": {
     "title": "Começar com o código",
@@ -118,7 +131,7 @@
     "included": "Faltam {{time}} das {{total}} incluídas.",
     "overtime": "Tempo extra: {{time}}, cobrado a cada 15 minutos.",
     "endedAt": "Entregue em {{hub}} às {{time}}.",
-    "aHub": "um hub",
+    "aHub": "uma estação",
     "end": "Terminar viagem",
     "endedToast": "Viagem terminada em {{hub}}.",
     "overtimeCharge": {
@@ -132,18 +145,18 @@
   "end": {
     "title": "Terminar viagem",
     "description": "Encaixe a bicicleta num lugar livre e confirme aqui.",
-    "pick": "Escolha um hub",
+    "pick": "Escolha uma estação",
     "submitAt": "Terminar em {{hub}}",
     "full": "Cheio agora",
     "free_one": "{{count}} lugar livre",
     "free_other": "{{count}} lugares livres",
-    "noHubs": "Não há hubs para escolher.",
+    "noHubs": "Não há estações para escolher.",
     "errors": {
-      "full": "Esse hub encheu há instantes. Escolha um com lugar livre.",
+      "full": "Essa estação encheu há instantes. Escolha uma com lugar livre.",
       "notRunning": "Esta viagem já não está em curso.",
-      "unknownHub": "Não encontrámos esse hub. Escolha outro."
+      "unknownHub": "Não encontrámos essa estação. Escolha outra."
     },
-    "nearest": "Hubs mais próximos com lugar livre",
+    "nearest": "Estações mais próximas com lugar livre",
     "nearbyHub": "{{distance}} · {{free}}"
   },
   "trips": {
@@ -164,12 +177,12 @@
   },
   "routes": {
     "title": "Rotas sugeridas",
-    "intro": "Passeios sugeridos pelo grupo hoteleiro, cada um de volta ao hotel onde começa. O seu passe vale em todos os hubs.",
+    "intro": "Passeios sugeridos pelo grupo hoteleiro, cada um de volta ao hotel onde começa. O seu passe vale em todas as estações.",
     "emptyTitle": "Ainda não há rotas",
     "emptyBody": "As rotas que os hotéis publicam aparecem aqui.",
     "back": "Todas as rotas",
     "start": "Partida",
-    "stops": "Hubs da rota, por ordem",
+    "stops": "Estações da rota, por ordem",
     "bikes_one": "{{count}} bicicleta para reservar em {{hub}} agora",
     "bikes_other": "{{count}} bicicletas para reservar em {{hub}} agora",
     "noBikes": "Não há bicicletas para reservar em {{hub}} neste momento",

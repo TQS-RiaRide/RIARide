@@ -138,7 +138,8 @@ class StartTripApiIT {
   private void givenPass(UUID guestId) {
     jdbc.update(
         """
-        insert into pass (id, guest_id, pass_type, status, price_cents, deposit_cents, deposit_status, stay_ends_at)
+        insert into pass (id, guest_id, pass_type, status, price_cents, deposit_cents,
+          deposit_status, stay_ends_at)
         values (?, ?, 'STAY', 'INACTIVE', 4000, 5000, 'HELD', timestamptz '2026-12-03 00:00:00+00')
         """,
         UUID.randomUUID(),
@@ -355,12 +356,13 @@ class StartTripApiIT {
   @Test
   void shouldRefuseANeverUsedPassOnceItsStayHasEnded() throws Exception {
     jdbc.update(
-        "update pass set stay_ends_at = ? where guest_id = (select id from guest where keycloak_id = ?)",
+        "update pass set stay_ends_at = ? where guest_id = (select id from guest where keycloak_id "
+            + "= ?)",
         Timestamp.from(FixedClockConfiguration.NOW),
         RITA_SUBJECT);
 
     start(RITA, "EB-201")
-        .andExpect(status().isForbidden())
+        .andExpect(status().isConflict())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
         .andExpect(jsonPath("$.title").value("No valid pass"));
 
@@ -369,9 +371,9 @@ class StartTripApiIT {
 
   @Requirement("RIA-54")
   @Test
-  void shouldReturn403ProblemWithoutValidPass() throws Exception {
+  void shouldReturn409ProblemWithoutValidPass() throws Exception {
     start(NO_PASS, "EB-201")
-        .andExpect(status().isForbidden())
+        .andExpect(status().isConflict())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
         .andExpect(jsonPath("$.title").value("No valid pass"));
 

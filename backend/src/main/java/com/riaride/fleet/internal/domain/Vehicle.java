@@ -21,9 +21,13 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.data.domain.Persistable;
 
-// A vehicle of the fleet and its latest known state. The code (for example EB-601) is the id the
-// simulator uses in its MQTT topics. An operator registers it at a hub (RIA-57); telemetry then
-// reports its battery (RIA-59), lock state, position and the hub it is at (RIA-58).
+/**
+ * A vehicle of the fleet and its latest known state.
+ *
+ * <p>The code (for example EB-601) is the id the simulator uses in its MQTT topics. An operator
+ * registers it at a hub (RIA-57); telemetry then reports its battery (RIA-59), lock state, position
+ * and the hub it is at (RIA-58).
+ */
 @Entity
 @Table(name = "vehicle")
 public class Vehicle implements Persistable<UUID> {
@@ -106,6 +110,7 @@ public class Vehicle implements Persistable<UUID> {
   // The id is assigned in the domain, so JPA cannot tell a new vehicle from an existing one.
   @Transient private boolean isNew;
 
+  /** Creates an empty vehicle; for JPA only. */
   protected Vehicle() {
     // for JPA
   }
@@ -119,8 +124,18 @@ public class Vehicle implements Persistable<UUID> {
     this.isNew = true;
   }
 
-  // A new vehicle is docked at a hub and available, with no battery reading yet. Whether the hub
-  // exists and has a free slot needs the other vehicles, so RegisterVehicleService checks it.
+  /**
+   * Registers a new vehicle with a random id, docked at a hub and available, with no battery
+   * reading yet.
+   *
+   * <p>Whether the hub exists and has a free slot needs the other vehicles, so
+   * RegisterVehicleService checks it.
+   *
+   * @param code 1 to 32 letters, digits or hyphens, so it can appear in an MQTT topic
+   * @param type the vehicle's type
+   * @param hubId the hub the vehicle is docked at
+   * @throws InvalidVehicleException when the code is invalid or the type or hub is missing
+   */
   public static Vehicle register(String code, VehicleType type, UUID hubId) {
     if (code == null || !CODE.matcher(code).matches()) {
       throw new InvalidVehicleException(
@@ -142,12 +157,19 @@ public class Vehicle implements Persistable<UUID> {
     return vehicle;
   }
 
-  // BR12: bookable only when available and the battery is at or above the policy's minimum.
+  /**
+   * Tells whether the vehicle can be booked: only when available and the battery is at or above the
+   * policy's minimum (BR12).
+   */
   public boolean isBookable(BookingBatteryPolicy policy) {
     return status == VehicleStatus.AVAILABLE && policy.allowsBooking(battery());
   }
 
-  // Starting a trip reserves the vehicle first (RIA-54), so the same rule as booking applies.
+  /**
+   * Reserves the vehicle for a trip that is starting (RIA-54); the same rule as booking applies.
+   *
+   * @throws VehicleNotBookableException when the vehicle is not bookable under the policy (BR12)
+   */
   public void reserve(BookingBatteryPolicy policy) {
     if (!isBookable(policy)) {
       throw new VehicleNotBookableException();
@@ -155,23 +177,33 @@ public class Vehicle implements Persistable<UUID> {
     this.status = VehicleStatus.RESERVED;
   }
 
-  // The reservation ended without a ride (BR11): the bike can be booked again. Only a reserved bike
-  // changes, so a bike an operator took out of service in the meantime stays out.
+  /**
+   * Makes the bike available again after its reservation ended without a ride (BR11).
+   *
+   * <p>Only a reserved bike changes, so a bike an operator took out of service in the meantime
+   * stays out.
+   */
   public void release() {
     if (status == VehicleStatus.RESERVED) {
       this.status = VehicleStatus.AVAILABLE;
     }
   }
 
-  // An operator activates (maintenance -> available), deactivates (available -> maintenance) or
-  // retires (available or maintenance -> retired) the vehicle (RIA-91). Reserved and in use are
-  // reached by booking and riding, so the operator never sets them, and the other transitions of
-  // the lifecycle belong to bookings, trips and faults. A technician returns a bike to service by
-  // closing its ticket instead (returnToService, RIA-94), unless an operator deactivated it: the
-  // bike records that, so the repair does not undo the operator's decision. Asking for the current
-  // status changes nothing. A retired vehicle leaves the network, so it no longer takes a slot at
-  // its hub and
-  // guests no longer see it there.
+  /**
+   * Activates (maintenance to available), deactivates (available to maintenance) or retires
+   * (available or maintenance to retired) the vehicle as an operator asks (RIA-91).
+   *
+   * <p>Reserved and in use are reached by booking and riding, so the operator never sets them, and
+   * the other transitions of the lifecycle belong to bookings, trips and faults. A technician
+   * returns a bike to service by closing its ticket instead ({@link #returnToService}, RIA-94),
+   * unless an operator deactivated it: the bike records that, so the repair does not undo the
+   * operator's decision. Asking for the current status changes nothing. A retired vehicle leaves
+   * the network, so it no longer takes a slot at its hub and guests no longer see it there.
+   *
+   * @throws InvalidVehicleException when the target is not AVAILABLE, MAINTENANCE or RETIRED
+   * @throws VehicleStatusChangeRefusedException when the vehicle is reserved or in use, or cannot
+   *     reach the target from its current status
+   */
   public void changeStatusAsOperator(VehicleStatus target) {
     if (!OPERATOR_STATUSES.contains(target)) {
       throw new InvalidVehicleException(
@@ -192,7 +224,12 @@ public class Vehicle implements Persistable<UUID> {
     }
   }
 
-  // Telemetry confirmed the unlock: the vehicle leaves its hub, so it no longer takes a slot.
+  /**
+   * Puts the reserved vehicle in use once telemetry confirmed the unlock; it leaves its hub, so it
+   * no longer takes a slot.
+   *
+   * @throws IllegalStateException when the vehicle is not reserved
+   */
   public void startRide() {
     if (status != VehicleStatus.RESERVED) {
       throw new IllegalStateException("Only a reserved vehicle can start a ride");
@@ -201,10 +238,16 @@ public class Vehicle implements Persistable<UUID> {
     this.hubId = null;
   }
 
-  // The trip ended at a hub with a free slot (RIA-55, BR10): the vehicle is docked there and can be
-  // booked again, unless a fault was reported during the trip (RIA-92): then it is in maintenance.
-  // Whether the hub has a free slot needs the other vehicles, so
-  // VehicleDockingService checks it.
+  /**
+   * Docks the vehicle at the hub where its trip ended (RIA-55, BR10).
+   *
+   * <p>The vehicle can then be booked again, unless a fault was reported during the trip (RIA-92):
+   * then it is in maintenance. Whether the hub has a free slot needs the other vehicles, so
+   * VehicleDockingService checks it.
+   *
+   * @throws IllegalArgumentException when the hub id is null
+   * @throws IllegalStateException when the vehicle is not in use
+   */
   public void endRide(UUID hubId) {
     if (hubId == null) {
       throw new IllegalArgumentException("A ride ends at a hub");
@@ -217,10 +260,17 @@ public class Vehicle implements Persistable<UUID> {
     this.hubId = hubId;
   }
 
-  // A fault was reported on the bike (RIA-92): it leaves service so that no guest can book it. An
-  // available or reserved bike moves to maintenance at its hub; a bike in use keeps its status
-  // until its trip ends (endRide); a bike already in maintenance stays as it is. A retired bike
-  // never returns to the lifecycle.
+  /**
+   * Takes the bike out of service after a fault was reported on it (RIA-92), so that no guest can
+   * book it.
+   *
+   * <p>An available or reserved bike moves to maintenance at its hub; a bike in use keeps its
+   * status until its trip ends ({@link #endRide}); a bike already in maintenance stays as it is.
+   *
+   * @return what was done with the bike
+   * @throws VehicleStatusChangeRefusedException when the bike is retired: it never returns to the
+   *     lifecycle
+   */
   public FaultHandling reportFault() {
     return switch (status) {
       case AVAILABLE -> {
@@ -241,11 +291,16 @@ public class Vehicle implements Persistable<UUID> {
     };
   }
 
-  // The bike's last open ticket was closed after the repair (RIA-94): a bike in maintenance becomes
-  // available at its hub, and a bike in use is no longer flagged, so its trip end makes it
-  // available. A bike an operator deactivated stays in maintenance until the operator activates
-  // it. A bike already in service (an operator activated it, or a guest booked it since) and a
-  // retired bike stay as they are.
+  /**
+   * Returns the bike to service after its last open ticket was closed after the repair (RIA-94).
+   *
+   * <p>A bike in maintenance becomes available at its hub, and a bike in use is no longer flagged,
+   * so its trip end makes it available. A bike an operator deactivated stays in maintenance until
+   * the operator activates it. A bike already in service (an operator activated it, or a guest
+   * booked it since) and a retired bike stay as they are.
+   *
+   * @return what was done with the bike
+   */
   public ServiceReturn returnToService() {
     if (status == VehicleStatus.MAINTENANCE && !deactivatedByOperator) {
       this.status = VehicleStatus.AVAILABLE;
@@ -258,11 +313,19 @@ public class Vehicle implements Persistable<UUID> {
     return ServiceReturn.UNCHANGED;
   }
 
-  // A reading older than the last one is ignored: with QoS 1, a redelivered or late message must
-  // never make a low-battery bike bookable again (BR12). A reading stamped more than
-  // MAX_CLOCK_AHEAD after the server's now is ignored too: the timestamp comes from the
-  // simulator's clock, and a reading from the future would otherwise hide every correct reading
-  // until that time. It never changes the status.
+  /**
+   * Records a telemetry battery reading. It never changes the status.
+   *
+   * <p>A reading older than the last one is ignored: with QoS 1, a redelivered or late message must
+   * never make a low-battery bike bookable again (BR12). A reading stamped more than
+   * MAX_CLOCK_AHEAD (1 minute) after the server's now is ignored too: the timestamp comes from the
+   * simulator's clock, and a reading from the future would otherwise hide every correct reading
+   * until that time.
+   *
+   * @param level the reported battery level
+   * @param readAt when the simulator took the reading
+   * @param now the server's current instant
+   */
   public void recordBattery(BatteryLevel level, Instant readAt, Instant now) {
     if (!isCurrent(readAt, now)) {
       return;
@@ -271,9 +334,15 @@ public class Vehicle implements Persistable<UUID> {
     this.lastTelemetryAt = readAt;
   }
 
-  // The whole reading (RIA-58), with the same rules as recordBattery, and a message already applied
-  // is ignored: a QoS 1 redelivery must not count twice. Two readings with the same time but
-  // different ids are both applied, the later one last. It never changes the status or hubId.
+  /**
+   * Records a whole telemetry reading (RIA-58), with the same rules as {@link #recordBattery}. A
+   * message already applied is ignored, so a QoS 1 redelivery does not count twice; two readings
+   * with the same time but different ids are both applied, the later one last. It never changes the
+   * status or the hub the vehicle is docked at.
+   *
+   * @param reading the reading, as the telemetry adapter parsed it
+   * @param now the server's current instant
+   */
   public void recordTelemetry(TelemetryReading reading, Instant now) {
     if (reading.messageId().equals(lastTelemetryMessageId) || !isCurrent(reading.readAt(), now)) {
       return;
@@ -293,6 +362,7 @@ public class Vehicle implements Persistable<UUID> {
         && (lastTelemetryAt == null || !readAt.isBefore(lastTelemetryAt));
   }
 
+  /** Returns the latest battery reading, or null before the first telemetry reading. */
   public BatteryLevel battery() {
     return batteryPct == null ? null : BatteryLevel.of(batteryPct);
   }

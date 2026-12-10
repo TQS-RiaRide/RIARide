@@ -129,7 +129,7 @@
   color: var(--color-on-ink-2);
 }
 
-.pass-deposit {
+.pass-row {
   position: relative;
   display: flex;
   justify-content: space-between;
@@ -139,7 +139,7 @@
   color: var(--color-on-ink-3);
 }
 
-.pass-deposit .num {
+.pass-row .num {
   color: var(--color-on-ink);
 }
 
@@ -223,6 +223,38 @@
 
 .bike-row-off {
   background: var(--color-surface-sunk);
+}
+
+.bike-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* RIA-1098: the bike booked for the guest, above the hub's list until the hold ends (BR11). */
+.held-bike {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-left: 4px solid var(--color-ok-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.held-bike-title {
+  grid-column: 1 / -1;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-ok-strong);
+}
+
+.held-bike-text {
+  font-size: var(--text-sm);
 }
 
 .bike-main {

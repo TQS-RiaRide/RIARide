@@ -167,7 +167,8 @@ class PurchasePassApiIT {
             .willReturn(
                 okJson(
                     """
-                    {"id": "pi_purchase", "object": "payment_intent", "status": "succeeded", "amount": 7500,
+                    {"id": "pi_purchase", "object": "payment_intent", "status": "succeeded",
+                      "amount": 7500,
                      "currency": "eur", "customer": "cus_rita", "payment_method": "pm_saved_card"}
                     """)));
   }
@@ -183,7 +184,8 @@ class PurchasePassApiIT {
                     .withStatus(402)
                     .withHeader("Content-Type", "application/json")
                     .withBody(
-                        "{\"error\": {\"type\": \"card_error\", \"code\": \"card_declined\", \"message\": \"Your card was declined.\"}}")));
+                        "{\"error\": {\"type\": \"card_error\", \"code\": \"card_declined\", "
+                            + "\"message\": \"Your card was declined.\"}}")));
   }
 
   private static String body(String passType) {
@@ -248,7 +250,8 @@ class PurchasePassApiIT {
             .withRequestBody(containing("pass-" + id)));
     var pass =
         jdbc.queryForMap(
-            "select pass_type, status, price_cents, deposit_cents, deposit_status, activated_at from pass where id = ?::uuid",
+            "select pass_type, status, price_cents, deposit_cents, deposit_status, activated_at "
+                + "from pass where id = ?::uuid",
             id);
     assertThat(pass)
         .containsEntry("pass_type", "STAY")
@@ -265,7 +268,8 @@ class PurchasePassApiIT {
         .isEqualTo(Instant.parse("2026-12-03T00:00:00Z"));
     var payment =
         jdbc.queryForMap(
-            "select kind, amount_cents, status, provider_ref, idempotency_key, customer_ref, payment_method_ref from payment where pass_id = ?::uuid",
+            "select kind, amount_cents, status, provider_ref, idempotency_key, customer_ref, "
+                + "payment_method_ref from payment where pass_id = ?::uuid",
             id);
     assertThat(payment)
         .containsEntry("kind", "PURCHASE")
@@ -354,7 +358,8 @@ class PurchasePassApiIT {
                     .withStatus(401)
                     .withHeader("Content-Type", "application/json")
                     .withBody(
-                        "{\"error\": {\"type\": \"invalid_request_error\", \"message\": \"Invalid API Key provided: sk_test_****\"}}")));
+                        "{\"error\": {\"type\": \"invalid_request_error\", \"message\": \"Invalid "
+                            + "API Key provided: sk_test_****\"}}")));
 
     buy(GUEST_TOKEN, body("STAY"), "purchase-1")
         .andExpect(status().isServiceUnavailable())
@@ -490,7 +495,8 @@ class PurchasePassApiIT {
             .willReturn(
                 okJson(
                     """
-                    {"id": "re_purchase", "object": "refund", "status": "succeeded", "amount": 7500, "payment_intent": "pi_purchase"}
+                    {"id": "re_purchase", "object": "refund", "status": "succeeded", "amount":
+                      7500, "payment_intent": "pi_purchase"}
                     """)));
     doThrow(new IllegalStateException("simulated failure"))
         .when(ledger)
@@ -523,7 +529,7 @@ class PurchasePassApiIT {
         post("/v1/payment_intents")
             .willReturn(okJson("{}").withFixedDelay(LATER_THAN_THE_READ_TIMEOUT_MILLIS)));
     buy(GUEST_TOKEN, body("STAY"), "purchase-1").andExpect(status().isServiceUnavailable());
-    var firstReference = referencesSentToStripe().getFirst();
+    final var firstReference = referencesSentToStripe().getFirst();
     stripe.resetAll();
     givenStripeAcceptsTheCard();
 
@@ -636,7 +642,8 @@ class PurchasePassApiIT {
             .getResponse()
             .getContentAsString();
     jdbc.update(
-        "update stay set check_out = date '2026-11-29', check_in = date '2026-11-25' where id = (select stay_id from guest where keycloak_id = ?)",
+        "update stay set check_out = date '2026-11-29', check_in = date '2026-11-25' where id = "
+            + "(select stay_id from guest where keycloak_id = ?)",
         GUEST_SUBJECT);
 
     var replay =
@@ -656,7 +663,8 @@ class PurchasePassApiIT {
   void shouldSellAPassOnTheCheckInDay() throws Exception {
     givenStripeAcceptsTheCard();
     jdbc.update(
-        "update stay set check_in = date '2026-11-30', check_out = date '2026-12-03' where id = (select stay_id from guest where keycloak_id = ?)",
+        "update stay set check_in = date '2026-11-30', check_out = date '2026-12-03' where id = "
+            + "(select stay_id from guest where keycloak_id = ?)",
         GUEST_SUBJECT);
 
     buy(GUEST_TOKEN, body("STAY"), "purchase-1").andExpect(status().isCreated());
@@ -667,7 +675,8 @@ class PurchasePassApiIT {
   void shouldSellAPassOnTheCheckOutDay() throws Exception {
     givenStripeAcceptsTheCard();
     jdbc.update(
-        "update stay set check_in = date '2026-11-27', check_out = date '2026-11-30' where id = (select stay_id from guest where keycloak_id = ?)",
+        "update stay set check_in = date '2026-11-27', check_out = date '2026-11-30' where id = "
+            + "(select stay_id from guest where keycloak_id = ?)",
         GUEST_SUBJECT);
 
     buy(GUEST_TOKEN, body("ONE_DAY"), "purchase-1").andExpect(status().isCreated());
