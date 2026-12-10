@@ -13,17 +13,26 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+/** Stores maintenance tickets. */
 public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTicket, UUID> {
 
-  // Locks the ticket row until the transaction ends (SELECT ... FOR UPDATE), so two assignments of
-  // the same ticket are applied one after the other and the last one wins (RIA-93).
+  /**
+   * Finds the ticket and locks its row until the transaction ends (SELECT ... FOR UPDATE).
+   *
+   * <p>Two assignments of the same ticket are thus applied one after the other and the last one
+   * wins (RIA-93).
+   */
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select t from MaintenanceTicket t where t.id = :id")
   Optional<MaintenanceTicket> findByIdForUpdate(@Param("id") UUID id);
 
-  // A technician's open tickets, earliest deadline first and then by id, so equal deadlines keep
-  // the same order on every call (RIA-93). OPEN is a literal, so PostgreSQL can use V18's partial
-  // index (where status = 'OPEN') even with a generic plan.
+  /**
+   * Returns a technician's open tickets, earliest deadline first and then by id, so equal deadlines
+   * keep the same order on every call (RIA-93).
+   *
+   * <p>OPEN is a literal, so PostgreSQL can use V18's partial index (where status = 'OPEN') even
+   * with a generic plan.
+   */
   @Query(
       """
       select t from MaintenanceTicket t
@@ -33,18 +42,24 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
       """)
   List<MaintenanceTicket> findOpenByTechnicianId(@Param("technicianId") String technicianId);
 
-  // The bike a ticket is for, read without loading or locking the ticket (RIA-94): the bike's row
-  // is locked before the ticket's.
+  /**
+   * Returns the bike a ticket is for, without loading or locking the ticket (RIA-94): the bike's
+   * row is locked before the ticket's.
+   */
   @Query("select t.vehicleId from MaintenanceTicket t where t.id = :id")
   Optional<UUID> findVehicleIdById(@Param("id") UUID id);
 
-  // Whether another ticket of the bike has this status (RIA-94): a bike returns to service only
-  // when the ticket being closed was its last open one.
+  /**
+   * Tells whether another ticket of the bike has this status (RIA-94): a bike returns to service
+   * only when the ticket being closed was its last open one.
+   */
   boolean existsByVehicleIdAndStatusAndIdNot(UUID vehicleId, TicketStatus status, UUID id);
 
-  // The open tickets not yet marked out of SLA whose deadline has been reached, the exact deadline
-  // included (RIA-95), for SlaBreachJob. OPEN is a literal, so PostgreSQL can use V29's partial
-  // index (ix_maintenance_ticket_sla_watch).
+  /**
+   * Returns the ids of the open tickets not yet marked out of SLA whose deadline has been reached,
+   * the exact deadline included (RIA-95), for {@code SlaBreachJob}.
+   */
+  // OPEN is a literal, so PostgreSQL can use V29's partial index (ix_maintenance_ticket_sla_watch).
   @Query(
       """
       select t.id from MaintenanceTicket t
@@ -55,8 +70,10 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
       """)
   List<UUID> findIdsOfOpenUnmarkedDueBy(@Param("now") Instant now);
 
-  // Every open ticket, earliest deadline first and then by id, for the dashboard's list (RIA-95;
-  // RIA-120 extends it).
+  /**
+   * Returns every open ticket, earliest deadline first and then by id, for the dashboard's list
+   * (RIA-95; RIA-120 extends it).
+   */
   @Query(
       """
       select t from MaintenanceTicket t
@@ -65,17 +82,23 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
       """)
   List<MaintenanceTicket> findOpen();
 
-  // Whether a ticket was already opened for this fault message (RIA-97): a fault is delivered at
-  // least once, so a redelivery must not open a second ticket.
+  /**
+   * Returns whether a ticket was already opened for this fault message (RIA-97): a fault is
+   * delivered at least once, so a redelivery must not open a second ticket.
+   */
   boolean existsByFaultMessageId(UUID faultMessageId);
 
-  // Whether the bike has a ticket with this status for this fault code (RIA-97): while one is open,
-  // the same fault reported again opens no other ticket.
+  /**
+   * Returns whether the bike has a ticket with this status for this fault code (RIA-97): while one
+   * is open, the same fault reported again opens no other ticket.
+   */
   boolean existsByVehicleIdAndFaultCodeAndStatus(
       UUID vehicleId, String faultCode, TicketStatus status);
 
-  // The tickets closed in [from, to), for availability against the SLA and time to repair
-  // (RIA-122).
+  /**
+   * Returns the tickets closed in [from, to), for availability against the SLA and time to repair
+   * (RIA-122).
+   */
   @Query(
       """
       select new com.riaride.maintenance.RepairedTicket(

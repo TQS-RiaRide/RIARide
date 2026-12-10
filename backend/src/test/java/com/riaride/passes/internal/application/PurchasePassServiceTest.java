@@ -6,7 +6,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -112,14 +111,6 @@ class PurchasePassServiceTest {
     when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.of(GUEST));
     when(ledger.findPurchase(SCOPED_KEY)).thenReturn(Optional.empty());
     when(guests.findActiveGuest(KEYCLOAK_ID)).thenReturn(Optional.of(ACTIVE_GUEST));
-  }
-
-  // The price a manager set since the key was first used: lenient, because the purchase must not
-  // read it.
-  private void givenThePriceIsNow(PassType type, int priceCents, int depositCents) {
-    lenient()
-        .when(prices.findById(type))
-        .thenReturn(Optional.of(new PassPrice(type, priceCents, depositCents)));
   }
 
   // A concurrent request with the same key already confirmed the pass: this request's confirm
@@ -329,6 +320,25 @@ class PurchasePassServiceTest {
     assertThat(refund.getValue().idempotencyKey()).isEqualTo(SCOPED_KEY + ":refund");
   }
 
+  // The request that reserved the pass releases it after the refund, so the guest can buy again.
+  @Requirement("RIA-52")
+  @Test
+  void shouldReleaseItsReservationWhenThePassCannotBeStoredAfterwards() {
+    givenGuestCanBuy(PassType.STAY, 2500, 5000);
+    when(gateway.purchase(any())).thenReturn(PAID);
+    doThrow(new IllegalStateException("database down"))
+        .when(book)
+        .confirm(any(Pass.class), any(), any());
+    when(gateway.refund(any())).thenReturn(new RefundResult("re_1", false));
+    var reserved = ArgumentCaptor.forClass(Pass.class);
+    var command = buy(PassType.STAY);
+
+    assertThatThrownBy(() -> service.purchase(command)).isInstanceOf(PassNotCreatedException.class);
+
+    verify(book).reserve(reserved.capture(), any());
+    verify(book).releasePending(reserved.getValue());
+  }
+
   @Requirement("RIA-52")
   @Test
   void shouldKeepTheOriginalErrorWhenTheRefundAlsoFails() {
@@ -415,7 +425,6 @@ class PurchasePassServiceTest {
   @Test
   void shouldChargeTheQuotedAmountWhenARetryComesAfterAPriceChange() {
     givenActiveGuestWithoutRecordedPurchase();
-    givenThePriceIsNow(PassType.STAY, 3000, 5000);
     when(passes.existsByGuestIdAndStatusIn(GUEST, PassStatus.OPEN)).thenReturn(false);
     var quote = PassQuote.of(quotedPass(2500, 5000), CLOCK.instant());
     when(quotes.findById(quote.getId())).thenReturn(Optional.of(quote));
@@ -428,6 +437,8 @@ class PurchasePassServiceTest {
     assertThat(request.getValue().idempotencyKey()).isEqualTo(SCOPED_KEY);
     assertThat(pass.getPriceCents()).isEqualTo(2500);
     verify(book).reserve(pass, quote);
+    // A price changed since the key was first used is not read.
+    verifyNoInteractions(prices);
   }
 
   // Review of #128: a pending reservation left by a request that died after charging is retried
@@ -436,7 +447,6 @@ class PurchasePassServiceTest {
   @Test
   void shouldChargeTheAmountsOfThePendingPassWhenRetryingItAfterAPriceChange() {
     givenActiveGuestWithoutRecordedPurchase();
-    givenThePriceIsNow(PassType.STAY, 3000, 5000);
     var pending = quotedPass(2500, 5000);
     when(passes.findById(pending.getId())).thenReturn(Optional.of(pending));
     var request = ArgumentCaptor.forClass(PurchaseRequest.class);
@@ -448,6 +458,8 @@ class PurchasePassServiceTest {
     assertThat(request.getValue().amount().cents()).isEqualTo(7500);
     verify(book, never()).reserve(any(), any());
     verify(book).confirm(pending, SCOPED_KEY, PAID);
+    // A price changed since the key was first used is not read.
+    verifyNoInteractions(prices);
   }
 
   // The first use of a key quotes the current price and stores the quote with the reservation.
@@ -471,7 +483,6 @@ class PurchasePassServiceTest {
   @Test
   void shouldRefuseAQuotedKeyForADifferentPassType() {
     givenActiveGuestWithoutRecordedPurchase();
-    givenThePriceIsNow(PassType.ONE_DAY, 1000, 5000);
     var quote = PassQuote.of(quotedPass(2500, 5000), CLOCK.instant());
     when(quotes.findById(quote.getId())).thenReturn(Optional.of(quote));
     var command = buy(PassType.ONE_DAY);
@@ -479,6 +490,8 @@ class PurchasePassServiceTest {
     assertThatThrownBy(() -> service.purchase(command))
         .isInstanceOf(IdempotencyKeyReusedException.class);
     verifyNoInteractions(gateway, book);
+    // A price changed since the key was first used is not read.
+    verifyNoInteractions(prices);
   }
 
   // Review of #128: the guest is charged only the total they were shown. A price changed since
@@ -514,7 +527,6 @@ class PurchasePassServiceTest {
   @Test
   void shouldKeepTheQuoteOnARetryEvenIfTheShownTotalChanged() {
     givenActiveGuestWithoutRecordedPurchase();
-    givenThePriceIsNow(PassType.STAY, 3000, 5000);
     when(passes.existsByGuestIdAndStatusIn(GUEST, PassStatus.OPEN)).thenReturn(false);
     var quote = PassQuote.of(quotedPass(2500, 5000), CLOCK.instant());
     when(quotes.findById(quote.getId())).thenReturn(Optional.of(quote));
@@ -524,5 +536,7 @@ class PurchasePassServiceTest {
     service.purchase(buyShowing(PassType.STAY, 8000));
 
     assertThat(request.getValue().amount().cents()).isEqualTo(7500);
+    // A price changed since the key was first used is not read.
+    verifyNoInteractions(prices);
   }
 }

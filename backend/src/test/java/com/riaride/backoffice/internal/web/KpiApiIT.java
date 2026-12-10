@@ -7,9 +7,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
-import com.riaride.FixedClockConfiguration;
+import com.riaride.IntegrationTest;
 import com.riaride.TestRows;
-import com.riaride.TestcontainersConfiguration;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -21,14 +20,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -38,10 +33,8 @@ import org.springframework.test.web.servlet.ResultActions;
 // all month, 62 one-hour trips started at its hub (ended at a tourist spot), one repair within the
 // 24-hour deadline (4 h) and one late (72 h); Marés Centro has 1 idle bike. A trip started at a
 // tourist spot counts for no hotel, even when it ends at a hotel's hub.
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, FixedClockConfiguration.class})
 @Requirement("RIA-122")
+@IntegrationTest
 class KpiApiIT {
 
   private static final String PROBLEM_JSON = "application/problem+json";
@@ -56,7 +49,7 @@ class KpiApiIT {
 
   @Autowired private JdbcTemplate jdbc;
 
-  @MockitoBean private JwtDecoder jwtDecoder;
+  @Autowired private JwtDecoder jwtDecoder;
 
   @BeforeEach
   void representativeOctober() {

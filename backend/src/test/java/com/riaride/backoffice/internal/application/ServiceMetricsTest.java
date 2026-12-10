@@ -1,0 +1,96 @@
+package com.riaride.backoffice.internal.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import com.riaride.telemetry.VehicleTelemetryReceived;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import org.junit.jupiter.api.Test;
+
+// Unit test (Surefire): the technical metrics of the platform (RIA-123): API latency (p95), error
+// rate and telemetry lag, from what the platform itself observed.
+class ServiceMetricsTest {
+
+  private static final Instant NOW = Instant.parse("2026-12-09T10:00:00Z");
+
+  private final ServiceMetrics metrics =
+      new ServiceMetrics(new SimpleMeterRegistry(), Clock.fixed(NOW, ZoneOffset.UTC));
+
+  private static VehicleTelemetryReceived reading(Instant emittedAt) {
+    return new VehicleTelemetryReceived(
+        "EB-601",
+        "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b",
+        emittedAt,
+        64,
+        null,
+        "UNLOCKED",
+        40.6405,
+        -8.7538);
+  }
+
+  @Test
+  @Requirement("RIA-123")
+  void shouldReportZerosBeforeAnythingWasObserved() {
+    var snapshot = metrics.snapshot();
+
+    assertThat(snapshot.apiP95Ms()).isZero();
+    assertThat(snapshot.serverErrors()).isZero();
+    assertThat(snapshot.errorRatePct()).isEqualByComparingTo(BigDecimal.ZERO);
+    assertThat(snapshot.telemetryLagSeconds()).isEqualByComparingTo(BigDecimal.ZERO);
+  }
+
+  @Test
+  @Requirement("RIA-123")
+  void shouldReportTheNinetyFifthPercentileOfTheApiLatency() {
+    for (var millis = 1; millis <= 100; millis++) {
+      metrics.recordRequest(Duration.ofMillis(millis), 200);
+    }
+
+    assertThat(metrics.snapshot().apiP95Ms()).isBetween(90L, 100L);
+  }
+
+  @Test
+  @Requirement("RIA-123")
+  void shouldReportTheShareOfServerErrorsAsAPercentageWithOneDecimal() {
+    for (var request = 0; request < 7; request++) {
+      metrics.recordRequest(Duration.ofMillis(10), 200);
+    }
+    metrics.recordRequest(Duration.ofMillis(10), 404);
+    metrics.recordRequest(Duration.ofMillis(10), 500);
+    metrics.recordRequest(Duration.ofMillis(10), 503);
+
+    assertThat(metrics.snapshot().errorRatePct()).isEqualByComparingTo("20.0");
+    assertThat(metrics.snapshot().serverErrors()).isEqualTo(2);
+  }
+
+  @Test
+  @Requirement("RIA-123")
+  void shouldNotCountClientErrorsAsErrors() {
+    metrics.recordRequest(Duration.ofMillis(10), 401);
+    metrics.recordRequest(Duration.ofMillis(10), 422);
+
+    assertThat(metrics.snapshot().errorRatePct()).isEqualByComparingTo(BigDecimal.ZERO);
+  }
+
+  @Test
+  @Requirement("RIA-123")
+  void shouldReportTheLagOfTheLatestTelemetryReading() {
+    metrics.on(reading(NOW.minusMillis(3500)));
+    metrics.on(reading(NOW.minusMillis(1400)));
+
+    assertThat(metrics.snapshot().telemetryLagSeconds()).isEqualByComparingTo("1.4");
+  }
+
+  @Test
+  @Requirement("RIA-123")
+  void shouldReportZeroLagForAReadingStampedInTheFuture() {
+    metrics.on(reading(NOW.plusSeconds(5)));
+
+    assertThat(metrics.snapshot().telemetryLagSeconds()).isEqualByComparingTo(BigDecimal.ZERO);
+  }
+}

@@ -3,10 +3,19 @@ package com.riaride.trips;
 import java.time.Instant;
 import java.util.List;
 
-// Public API of the trips module for the backoffice's service KPIs (RIA-122).
+/** Public API of the trips module for the backoffice's service KPIs (RIA-122). */
 public interface TripStatistics {
 
-  // The trips that started in [from, to), per start hub, with their whole trip time; a trip still
-  // in use counts with none yet. A hub where no trip started is not listed.
+  /**
+   * Returns the trips that started in [from, to), per start hub, with their whole trip time.
+   *
+   * <p>An ended trip adds its whole trip time, even past {@code to}; a trip still in use counts
+   * with none yet. A trip that failed to start is not counted. A hub where no trip started is not
+   * listed.
+   *
+   * @param from the start of the period, inclusive
+   * @param to the end of the period, exclusive
+   * @return one entry per hub where a trip started in the period
+   */
   List<HubTripTotals> tripsStartedByStartHub(Instant from, Instant to);
 }
