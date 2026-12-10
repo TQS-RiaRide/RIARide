@@ -1,0 +1,13 @@
+# Scrapes the backend's Micrometer metrics (RIA-123). The backend runs either in the Compose
+# "app" profile (backend:8080) or from the IDE on the host (host.docker.internal:8080); the
+# target that is not running just shows as down.
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: riaride-backend
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets:
+          - backend:8080
+          - host.docker.internal:8080

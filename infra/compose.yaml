@@ -2,11 +2,12 @@
 # Default: PostgreSQL, Keycloak and Mosquitto, for running the backend and frontend from the IDE.
 # Profile "app": also builds and runs the backend and the frontend, for the whole platform in containers.
 # Profile "sim": also builds and runs the vehicle simulator (ADR 0007).
-# Monitoring joins when its story lands.
+# Profile "monitoring": also runs Prometheus and Grafana with the technical metrics dashboard (RIA-123).
 # Usage (from the repository root):
 #   cp infra/.env.example infra/.env   # then set the passwords
 #   docker compose -f infra/compose.yaml up -d                                        # infrastructure only
 #   docker compose -f infra/compose.yaml --profile app --profile sim up -d --build    # whole platform
+#   docker compose -f infra/compose.yaml --profile monitoring up -d                   # Prometheus and Grafana
 #   infra/keycloak/create-dev-users.sh
 name: riaride
 
@@ -153,6 +154,33 @@ services:
       mosquitto:
         condition: service_healthy
     restart: unless-stopped
+
+  prometheus:
+    # Scrapes the backend's /actuator/prometheus (RIA-123): the one in the "app" profile and one run from the IDE.
+    profiles: [monitoring]
+    image: prom/prometheus:v3@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+
+  grafana:
+    # The "RiaRide technical metrics" dashboard, provisioned from files; anonymous viewers, local stack only.
+    profiles: [monitoring]
+    image: grafana/grafana:12.4@sha256:dd99fc996790aa7d70afa503d81df867f5be799277f5b63386a3e94b6f17181b
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      - prometheus
 
 volumes:
   postgres-data:
