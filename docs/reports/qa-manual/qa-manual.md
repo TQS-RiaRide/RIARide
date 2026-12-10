@@ -395,11 +395,11 @@ Results on 9 December 2026:
 
 | Module | Mutants killed | Mutation score | Test strength (killed among mutants that tests reach) |
 |---|---|---|---|
-| trips | 268 / 283 | 95 % | 100 % |
-| passes | 182 / 200 | 91 % | 98 % |
-| maintenance | 86 / 96 | 90 % | 99 % |
+| trips | 245 / 254 | 96 % | 100 % |
+| passes | 175 / 193 | 91 % | 98 % |
+| maintenance | 82 / 90 | 91 % | 99 % |
 
-Before RIA-1113, trips and passes scored 92 % (444 of 483). Three new unit tests killed the mutants that showed real gaps:
+Before RIA-1113, trips and passes scored 93 % (414 of 447); they now score 94 % (420 of 447). Both runs start from `./mvnw clean`, with `dev` merged in: an earlier run that reused compiled classes counted mutants of code since removed. Three new unit tests killed the mutants that showed real gaps:
 
 - **A failed purchase did not have to free the guest's reservation.** No test checked that a purchase whose pass cannot be stored after the payment releases the reservation it made.
 - **A cancelled booking could still start a trip.** No test checked that an unlock confirmed for a booking already cancelled fails the trip.
