@@ -394,10 +394,12 @@ The 50 virtual users stand for a peak above the expected demand of three hotels,
   - is charged exactly when the trip ends after the earliest limit plus the grace period;
   - is the fewest 15-minute blocks that cover the time charged.
 
-  With the rounding up to a started block removed from `OvertimePolicy`, two of the five properties fail.
+  Times are generated to the second, and the expected start of overtime is worked out in the test, not by `OvertimePolicy`. With the rounding up to a started block removed from `OvertimePolicy`, two of the five properties fail; so do two when the end of the stay is left out of the earliest limit.
 - [`HubCapacityPropertiesTest`](../../../backend/src/test/java/com/riaride/fleet/internal/application/HubCapacityPropertiesTest.java) (BR10) covers any capacity, any number of bikes already docked and any number of trips ending there in turn. The hub takes bikes until it is full, never more than its capacity, and every later bike is refused and stays in use. Two ends at the same moment are still checked against PostgreSQL in `EndTripApiIT`.
 
 The Xray JUnit extensions report only JUnit Jupiter tests, so the jqwik properties appear in the Surefire reports but not in Xray.
+
+jqwik stays on 1.9: from 1.10 its licence forbids use by AI coding agents, which this team uses (section 6), and the engine prints instructions aimed at agents into every test run. Dependabot ignores 1.10 and later.
 
 **GBFS contract test (T9).** If the GBFS extension is adopted, the public feed is validated against the official GBFS v3.0 JSON schemas in an integration test.
 
