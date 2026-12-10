@@ -67,7 +67,9 @@ class TelemetryReceiverIT {
             NOW.plusSeconds(5),
             64,
             HUB.toString(),
-            LockState.LOCKED));
+            LockState.LOCKED,
+            40.6405,
+            -8.6538));
 
     assertThat(
             jdbc.queryForObject(
