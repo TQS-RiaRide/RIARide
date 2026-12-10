@@ -129,7 +129,7 @@ class FaultTicketServiceTest {
   @Requirement("RIA-97")
   @Test
   void shouldIgnoreFaultForUnknownBike() {
-    when(fleet.reportFault("EB-901")).thenThrow(new VehicleNotFoundException());
+    when(fleet.reportFault("EB-901")).thenThrow(VehicleNotFoundException.withCode());
 
     var opened = service.openForFault("EB-901", MESSAGE, "BRAKES", "Brake pressure low");
 
