@@ -189,7 +189,7 @@ Pending team review. Full rationale, diagrams and ADRs are in [`docs/architectur
 
 - One feature branch per story, created from `dev` and merged into `dev`; merges only through a pull request approved by another member. `main` is the release branch: `dev` is merged into it by a pull request at the end of each iteration, before the tag. Nobody pushes directly to `dev` or `main`.
 - The Jira key (for example, `RIA-12`) must appear in the branch name, the commits and the pull request.
-- Branch names: `<type>/RIA-<n>-<short-description>`, for example `feat/RIA-31-book-vehicle`. The `PR rules` check (`.github/workflows/pr-rules.yml`) enforces the branch name and the Jira key in the pull request title; Dependabot and the `dev` → `main` release pull request are exempt.
+- Branch names: `<type>/RIA-<n>-<short-description>`, for example `feat/RIA-31-book-vehicle`. The `PR rules` check (`.github/workflows/pr-rules.yml`) enforces the branch name and the Jira key in the pull request title, and is a required check on `dev` and `main`; Dependabot and the `dev` → `main` release pull request are exempt.
 - Commits: Conventional Commits with the key, for example `feat: RIA-31 add booking endpoint`. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `perf`.
 - Merge with a merge commit, never squash, so test-first (TDD) commits stay in the history of `dev` and `main`. For TDD components, commit the failing test before the implementation.
 - Tags at the end of each iteration: `iter1`, `iter2`, ..., `final_v1`. At each tag, a PDF of each report goes in `docs/`.
