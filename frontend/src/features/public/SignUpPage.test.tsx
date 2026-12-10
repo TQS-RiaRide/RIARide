@@ -155,7 +155,14 @@ describe('SignUpPage', () => {
 
   // BR1: only a guest with an active stay can register.
   it('says the stay code is not valid when the backend does not know it', async () => {
-    const { client } = await renderApp({ path: '/sign-up' });
+    const { client } = await renderApp({
+      path: '/sign-up',
+      backend: refusing(
+        new ProblemError(422, 'Invalid stay code', 'No active stay has this code.', [
+          { name: 'stayCode', reason: null },
+        ]),
+      ),
+    });
     fill({ code: 'ZZZZZZZZ' });
 
     await submit();
