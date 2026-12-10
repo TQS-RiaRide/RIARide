@@ -14,17 +14,19 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// A bike reports a fault over telemetry and a ticket is opened for it (RIA-97), like an operator's
-// ticket (OpenTicketService, RIA-92): the bike leaves service, or is flagged until its trip ends,
-// and the ticket is saved in the same transaction. One ticket per fault message id: a redelivered
-// message opens nothing. The check comes before the bike is touched, so a repeat does not lock it;
-// a second check after the bike's lock covers two instances that race, and the unique constraint on
-// the message id is the last backstop. While the bike has an open ticket for the same fault code, a
-// new message opens nothing either: the simulator raises random faults, and a bike in maintenance
-// would otherwise gather a ticket for every repeat. That check needs the bike's id, so it comes
-// after the bike's lock; a partial unique index on open telemetry tickets is its backstop. A fault
-// for an unknown or retired bike is logged and dropped: the simulator's demo fleet reports bikes
-// that no operator has registered.
+/**
+ * A bike reports a fault over telemetry and a ticket is opened for it (RIA-97), like an operator's
+ * ticket (OpenTicketService, RIA-92): the bike leaves service, or is flagged until its trip ends,
+ * and the ticket is saved in the same transaction. One ticket per fault message id: a redelivered
+ * message opens nothing. The check comes before the bike is touched, so a repeat does not lock it;
+ * a second check after the bike's lock covers two instances that race, and the unique constraint on
+ * the message id is the last backstop. While the bike has an open ticket for the same fault code, a
+ * new message opens nothing either: the simulator raises random faults, and a bike in maintenance
+ * would otherwise gather a ticket for every repeat. That check needs the bike's id, so it comes
+ * after the bike's lock; a partial unique index on open telemetry tickets is its backstop. A fault
+ * for an unknown or retired bike is logged and dropped: the simulator's demo fleet reports bikes
+ * that no operator has registered.
+ */
 @Service
 public class FaultTicketService {
 
@@ -34,6 +36,9 @@ public class FaultTicketService {
   private final MaintenanceTicketRepository tickets;
   private final TicketOpener opener;
 
+  /**
+   * Creates the service with the fleet's maintenance port, the ticket repository and the opener.
+   */
   public FaultTicketService(
       VehicleMaintenance fleet, MaintenanceTicketRepository tickets, TicketOpener opener) {
     this.fleet = fleet;
@@ -41,6 +46,12 @@ public class FaultTicketService {
     this.opener = opener;
   }
 
+  /**
+   * Opens a ticket for a fault reported by a bike, unless the message was already handled, the bike
+   * has an open ticket for the same fault code, or the bike is unknown or retired.
+   *
+   * @return the opened ticket, or empty when nothing was opened
+   */
   @Transactional
   public Optional<OpenedTicket> openForFault(
       String vehicleCode, UUID faultMessageId, String faultCode, String description) {

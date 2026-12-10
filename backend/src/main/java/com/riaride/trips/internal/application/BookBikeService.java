@@ -15,18 +15,22 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// Books a bike in advance (RIA-90, BR11): a guest with an active stay (BR1) and a usable pass
-// reserves an available bike with enough battery (BR12), and it is held for the pass for 15
-// minutes. Starting a trip on that bike within the hold uses the booking (StartTripService); once
-// the hold ends unused, ReservationExpiryJob expires it and the bike is available again. The pass
-// stays inactive until the first trip (BR4).
-//
-// A pass holds one bike at a time (BR6): a pass with a trip in progress or a bike still held cannot
-// book another. A hold that already ended is expired here first, and its bike released, even if
-// ReservationExpiryJob has not run yet. Two bookings of the same bike are settled by the vehicle
-// row lock in fleet; two bookings for the same pass at once by the unique index
-// uq_reservation_active_per_pass, whose violation is the same refusal as the check. Any other
-// constraint violation is unexpected and passed on.
+/**
+ * Books a bike in advance (RIA-90, BR11).
+ *
+ * <p>A guest with an active stay (BR1) and a usable pass reserves an available bike with enough
+ * battery (BR12), and it is held for the pass for the configured hold ({@code
+ * riaride.trips.reservation-hold}, 15 minutes). Starting a trip on that bike within the hold uses
+ * the booking (StartTripService); once the hold ends unused, ReservationExpiryJob expires it and
+ * the bike is available again. The pass stays inactive until the first trip (BR4).
+ *
+ * <p>A pass holds one bike at a time (BR6): a pass with a trip in progress or a bike still held
+ * cannot book another. A hold that already ended is expired here first, and its bike released, even
+ * if ReservationExpiryJob has not run yet. Two bookings of the same bike are settled by the vehicle
+ * row lock in fleet; two bookings for the same pass at once by the unique index
+ * uq_reservation_active_per_pass, whose violation is the same refusal as the check. Any other
+ * constraint violation is unexpected and passed on.
+ */
 @Service
 public class BookBikeService {
 
@@ -40,6 +44,11 @@ public class BookBikeService {
   private final Clock clock;
   private final TripsProperties properties;
 
+  /**
+   * Creates the service with its collaborators.
+   *
+   * @param properties supplies how long a booked bike is held (BR11)
+   */
   public BookBikeService(
       GuestDirectory guests,
       PassUsage passes,
@@ -57,6 +66,22 @@ public class BookBikeService {
     this.properties = properties;
   }
 
+  /**
+   * Books the bike for the guest's usable pass, in one transaction.
+   *
+   * @param command the guest and the code of the bike to book
+   * @return the new {@code ACTIVE} reservation, which expires once the hold has passed
+   * @throws NoActiveStayException if the user is not a guest with an active stay (BR1)
+   * @throws NoUsablePassException if the guest has no usable pass
+   * @throws TripAlreadyInProgressException if the pass has a trip starting or in use (BR6)
+   * @throws ReservationAlreadyHeldException if the pass still holds a bike, also when a concurrent
+   *     booking for the same pass won (BR6, BR11)
+   * @throws com.riaride.fleet.VehicleNotFoundException if no bike has this code
+   * @throws com.riaride.fleet.VehicleNotBookableException if the bike is not available or its
+   *     battery is too low (BR12)
+   * @throws org.springframework.dao.DataIntegrityViolationException if any other database
+   *     constraint refuses the reservation
+   */
   @Transactional
   public Reservation book(BookBikeCommand command) {
     var guest =
