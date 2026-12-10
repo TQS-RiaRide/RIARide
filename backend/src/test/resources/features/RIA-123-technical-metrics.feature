@@ -1,10 +1,9 @@
-@RIA-123 @wip
+@RIA-123
 Feature: Technical metrics
   As a hotel manager, I want to see API latency, error rate and telemetry lag,
   so that I know whether the platform is working well.
 
-  The scenarios have no step definitions yet (@wip, excluded from CI); RIA-123 adds them. The values
-  come from Micrometer. The telemetry lag is the time a reading is received minus the time the
+  The values come from Micrometer. The telemetry lag is the time a reading is received minus the time the
   simulator emitted it (SLO3); the metrics show the lag of the latest reading received, so a
   scenario that sends a reading reads its own lag, whatever other scenarios sent before. API
   latency and error rate change from run to run, so the scenarios check that they are shown, as a
