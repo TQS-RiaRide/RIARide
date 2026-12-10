@@ -7,6 +7,7 @@ Implemented so far, on `dev`:
 | Method and path | Role | What it does | Story |
 |---|---|---|---|
 | `POST /api/v1/stays` | Hotel manager, admin | Registers a stay and returns its stay code | 1.1 (RIA-50) |
+| `GET /api/v1/stays` | Hotel manager, admin | Lists the stays that have not ended, with their codes, newest check-in first: the manager's hotel's, every hotel's for an admin; a manager without a hotel gets none | 1.1 (RIA-50, RIA-1106) |
 | `POST /api/v1/guests` | Public | Signs a guest up with an email, a password and a stay code | 1.2 (RIA-51) |
 | `POST /api/v1/passes` | Guest | Buys a pass, charging its price and the deposit | 2.1 (RIA-52) |
 | `GET /api/v1/hubs` | Any platform role | Lists every hub by name, with its hotel, capacity, docked bikes and free slots | RIA-107 |

@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { clearRegistries } from '../../backend/registry';
 import i18n from '../../i18n';
 import { isSupportedLanguage } from '../../i18n/config';
 import { fetchCurrentUser, type CurrentUser } from './api';
 import type { AuthClient } from './authClient';
 import type { DemoAuthClient } from './demoAuth';
 import { AuthContext, type AuthState } from './authContext';
+import { forgetLocalData as forgetLegacyData } from './localData';
 
 type WithPersonas = AuthClient & Pick<DemoAuthClient, 'personas' | 'signInAs'>;
 
@@ -27,7 +27,7 @@ interface AuthProviderProps {
 export default function AuthProvider({
   client,
   loadUser = fetchCurrentUser,
-  forgetLocalData = clearRegistries,
+  forgetLocalData = forgetLegacyData,
   children,
 }: AuthProviderProps) {
   const [state, setState] = useState<AuthState>({ status: 'loading' });
