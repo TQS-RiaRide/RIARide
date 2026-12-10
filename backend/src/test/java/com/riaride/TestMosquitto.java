@@ -64,21 +64,43 @@ public final class TestMosquitto {
     publishTelemetry(vehicleCode, batteryPct, hubId, "LOCKED", EMITTED_AT);
   }
 
+  // The same with the lock state a scenario reports (RIA-58).
+  public static void publishTelemetry(
+      String vehicleCode, int batteryPct, String hubId, String lockState) {
+    publishTelemetry(vehicleCode, batteryPct, hubId, lockState, EMITTED_AT);
+  }
+
   // The same, with the lock state and emission time the scenario needs (RIA-54: the simulator
   // answers UNLOCK with an UNLOCKED reading).
   public static void publishTelemetry(
       String vehicleCode, int batteryPct, String hubId, String lockState, Instant emittedAt) {
+    publishTelemetry(
+        vehicleCode, UUID.randomUUID(), batteryPct, hubId, lockState, emittedAt, 40.6405, -8.6538);
+  }
+
+  // Every field chosen by the test: the same messageId twice is a QoS 1 redelivery (RIA-58).
+  public static void publishTelemetry(
+      String vehicleCode,
+      UUID messageId,
+      int batteryPct,
+      String hubId,
+      String lockState,
+      Instant emittedAt,
+      double lat,
+      double lon) {
     var payload =
         """
         {"messageId": "%s", "emittedAt": "%s", "batteryPct": %d, "lockState": "%s",
-         "hubId": %s, "position": {"lat": 40.6405, "lon": -8.6538}}
+         "hubId": %s, "position": {"lat": %s, "lon": %s}}
         """
             .formatted(
-                UUID.randomUUID(),
+                messageId,
                 emittedAt,
                 batteryPct,
                 lockState,
-                hubId == null ? "null" : "\"" + hubId + "\"");
+                hubId == null ? "null" : "\"" + hubId + "\"",
+                lat,
+                lon);
     publish("riaride/vehicles/" + vehicleCode + "/telemetry", payload);
   }
 
