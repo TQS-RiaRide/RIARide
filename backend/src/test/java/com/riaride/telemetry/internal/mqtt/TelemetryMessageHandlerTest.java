@@ -52,7 +52,9 @@ class TelemetryMessageHandlerTest {
                 Instant.parse("2026-11-30T10:00:05.123Z"),
                 18,
                 "ded64655-0ca3-5c5c-9dd8-c641407a63c5",
-                LockState.LOCKED));
+                LockState.LOCKED,
+                40.6405,
+                -8.6538));
   }
 
   @Requirement("RIA-59")
