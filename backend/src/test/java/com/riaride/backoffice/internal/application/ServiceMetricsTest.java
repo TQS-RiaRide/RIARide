@@ -18,8 +18,9 @@ class ServiceMetricsTest {
 
   private static final Instant NOW = Instant.parse("2026-12-09T10:00:00Z");
 
+  private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
   private final ServiceMetrics metrics =
-      new ServiceMetrics(new SimpleMeterRegistry(), Clock.fixed(NOW, ZoneOffset.UTC));
+      new ServiceMetrics(registry, Clock.fixed(NOW, ZoneOffset.UTC));
 
   private static VehicleTelemetryReceived reading(Instant emittedAt) {
     return new VehicleTelemetryReceived("EB-601", "m-1", emittedAt, 64, null, "UNLOCKED");
@@ -84,5 +85,30 @@ class ServiceMetricsTest {
     metrics.on(reading(NOW.plusSeconds(5)));
 
     assertThat(metrics.snapshot().telemetryLagSeconds()).isEqualByComparingTo(BigDecimal.ZERO);
+  }
+
+  @Test
+  @Requirement("RIA-123")
+  void shouldPublishTheTelemetryLagAsAGaugeInSeconds() {
+    metrics.on(reading(NOW.minusMillis(2250)));
+
+    var gauge = registry.get("riaride.telemetry.lag").gauge();
+    assertThat(gauge.value()).isEqualTo(2.25);
+    assertThat(gauge.getId().getBaseUnit()).isEqualTo("seconds");
+    assertThat(metrics.snapshot().telemetryLagSeconds()).isEqualByComparingTo("2.3");
+  }
+
+  @Test
+  @Requirement("RIA-123")
+  void shouldPublishAZeroLagGaugeBeforeAnyReading() {
+    assertThat(registry.get("riaride.telemetry.lag").gauge().value()).isZero();
+  }
+
+  @Test
+  @Requirement("RIA-123")
+  void shouldPublishZeroLagForAReadingStampedInTheFuture() {
+    metrics.on(reading(NOW.plusSeconds(5)));
+
+    assertThat(registry.get("riaride.telemetry.lag").gauge().value()).isZero();
   }
 }
