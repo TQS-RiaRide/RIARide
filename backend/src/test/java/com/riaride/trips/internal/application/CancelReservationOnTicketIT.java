@@ -4,8 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
-import com.riaride.FixedClockConfiguration;
-import com.riaride.TestcontainersConfiguration;
+import com.riaride.IntegrationTest;
 import com.riaride.fleet.VehicleNotBookableException;
 import com.riaride.maintenance.internal.application.OpenTicketService;
 import java.util.UUID;
@@ -13,8 +12,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 // Integration test (Failsafe): an operator opens a ticket for a reserved bike (RIA-92), with
@@ -22,8 +19,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 // and its active reservation is cancelled, so the guest's pass can hold another bike. Until then,
 // a retry of the guest's failed start does not reuse the hold of a bike in maintenance, and the
 // guest can start on another bike.
-@SpringBootTest
-@Import({TestcontainersConfiguration.class, FixedClockConfiguration.class})
+@IntegrationTest
 class CancelReservationOnTicketIT {
 
   private static final String MARES_CENTRO = "00000000-0000-0000-0000-000000000001";

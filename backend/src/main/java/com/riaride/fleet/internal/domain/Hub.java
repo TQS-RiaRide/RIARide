@@ -13,8 +13,12 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.data.domain.Persistable;
 
-// A place where bikes are docked and where trips start and end (RIA-56): at a hotel of the group
-// or at a tourist spot, with a position in decimal degrees and room for a number of bikes (BR10).
+/**
+ * A place where bikes are docked and where trips start and end (RIA-56).
+ *
+ * <p>A hub is at a hotel of the group or at a tourist spot, with a position in decimal degrees and
+ * room for a number of bikes (BR10).
+ */
 @Entity
 @Table(name = "hub")
 public class Hub implements Persistable<UUID> {
@@ -55,6 +59,7 @@ public class Hub implements Persistable<UUID> {
   // The id is assigned in the domain, so JPA cannot tell a new hub from an existing one.
   @Transient private boolean isNew;
 
+  /** Creates an empty hub; for JPA only. */
   protected Hub() {
     // for JPA
   }
@@ -71,8 +76,20 @@ public class Hub implements Persistable<UUID> {
     this.isNew = true;
   }
 
-  // hotelId is the hotel a HOTEL hub belongs to, and null for a TOURIST_SPOT hub.
-  // The name is stored without leading and trailing spaces (see Names.stripSpaces).
+  /**
+   * Registers a new hub with a random id.
+   *
+   * <p>The name is stored without leading and trailing spaces (see {@link Names#stripSpaces}).
+   *
+   * @param name the hub's name: at most {@value #MAX_NAME_LENGTH} characters, with no control or
+   *     format characters
+   * @param kind whether the hub is at a hotel or at a tourist spot
+   * @param hotelId the hotel a HOTEL hub belongs to, and null for a TOURIST_SPOT hub
+   * @param latitude the latitude in decimal degrees, from -90 to 90
+   * @param longitude the longitude in decimal degrees, from -180 to 180
+   * @param capacity how many bikes the hub takes, at least 1 (BR10)
+   * @throws InvalidHubException when a detail breaks one of these rules
+   */
   public static Hub register(
       String name, HubKind kind, UUID hotelId, double latitude, double longitude, int capacity) {
     final var strippedName = validName(name);
@@ -82,7 +99,12 @@ public class Hub implements Persistable<UUID> {
     return new Hub(strippedName, kind, hotelId, latitude, longitude, capacity);
   }
 
-  // BR10: a hub has room for at least one bike, when registered and whenever its capacity changes.
+  /**
+   * Checks that a hub has room for at least one bike, when registered and whenever its capacity
+   * changes (BR10).
+   *
+   * @throws InvalidHubException when the capacity is below 1
+   */
   public static void requireValidCapacity(int capacity) {
     if (capacity < MIN_CAPACITY) {
       throw new InvalidHubException(
@@ -90,8 +112,14 @@ public class Hub implements Persistable<UUID> {
     }
   }
 
-  // The hotel group sets how many bikes a hub takes (RIA-96, BR10). The fleet module checks, under
-  // the hub's lock, that the bikes already docked there still fit.
+  /**
+   * Sets how many bikes the hub takes, as the hotel group decides (RIA-96, BR10).
+   *
+   * <p>The fleet module checks, under the hub's lock, that the bikes already docked there still
+   * fit.
+   *
+   * @throws InvalidHubException when the capacity is below 1
+   */
   public void changeCapacity(int capacity) {
     requireValidCapacity(capacity);
     this.capacity = capacity;
@@ -123,8 +151,14 @@ public class Hub implements Persistable<UUID> {
     requireNoHotelForTouristSpot(kind, hotelId != null);
   }
 
-  // A tourist spot hub belongs to no hotel. Callers that resolve the hotel from its name check
-  // this first, so the kind decides whether a hotel is allowed before the hotel is looked up.
+  /**
+   * Checks that a tourist spot hub belongs to no hotel.
+   *
+   * <p>Callers that resolve the hotel from its name check this first, so the kind decides whether a
+   * hotel is allowed before the hotel is looked up.
+   *
+   * @throws InvalidHubException when the kind is TOURIST_SPOT and a hotel is given
+   */
   public static void requireNoHotelForTouristSpot(HubKind kind, boolean hasHotel) {
     if (kind == HubKind.TOURIST_SPOT && hasHotel) {
       throw new InvalidHubException("hotel", "A tourist spot hub must not belong to a hotel.");
@@ -141,9 +175,13 @@ public class Hub implements Persistable<UUID> {
     }
   }
 
-  // The straight-line (great-circle) distance to another hub, by the haversine formula. A full hub
-  // uses it to suggest the nearest ones (RIA-55, architecture section 7). At the scale of a city
-  // the sphere is accurate to well under 1 %.
+  /**
+   * Returns the straight-line (great-circle) distance to another hub in metres, by the haversine
+   * formula.
+   *
+   * <p>A full hub uses it to suggest the nearest ones (RIA-55, architecture section 7). At the
+   * scale of a city the sphere is accurate to well under 1 %.
+   */
   public double metersTo(Hub other) {
     var fromLatitude = Math.toRadians(latitude);
     var toLatitude = Math.toRadians(other.latitude);
