@@ -385,6 +385,22 @@ The 50 virtual users stand for a peak above the expected demand of three hotels,
 
 **Evidence (I4).** [RIA-128](https://riaride.atlassian.net/browse/RIA-128) applies it to the overtime calculation (BR7 to BR9), in [`backend/src/test/resources/pict/`](../../../backend/src/test/resources/pict/README.md). The model combines the pass type, the pass expiry, the end of the stay and the trip length (around the 3 h limit and the 15-minute block boundaries); three constraints keep out states the domain cannot reach. PICT generates 22 cases, against 162 for the full product, and `OvertimePairwiseTest` runs each one against `OvertimePolicy`. The test is linked in Xray to the overtime story, [RIA-88](https://riaride.atlassian.net/browse/RIA-88), because Xray rejects a report that names a task.
 
+**Property-based testing.** The example-based unit tests pick the boundaries of a rule. Property-based tests with [jqwik](https://jqwik.net/) state what must hold for every input, and check it on 1,000 generated cases per property. When a case fails, jqwik shrinks it to the smallest one that still fails. They run in Surefire with the other unit tests ([RIA-1114](https://riaride.atlassian.net/browse/RIA-1114)).
+
+- [`OvertimePolicyPropertiesTest`](../../../backend/src/test/java/com/riaride/trips/internal/domain/OvertimePolicyPropertiesTest.java) (BR7 to BR9) uses any policy the domain accepts, and a pass expiry and end of stay anywhere around the trip. It checks that overtime:
+  - is never negative;
+  - costs the blocks times the price per block;
+  - never has fewer blocks when the same trip ends later;
+  - is charged exactly when the trip ends after the earliest limit plus the grace period;
+  - is the fewest 15-minute blocks that cover the time charged.
+
+  Times are generated to the second, and the expected start of overtime is worked out in the test, not by `OvertimePolicy`. With the rounding up to a started block removed from `OvertimePolicy`, two of the five properties fail; so do two when the end of the stay is left out of the earliest limit.
+- [`HubCapacityPropertiesTest`](../../../backend/src/test/java/com/riaride/fleet/internal/application/HubCapacityPropertiesTest.java) (BR10) covers any capacity, any number of bikes already docked and any number of trips ending there in turn. The hub takes bikes until it is full, never more than its capacity, and every later bike is refused and stays in use. Two ends at the same moment are still checked against PostgreSQL in `EndTripApiIT`.
+
+The Xray JUnit extensions report only JUnit Jupiter tests, so the jqwik properties appear in the Surefire reports but not in Xray.
+
+jqwik stays on 1.9: from 1.10 its licence forbids use by AI coding agents, which this team uses (section 6), and the engine prints instructions aimed at agents into every test run. Dependabot ignores 1.10 and later.
+
 **GBFS contract test (T9).** If the GBFS extension is adopted, the public feed is validated against the official GBFS v3.0 JSON schemas in an integration test.
 
 **Mutation testing.** Coverage shows that a line ran, not that a test would notice it change. Section 6.7 warns that AI-written tests can reach the coverage threshold with weak assertions, so [PIT](https://pitest.org/) measures how strong the assertions are. PIT changes the code one small edit at a time (a mutant: a flipped condition, a removed call, a changed return value) and runs the unit tests against each mutant. A mutant the tests fail on is killed; one they still pass is a gap.
