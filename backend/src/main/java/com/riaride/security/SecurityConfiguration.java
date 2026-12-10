@@ -39,6 +39,14 @@ class SecurityConfiguration {
             requests
                 .requestMatchers("/actuator/health", "/actuator/health/**")
                 .permitAll()
+                // Metrics for Prometheus (RIA-123): anonymous, because the scraper has no token.
+                // They
+                // are reachable only inside the Compose network: the frontend's nginx does not
+                // forward /actuator and no port is published. A backend run with
+                // ./mvnw spring-boot:run binds 0.0.0.0, so on a developer machine it is also
+                // reachable from the local network.
+                .requestMatchers(HttpMethod.GET, "/actuator/prometheus")
+                .permitAll()
                 // The API documentation (RIA-107) is public: it lists the endpoints and their
                 // roles, never data. Calling an endpoint from Swagger UI still needs a token.
                 .requestMatchers(

@@ -86,7 +86,9 @@ class PrometheusMetricsIT {
   // The number on the line of this series, whose name is followed by a space or a brace, never a
   // bare prefix: riaride_api_latency_seconds_max shares the prefix of the quantile series.
   private static double valueOf(String exposition, String series) {
-    var line = Pattern.compile("^" + Pattern.quote(series) + "[ {].* (\\S+)$", Pattern.MULTILINE);
+    var line =
+        Pattern.compile(
+            "^" + Pattern.quote(series) + "(?:\\{[^}]*\\})? (\\S+)$", Pattern.MULTILINE);
     var matcher = line.matcher(exposition);
     assertThat(matcher.find()).as("series %s in the exposition", series).isTrue();
     return Double.parseDouble(matcher.group(1));
