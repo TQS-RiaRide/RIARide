@@ -36,8 +36,11 @@ Limits: the latencies are a few milliseconds, so the match says little about the
 ## Run it again
 
 ```sh
+# from the repository root
 docker compose -f infra/compose.yaml --profile monitoring up -d
-cd backend && ./mvnw spring-boot:run     # restart it just before k6
+# in another terminal (restart it just before k6; it keeps running):
+#   (cd backend && ./mvnw spring-boot:run)
+# then, back in the first terminal, from the repository root:
 docker run --rm --user "$(id -u):$(id -g)" --network host -e BASE_URL=http://localhost:8080 \
   -v "$PWD/load:/load:ro" -v "$PWD/load/results:/load/results" \
   grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e run /load/api-metrics.js
