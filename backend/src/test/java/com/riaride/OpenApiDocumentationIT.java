@@ -12,9 +12,6 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
@@ -22,9 +19,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 // are public, the document describes every endpoint of the application (as RoleAccessMatrixIT
 // finds them), and it declares the Keycloak bearer token. A new endpoint is documented without
 // any change here; an endpoint left out of the document fails this test.
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
+@IntegrationTest
 class OpenApiDocumentationIT {
 
   @Autowired private MockMvc mvc;

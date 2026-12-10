@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.FixedClockConfiguration;
-import com.riaride.TestcontainersConfiguration;
+import com.riaride.IntegrationTest;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
@@ -12,17 +12,14 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 // Integration test (Failsafe, PostgreSQL in Testcontainers, MQTT turned off): stands in for a
 // replacement simulator's adapter. It reaches the platform only through TelemetryReceiver, with no
 // broker and no MQTT adapter running, and the business logic behind the port works unchanged
 // (guidelines 4.4).
-@SpringBootTest
-@Import({TestcontainersConfiguration.class, FixedClockConfiguration.class})
+@IntegrationTest
 class TelemetryReceiverIT {
 
   private static final UUID HUB = UUID.fromString("00000000-0000-0000-0000-00000000b161");
