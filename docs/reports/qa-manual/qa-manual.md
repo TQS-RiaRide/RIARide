@@ -374,6 +374,8 @@ A threshold miss fails the k6 run. Results are kept as workflow artifacts and su
 
 The 50 virtual users stand for a peak above the expected demand of three hotels, to leave margin. The runs target staging from a GitHub-hosted runner, so the load generator does not share the VM with the system under test. If staging does not accept connections from outside the university (open risk in architecture section 13), k6 runs from the self-hosted runner or another host inside the network instead, and the results say so, since a generator on the same VM competes with the system for resources.
 
+**Check of the technical metrics (T5, RIA-123).** [`load/api-metrics.js`](../../../load/README.md) loads the public `GET /api/v1/pass-prices` at 50 virtual users for 3 minutes, and the p95 latency, error rate and telemetry lag of the backend's meters (the source of the hotel backoffice metrics page) and of the Grafana dashboard are compared with k6's own numbers. The [record of the run of 10 December](../../../load/results/RIA-123-metrics-match.md) passed every criterion: p95 of 4.9 ms on the meters and in Grafana against 5.9 ms in k6, no errors anywhere, and a request count equal to k6's. The page itself was not read in that run. The endpoint is not book-and-start, so T5 is only partly evidenced until the SLO1 load test exists and the comparison is repeated with it.
+
 **Accessibility (T8).** axe runs inside the Playwright suite on the core pages in both languages, with zero `serious` or `critical` violations allowed.
 
 ### 5.5 Other test techniques
