@@ -15,16 +15,20 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// Starts a trip now (RIA-54): a guest with an active stay (BR1) and a usable pass reserves the bike
-// (BR11, BR12) and gets a STARTING trip; UNLOCK is sent once this transaction commits. The checks
-// here give the common refusals a clear reason. Concurrent starts are settled by the database: the
-// vehicle row lock lets one guest reserve a bike, and the unique indexes allow one active
-// reservation and one trip in progress per pass (BR6).
-//
-// A failed start leaves its reservation active, so the bike stays held for the pass: a retry on the
-// same bike reuses it, and another bike is refused until it expires (BR11). An expired hold is
-// ended here, and its bike released, even if ReservationExpiryJob has not run yet; so is a hold
-// whose bike is no longer reserved.
+/**
+ * Starts a trip now (RIA-54).
+ *
+ * <p>A guest with an active stay (BR1) and a usable pass reserves the bike (BR11, BR12) and gets a
+ * STARTING trip; UNLOCK is sent once this transaction commits. The checks here give the common
+ * refusals a clear reason. Concurrent starts are settled by the database: the vehicle row lock lets
+ * one guest reserve a bike, and the unique indexes allow one active reservation and one trip in
+ * progress per pass (BR6).
+ *
+ * <p>A failed start leaves its reservation active, so the bike stays held for the pass: a retry on
+ * the same bike reuses it, and another bike is refused until it expires (BR11). An expired hold is
+ * ended here, and its bike released, even if ReservationExpiryJob has not run yet; so is a hold
+ * whose bike is no longer reserved.
+ */
 @Service
 public class StartTripService {
 
@@ -37,6 +41,11 @@ public class StartTripService {
   private final Clock clock;
   private final TripsProperties properties;
 
+  /**
+   * Creates the service with its collaborators.
+   *
+   * @param properties supplies how long a reserved bike is held (BR11)
+   */
   public StartTripService(
       GuestDirectory guests,
       PassUsage passes,
@@ -56,6 +65,21 @@ public class StartTripService {
     this.properties = properties;
   }
 
+  /**
+   * Requests the start of a trip on the bike, using the pass's booking of it if there is one.
+   *
+   * <p>The trip stays STARTING until telemetry confirms the unlock (BR13).
+   *
+   * @param command the guest and the code of the bike to ride
+   * @return the new STARTING trip
+   * @throws NoActiveStayException if the user is not a guest with an active stay (BR1)
+   * @throws NoUsablePassException if the guest has no usable pass
+   * @throws TripAlreadyInProgressException if the pass has a trip starting or in use (BR6)
+   * @throws ReservationHeldForAnotherBikeException if the pass still holds a different bike (BR11)
+   * @throws com.riaride.fleet.VehicleNotFoundException if no bike has this code
+   * @throws com.riaride.fleet.VehicleNotBookableException if the bike is not available or its
+   *     battery is too low (BR12)
+   */
   @Transactional
   public Trip start(StartTripCommand command) {
     var guest =

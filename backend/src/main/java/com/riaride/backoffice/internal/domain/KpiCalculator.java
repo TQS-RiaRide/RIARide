@@ -7,21 +7,34 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
-// Computes a hotel's service KPIs for a month (RIA-122), as the Product Owner defined them
-// (RIA-127):
-// - utilization: trip time of the trips started at the hotel's hubs over the time its bikes were
-//   in the fleet during the month (a bike registered during the month counts from then);
-// - availability against the SLA: the share of the tickets closed in the month that were closed by
-//   their deadline;
-// - trips per day: the trips started at the hotel's hubs over the days of the month;
-// - time to repair: the mean time from opening to closing of the tickets closed in the month.
-// A month with nothing in it gives zero, never an error.
+/**
+ * Computes a hotel's service KPIs for a month (RIA-122), as the Product Owner defined them
+ * (RIA-127).
+ *
+ * <ul>
+ *   <li>Utilization: trip time of the trips started at the hotel's hubs over the time its bikes
+ *       were in the fleet during the month (a bike registered during the month counts from then).
+ *   <li>Availability against the SLA: the share of the tickets closed in the month that were closed
+ *       by their deadline.
+ *   <li>Trips per day: the trips started at the hotel's hubs over the days of the month.
+ *   <li>Time to repair: the mean time from opening to closing of the tickets closed in the month.
+ * </ul>
+ *
+ * <p>A month with nothing in it gives zero, never an error.
+ */
 public final class KpiCalculator {
 
   private static final MathContext PRECISION = MathContext.DECIMAL64;
   private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
   private static final BigDecimal SECONDS_PER_HOUR = BigDecimal.valueOf(3600);
 
+  /**
+   * Computes the KPIs of one hotel for a month, each rounded half up to one decimal.
+   *
+   * @param month the reported month
+   * @param activity what happened at the hotel in the month
+   * @return the hotel's KPIs, in percent, trips per day and hours
+   */
   public HotelKpis calculate(ReportingMonth month, HotelActivity activity) {
     BigDecimal tripsPerDay =
         BigDecimal.valueOf(activity.trips()).divide(BigDecimal.valueOf(month.days()), PRECISION);
