@@ -391,7 +391,7 @@ The 50 virtual users stand for a peak above the expected demand of three hotels,
 
 PIT runs on demand, not on every build, because it runs the tests once per mutant: `./mvnw -Pmutation test-compile org.pitest:pitest-maven:mutationCoverage` from `backend/` ([RIA-1113](https://riaride.atlassian.net/browse/RIA-1113)). It mutates the domain and application code of the trips, passes and maintenance modules, takes about 30 seconds, and writes its report to `backend/target/pit-reports/`. It runs only the unit tests, so code that only integration tests check counts as not covered.
 
-Results on 9 December 2026:
+Results on 10 December 2026:
 
 | Module | Mutants killed | Mutation score | Test strength (killed among mutants that tests reach) |
 |---|---|---|---|
