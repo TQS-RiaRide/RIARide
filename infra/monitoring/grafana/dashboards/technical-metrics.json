@@ -31,7 +31,8 @@
       "fieldConfig": {
         "defaults": {
           "unit": "ms",
-          "min": 0
+          "min": 0,
+          "decimals": 0
         },
         "overrides": []
       },
@@ -65,7 +66,8 @@
       "fieldConfig": {
         "defaults": {
           "unit": "percent",
-          "min": 0
+          "min": 0,
+          "decimals": 1
         },
         "overrides": []
       },
@@ -99,7 +101,8 @@
       "fieldConfig": {
         "defaults": {
           "unit": "s",
-          "min": 0
+          "min": 0,
+          "decimals": 1
         },
         "overrides": []
       },
