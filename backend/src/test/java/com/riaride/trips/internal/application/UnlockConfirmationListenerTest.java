@@ -2,7 +2,6 @@ package com.riaride.trips.internal.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -70,10 +69,16 @@ class UnlockConfirmationListenerTest {
         Reservation.hold(
             PASS, new ReservedVehicle(VEHICLE, "EB-201", HUB), REQUESTED, Duration.ofMinutes(15));
     trip = Trip.requestStart(reservation, GUEST, REQUESTED);
-    lenient()
-        .when(trips.findFirstByVehicleCodeOrderByRequestedAtDesc("EB-201"))
+  }
+
+  private void givenTheBikesLatestTripIsTheStartingOne() {
+    when(trips.findFirstByVehicleCodeOrderByRequestedAtDesc("EB-201"))
         .thenReturn(Optional.of(trip));
-    lenient().when(reservations.findById(reservation.getId())).thenReturn(Optional.of(reservation));
+  }
+
+  // Read only when the unlock is answered in time.
+  private void givenItsReservationIsStillHeld() {
+    when(reservations.findById(reservation.getId())).thenReturn(Optional.of(reservation));
   }
 
   private UnlockConfirmationListener listenerAt(long secondsAfterRequest) {
@@ -91,6 +96,8 @@ class UnlockConfirmationListenerTest {
   @Requirement("RIA-54")
   @Test
   void shouldStartTripActivatePassAndPutBikeInUse() {
+    givenTheBikesLatestTripIsTheStartingOne();
+    givenItsReservationIsStillHeld();
     var now = REQUESTED.plusSeconds(10);
     when(passes.canStartTrip(PASS, now)).thenReturn(true);
     when(vehicles.startRide(VEHICLE)).thenReturn(true);
@@ -110,6 +117,7 @@ class UnlockConfirmationListenerTest {
   @Requirement("RIA-54")
   @Test
   void shouldFailAndLockWhenUnlockArrivesAfterTimeout() {
+    givenTheBikesLatestTripIsTheStartingOne();
     listenerAt(31).on(unlockedAt(REQUESTED.plusSeconds(31)));
 
     assertThat(trip.getStatus()).isEqualTo(TripStatus.FAILED);
@@ -125,6 +133,7 @@ class UnlockConfirmationListenerTest {
   @ParameterizedTest(name = "emitted at 29 s, handled at {0} s")
   @ValueSource(longs = {30, 31})
   void shouldFailAndLockWhenAnUnlockEmittedInTimeIsHandledLate(long handledAt) {
+    givenTheBikesLatestTripIsTheStartingOne();
     listenerAt(handledAt).on(unlockedAt(REQUESTED.plusSeconds(29)));
 
     assertThat(trip.getStatus()).isEqualTo(TripStatus.FAILED);
@@ -138,6 +147,7 @@ class UnlockConfirmationListenerTest {
   @Requirement("RIA-54")
   @Test
   void shouldLockAgainWhenLatestTripAlreadyFailed() {
+    givenTheBikesLatestTripIsTheStartingOne();
     trip.failIfUnlockOverdue(REQUESTED.plusSeconds(30), TIMEOUT);
 
     listenerAt(45).on(unlockedAt(REQUESTED.plusSeconds(44)));
@@ -152,6 +162,7 @@ class UnlockConfirmationListenerTest {
   @Requirement("RIA-54")
   @Test
   void shouldIgnoreRepeatedUnlockForTripInUse() {
+    givenTheBikesLatestTripIsTheStartingOne();
     trip.confirmUnlock(REQUESTED.plusSeconds(5), REQUESTED.plusSeconds(5), TIMEOUT);
 
     listenerAt(120).on(unlockedAt(REQUESTED.plusSeconds(119)));
@@ -175,6 +186,7 @@ class UnlockConfirmationListenerTest {
   @Requirement("RIA-54")
   @Test
   void shouldIgnoreUnlockEmittedBeforeTheTripWasRequested() {
+    givenTheBikesLatestTripIsTheStartingOne();
     listenerAt(10).on(unlockedAt(REQUESTED.minusSeconds(61)));
 
     assertThat(trip.getStatus()).isEqualTo(TripStatus.STARTING);
@@ -186,6 +198,8 @@ class UnlockConfirmationListenerTest {
   @Requirement("RIA-54")
   @Test
   void shouldFailAndLockWhenTheBikeIsNoLongerReserved() {
+    givenTheBikesLatestTripIsTheStartingOne();
+    givenItsReservationIsStillHeld();
     var now = REQUESTED.plusSeconds(10);
     when(passes.canStartTrip(PASS, now)).thenReturn(true);
     when(vehicles.startRide(VEHICLE)).thenReturn(false);
@@ -202,6 +216,8 @@ class UnlockConfirmationListenerTest {
   @Requirement("RIA-54")
   @Test
   void shouldFailAndLockWhenThePassCanNoLongerStartATrip() {
+    givenTheBikesLatestTripIsTheStartingOne();
+    givenItsReservationIsStillHeld();
     var now = REQUESTED.plusSeconds(10);
     when(passes.canStartTrip(PASS, now)).thenReturn(false);
 
