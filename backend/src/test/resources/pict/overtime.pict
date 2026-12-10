@@ -9,12 +9,10 @@ MaxTripMinutes:  120, 180
 # The grace period before overtime is charged; the Product Owner set none (RIA-88), 10 min tests it.
 GraceMinutes:    0, 10
 
-# BR8: when the pass expires; BR9: when the stay ends.
+# BR8 and BR9: when the pass expires. A pass never outlasts the stay (BR2, Pass.activate), and a
+# stay pass expires when the stay ends, so the end of the stay is never the earliest limit on its
+# own and is not a factor: the test gives it the pass expiry (see README.md).
 PassExpiry:      60, 240, 2000
-StayEnd:         60, 240, 2000
 
 # Around 2 h and 3 h (each maximum), 3 h 10 min (3 h plus the grace) and the 15-minute blocks.
 TripSeconds:     7200, 7201, 10800, 10801, 11400, 11401, 18000
-
-# BR2, RIA-87: a pass never outlasts the stay, whatever its type.
-[PassExpiry] <= [StayEnd];

@@ -5,7 +5,7 @@ feeds a JUnit parameterized test.
 
 | Model | Cases | Test |
 |---|---|---|
-| `overtime.pict` | `overtime-cases.csv` | `OvertimePairwiseTest`: BR7 to BR9, the overtime of a trip, from the maximum trip duration, the grace period, the pass expiry, the end of the stay and the trip length |
+| `overtime.pict` | `overtime-cases.csv` | `OvertimePairwiseTest`: BR7 to BR9, the overtime of a trip, from the maximum trip duration, the grace period, the pass expiry and the trip length |
 
 ## Regenerate
 
@@ -25,11 +25,17 @@ PICT is deterministic for a given model, so the same model always gives the same
 
 ## What each factor must do
 
-Every factor of a model must be an input of the code under test, or the pairs PICT covers are not
-exercised. The first overtime model (RIA-128) had the pass type as a factor, but `OvertimePolicy`
-only sees when the pass expires, so the pass type never reached it. RIA-1108 replaced it with the
-maximum trip duration (a hotel can change it, RIA-96) and the grace period. The pass type now
-appears only through the constraint that a pass never outlasts the stay (BR2).
+Every factor of a model must be able to change the result of the code under test, or the pairs
+PICT covers are not exercised. The first overtime model (RIA-128) had the pass type as a factor, but
+`OvertimePolicy` only sees when the pass expires, so the pass type never reached it. RIA-1108
+replaced it with the maximum trip duration (a hotel can change it, RIA-96) and the grace period.
+
+The end of the stay was a factor too, constrained to be no earlier than the pass expiry. With that
+constraint it was never the earliest limit, so it never changed a result: leaving it out of
+`OvertimePolicy` kept every pairwise case passing. The constraint is not a choice of the model: a
+pass never outlasts the stay (BR2, `Pass.activate`), and a stay pass expires when the stay ends. So
+the end of the stay is not a factor; the test gives it the pass expiry, as for a stay pass, and
+`OvertimePolicyTest` covers a stay that ends before the maximum trip duration (BR9).
 
 ## The oracle
 
