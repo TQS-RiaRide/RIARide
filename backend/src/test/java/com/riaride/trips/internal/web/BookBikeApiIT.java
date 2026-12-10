@@ -10,7 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.FixedClockConfiguration;
-import com.riaride.TestcontainersConfiguration;
+import com.riaride.IntegrationTest;
 import com.riaride.telemetry.VehicleCommands;
 import com.riaride.telemetry.VehicleUnlocked;
 import com.riaride.trips.internal.application.ReservationExpiryJob;
@@ -25,17 +25,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -45,9 +41,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 // JwtDecoder and the MQTT commands are replaced. A booking holds the bike for 15 minutes, a trip
 // started on the same bike uses it, and a pass holds one bike at a time (BR6), also when two
 // bookings run at the same moment. Today is fixed at 30 November 2026, 10:00 in Vila Ria.
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, FixedClockConfiguration.class})
+@IntegrationTest
 class BookBikeApiIT {
 
   private static final String RESERVATIONS = "/api/v1/reservations";
@@ -69,9 +63,9 @@ class BookBikeApiIT {
 
   @Autowired private ReservationExpiryJob expiryJob;
 
-  @MockitoBean private JwtDecoder jwtDecoder;
+  @Autowired private JwtDecoder jwtDecoder;
 
-  @MockitoBean private VehicleCommands vehicleCommands;
+  @Autowired private VehicleCommands vehicleCommands;
 
   private UUID hubId;
 
