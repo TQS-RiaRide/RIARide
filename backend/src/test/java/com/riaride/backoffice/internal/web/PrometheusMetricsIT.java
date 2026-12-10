@@ -139,4 +139,10 @@ class PrometheusMetricsIT {
     mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, "Bearer " + ADMIN))
         .andExpect(status().isNotFound());
   }
+
+  @Test
+  @Requirement("RIA-123")
+  void shouldRejectAPathThatClimbsToTheActuator() throws Exception {
+    mvc.perform(get("/api/v1/..;/..;/actuator/prometheus")).andExpect(status().isBadRequest());
+  }
 }
