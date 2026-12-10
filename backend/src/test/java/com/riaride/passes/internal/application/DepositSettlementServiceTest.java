@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -73,10 +72,15 @@ class DepositSettlementServiceTest {
   }
 
   private void givenThePassIsClosed() {
+    givenThePassIsClosedButNotLocked();
+    // Read again under its lock when an outcome is recorded.
+    when(passes.findByIdForUpdate(pass.getId())).thenReturn(Optional.of(pass));
+  }
+
+  // A pass whose deposit is already settled is not read again under its lock.
+  private void givenThePassIsClosedButNotLocked() {
     pass.closeIfEndedAt(STAY_ENDS.plusSeconds(60));
     when(passes.findById(pass.getId())).thenReturn(Optional.of(pass));
-    // Read again under its lock only when an outcome is recorded.
-    lenient().when(passes.findByIdForUpdate(pass.getId())).thenReturn(Optional.of(pass));
   }
 
   @Requirement("RIA-114")
@@ -157,7 +161,7 @@ class DepositSettlementServiceTest {
   @Requirement("RIA-114")
   @Test
   void shouldNotSettleADepositTwice() {
-    givenThePassIsClosed();
+    givenThePassIsClosedButNotLocked();
     pass.depositRefunded(5000);
 
     assertThat(service.settleDeposit(pass.getId(), 0L)).isEqualTo(DepositSettlement.NOT_DUE);

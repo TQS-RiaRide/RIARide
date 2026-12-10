@@ -13,8 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.jayway.jsonpath.JsonPath;
-import com.riaride.FixedClockConfiguration;
-import com.riaride.TestcontainersConfiguration;
+import com.riaride.IntegrationTest;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -22,16 +21,12 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -39,9 +34,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 // Integration test (Failsafe): POST /api/v1/stays through the real security filter chain,
 // with PostgreSQL in Testcontainers. Only the JwtDecoder is replaced, so the tests control
 // which roles and hotel the bearer token carries without a running Keycloak.
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, FixedClockConfiguration.class})
+@IntegrationTest
 class RegisterStayApiIT {
 
   private static final String STAYS = "/api/v1/stays";
@@ -60,7 +53,7 @@ class RegisterStayApiIT {
 
   @Autowired private JdbcTemplate jdbc;
 
-  @MockitoBean private JwtDecoder jwtDecoder;
+  @Autowired private JwtDecoder jwtDecoder;
 
   @BeforeEach
   void setUpTokens() {

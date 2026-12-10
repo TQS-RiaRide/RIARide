@@ -3,7 +3,6 @@ package com.riaride.trips.internal.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -67,11 +66,13 @@ class DepositRefundJobTest {
         new DepositRefundJob(deposits, trips, overtime, charges, Clock.fixed(NOW, ZoneOffset.UTC));
   }
 
+  // Only an ended trip is looked up by its id, for the payment of its overtime.
   private static Trip trip(TripStatus status) {
     var trip = mock(Trip.class);
-    lenient().when(trip.getStatus()).thenReturn(status);
-    lenient().when(trip.getId()).thenReturn(UUID.randomUUID());
-    lenient().when(trip.getEndedAt()).thenReturn(NOW.minusSeconds(600));
+    when(trip.getStatus()).thenReturn(status);
+    if (status == TripStatus.ENDED) {
+      when(trip.getId()).thenReturn(UUID.randomUUID());
+    }
     return trip;
   }
 
@@ -94,6 +95,10 @@ class DepositRefundJobTest {
                   Optional.of(new RecordedOvertime(OvertimeChargeResult.FAILED, amountCents)));
       case NONE, PENDING -> {
         when(charges.recordedOf(key(trip))).thenReturn(Optional.empty());
+        if (status == OvertimeStatus.PENDING) {
+          // Checked only while the charge is still being made: ended ten minutes ago.
+          when(trip.getEndedAt()).thenReturn(NOW.minusSeconds(600));
+        }
         when(overtime.of(trip))
             .thenReturn(
                 Optional.of(
