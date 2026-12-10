@@ -85,13 +85,13 @@ test.describe('Technical metrics @RIA-123', { annotation: METRICS }, () => {
 
   // The backend serves /actuator/prometheus without a token, because Prometheus reaches it inside
   // the Compose network. The frontend's nginx forwards the raw URI under /api/v1/, so the public
-  // site must not reach it by path tricks; Spring's StrictHttpFirewall blocks them today.
+  // site must not reach it, by path or by a `;` trick: nginx answers 404 for any /actuator URI and
+  // Spring's StrictHttpFirewall rejects `..;`. Encoded dots are not tried: the client normalises them.
   test('the Prometheus metrics are not served through the public site', async ({ request }) => {
     const paths = [
       '/actuator/prometheus',
       '/api/v1/actuator/prometheus',
       '/api/v1/..;/..;/actuator/prometheus',
-      '/api/v1/%2e%2e/%2e%2e/actuator/prometheus',
     ];
 
     for (const path of paths) {
