@@ -21,7 +21,8 @@
   },
   "stays": {
     "title": "Stays",
-    "emptyTitle": "No stays yet"
+    "emptyTitle": "No stays yet",
+    "loadError": "The stays could not be loaded. Try again in a moment."
   },
   "kpis": {
     "title": "Service indicators",

@@ -43,6 +43,13 @@ export default function BackofficePage() {
                   <Skeleton width={90} height={14} />
                 </li>
               ))}
+            {stays.isError && (
+              <li>
+                <p role="alert" className="form-error">
+                  {t('stays.loadError')}
+                </p>
+              </li>
+            )}
             {stays.isSuccess && stays.data.length === 0 && (
               <li>
                 <EmptyState title={t('stays.emptyTitle')} />

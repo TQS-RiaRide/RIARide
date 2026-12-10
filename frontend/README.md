@@ -26,7 +26,7 @@ Set `VITE_BACKEND_URL` to point the dev server at another backend.
 
 Screens read the platform through one port, `src/backend/Backend.ts`, with two adapters:
 
-- **live** (default): the REST API, and nothing else. Every list comes from the API, so what was created on another device or browser shows too; nothing is kept in `localStorage` (RIA-1106). Stay codes are only held in memory, in the query cache (BR1). The technical metrics have no endpoint yet, so their panel shows an empty state.
+- **live** (default): the REST API, and nothing else. Every list comes from the API, so what was created on another device or browser shows too; nothing is kept in `localStorage` (RIA-1106). Stay codes are only held in memory, in the query cache (BR1).
 - **demo** (`npm run dev:demo`, which is `vite --mode demo`; or `VITE_DATA_MODE=demo` for the dev server): an in-memory Vila Ria with synthetic hubs, bikes, stays and tickets that follows BR6, BR10, BR12 and BR13. The sign-in page offers the synthetic personas instead of Keycloak. Nothing reaches a server. A production build (`npm run build`, the image and the Keycloak theme jar) is always live: demo mode signs anyone in as any role, so Vite leaves the demo modules out of it.
 
 ## Login and roles

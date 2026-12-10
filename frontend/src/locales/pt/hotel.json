@@ -21,7 +21,8 @@
   },
   "stays": {
     "title": "Estadias",
-    "emptyTitle": "Ainda sem estadias"
+    "emptyTitle": "Ainda sem estadias",
+    "loadError": "Não foi possível carregar as estadias. Tente daqui a pouco."
   },
   "kpis": {
     "title": "Indicadores do serviço",

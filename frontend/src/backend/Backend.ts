@@ -31,12 +31,9 @@ export type DataMode = 'live' | 'demo';
 /**
  * Everything the screens need from the platform: one port, two adapters.
  *
- * - live: the real REST API. Where the API has no read endpoint yet (trip
- *   history, technical metrics: RIA-118, RIA-123), it lists what this
- *   browser created or read, and returns null where nothing can be known.
+ * - live: the real REST API. Every list is read from it; nothing is kept in the
+ *   browser (RIA-1106).
  * - demo: an in-memory Vila Ria with synthetic data, so the UI runs with no backend.
- *
- * Replacing a stopgap with a real endpoint only changes liveBackend.ts.
  */
 export interface Backend {
   readonly mode: DataMode;
