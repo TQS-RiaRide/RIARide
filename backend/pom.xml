@@ -26,6 +26,9 @@
 		<stripe-java.version>34.2.0</stripe-java.version>
 		<wiremock.version>3.13.2</wiremock.version>
 		<xray-junit-extensions.version>1.1.0</xray-junit-extensions.version>
+		<!-- Kept below 1.10: from 1.10 jqwik forbids use by AI coding agents and prints text aimed at
+		     them into the test output (RIA-1114, see .github/dependabot.yml). -->
+		<jqwik.version>1.9.3</jqwik.version>
 		<testcontainers-keycloak.version>4.4.1</testcontainers-keycloak.version>
 		<spotless.version>3.12.0</spotless.version>
 		<google-java-format.version>2.0.0</google-java-format.version>
@@ -181,6 +184,13 @@
 			<groupId>app.getxray</groupId>
 			<artifactId>xray-junit-extensions</artifactId>
 			<version>${xray-junit-extensions.version}</version>
+			<scope>test</scope>
+		</dependency>
+		<!-- Property-based tests (RIA-1114): jqwik runs on the JUnit Platform, in Surefire. -->
+		<dependency>
+			<groupId>net.jqwik</groupId>
+			<artifactId>jqwik</artifactId>
+			<version>${jqwik.version}</version>
 			<scope>test</scope>
 		</dependency>
 		<dependency>
