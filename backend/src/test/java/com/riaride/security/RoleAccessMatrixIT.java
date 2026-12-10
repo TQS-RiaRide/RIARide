@@ -279,7 +279,18 @@ class RoleAccessMatrixIT {
       List.of(
           new Endpoint("POST", "/api/v1/guests", "/api/v1/guests", EVERY_ROLE),
           // The base pass prices (RIA-121), which the landing page shows before login.
-          new Endpoint("GET", "/api/v1/pass-prices", "/api/v1/pass-prices", EVERY_ROLE));
+          new Endpoint("GET", "/api/v1/pass-prices", "/api/v1/pass-prices", EVERY_ROLE),
+          // The GBFS feed of the network (RIA-1116), public like every GBFS feed.
+          gbfs("gbfs"),
+          gbfs("system_information"),
+          gbfs("vehicle_types"),
+          gbfs("station_information"),
+          gbfs("station_status"));
+
+  private static Endpoint gbfs(String feed) {
+    var path = "/api/v1/gbfs/" + feed + ".json";
+    return new Endpoint("GET", path, path, EVERY_ROLE);
+  }
 
   @DynamicPropertySource
   static void keycloakProperties(DynamicPropertyRegistry registry) {
