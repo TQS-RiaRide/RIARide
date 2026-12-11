@@ -7,6 +7,7 @@ import com.riaride.FixedClockConfiguration;
 import com.riaride.TestRows;
 import com.riaride.TestcontainersConfiguration;
 import com.riaride.telemetry.VehicleFaultDetected;
+import com.riaride.telemetry.VehicleRegistrations;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
@@ -19,6 +20,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.modulith.test.ApplicationModuleTest.BootstrapMode;
 import org.springframework.modulith.test.Scenario;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 // Module integration test (RIA-97): the maintenance module opens one ticket when the telemetry
 // module's VehicleFaultDetected event is published, with PostgreSQL in Testcontainers and the
@@ -30,6 +32,9 @@ class VehicleFaultModuleIT {
   private static final String BIKE = "EB-971";
 
   @Autowired private JdbcTemplate jdbc;
+
+  // The port fleet announces bikes through (RIA-1143); telemetry is not bootstrapped here.
+  @MockitoBean private VehicleRegistrations registrations;
 
   private UUID hub;
 
