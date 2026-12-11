@@ -377,6 +377,18 @@ export function usePublishRoute() {
   });
 }
 
+/** Checks a guest out early or cancels a stay (RIA-1147). */
+export function useChangeStay() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ stayId, kind }: { stayId: string; kind: 'checkOut' | 'cancel' }) =>
+      kind === 'checkOut' ? backend.checkOutStay(stayId) : backend.cancelStay(stayId),
+    // Also after a refusal: the list may be what was out of date.
+    onSettled: () => client.invalidateQueries({ queryKey: keys.stays }),
+  });
+}
+
 export function useRegisterStay() {
   const backend = useBackend();
   const client = useQueryClient();

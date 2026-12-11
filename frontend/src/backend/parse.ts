@@ -283,7 +283,7 @@ export function parseStay(value: unknown): Stay {
     stayCode: str(r, 'stayCode', 'stay'),
     checkIn: str(r, 'checkIn', 'stay'),
     checkOut: str(r, 'checkOut', 'stay'),
-    status: oneOf(r, 'status', ['ACTIVE', 'CHECKED_OUT'] as const, 'stay'),
+    status: oneOf(r, 'status', ['ACTIVE', 'CHECKED_OUT', 'CANCELLED'] as const, 'stay'),
   };
 }
 

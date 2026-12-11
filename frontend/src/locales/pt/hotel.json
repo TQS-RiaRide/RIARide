@@ -22,7 +22,29 @@
   "stays": {
     "title": "Estadias",
     "emptyTitle": "Ainda sem estadias",
-    "loadError": "Não foi possível carregar as estadias. Tente daqui a pouco."
+    "loadError": "Não foi possível carregar as estadias. Tente daqui a pouco.",
+    "checkOut": {
+      "action": "Check-out antecipado",
+      "label": "Check-out antecipado: {{name}}",
+      "title": "Fazer hoje o check-out de {{name}}?",
+      "body": "A estadia acaba no fim do dia de hoje, e o passe do hóspede, se o tiver, também. Uma bicicleta não devolvida até lá é cobrada como tempo extra. O preço do passe não é reembolsado.",
+      "confirm": "Fazer check-out",
+      "done": "O check-out de {{name}} passou para hoje."
+    },
+    "cancel": {
+      "action": "Cancelar estadia",
+      "label": "Cancelar estadia: {{name}}",
+      "title": "Cancelar a estadia de {{name}}?",
+      "body": "O código da estadia deixa de funcionar. Não pode ser anulado.",
+      "confirm": "Cancelar estadia",
+      "done": "A estadia de {{name}} foi cancelada. O código já não funciona."
+    },
+    "keep": "Manter estadia",
+    "errors": {
+      "hasPass": "Este hóspede já comprou um passe, que não pode ser reembolsado, por isso a estadia não pode ser cancelada.",
+      "changed": "A estadia mudou entretanto. Feche e confirme na lista.",
+      "generic": "Não foi possível alterar a estadia. Tente daqui a pouco."
+    }
   },
   "kpis": {
     "title": "Indicadores do serviço",

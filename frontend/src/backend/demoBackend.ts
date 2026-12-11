@@ -28,6 +28,7 @@ import {
   parseVehicle,
 } from './parse';
 import { ProblemError } from './problem';
+import { todayInVilaRia } from '../lib/format';
 import {
   ASSIGNABLE_ROLES,
   type Account,
@@ -428,6 +429,23 @@ export function createDemoBackend({
     },
 
     stays: () => settle(() => [...state.stays]),
+
+    checkOutStay: (stayId) =>
+      settle(() => {
+        const stay = state.stays.find((s) => s.id === stayId);
+        if (!stay) throw notFound('Stay');
+        const changed: Stay = { ...stay, checkOut: todayInVilaRia(new Date(now())) };
+        state.stays = state.stays.map((s) => (s.id === stayId ? changed : s));
+        return changed;
+      }),
+
+    cancelStay: (stayId) =>
+      settle(() => {
+        const stay = state.stays.find((s) => s.id === stayId);
+        if (!stay) throw notFound('Stay');
+        state.stays = state.stays.filter((s) => s.id !== stayId);
+        return { ...stay, status: 'CANCELLED' as const };
+      }),
 
     registerStay(request) {
       return settle(() => {

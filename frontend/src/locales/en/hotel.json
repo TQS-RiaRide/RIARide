@@ -22,7 +22,29 @@
   "stays": {
     "title": "Stays",
     "emptyTitle": "No stays yet",
-    "loadError": "The stays could not be loaded. Try again in a moment."
+    "loadError": "The stays could not be loaded. Try again in a moment.",
+    "checkOut": {
+      "action": "Check out early",
+      "label": "Check out early: {{name}}",
+      "title": "Check out {{name}} today?",
+      "body": "The stay ends at the end of today, and so does any pass of the guest. A bike not returned by then is charged as overtime. The price of a pass is not refunded.",
+      "confirm": "Check out",
+      "done": "{{name}} now checks out today."
+    },
+    "cancel": {
+      "action": "Cancel stay",
+      "label": "Cancel stay: {{name}}",
+      "title": "Cancel the stay of {{name}}?",
+      "body": "The stay code stops working. This cannot be undone.",
+      "confirm": "Cancel stay",
+      "done": "The stay of {{name}} is cancelled. Its code no longer works."
+    },
+    "keep": "Keep stay",
+    "errors": {
+      "hasPass": "This guest already bought a pass, which cannot be refunded, so the stay cannot be cancelled.",
+      "changed": "The stay changed meanwhile. Close this and check the list.",
+      "generic": "The stay could not be changed. Try again in a moment."
+    }
   },
   "kpis": {
     "title": "Service indicators",

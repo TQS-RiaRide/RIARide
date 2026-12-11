@@ -183,7 +183,7 @@ export interface Stay {
   stayCode: string;
   checkIn: string;
   checkOut: string;
-  status: 'ACTIVE' | 'CHECKED_OUT';
+  status: 'ACTIVE' | 'CHECKED_OUT' | 'CANCELLED';
 }
 
 /**

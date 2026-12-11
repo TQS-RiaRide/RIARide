@@ -1,14 +1,18 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HOTELS } from '../../backend/hotels';
 import { useStays } from '../../backend/queries';
-import { EmptyState, Panel, Skeleton } from '../../components/ui/ui';
-import { formatDay } from '../../lib/format';
+import type { Stay } from '../../backend/types';
+import { Button, EmptyState, Panel, Skeleton } from '../../components/ui/ui';
+import { formatDay, todayInVilaRia } from '../../lib/format';
 import KpiPanel from './KpiPanel';
 import HubCapacityPanel from './HubCapacityPanel';
 import PassPricesPanel from './PassPricesPanel';
 import UsageRulesPanel from './UsageRulesPanel';
 import RoutesPanel from './RoutesPanel';
 import RegisterStayForm from './RegisterStayForm';
+import { stayChangeFor, type StayChange } from './stayChange';
+import StayChangeSheet from './StayChangeSheet';
 import './hotel.css';
 import Pagination from '../../components/ui/Pagination';
 import { usePagination } from '../../lib/pagination';
@@ -23,6 +27,11 @@ export default function BackofficePage() {
   const stays = useStays();
   const hotelName = (id: string) => HOTELS.find((h) => h.id === id)?.name ?? '—';
   const staysPage = usePagination(stays.data ?? [], STAYS_PAGE_SIZE);
+  const today = todayInVilaRia();
+  // The change being confirmed stays set while its sheet closes.
+  const [asked, setAsked] = useState<{ stay: Stay; change: StayChange } | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [done, setDone] = useState<{ name: string; change: StayChange } | null>(null);
 
   return (
     <div className="hotel-page">
@@ -55,19 +64,42 @@ export default function BackofficePage() {
                 <EmptyState title={t('stays.emptyTitle')} />
               </li>
             )}
-            {staysPage.items.map((stay) => (
-              <li key={stay.id} className="stay-row">
-                <span className="stay-main">
-                  <span className="stay-name">{stay.guestName}</span>
-                  <span className="stay-sub">
-                    {hotelName(stay.hotelId)} · {formatDay(stay.checkIn, i18n.language)} →{' '}
-                    {formatDay(stay.checkOut, i18n.language)}
+            {staysPage.items.map((stay) => {
+              const change = stayChangeFor(stay, today);
+              return (
+                <li key={stay.id} className="stay-row">
+                  <span className="stay-main">
+                    <span className="stay-name">{stay.guestName}</span>
+                    <span className="stay-sub">
+                      {hotelName(stay.hotelId)} · {formatDay(stay.checkIn, i18n.language)} →{' '}
+                      {formatDay(stay.checkOut, i18n.language)}
+                    </span>
                   </span>
-                </span>
-                <span className="num stay-code-small">{stay.stayCode}</span>
-              </li>
-            ))}
+                  <span className="stay-side">
+                    <span className="num stay-code-small">{stay.stayCode}</span>
+                    {change && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="hit-slop"
+                        aria-label={t(`stays.${change}.label`, { name: stay.guestName })}
+                        onClick={() => {
+                          setAsked({ stay, change });
+                          setConfirming(true);
+                          setDone(null);
+                        }}
+                      >
+                        {t(`stays.${change}.action`)}
+                      </Button>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
+          <p role="status" className="stay-done">
+            {done && t(`stays.${done.change}.done`, { name: done.name })}
+          </p>
           <Pagination
             page={staysPage.page}
             total={staysPage.total}
@@ -77,6 +109,20 @@ export default function BackofficePage() {
           />
         </Panel>
       </div>
+
+      {asked && (
+        <StayChangeSheet
+          key={`${asked.stay.id}:${asked.change}`}
+          stay={asked.stay}
+          change={asked.change}
+          open={confirming}
+          onOpenChange={setConfirming}
+          onDone={() => {
+            setConfirming(false);
+            setDone({ name: asked.stay.guestName, change: asked.change });
+          }}
+        />
+      )}
 
       <KpiPanel />
 

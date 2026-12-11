@@ -85,6 +85,27 @@
   color: var(--color-ink-3);
 }
 
+.stay-side {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-1);
+}
+
+.stay-done {
+  padding: var(--space-2) var(--space-5);
+  font-size: var(--text-sm);
+}
+
+.stay-done:empty {
+  padding: 0;
+}
+
+.stay-confirm {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
 .stay-code-small {
   font-size: var(--text-sm);
   letter-spacing: 0.04em;

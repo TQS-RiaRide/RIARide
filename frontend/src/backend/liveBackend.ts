@@ -278,6 +278,18 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       return list(await call('/api/v1/stays'), parseStay, 'stays');
     },
 
+    async checkOutStay(stayId) {
+      return parseStay(
+        await call(`/api/v1/stays/${encodeURIComponent(stayId)}/check-out`, { method: 'POST' }),
+      );
+    },
+
+    async cancelStay(stayId) {
+      return parseStay(
+        await call(`/api/v1/stays/${encodeURIComponent(stayId)}/cancel`, { method: 'POST' }),
+      );
+    },
+
     async registerStay(request) {
       return parseStay(
         await call('/api/v1/stays', {
