@@ -12,7 +12,6 @@ import static org.awaitility.Awaitility.await;
 
 import com.riaride.TestClock;
 import com.riaride.trips.internal.application.OvertimeRetryJob;
-import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -35,12 +34,6 @@ public class OvertimeSteps {
     this.jdbc = jdbc;
     this.clock = clock;
     this.retryJob = retryJob;
-  }
-
-  // A publication left by another scenario must not be retried in this one.
-  @Before
-  public void deleteEventPublications() {
-    jdbc.update("delete from event_publication");
   }
 
   private String passId() {
