@@ -31,6 +31,9 @@
     "tripsPerDay": "Trips per day",
     "repair": "Average time to repair",
     "hours": "{{value}} h",
+    "month": "Month",
+    "soFar": "{{month}} (so far)",
+    "noData": "There is no data for this month: no trips and no closed tickets.",
     "noHotelsTitle": "No hotel to show",
     "noHotelsBody": "Your account manages no hotel of the group.",
     "apiP95": "API latency, p95",
@@ -39,7 +42,7 @@
     "seconds": "{{value}} s",
     "unavailableTitle": "The indicators are not available yet",
     "unavailableBody": "They appear here once the platform computes them.",
-    "availabilityNote": "Availability against the SLA: share of the tickets closed last month within their 24-hour deadline."
+    "availabilityNote": "Availability against the SLA: share of the tickets closed in the month shown within their 24-hour deadline."
   },
   "prices": {
     "title": "Base prices of the passes",

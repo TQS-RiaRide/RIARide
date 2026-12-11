@@ -1,6 +1,6 @@
 package com.riaride.backoffice.internal.web;
 
-import com.riaride.backoffice.internal.application.MonthNotOverException;
+import com.riaride.backoffice.internal.application.MonthNotStartedException;
 import java.util.List;
 import java.util.Map;
 import org.springframework.core.Ordered;
@@ -23,9 +23,9 @@ class KpiProblemHandler {
     return invalid(exception.getMessage());
   }
 
-  @ExceptionHandler(MonthNotOverException.class)
-  ProblemDetail monthNotOver(MonthNotOverException exception) {
-    return invalid("The KPIs of a month are shown once the month is over.");
+  @ExceptionHandler(MonthNotStartedException.class)
+  ProblemDetail monthNotStarted(MonthNotStartedException exception) {
+    return invalid("A month that has not started has no KPIs.");
   }
 
   private static ProblemDetail invalid(String reason) {

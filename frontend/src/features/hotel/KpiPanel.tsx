@@ -1,22 +1,32 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useKpis, useTechMetrics } from '../../backend/queries';
 import type { HotelKpis, TechMetrics } from '../../backend/types';
 import { EmptyState, Panel, Skeleton } from '../../components/ui/ui';
 import { formatPercent, intlLocale } from '../../lib/format';
+import { reportingMonths } from './reportingMonths';
 
-// Last month's four service indicators per hotel (RIA-122): utilization, availability against the
+// A month's four service indicators per hotel (RIA-122): utilization, availability against the
 // SLA (the share of repairs closed within their deadline; Product Owner, RIA-127), trips per day
-// and average time to repair. A hotel manager sees their hotel; an admin, every
-// hotel. The technical metrics (RIA-123) follow when the platform reports them.
+// and average time to repair. The manager chooses the month; last month at first (RIA-1151). A
+// hotel manager sees their hotel; an admin, every hotel. The technical metrics (RIA-123) follow
+// when the platform reports them.
 export default function KpiPanel() {
   const { t } = useTranslation('hotel');
-  const kpis = useKpis();
+  const [months] = useState(() => reportingMonths(new Date()));
+  const [currentMonth, lastMonth] = months;
+  const [month, setMonth] = useState(lastMonth);
+  const kpis = useKpis(month);
   const techMetrics = useTechMetrics();
   const data = kpis.data;
+  // In the header of every state, so the choice stays, with its focus, while a month loads.
+  const monthChoice = (
+    <MonthChoice months={months} current={currentMonth} value={month} onChange={setMonth} />
+  );
 
   if (kpis.isPending) {
     return (
-      <Panel title={t('kpis.title')} titleId="kpi-title">
+      <Panel title={t('kpis.title')} titleId="kpi-title" actions={monthChoice}>
         <div aria-busy="true">
           <Skeleton width="100%" height={140} radius={12} />
         </div>
@@ -26,7 +36,7 @@ export default function KpiPanel() {
 
   if (!data) {
     return (
-      <Panel title={t('kpis.title')} titleId="kpi-title">
+      <Panel title={t('kpis.title')} titleId="kpi-title" actions={monthChoice}>
         <EmptyState tone="note" title={t('kpis.unavailableTitle')}>
           {t('kpis.unavailableBody')}
         </EmptyState>
@@ -35,20 +45,63 @@ export default function KpiPanel() {
   }
 
   return (
-    <Panel title={t('kpis.title')} titleId="kpi-title">
+    <Panel title={t('kpis.title')} titleId="kpi-title" actions={monthChoice}>
       {data.hotels.length === 0 ? (
         <EmptyState tone="note" title={t('kpis.noHotelsTitle')}>
           {t('kpis.noHotelsBody')}
         </EmptyState>
       ) : (
-        <KpiTable month={data.month} hotels={data.hotels} />
+        <KpiTable month={data.month} current={currentMonth} hotels={data.hotels} />
       )}
       {techMetrics.data && <TechMetricList metrics={techMetrics.data} />}
     </Panel>
   );
 }
 
-function KpiTable({ month, hotels }: { month: string; hotels: HotelKpis[] }) {
+function MonthChoice({
+  months,
+  current,
+  value,
+  onChange,
+}: {
+  months: string[];
+  current: string;
+  value: string;
+  onChange: (month: string) => void;
+}) {
+  const { t, i18n } = useTranslation('hotel');
+  return (
+    <label className="kpi-month">
+      <span className="field-label">{t('kpis.month')}</span>
+      <select className="input" value={value} onChange={(event) => onChange(event.target.value)}>
+        {months.map((month) => (
+          <option key={month} value={month}>
+            {month === current
+              ? t('kpis.soFar', { month: monthLabel(month, i18n.language) })
+              : monthLabel(month, i18n.language)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+// No trip started and no ticket was closed: every indicator of every hotel is zero.
+function hasNoData(hotels: HotelKpis[]): boolean {
+  return hotels.every(
+    (hotel) => hotel.trips === 0 && hotel.availabilityPct === 0 && hotel.avgHoursToRepair === 0,
+  );
+}
+
+function KpiTable({
+  month,
+  current,
+  hotels,
+}: {
+  month: string;
+  current: string;
+  hotels: HotelKpis[];
+}) {
   const { t, i18n } = useTranslation('hotel');
   const percent = (value: number) => formatPercent(value, i18n.language, 1);
   const decimal = (value: number) =>
@@ -57,10 +110,13 @@ function KpiTable({ month, hotels }: { month: string; hotels: HotelKpis[] }) {
       maximumFractionDigits: 1,
     });
 
+  const label = monthLabel(month, i18n.language);
+
   return (
     <div className="table-scroll">
+      {hasNoData(hotels) && <p className="kpi-note">{t('kpis.noData')}</p>}
       <table className="kpi-table">
-        <caption>{monthLabel(month, i18n.language)}</caption>
+        <caption>{month === current ? t('kpis.soFar', { month: label }) : label}</caption>
         <thead>
           <tr>
             <th scope="col">{t('kpis.hotel')}</th>

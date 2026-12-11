@@ -34,7 +34,7 @@ export const keys = {
   stays: ['stays'] as const,
   routes: ['routes'] as const,
   route: (id: string) => ['routes', id] as const,
-  kpis: ['kpis'] as const,
+  kpis: (month: string) => ['kpis', month] as const,
   usageRule: ['usageRule'] as const,
   accounts: ['accounts'] as const,
   accountSearch: (search: string) => ['accounts', search] as const,
@@ -221,9 +221,9 @@ export function useStays() {
   return useQuery({ queryKey: keys.stays, queryFn: () => backend.stays() });
 }
 
-export function useKpis() {
+export function useKpis(month: string) {
   const backend = useBackend();
-  return useQuery({ queryKey: keys.kpis, queryFn: () => backend.kpis() });
+  return useQuery({ queryKey: keys.kpis(month), queryFn: () => backend.kpis(month) });
 }
 
 export function useTechMetrics() {

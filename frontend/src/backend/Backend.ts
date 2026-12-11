@@ -112,8 +112,11 @@ export interface Backend {
   /** Deactivates or reactivates an account; a deactivated account cannot log in (RIA-113). */
   changeAccountStatus(accountId: string, active: boolean): Promise<Account>;
 
-  /** Last month's service KPIs per hotel the caller sees (RIA-122); null when unavailable. */
-  kpis(): Promise<Kpis | null>;
+  /**
+   * The service KPIs of a month (YYYY-MM; last month when left out) per hotel the caller sees
+   * (RIA-122, RIA-1151); null when unavailable.
+   */
+  kpis(month?: string): Promise<Kpis | null>;
   /** Null when the platform cannot report them yet (RIA-123). */
   techMetrics(): Promise<TechMetrics | null>;
 }

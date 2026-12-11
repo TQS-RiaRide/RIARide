@@ -278,7 +278,7 @@ The `PaymentGateway` port reports a failed charge as transient (network error, S
 
 ### Service KPIs
 
-*Implemented so far (RIA-122):* `GET /api/v1/kpis` shows a hotel manager their hotel's KPIs for a calendar month in Lisbon time, last month by default, and an admin every hotel's. A month that is not over is refused, so the figures no longer change once shown. `backoffice` reads the other modules through read-only public queries and computes the KPIs in `KpiCalculator`, with no table of its own:
+*Implemented so far (RIA-122):* `GET /api/v1/kpis` shows a hotel manager their hotel's KPIs for a calendar month in Lisbon time, last month by default, and an admin every hotel's. The manager can choose a past month or the current one (RIA-1151); the current month is computed up to now, over the days begun so far, and a month that has not started is refused. `backoffice` reads the other modules through read-only public queries and computes the KPIs in `KpiCalculator`, with no table of its own:
 
 | KPI | Per hotel, for the month (Product Owner decision, RIA-127) |
 |---|---|

@@ -35,7 +35,7 @@ class KpiController {
     this.kpis = kpis;
   }
 
-  // month: YYYY-MM, a month that is over; last month when left out.
+  // month: YYYY-MM, the current month or a past one; last month when left out.
   @GetMapping
   @PreAuthorize("hasAnyRole('HOTEL_MANAGER', 'ADMIN')")
   KpiResponse kpis(

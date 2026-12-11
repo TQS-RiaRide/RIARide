@@ -473,7 +473,8 @@ export function createDemoBackend({
       });
     },
 
-    kpis: () => settle(() => DEMO_KPIS),
+    // The sample figures stand for whichever month is asked.
+    kpis: (month = DEMO_KPIS.month) => settle(() => ({ ...DEMO_KPIS, month })),
     techMetrics: () => settle(() => parseTechMetrics(DEMO_TECH_METRICS)),
   };
 }
