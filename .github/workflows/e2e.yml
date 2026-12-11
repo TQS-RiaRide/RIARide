@@ -1,8 +1,8 @@
 name: E2E
 
 # Playwright end-to-end and accessibility tests of the web UI against the Compose stack
-# (QA Manual 5.3 and 5.4). They run outside the regular build: nightly on main, on each
-# iteration tag, and on demand, so the author of a story that changes a core UI flow links a
+# (QA Manual 5.3 and 5.4). They run outside the regular build: nightly on main and on dev, on
+# each iteration tag, and on demand, so the author of a story that changes a core UI flow links a
 # green run in the pull request (QA Manual 4.1). On demand means either "Run workflow" on a
 # branch, or adding the label `e2e` to a pull request (needed until this workflow is on main,
 # since GitHub offers "Run workflow" only for workflows on the default branch). The run on a tag
@@ -11,7 +11,7 @@ name: E2E
 
 on:
   schedule:
-    - cron: "30 2 * * *" # 02:30 UTC, on the default branch (main)
+    - cron: "30 2 * * *" # 02:30 UTC; GitHub starts it on main, and the job runs main and dev
   workflow_dispatch:
   push:
     tags: ["iter*", "final*"]
@@ -29,12 +29,22 @@ concurrency:
 
 jobs:
   e2e:
-    name: Playwright against the Compose stack
+    name: Playwright against the Compose stack${{ matrix.ref && format(' ({0})', matrix.ref) || '' }}
     if: github.event_name != 'pull_request' || github.event.label.name == 'e2e'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # A schedule only ever runs on the default branch, so the nightly run checks out main and dev
+    # itself: a regression on dev shows the next morning, not at the end of the iteration. Any
+    # other event runs only the ref that started it (an empty ref). The steps are always those of
+    # this file on main, so a change to them reaches the nightly run of dev only at the next release.
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: ${{ fromJSON(github.event_name == 'schedule' && '["main", "dev"]' || '[""]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.ref }}
 
       - name: Generate infra/.env with passwords for this run only
         run: |
@@ -127,7 +137,7 @@ jobs:
         if: ${{ !cancelled() && hashFiles('e2e/lighthouse-report/*.html') != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: lighthouse-report
+          name: lighthouse-report${{ matrix.ref && format('-{0}', matrix.ref) || '' }}
           path: e2e/lighthouse-report/
           retention-days: 14
 
@@ -135,17 +145,18 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report${{ matrix.ref && format('-{0}', matrix.ref) || '' }}
           path: |
             e2e/playwright-report/
             e2e/test-results/
           retention-days: 14
 
       # On main only, as for the other reports (QA Manual 2.3): a run on a branch is evidence for
-      # its pull request, not for the iteration. Failed runs are imported too, so a failing test
+      # its pull request, not for the iteration. The nightly run of dev also starts on main, so
+      # its checked-out ref decides. Failed runs are imported too, so a failing test
       # shows as failing in Xray. Each test carries its story in a "requirements" property.
       - name: Import the results into Xray
-        if: always() && github.ref == 'refs/heads/main' && hashFiles('e2e/test-results/junit-*.xml') != ''
+        if: always() && github.ref == 'refs/heads/main' && matrix.ref != 'dev' && hashFiles('e2e/test-results/junit-*.xml') != ''
         uses: mikepenz/xray-action@93fcac936537e41c08c7191229e6106ae511f0da # v4.2.0
         with:
           username: ${{ secrets.XRAY_CLIENT_ID }}

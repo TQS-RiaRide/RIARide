@@ -10,5 +10,5 @@
     "allowImportingTsExtensions": true,
     "types": ["node"]
   },
-  "include": ["playwright.config.ts", "tests", "support", "steps", "lighthouse"]
+  "include": ["playwright.config.ts", "tests", "support", "lighthouse"]
 }

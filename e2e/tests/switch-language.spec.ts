@@ -1,6 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { GUEST, MANAGER_PRAIA, OPERATOR, TECHNICIAN } from '../support/env';
-import { expectNoRawTranslationKeys, logIn, switchLanguage } from '../support/pages';
+import {
+  expectNoRawTranslationKeys,
+  expectNoSeriousAccessibilityViolations,
+  logIn,
+  switchLanguage,
+} from '../support/pages';
 
 // RIA-119: a guest chooses English (or Portuguese) and every text on the main screens is in that
 // language, with no raw translation key shown. Acceptance criterion (Jira): "Given a guest on the
@@ -32,6 +37,16 @@ const SCREENS: { name: string; user: string | null; en: string; pt: string }[] =
   },
 ];
 
+// A guest whose browser asks for Portuguese opens the home page, which follows the browser.
+async function openHomeWithAPortugueseBrowser(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'languages', { get: () => ['pt-PT', 'pt'] });
+  });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1, name: /ao seu ritmo/ })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'pt');
+}
+
 async function open(page: Page, user: string | null): Promise<void> {
   if (user) {
     await logIn(page, user);
@@ -41,6 +56,34 @@ async function open(page: Page, user: string | null): Promise<void> {
 }
 
 test.describe('Switch language @RIA-119', { annotation: STORY }, () => {
+  test('a guest chooses English on the home page', async ({ page }) => {
+    await openHomeWithAPortugueseBrowser(page);
+
+    await page.getByLabel('Língua').selectOption('en');
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Vila Ria, at your own pace.' }),
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Create an account' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'I have an account' })).toBeVisible();
+    await expect(page.getByText('RodaLeve team or Grupo Marés staff?')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.getByText(/ao seu ritmo|Crie conta|Tenho conta/)).toHaveCount(0);
+    await expectNoRawTranslationKeys(page);
+  });
+
+  test('the home page has no serious accessibility violation in either language', async ({
+    page,
+  }) => {
+    await openHomeWithAPortugueseBrowser(page);
+    await expectNoSeriousAccessibilityViolations(page);
+
+    await page.getByLabel('Língua').selectOption('en');
+
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expectNoSeriousAccessibilityViolations(page);
+  });
+
   for (const screen of SCREENS) {
     test(`the ${screen.name} is all in Portuguese and back in English`, async ({ page }) => {
       await open(page, screen.user);

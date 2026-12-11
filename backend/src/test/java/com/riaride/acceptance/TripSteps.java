@@ -57,16 +57,6 @@ public class TripSteps {
     this.unlockTimeoutJob = unlockTimeoutJob;
   }
 
-  // Before the vehicles (7000) and passes (8000) are removed, since trips and reservations
-  // reference them. After each scenario too, ahead of FleetSteps' vehicle cleanup: After hooks with
-  // a higher order run first.
-  @Before(order = 6500)
-  @After(order = 11000)
-  public void deleteTripsAndReservations() {
-    jdbc.update("delete from trip");
-    jdbc.update("delete from reservation");
-  }
-
   @Before
   public void resetClock() {
     clock.reset();
@@ -87,10 +77,10 @@ public class TripSteps {
         .isZero();
   }
 
-  // Only a trip that is starting can be set up through the API alone.
-  @Given("the guest has a {string} trip with bike {string}")
-  public void theGuestHasATripWithBike(String status, String code) {
-    assertThat(status).isEqualTo("starting");
+  // Only a trip that is starting can be set up through the API alone, so "starting" is part of
+  // the step's text, not an argument: any other status matches no step instead of failing here.
+  @Given("the guest has a \"starting\" trip with bike {string}")
+  public void theGuestHasAStartingTripWithBike(String code) {
     startedTrip(code);
   }
 
