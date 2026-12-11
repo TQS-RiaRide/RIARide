@@ -507,3 +507,19 @@ textarea.input {
   text-align: center;
   color: var(--color-ink-3);
 }
+
+/* A checkbox with its label, in the app and on Keycloak's login pages. */
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--hit);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--color-ink);
+}
