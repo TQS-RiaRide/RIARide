@@ -32,15 +32,20 @@ const LEAVING = stay('s-leaving', 'Tomás Ferreira', '2026-11-28', TODAY);
 async function renderStays(overrides: Partial<Backend> = {}) {
   const demo = createDemoBackend({ latencyMs: 0 });
   let current = [STAYING, ARRIVING, LEAVING];
+  const found = (id: string): Stay => {
+    const match = current.find((s) => s.id === id);
+    if (!match) throw new Error(`No stay ${id}`);
+    return match;
+  };
   const backend: Backend = {
     ...demo,
     stays: async () => current,
     checkOutStay: vi.fn(async (id: string) => {
       current = current.map((s) => (s.id === id ? { ...s, checkOut: TODAY } : s));
-      return current.find((s) => s.id === id)!;
+      return found(id);
     }),
     cancelStay: vi.fn(async (id: string) => {
-      const cancelled = current.find((s) => s.id === id)!;
+      const cancelled = found(id);
       current = current.filter((s) => s.id !== id);
       return { ...cancelled, status: 'CANCELLED' as const };
     }),

@@ -260,7 +260,7 @@ describe('parseStay', () => {
   });
 
   it('rejects an unknown stay status', () => {
-    expect(() => parseStay({ ...STAY, status: 'CANCELLED' })).toThrow(InvalidResponseError);
+    expect(() => parseStay({ ...STAY, status: 'NO_SHOW' })).toThrow(InvalidResponseError);
   });
 });
 
