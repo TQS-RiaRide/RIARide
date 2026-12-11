@@ -50,7 +50,7 @@ The Keycloak realm is `infra/keycloak/riaride-realm.json`; the Cucumber tests im
 
 ### Deployment (staging and production on the university VM)
 
-Details in [`infra/deploy/README.md`](infra/deploy/README.md). When CI passes on `main`, `.github/workflows/publish.yml` builds, scans (Trivy) and pushes images to GHCR, then deploys them to staging through `deploy.yml` on a self-hosted runner on the VM. An iteration tag runs `release.yml`, which tags the same images and deploys them to production after approval. Secrets are GitHub environment secrets (`staging`, `production`), never files on the VM.
+Details in [`infra/deploy/README.md`](infra/deploy/README.md). When CI passes on `main`, `.github/workflows/publish.yml` builds, scans (Trivy) and pushes images to GHCR, then deploys them to staging through `deploy.yml` on a self-hosted runner on the VM. An iteration tag runs `release.yml`, which tags the same images and deploys them to production after approval. Secrets are GitHub environment secrets (`staging`, `production`), never files on the VM. Both environments load the demo data and create the demo users, whose password is the `DEMO_USER_PASSWORD` secret.
 
 | Task | Command |
 |---|---|

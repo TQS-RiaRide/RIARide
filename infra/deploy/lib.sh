@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared by deploy.sh and configure-realm.sh: resolves an environment (staging or production)
+# Shared by deploy.sh, configure-realm.sh and create-demo-users.sh: resolves an environment (staging or production)
 # and runs Docker Compose on its stack. Sourced, not executed.
 #
 # Settings come from the process environment, not from a file on the VM: the Deploy workflow
@@ -17,6 +17,7 @@ REQUIRED_SETTINGS=(
   KEYCLOAK_ADMIN_PASSWORD
   KEYCLOAK_BACKEND_CLIENT_SECRET
   STRIPE_SECRET_KEY
+  DEMO_USER_PASSWORD
 )
 
 # Sets ENV_NAME, ENV_DIR and TLS_DIR, and fails if a required setting is missing.

@@ -13,7 +13,7 @@ Staging and production run as two Docker Compose stacks on one university VM ([A
 |---|---|---|---|
 | [`publish.yml`](../../.github/workflows/publish.yml) | `CI` passed on a push to `main`; "Run workflow" on `main` | GitHub-hosted, then the VM | Builds the backend, frontend (with `VITE_KEYCLOAK_URL=/auth`), simulator and Keycloak (with the login theme) images, scans them with Trivy (fails on HIGH or CRITICAL with a fix), pushes `ghcr.io/tqs-riaride/riaride-<service>:sha-<commit>`, then deploys them to staging |
 | [`release.yml`](../../.github/workflows/release.yml) | Tag `iter*` or `final_v*` | GitHub-hosted, then the VM | Checks the tag is on `main` and its `sha-<commit>` images exist, adds the tag to them (nothing is rebuilt), then deploys them to production after approval |
-| [`deploy.yml`](../../.github/workflows/deploy.yml) | Called by the two above; "Run workflow" (environment, image tag) | VM | Pulls the images, recreates the stack, waits for every health check, runs [`configure-realm.sh`](configure-realm.sh), checks `/api/v1/health` and `/auth/realms/riaride` through the edge proxy, removes unused images. Run by hand to redeploy or roll back |
+| [`deploy.yml`](../../.github/workflows/deploy.yml) | Called by the two above; "Run workflow" (environment, image tag) | VM | Pulls the images, recreates the stack, waits for every health check, runs [`configure-realm.sh`](configure-realm.sh) and [`create-demo-users.sh`](create-demo-users.sh), checks `/api/v1/health` and `/auth/realms/riaride` through the edge proxy, removes unused images. Run by hand to redeploy or roll back |
 | [`logs.yml`](../../.github/workflows/logs.yml) | "Run workflow" (environment, lines) | VM | Prints each container's recent logs. The repository is public, so the logs are too |
 | [`clean.yml`](../../.github/workflows/clean.yml) | "Run workflow" (environment, confirmation, keep data) | VM | `docker compose down`, optionally with the volumes. Production needs approval |
 
@@ -32,6 +32,7 @@ Nothing secret is stored on the VM or in the repository. Each GitHub environment
 | `KEYCLOAK_ADMIN_PASSWORD` | secret | `openssl rand -hex 24` | another one |
 | `KEYCLOAK_BACKEND_CLIENT_SECRET` | secret | `openssl rand -hex 24` | another one |
 | `STRIPE_SECRET_KEY` | secret | Stripe **test mode** key (`sk_test_...`) | same or another test key |
+| `DEMO_USER_PASSWORD` | secret | password of the demo users, for example `openssl rand -base64 18` | another one |
 
 PostgreSQL keeps the passwords it was first started with. To change `POSTGRES_PASSWORD` or `KEYCLOAK_DB_PASSWORD` later, run Clean without keeping the data, then redeploy.
 
@@ -52,6 +53,24 @@ Environment protection rules, required because the repository is public:
 The realm file allows redirects to `localhost` only and is imported only on the first start. On every deploy, `configure-realm.sh` points `riaride-spa` at `PUBLIC_URL` and sets the `riaride-backend` secret to `KEYCLOAK_BACKEND_CLIENT_SECRET`, so no generated secret has to be copied by hand.
 
 Each environment's certificate is on the VM in `/srv/riaride/<env>/tls/`.
+
+## Demo data and users
+
+Both stacks run the backend with the `demo` profile ([`compose.deploy.yaml`](../compose.deploy.yaml)), so every deploy has the synthetic data of [`infra/README.md`](../README.md#demo-data): it is loaded once into the database, and later deploys, restarts and the daily refresh only add what is new (a month that has ended) and extend the demo stays. There are no real guests in either environment.
+
+After `configure-realm.sh`, [`create-demo-users.sh`](create-demo-users.sh) creates these users, once, and links the demo data to `guest.demo` and `technician.rodaleve`:
+
+| User | Role |
+|---|---|
+| `manager.centro`, `manager.praia`, `manager.salinas` | Hotel manager of Marés Centro, Praia or Salinas |
+| `operator.rodaleve` | Operator |
+| `technician.rodaleve` | Technician |
+| `admin.riaride` | Admin |
+| `guest.demo` | Guest with an active stay pass and past trips |
+
+All have the password in `DEMO_USER_PASSWORD`, set again on every deploy: to change it, change the secret and run Deploy (a password changed in Keycloak is overwritten). No client is added to the realm, so the dev-only password-grant client of the local stack does not exist here. Give the password to the teaching staff privately; never write it in the repository, a pull request or a workflow input.
+
+If an environment already has hubs or bikes entered by hand, run Clean without keeping the data before the first deploy with the demo data: a hand-made hub or bike with the name or code of a demo one stops the backend from starting.
 
 ## One-time setup of the VM
 

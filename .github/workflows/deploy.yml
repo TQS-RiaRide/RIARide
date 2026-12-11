@@ -68,6 +68,8 @@ jobs:
       KEYCLOAK_ADMIN_PASSWORD: ${{ secrets.KEYCLOAK_ADMIN_PASSWORD }}
       KEYCLOAK_BACKEND_CLIENT_SECRET: ${{ secrets.KEYCLOAK_BACKEND_CLIENT_SECRET }}
       STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+      # The password of the demo users, set on every deploy (infra/deploy/create-demo-users.sh).
+      DEMO_USER_PASSWORD: ${{ secrets.DEMO_USER_PASSWORD }}
     steps:
       - name: Check the image tag
         run: |
@@ -115,7 +117,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 
-      # Pull, up, wait until every service is healthy, configure the realm, smoke test, clean.
+      # Pull, up, wait until healthy, configure the realm, demo users, smoke test, clean.
       - name: Deploy
         run: infra/deploy/deploy.sh "$DEPLOY_ENV" "$IMAGE_TAG"
 
