@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { isProblem } from '../../backend/problem';
 import { useAccounts, useChangeAccountRoles, useChangeAccountStatus } from '../../backend/queries';
 import { ASSIGNABLE_ROLES, type Account, type AccountRole } from '../../backend/types';
-import { EmptyState, Icon } from '../../components/ui/ui';
+import { Button, EmptyState, Icon } from '../../components/ui/ui';
 import { useAuth } from '../auth/useAuth';
 import AccountRow, { LoadingRows } from './AccountRow';
 import './admin.css';
@@ -27,6 +27,7 @@ function changeErrorOf(error: unknown): ChangeError {
 export default function AdminPage() {
   const { t } = useTranslation('admin');
   const { t: tw } = useTranslation('workspaces');
+  const { t: tui } = useTranslation('ui');
   const { state } = useAuth();
   const selfId = state.status === 'authenticated' ? state.user.id : null;
   const [search, setSearch] = useState('');
@@ -94,7 +95,15 @@ export default function AdminPage() {
         </p>
       )}
       {accounts.isError ? (
-        <EmptyState tone="note" title={t('unavailable.title')}>
+        <EmptyState
+          tone="note"
+          title={t('unavailable.title')}
+          action={
+            <Button size="sm" onClick={() => void accounts.refetch()}>
+              {tui('loadError.retry')}
+            </Button>
+          }
+        >
           {t('unavailable.body')}
         </EmptyState>
       ) : (

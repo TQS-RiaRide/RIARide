@@ -25,5 +25,8 @@
     "previous": "Página anterior",
     "next": "Página seguinte",
     "page": "Página {{page}}"
+  },
+  "loadError": {
+    "retry": "Tentar novamente"
   }
 }

@@ -24,5 +24,6 @@
     "palette": "Abrir o menu de comandos",
     "thisList": "Mostrar esta lista",
     "thisPage": "Nesta página"
-  }
+  },
+  "loadError": "Não foi possível carregar as bicicletas e os pontos."
 }
