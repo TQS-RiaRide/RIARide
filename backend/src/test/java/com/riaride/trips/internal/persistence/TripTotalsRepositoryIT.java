@@ -98,13 +98,13 @@ class TripTotalsRepositoryIT {
   void shouldListEveryTripThatStartedWithItsHubsInTheOrderTheyStarted() {
     trip(praia, centro, "2026-12-02T10:00:00Z", "2026-12-02T11:00:00Z");
     trip(centro, praia, "2026-11-05T10:00:00Z", "2026-11-05T11:00:00Z");
-    TestRows.tripInUse(jdbc, passId, bike, centro, Instant.parse("2026-12-03T10:00:00Z"));
     var failed =
         TestRows.tripInUse(jdbc, passId, bike, centro, Instant.parse("2026-11-20T10:00:00Z"));
     jdbc.update(
         "update trip set status = 'FAILED', started_at = null,"
             + " failed_at = requested_at + interval '30 seconds' where id = ?",
         failed);
+    TestRows.tripInUse(jdbc, passId, bike, centro, Instant.parse("2026-12-03T10:00:00Z"));
 
     assertThat(trips.findStartedTrips())
         .containsExactly(

@@ -69,7 +69,6 @@ class KpiApiIT {
     }
     UUID salinas = TestRows.hotelHub(jdbc, "Marés Salinas", MARES_SALINAS);
     UUID centro = TestRows.hotelHub(jdbc, "Marés Centro", TestRows.MARES_CENTRO);
-    UUID farol = TestRows.touristSpot(jdbc, "Farol da Barra", 10);
     bike401 = TestRows.vehicle(jdbc, "EB-401", "AVAILABLE", salinas, REGISTERED);
     TestRows.vehicle(jdbc, "EB-402", "AVAILABLE", salinas, REGISTERED);
     bike101 = TestRows.vehicle(jdbc, "EB-101", "AVAILABLE", centro, REGISTERED);
@@ -85,6 +84,7 @@ class KpiApiIT {
         TestRows.endedTrip(jdbc, pass, bike401, salinas, start, start.plus(Duration.ofHours(1)));
       }
     }
+    UUID farol = TestRows.touristSpot(jdbc, "Farol da Barra", 10);
     Instant oct20 = Instant.parse("2026-10-20T08:00:00Z");
     TestRows.endedTrip(jdbc, pass, bike401, farol, salinas, oct20, oct20.plus(Duration.ofHours(1)));
     Instant oct10 = Instant.parse("2026-10-10T00:00:00Z");
