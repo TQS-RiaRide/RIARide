@@ -2,6 +2,7 @@ package com.riaride.acceptance;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -66,8 +67,11 @@ public class HubEditingSteps {
         .filteredOn(hub -> name.equals(hub.get("name")))
         .singleElement()
         .satisfies(hub -> {
-          assertThat(((Number) hub.get("latitude")).doubleValue()).isEqualTo(latitude);
-          assertThat(((Number) hub.get("longitude")).doubleValue()).isEqualTo(longitude);
+          // REST Assured reads JSON numbers as floats.
+          assertThat(((Number) hub.get("latitude")).doubleValue())
+              .isCloseTo(latitude, within(1e-4));
+          assertThat(((Number) hub.get("longitude")).doubleValue())
+              .isCloseTo(longitude, within(1e-4));
         });
   }
 
