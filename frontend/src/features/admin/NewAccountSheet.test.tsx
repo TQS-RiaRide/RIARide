@@ -125,8 +125,9 @@ describe('NewAccountSheet', () => {
       fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
     });
     await waitFor(() => expect(screen.queryByText(PASSWORD)).not.toBeInTheDocument());
+    // The closing drawer keeps the page aria-hidden in jsdom, which runs no animation.
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'New account' }));
+      fireEvent.click(screen.getByRole('button', { name: 'New account', hidden: true }));
     });
 
     const again = await screen.findByRole('dialog', { name: 'New account' });
