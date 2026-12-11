@@ -7,7 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.FixedClockConfiguration;
-import com.riaride.TestcontainersConfiguration;
+import com.riaride.IntegrationTest;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -18,22 +18,16 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 // Integration test (Failsafe): GET /api/v1/trips (RIA-118) through the real security filter chain,
 // with PostgreSQL in Testcontainers. A guest lists their own trips, active and past, newest first,
 // for the dashboard; another guest's trips never appear, and a guest with none gets an empty list.
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, FixedClockConfiguration.class})
+@IntegrationTest
 class ListTripsApiIT {
 
   private static final String MARES_CENTRO = "00000000-0000-0000-0000-000000000001";
@@ -47,7 +41,7 @@ class ListTripsApiIT {
 
   @Autowired private JdbcTemplate jdbc;
 
-  @MockitoBean private JwtDecoder jwtDecoder;
+  @Autowired private JwtDecoder jwtDecoder;
 
   private UUID hub;
   private UUID vehicle;

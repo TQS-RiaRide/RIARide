@@ -6,19 +6,18 @@ import static org.awaitility.Awaitility.await;
 
 import com.riaride.TestMosquitto;
 import io.cucumber.datatable.DataTable;
-import io.cucumber.java.After;
-import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-// Steps for the fleet's vehicles and their telemetry (RIA-59, RIA-53), reusable by RIA-58, and for
+// Steps for the fleet's vehicles and their telemetry (RIA-59, RIA-53, RIA-58), and for
 // hubs with a given position, capacity and occupancy (RIA-55).
 public class FleetSteps {
 
@@ -31,14 +30,6 @@ public class FleetSteps {
   public FleetSteps(ScenarioContext context, JdbcTemplate jdbc) {
     this.context = context;
     this.jdbc = jdbc;
-  }
-
-  // Before the hubs are removed (HubSteps, default order): vehicles reference hubs.
-  // Also after each scenario, so no vehicle is left to block a later "delete from hub".
-  @Before(order = 7000)
-  @After
-  public void removeVehicles() {
-    jdbc.update("delete from vehicle");
   }
 
   // A hub at the hotel of the same name, with one available e-bike docked there. Hub names are
@@ -144,6 +135,42 @@ public class FleetSteps {
                         "select battery_pct from vehicle where code = ?", Integer.class, code)));
   }
 
+  // Columns: battery (%), hub (name) and lock ("locked" or "unlocked"). The Then steps wait for the
+  // platform to store it, so this step returns as soon as the broker has the message.
+  @When("the simulator publishes a telemetry reading for bike {string} via MQTT with:")
+  public void theSimulatorPublishesATelemetryReading(String code, DataTable reading) {
+    var fields = reading.asMap();
+    TestMosquitto.publishTelemetry(
+        code,
+        Integer.parseInt(fields.get("battery").trim()),
+        hubId(fields.get("hub").trim()).toString(),
+        fields.get("lock").trim().toUpperCase(Locale.ROOT));
+  }
+
+  @Then("within {int} seconds bike {string} has {int} % battery")
+  public void withinSecondsBikeHasBattery(int seconds, String code, int batteryPct) {
+    await()
+        .atMost(Duration.ofSeconds(seconds))
+        .until(() ->
+            Integer.valueOf(batteryPct)
+                .equals(
+                    jdbc.queryForObject(
+                        "select battery_pct from vehicle where code = ?", Integer.class, code)));
+  }
+
+  // The hub and lock state telemetry reported, stored with the battery of the previous step.
+  @Then("bike {string} is at hub {string} and {string}")
+  public void bikeIsAtHubAndLocked(String code, String hubName, String lockState) {
+    var stored =
+        jdbc.queryForMap("select reported_hub_id, lock_state from vehicle where code = ?", code);
+    assertThat(stored.get("reported_hub_id")).isEqualTo(hubId(hubName));
+    assertThat(stored.get("lock_state")).isEqualTo(lockState.toUpperCase(Locale.ROOT));
+  }
+
+  private UUID hubId(String hubName) {
+    return jdbc.queryForObject("select id from hub where name = ?", UUID.class, hubName);
+  }
+
   @When("the guest lists the bikes at hub {string}")
   public void theGuestListsTheBikesAtHub(String hubName) {
     var hubId = jdbc.queryForObject("select id from hub where name = ?", UUID.class, hubName);
@@ -166,14 +193,22 @@ public class FleetSteps {
         .containsExactlyElementsOf(expected);
   }
 
+  @Then("bike {string} is bookable")
+  public void bikeIsBookable(String code) {
+    assertThat(bookableFlags(code)).containsExactly(true);
+  }
+
   @Then("bike {string} is not bookable")
   public void bikeIsNotBookable(String code) {
+    assertThat(bookableFlags(code)).containsExactly(false);
+  }
+
+  // The "bookable" flag of that bike in the last list of bikes at a hub.
+  private List<Boolean> bookableFlags(String code) {
     var response = context.lastResponse();
     assertThat(response.statusCode()).isEqualTo(200);
-    var bookable =
-        response
-            .jsonPath()
-            .getList("findAll { it.code == '" + code + "' }.bookable", Boolean.class);
-    assertThat(bookable).containsExactly(false);
+    return response
+        .jsonPath()
+        .getList("findAll { it.code == '" + code + "' }.bookable", Boolean.class);
   }
 }

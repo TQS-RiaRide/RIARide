@@ -9,6 +9,7 @@ import {
   parseHubCapacity,
   parseHubVehicle,
   parseKpis,
+  parseTechMetrics,
   parsePass,
   parseReservation,
   parsePassPrice,
@@ -310,7 +311,7 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
     },
 
     async techMetrics() {
-      return null;
+      return parseTechMetrics(await call('/api/v1/tech-metrics'));
     },
   };
 }
