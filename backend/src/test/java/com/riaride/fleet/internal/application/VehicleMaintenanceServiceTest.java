@@ -59,7 +59,8 @@ class VehicleMaintenanceServiceTest {
     when(vehicles.findByCodeForUpdate("EB-999")).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> service.reportFault("EB-999"))
-        .isInstanceOf(VehicleNotFoundException.class);
+        .isInstanceOf(VehicleNotFoundException.class)
+        .hasMessage("No bike has this code.");
   }
 
   // The maintenance module only sees the fleet's public types.
@@ -110,7 +111,10 @@ class VehicleMaintenanceServiceTest {
     var unknown = UUID.fromString("00000000-0000-0000-0000-0000000e0998");
     when(vehicles.findByIdForUpdate(unknown)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> service.lock(unknown)).isInstanceOf(VehicleNotFoundException.class);
+    // RIA-1127: looked up by id, so the message names the id, not a code.
+    assertThatThrownBy(() -> service.lock(unknown))
+        .isInstanceOf(VehicleNotFoundException.class)
+        .hasMessage("No bike has this id.");
   }
 
   @Requirement("RIA-94")
@@ -119,7 +123,9 @@ class VehicleMaintenanceServiceTest {
     var unknown = UUID.fromString("00000000-0000-0000-0000-0000000e0999");
     when(vehicles.findByIdForUpdate(unknown)).thenReturn(Optional.empty());
 
+    // RIA-1127: looked up by id, so the message names the id, not a code.
     assertThatThrownBy(() -> service.returnToService(unknown))
-        .isInstanceOf(VehicleNotFoundException.class);
+        .isInstanceOf(VehicleNotFoundException.class)
+        .hasMessage("No bike has this id.");
   }
 }
