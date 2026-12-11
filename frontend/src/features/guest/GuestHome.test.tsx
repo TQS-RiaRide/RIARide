@@ -181,9 +181,23 @@ describe('GuestHome', () => {
 
   // BR6: one bike at a time.
   it('links to the running trip and refuses a second bike', async () => {
-    const backend = createDemoBackend({ latencyMs: 0 });
-    await backend.buyPass('STAY', 'pm_card_visa', 'key-1');
-    await backend.startTrip('EB-401');
+    const demo = createDemoBackend({ latencyMs: 0 });
+    await demo.buyPass('STAY', 'pm_card_visa', 'key-1');
+    await demo.startTrip('EB-401');
+    // BR6 is the backend's: this is the problem it answers for a second bike.
+    const backend: Backend = {
+      ...demo,
+      startTrip: vi
+        .fn()
+        .mockRejectedValue(
+          new ProblemError(
+            409,
+            'Trip already in progress',
+            'Your pass already has a bike in use.',
+            [],
+          ),
+        ),
+    };
     await renderApp({ path: '/guest', user: 'guest', backend });
 
     expect(await screen.findByRole('link', { name: /Trip in progress on EB-401/ })).toHaveAttribute(
