@@ -524,7 +524,8 @@ class RegisterHubApiIT {
     assertThat(hubs()).isEqualTo(2);
   }
 
-  // The database enforces the rule too, so two concurrent registrations cannot both succeed.
+  // The database enforces the rule too, so two concurrent registrations cannot both succeed. Since
+  // RIA-1149 a removed hub frees its name, so the unique index covers exactly the live hubs.
   @Requirement("RIA-56")
   @Test
   void shouldEnforceUniqueHubNameInDatabase() {
@@ -535,7 +536,8 @@ class RegisterHubApiIT {
             from pg_index i
             join pg_class t on t.oid = i.indrelid
             join pg_attribute a on a.attrelid = t.oid and a.attnum = i.indkey[0]
-            where t.relname = 'hub' and i.indisunique and i.indnatts = 1 and i.indpred is null
+            where t.relname = 'hub' and i.indisunique and i.indnatts = 1 and pg_get_expr(i.indpred, i.indrelid)
+                = '(removed_at IS NULL)'
               and a.attname = 'name'
             """,
             Integer.class);
