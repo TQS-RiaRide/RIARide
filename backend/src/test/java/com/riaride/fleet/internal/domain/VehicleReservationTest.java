@@ -41,8 +41,10 @@ class VehicleReservationTest {
   void shouldRefuseReservationWhenBatteryBelow20Percent() {
     var vehicle = availableWithBattery(19);
 
+    // The refusal names the battery (Product Owner, RIA-1156).
     assertThatThrownBy(() -> vehicle.reserve(POLICY))
-        .isInstanceOf(VehicleNotBookableException.class);
+        .isInstanceOf(VehicleNotBookableException.class)
+        .hasMessage("This bike's battery is too low to ride (below 20 %). Choose another bike.");
     assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
   }
 
@@ -54,7 +56,8 @@ class VehicleReservationTest {
     vehicle.recordBattery(BatteryLevel.of(100), READ_AT, READ_AT);
 
     assertThatThrownBy(() -> vehicle.reserve(POLICY))
-        .isInstanceOf(VehicleNotBookableException.class);
+        .isInstanceOf(VehicleNotBookableException.class)
+        .hasMessage("This bike is not available now. Choose another bike.");
     assertThat(vehicle.getStatus()).isEqualTo(status);
   }
 

@@ -406,13 +406,17 @@ class BookBikeApiIT {
     }
   }
 
-  // BR12: a bike below 20 % battery cannot be booked.
+  // BR12: a bike below 20 % battery cannot be booked, and the guest is told why (RIA-1156).
   @Requirement("RIA-90")
   @Test
   void shouldRefuseABikeWithLowBattery() throws Exception {
     book(RITA, "EB-703")
         .andExpect(status().isConflict())
-        .andExpect(jsonPath("$.title").value("Bike not available"));
+        .andExpect(jsonPath("$.title").value("Battery too low"))
+        .andExpect(
+            jsonPath("$.detail")
+                .value(
+                    "This bike's battery is too low to ride (below 20 %). Choose another bike."));
 
     assertThat(bikeStatus("EB-703")).isEqualTo("AVAILABLE");
   }
