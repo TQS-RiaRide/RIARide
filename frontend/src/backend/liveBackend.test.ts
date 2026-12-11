@@ -899,6 +899,33 @@ describe('live backend: account administration (RIA-113)', () => {
     ).toEqual({ active: false });
   });
 
+  it('creates an account and reads its temporary password', async () => {
+    const answer = { account: ACCOUNT, temporaryPassword: 'Xk7pQ2mN9rT4vW6yZ8aB' };
+    route('POST', '/api/v1/admin/accounts', json(answer, 201));
+    const request = {
+      firstName: 'Bruno',
+      lastName: 'Costa',
+      email: 'bruno.costa@rodaleve.test',
+      role: 'OPERATOR' as const,
+    };
+
+    expect(await backend.createAccount(request)).toEqual(answer);
+    expect(JSON.parse(String(requestTo('POST', '/api/v1/admin/accounts').body))).toEqual(request);
+  });
+
+  it('rejects a new account without its temporary password', async () => {
+    route('POST', '/api/v1/admin/accounts', json({ account: ACCOUNT }, 201));
+
+    await expect(
+      backend.createAccount({
+        firstName: 'Bruno',
+        lastName: 'Costa',
+        email: 'bruno.costa@rodaleve.test',
+        role: 'OPERATOR',
+      }),
+    ).rejects.toBeInstanceOf(InvalidResponseError);
+  });
+
   it('reports a self-lockout as a problem', async () => {
     route(
       'PUT',

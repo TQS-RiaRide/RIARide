@@ -9,9 +9,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import com.riaride.accounts.HotelDirectory;
 import com.riaride.accounts.internal.domain.Role;
 import com.riaride.accounts.internal.domain.RoleChange;
 import com.riaride.accounts.internal.domain.SelfLockoutException;
+import com.riaride.accounts.internal.domain.TemporaryPasswordGenerator;
+import java.security.SecureRandom;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
@@ -40,8 +43,11 @@ class ManageAccountsServiceTest {
 
   @Mock private AccountDirectory directory;
 
+  @Mock private HotelDirectory hotels;
+
   private ManageAccountsService service() {
-    return new ManageAccountsService(directory);
+    return new ManageAccountsService(
+        directory, hotels, new TemporaryPasswordGenerator(new SecureRandom()));
   }
 
   @Requirement("RIA-113")

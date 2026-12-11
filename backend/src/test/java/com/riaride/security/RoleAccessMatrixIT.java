@@ -210,6 +210,9 @@ class RoleAccessMatrixIT {
               "/api/v1/technicians",
               Set.of(Role.OPERATOR, Role.ADMIN)),
           // Account administration (RIA-113): admins only.
+          // Creating an account (RIA-1148): the empty body is refused with 400, so nothing changes.
+          new Endpoint(
+              "POST", "/api/v1/admin/accounts", "/api/v1/admin/accounts", Set.of(Role.ADMIN)),
           new Endpoint(
               "GET", "/api/v1/admin/accounts", "/api/v1/admin/accounts", Set.of(Role.ADMIN)),
           new Endpoint(
