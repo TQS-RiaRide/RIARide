@@ -38,7 +38,8 @@ public class ChangeVehicleStatusService {
    */
   @Transactional
   public Vehicle change(UUID vehicleId, VehicleStatus target) {
-    var vehicle = vehicles.findByIdForUpdate(vehicleId).orElseThrow(VehicleNotFoundException::new);
+    var vehicle =
+        vehicles.findByIdForUpdate(vehicleId).orElseThrow(VehicleNotFoundException::withId);
     vehicle.changeStatusAsOperator(target);
     return vehicle;
   }
