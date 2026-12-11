@@ -97,6 +97,17 @@ class RoleAccessMatrixIT {
           new Endpoint(
               "POST", "/api/v1/stays", "/api/v1/stays", Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
           new Endpoint("POST", "/api/v1/hubs", "/api/v1/hubs", Set.of(Role.OPERATOR, Role.ADMIN)),
+          // Renaming, moving and removing a hub (RIA-1149): the unknown id is a 404 or 400.
+          new Endpoint(
+              "PUT",
+              "/api/v1/hubs/{hubId}",
+              "/api/v1/hubs/" + ANY_ID,
+              Set.of(Role.OPERATOR, Role.ADMIN)),
+          new Endpoint(
+              "DELETE",
+              "/api/v1/hubs/{hubId}",
+              "/api/v1/hubs/" + ANY_ID,
+              Set.of(Role.OPERATOR, Role.ADMIN)),
           new Endpoint(
               "GET",
               "/api/v1/hubs",
@@ -154,6 +165,17 @@ class RoleAccessMatrixIT {
               "/api/v1/routes/{id}",
               "/api/v1/routes/" + ANY_ID,
               Set.of(Role.GUEST, Role.HOTEL_MANAGER, Role.ADMIN)),
+          // Editing and deleting a route (RIA-1149).
+          new Endpoint(
+              "PUT",
+              "/api/v1/routes/{id}",
+              "/api/v1/routes/" + ANY_ID,
+              Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
+          new Endpoint(
+              "DELETE",
+              "/api/v1/routes/{id}",
+              "/api/v1/routes/" + ANY_ID,
+              Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
           new Endpoint("POST", "/api/v1/passes", "/api/v1/passes", Set.of(Role.GUEST)),
           new Endpoint(
               "GET", "/api/v1/passes/current", "/api/v1/passes/current", Set.of(Role.GUEST)),
@@ -240,6 +262,21 @@ class RoleAccessMatrixIT {
               "PUT",
               "/api/v1/hubs/{hubId}/capacity",
               "/api/v1/hubs/not-a-uuid/capacity",
+              Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
+          new Endpoint(
+              "PUT",
+              "/api/v1/hubs/{hubId}",
+              "/api/v1/hubs/not-a-uuid",
+              Set.of(Role.OPERATOR, Role.ADMIN)),
+          new Endpoint(
+              "DELETE",
+              "/api/v1/hubs/{hubId}",
+              "/api/v1/hubs/not-a-uuid",
+              Set.of(Role.OPERATOR, Role.ADMIN)),
+          new Endpoint(
+              "DELETE",
+              "/api/v1/routes/{id}",
+              "/api/v1/routes/not-a-uuid",
               Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
           new Endpoint(
               "PUT",

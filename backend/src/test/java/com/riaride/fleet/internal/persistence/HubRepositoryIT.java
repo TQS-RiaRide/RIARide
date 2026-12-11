@@ -8,6 +8,7 @@ import com.riaride.RowLocks;
 import com.riaride.TestcontainersConfiguration;
 import com.riaride.fleet.internal.domain.Hub;
 import com.riaride.fleet.internal.domain.HubKind;
+import java.util.List;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
@@ -102,6 +103,27 @@ class HubRepositoryIT {
 
       assertThat(lockedInside).isTrue();
       assertThat(RowLocks.isLocked(dataSource, LOCK_HUB, hubId)).isFalse();
+    } finally {
+      hubs.deleteById(hubId);
+    }
+  }
+
+  // A route being published holds its hubs in share mode, so a removal, which locks the hub for
+  // update, waits for it and then sees the route.
+  @Requirement("RIA-1149")
+  @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  void shouldKeepAHubFromBeingRemovedWhileARouteReadsIt() {
+    var hubId = hubs.saveAndFlush(touristSpot("Share lock " + UUID.randomUUID())).getId();
+    try {
+      var lockedInside =
+          new TransactionTemplate(transactionManager)
+              .execute(status -> {
+                assertThat(hubs.findAllForShareByIdIn(List.of(hubId))).hasSize(1);
+                return RowLocks.isLocked(dataSource, LOCK_HUB, hubId);
+              });
+
+      assertThat(lockedInside).isTrue();
     } finally {
       hubs.deleteById(hubId);
     }

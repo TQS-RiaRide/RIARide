@@ -73,7 +73,7 @@ public class FleetSteps {
         """
         insert into hub (id, name, kind, hotel_id, latitude, longitude, capacity)
         select ?, name, 'HOTEL', id, ?, ?, ? from hotel where name = ?
-        on conflict (name) do update
+        on conflict (name) where removed_at is null do update
         set latitude = excluded.latitude, longitude = excluded.longitude, capacity =
           excluded.capacity
         """,
@@ -100,7 +100,7 @@ public class FleetSteps {
         """
         insert into hub (id, name, kind, hotel_id, latitude, longitude, capacity)
         select ?, name, 'HOTEL', id, 40.6405, -8.6538, 10 from hotel where name = ?
-        on conflict (name) do nothing
+        on conflict (name) where removed_at is null do nothing
         """,
         UUID.randomUUID(),
         hubName);

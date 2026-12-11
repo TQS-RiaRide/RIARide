@@ -19,7 +19,9 @@ import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -191,6 +193,32 @@ class DemoDataIT {
     jdbc.execute(new ClassPathResource(SEED).getContentAsString(StandardCharsets.UTF_8));
 
     assertThat(rowCounts()).isEqualTo(before);
+  }
+
+  // RIA-1149: Flyway applies the seed again whenever it changes. A hub or a route removed in the
+  // platform stays removed, and a route edited there keeps its new stops.
+  @Test
+  void shouldNotBringBackRemovedHubsAndRoutesOrUndoEdits() throws IOException {
+    var seed = new ClassPathResource(SEED).getContentAsString(StandardCharsets.UTF_8);
+    var edited = "a3dff3c9-5219-5ba3-abce-0f066b7c5281";
+    var deleted = "ce1898dc-39d1-5722-b285-51d1c096de90";
+    var removedHub = "ffe00f04-7df3-5623-ad22-945760eec5f0";
+    new TransactionTemplate(new DataSourceTransactionManager(dataSource))
+        .executeWithoutResult(status -> {
+          status.setRollbackOnly();
+          jdbc.update("delete from route_stop where route_id = ?::uuid and position > 2", edited);
+          jdbc.update("update suggested_route set removed_at = now() where id = ?::uuid", deleted);
+          jdbc.update("update hub set removed_at = now() where id = ?::uuid", removedHub);
+
+          jdbc.execute(seed);
+
+          assertThat(count("select count(*) from route_stop where route_id = '" + edited + "'"))
+              .isEqualTo(3);
+          assertThat(count("select count(*) from suggested_route where removed_at is null"))
+              .isEqualTo(2);
+          assertThat(count("select count(*) from hub where removed_at is null")).isEqualTo(7);
+          assertThat(count("select count(*) from hub")).isEqualTo(8);
+        });
   }
 
   private Map<String, Integer> rowCounts() {
