@@ -316,4 +316,26 @@ describe('GuestHome: booking a bike', () => {
       await screen.findByText('This bike is not available now. Choose another bike.'),
     ).toBeInTheDocument();
   });
+
+  // BR1, RIA-1141: a pass gives no bike before the check-in day.
+  it.each(['Unlock EB-101', 'Book EB-101'])(
+    'names the check-in day when "%s" is refused for a stay that has not started',
+    async (action) => {
+      const refusal = new ProblemError(422, 'Stay not started', null, [], {
+        checkIn: '2026-12-30',
+      });
+      await homeWithPass({
+        startTrip: vi.fn().mockRejectedValue(refusal),
+        bookBike: vi.fn().mockRejectedValue(refusal),
+      });
+
+      fireEvent.click(await screen.findByRole('button', { name: action }));
+
+      expect(
+        await screen.findByText(
+          /^Your stay starts on .*Dec 30\. You can book and ride from that day\.$/,
+        ),
+      ).toBeInTheDocument();
+    },
+  );
 });

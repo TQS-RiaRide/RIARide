@@ -39,7 +39,8 @@
       "CLOSED": {
         "title": "Pass ended"
       }
-    }
+    },
+    "loadError": "We could not load your pass."
   },
   "buy": {
     "title": "Choose your pass",
@@ -58,6 +59,7 @@
     "bought": "{{pass}} bought.",
     "errors": {
       "declined": "The card was declined and nothing was charged. Try another card.",
+      "stayNotStarted": "Your stay starts on {{date}}. You can buy a pass from that day.",
       "noStay": "Your stay is not active, so you cannot buy a pass. Check with the front desk.",
       "alreadyOpen": "You already have a pass that has not ended.",
       "inProgress": "This purchase is still being processed. Wait a moment and try again.",
@@ -74,11 +76,13 @@
     "activeTrip": "Trip in progress on",
     "bikes": "Bikes",
     "haveCode": "Use a bike code",
-    "hubs": "Hubs"
+    "hubs": "Hubs",
+    "hubsError": "We could not load the hubs."
   },
   "start": {
     "errors": {
       "noPass": "Buy a pass before your first trip.",
+      "stayNotStarted": "Your stay starts on {{date}}. You can book and ride from that day.",
       "noStay": "Your stay is not active, so you cannot ride.",
       "notFound": "No bike has this code. Check the code on the frame.",
       "oneAtATime": "You already have a bike. End that trip first.",
@@ -98,7 +102,8 @@
     "emptyTitle": "No bikes here right now",
     "emptyBody": "Try another hub. Bikes come back all day.",
     "noHubsTitle": "No hubs to show yet",
-    "noHubsBody": "Standing next to a bike? Start with the code on its frame."
+    "noHubsBody": "Standing next to a bike? Start with the code on its frame.",
+    "loadErrorEmpty": "We could not load the bikes."
   },
   "booking": {
     "title": "Your booking",
@@ -106,7 +111,8 @@
     "booked": "{{code}} is held for you.",
     "errors": {
       "alreadyHeld": "You already have a booking. Use it or let it end first."
-    }
+    },
+    "loadError": "We could not load your booking."
   },
   "code": {
     "title": "Start with a bike code",
@@ -140,7 +146,8 @@
       "PENDING_one": "Overtime of {{amount}} for {{count}} block of 15 minutes is being charged.",
       "PENDING_other": "Overtime of {{amount}} for {{count}} blocks of 15 minutes is being charged.",
       "UNPAID": "The overtime of {{amount}} could not be charged to your card."
-    }
+    },
+    "loadError": "We could not load this trip."
   },
   "end": {
     "title": "End trip",
@@ -173,7 +180,9 @@
       "CHARGED": "Charged",
       "PENDING": "Being charged",
       "UNPAID": "Could not be charged to your card"
-    }
+    },
+    "loadError": "We could not load your trips.",
+    "chargesError": "We could not load your charges."
   },
   "routes": {
     "title": "Suggested routes",
@@ -187,6 +196,7 @@
     "bikes_other": "{{count}} bikes to book at {{hub}} now",
     "noBikes": "No bikes to book at {{hub}} right now",
     "seeBikes": "See the bikes at {{hub}}",
-    "notFound": "This route no longer exists."
+    "notFound": "This route no longer exists.",
+    "loadError": "We could not load this route."
   }
 }
