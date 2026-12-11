@@ -132,11 +132,7 @@ describe('HubVehicles', () => {
     await renderApp({ path: '/guest', user: 'guest', backend });
 
     expect(
-      await screen.findByText(
-        'We could not load the bikes. Showing the last list we had.',
-        {},
-        { timeout: 4000 },
-      ),
+      await screen.findByText('We could not load the bikes.', {}, { timeout: 4000 }),
     ).toBeInTheDocument();
   });
 

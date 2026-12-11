@@ -24,5 +24,6 @@
     "palette": "Open the command menu",
     "thisList": "Show this list",
     "thisPage": "On this page"
-  }
+  },
+  "loadError": "Bikes and hubs could not be loaded."
 }

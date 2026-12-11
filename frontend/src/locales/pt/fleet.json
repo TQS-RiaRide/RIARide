@@ -101,5 +101,9 @@
       "taken": "Já existe uma bicicleta com este código.",
       "invalid": "Use letras, algarismos e hífenes, por exemplo EB-701."
     }
+  },
+  "loadError": {
+    "bikes": "Não foi possível carregar as bicicletas.",
+    "hubs": "Não foi possível carregar os pontos."
   }
 }

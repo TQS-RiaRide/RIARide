@@ -37,4 +37,23 @@ class StaySignUpWindowTest {
   void shouldHaveEndedOnTheDayAfterCheckOut() {
     assertThat(stay().hasEndedOn(CHECK_OUT.plusDays(1))).isTrue();
   }
+
+  // BR1, RIA-1141: a stay is not active before its check-in day.
+  @Requirement("RIA-51")
+  @Test
+  void shouldNotHaveStartedOnTheDayBeforeCheckIn() {
+    assertThat(stay().hasStartedOn(CHECK_IN.minusDays(1))).isFalse();
+  }
+
+  @Requirement("RIA-51")
+  @Test
+  void shouldHaveStartedOnTheCheckInDay() {
+    assertThat(stay().hasStartedOn(CHECK_IN)).isTrue();
+  }
+
+  @Requirement("RIA-51")
+  @Test
+  void shouldHaveStartedOnTheDayAfterCheckIn() {
+    assertThat(stay().hasStartedOn(CHECK_IN.plusDays(1))).isTrue();
+  }
 }

@@ -3,8 +3,13 @@ package com.riaride;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
 import org.eclipse.paho.client.mqttv3.MqttClient;
 import org.eclipse.paho.client.mqttv3.MqttException;
@@ -124,6 +129,50 @@ public final class TestMosquitto {
             url(), "riaride-simulator-test-" + UUID.randomUUID(), new MemoryPersistence())) {
       client.connect();
       client.publish(topic, payload.getBytes(StandardCharsets.UTF_8), 1, false);
+      client.disconnect();
+    } catch (MqttException failed) {
+      throw new IllegalStateException("Could not publish to the test broker", failed);
+    }
+  }
+
+  // The payload the broker keeps retained on the topic, or empty when it keeps none: what a
+  // simulator that connects now would receive (RIA-1143).
+  public static Optional<String> retained(String topic) {
+    var payload = new CompletableFuture<String>();
+    try (var client =
+        new MqttClient(
+            url(), "riaride-simulator-test-" + UUID.randomUUID(), new MemoryPersistence())) {
+      client.connect();
+      client.subscribe(
+          topic,
+          1,
+          (received, message) -> {
+            if (message.isRetained()) {
+              payload.complete(new String(message.getPayload(), StandardCharsets.UTF_8));
+            }
+          });
+      try {
+        return Optional.of(payload.get(1, TimeUnit.SECONDS));
+      } catch (TimeoutException none) {
+        return Optional.empty();
+      } finally {
+        client.disconnect();
+      }
+    } catch (MqttException | ExecutionException failed) {
+      throw new IllegalStateException("Could not read from the test broker", failed);
+    } catch (InterruptedException interrupted) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException("Interrupted while reading from the test broker");
+    }
+  }
+
+  // Removes the retained message, as a broker restart with no persistence does.
+  public static void clearRetained(String topic) {
+    try (var client =
+        new MqttClient(
+            url(), "riaride-simulator-test-" + UUID.randomUUID(), new MemoryPersistence())) {
+      client.connect();
+      client.publish(topic, new byte[0], 1, true);
       client.disconnect();
     } catch (MqttException failed) {
       throw new IllegalStateException("Could not publish to the test broker", failed);
