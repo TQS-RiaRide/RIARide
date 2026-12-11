@@ -76,6 +76,10 @@ export async function switchLanguage(page: Page, language: 'en' | 'pt'): Promise
 
 // A translation key shown instead of its text looks like "namespace.some.key" or "some.key".
 const RAW_KEY = /\b[a-z]+(?:\.[a-zA-Z_]+){1,}\b/;
+// A key that starts with one of the app's namespaces (frontend/src/locales/<language>/) is never
+// real text, so it is looked for in the whole page, lines with digits, emails or links included.
+const NAMESPACED_KEY =
+  /\b(?:admin|auth|command|common|fleet|guest|health|hotel|landing|login|maintenance|shell|ui|workspaces)\.[a-zA-Z_]+(?:\.[a-zA-Z_]+)*\b/;
 
 /** RIA-119: no visible text is a raw translation key. */
 export async function expectNoRawTranslationKeys(page: Page): Promise<void> {
@@ -83,7 +87,9 @@ export async function expectNoRawTranslationKeys(page: Page): Promise<void> {
   const suspects = text
     .split('\n')
     .map((line) => line.trim())
-    .filter((line) => RAW_KEY.test(line) && !/@|\d|https?:/.test(line));
+    .filter(
+      (line) => NAMESPACED_KEY.test(line) || (RAW_KEY.test(line) && !/@|\d|https?:/.test(line)),
+    );
   expect(suspects).toEqual([]);
 }
 

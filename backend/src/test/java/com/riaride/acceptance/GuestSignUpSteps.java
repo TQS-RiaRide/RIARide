@@ -3,16 +3,17 @@ package com.riaride.acceptance;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.riaride.TestClock;
 import com.riaride.TestKeycloak;
 import com.riaride.accounts.internal.domain.StayCode;
-import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import io.restassured.http.ContentType;
 import java.security.SecureRandom;
-import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
+import java.time.ZonedDateTime;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -24,24 +25,15 @@ public class GuestSignUpSteps {
 
   private final ScenarioContext context;
   private final JdbcTemplate jdbc;
-  private final Clock clock;
+  private final TestClock clock;
 
   private String stayId;
   private String stayCode;
 
-  public GuestSignUpSteps(ScenarioContext context, JdbcTemplate jdbc, Clock clock) {
+  public GuestSignUpSteps(ScenarioContext context, JdbcTemplate jdbc, TestClock clock) {
     this.context = context;
     this.jdbc = jdbc;
     this.clock = clock;
-  }
-
-  // Before the stay steps' cleanup (order 10000): guests reference stays.
-  @Before(order = 9000)
-  public void deleteGuests() {
-    for (var email : jdbc.queryForList("select email from guest", String.class)) {
-      TestKeycloak.deleteUsersWithEmail(email);
-    }
-    jdbc.update("delete from guest");
   }
 
   private static String newStayCode() {
@@ -71,10 +63,15 @@ public class GuestSignUpSteps {
         hotelName);
   }
 
-  // The clock is fixed for the whole test run; this step states the date the scenario relies on.
+  // Moves the scenario's clock to that day in Vila Ria, at the same time of day. Each scenario
+  // starts at the instant of FixedClockConfiguration, and the clock never goes back.
   @Given("today is {string}")
   public void todayIs(String date) {
-    assertThat(LocalDate.now(clock)).isEqualTo(LocalDate.parse(date));
+    var now = ZonedDateTime.now(clock);
+    var today = LocalDate.parse(date).atTime(now.toLocalTime()).atZone(now.getZone());
+    var gap = Duration.between(now, today);
+    assertThat(gap.isNegative()).as("the clock cannot go back to %s", date).isFalse();
+    clock.advance(gap);
   }
 
   @When("a guest signs up with email {string}, password {string} and that stay code")
