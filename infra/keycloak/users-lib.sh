@@ -58,7 +58,9 @@ user_id() {
   kcadm get users -r "$REALM" -q exact=true -q username="$1" --fields id --format csv --noquotes
 }
 
-# create_user_if_missing <DEMO_USERS entry> <password>: an existing user is left as it is.
+# create_user_if_missing <DEMO_USERS entry> <password>: an existing user is never modified, so a
+# password, a disabled account or a changed role stays. A user whose role cannot be given is
+# removed again, so the next run creates them whole.
 create_user_if_missing() {
   local username first last role hotel attributes="{}"
   IFS=';' read -r username first last role hotel <<<"$1"
@@ -83,8 +85,10 @@ create_user_if_missing() {
   "credentials": [{"type": "password", "value": "$(json_escape "$2")", "temporary": false}]
 }
 JSON
-  if [[ -n "$role" ]]; then
-    kcadm add-roles -r "$REALM" --uusername "$username" --rolename "$role"
+  if [[ -n "$role" ]] && ! kcadm add-roles -r "$REALM" --uusername "$username" --rolename "$role"; then
+    kcadm delete "users/$(user_id "$username")" -r "$REALM"
+    echo "Could not give $username the role $role; the user was not created." >&2
+    return 1
   fi
   echo "Created $username (${role:-no role})"
 }
@@ -98,8 +102,8 @@ psql_riaride() {
 
 # With the backend's `demo` profile (RIA-124), the seed's guest and tickets carry placeholders for
 # Keycloak ids, which only exist once the users do. Links them to guest.demo and
-# technician.rodaleve. Without the demo data (or before the backend has migrated the database) there
-# is nothing to link.
+# technician.rodaleve, each if that user exists. Without the demo data (or before the backend has
+# migrated the database) there is nothing to link.
 link_demo_data() {
   local tables guest_id technician_id
   tables="$(psql_riaride -c "select count(*) from information_schema.tables where table_name = 'guest'")"
@@ -109,12 +113,12 @@ link_demo_data() {
   guest_id="$(user_id guest.demo)"
   technician_id="$(user_id technician.rodaleve)"
   # An empty id would overwrite the placeholders, and a later run could not link them any more.
-  if [[ -z "$guest_id" || -z "$technician_id" ]]; then
-    echo "Could not find guest.demo or technician.rodaleve in Keycloak; the demo data is not linked." >&2
-    return 1
+  if [[ -n "$guest_id" ]]; then
+    psql_riaride -c "update guest set keycloak_id = '$guest_id' where id = '$DEMO_GUEST_ID'"
   fi
-  psql_riaride \
-    -c "update guest set keycloak_id = '$guest_id' where id = '$DEMO_GUEST_ID'" \
-    -c "update maintenance_ticket set technician_id = '$technician_id' where technician_id = 'demo-technician'"
-  echo "Linked the demo data, if any, to guest.demo and technician.rodaleve"
+  if [[ -n "$technician_id" ]]; then
+    psql_riaride \
+      -c "update maintenance_ticket set technician_id = '$technician_id' where technician_id = 'demo-technician'"
+  fi
+  echo "Linked the demo data, if any, to the demo users that exist"
 }

@@ -17,8 +17,30 @@ REQUIRED_SETTINGS=(
   KEYCLOAK_ADMIN_PASSWORD
   KEYCLOAK_BACKEND_CLIENT_SECRET
   STRIPE_SECRET_KEY
-  DEMO_USER_PASSWORD
+  DEMO_GUEST_PASSWORD
 )
+# The demo staff accounts (create-demo-users.sh): all required in staging. In production each is
+# optional, so a privileged account exists only where the team chose to set its password.
+STAGING_SETTINGS=(
+  DEMO_ADMIN_PASSWORD
+  DEMO_OPERATOR_PASSWORD
+  DEMO_TECHNICIAN_PASSWORD
+  DEMO_MANAGER_PASSWORD
+)
+
+# Fails when two roles' demo passwords are equal, which would give one role's holder the other's
+# access. Compared in the shell only, so no password reaches a process argument or the output.
+check_demo_passwords_differ() {
+  local settings=("${STAGING_SETTINGS[@]}" DEMO_GUEST_PASSWORD) first second
+  for first in "${settings[@]}"; do
+    for second in "${settings[@]}"; do
+      if [[ "$first" < "$second" && -n "${!first:-}" && "${!first:-}" == "${!second:-}" ]]; then
+        echo "$first and $second must differ." >&2
+        exit 1
+      fi
+    done
+  done
+}
 
 # Sets ENV_NAME, ENV_DIR and TLS_DIR, and fails if a required setting is missing.
 load_environment() {
@@ -36,14 +58,18 @@ load_environment() {
     echo "Missing $TLS_DIR/cert.pem or key.pem: run infra/deploy/bootstrap-vm.sh on the VM." >&2
     exit 1
   fi
-  local name missing=()
-  for name in "${REQUIRED_SETTINGS[@]}"; do
+  local name missing=() required=("${REQUIRED_SETTINGS[@]}")
+  if [[ "$ENV_NAME" == staging ]]; then
+    required+=("${STAGING_SETTINGS[@]}")
+  fi
+  for name in "${required[@]}"; do
     [[ -n "${!name:-}" ]] || missing+=("$name")
   done
   if ((${#missing[@]} > 0)); then
     echo "Missing settings for $ENV_NAME: ${missing[*]} (GitHub environment secrets and variables)." >&2
     exit 1
   fi
+  check_demo_passwords_differ
 }
 
 # Docker Compose on the environment's stack, with the deploy override and every profile.

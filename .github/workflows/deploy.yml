@@ -68,8 +68,13 @@ jobs:
       KEYCLOAK_ADMIN_PASSWORD: ${{ secrets.KEYCLOAK_ADMIN_PASSWORD }}
       KEYCLOAK_BACKEND_CLIENT_SECRET: ${{ secrets.KEYCLOAK_BACKEND_CLIENT_SECRET }}
       STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
-      # The password of the demo users, set on every deploy (infra/deploy/create-demo-users.sh).
-      DEMO_USER_PASSWORD: ${{ secrets.DEMO_USER_PASSWORD }}
+      # The passwords of the demo users, used only when a user is first created, one per role
+      # (infra/deploy/create-demo-users.sh). Production may leave the staff ones unset.
+      DEMO_ADMIN_PASSWORD: ${{ secrets.DEMO_ADMIN_PASSWORD }}
+      DEMO_OPERATOR_PASSWORD: ${{ secrets.DEMO_OPERATOR_PASSWORD }}
+      DEMO_TECHNICIAN_PASSWORD: ${{ secrets.DEMO_TECHNICIAN_PASSWORD }}
+      DEMO_MANAGER_PASSWORD: ${{ secrets.DEMO_MANAGER_PASSWORD }}
+      DEMO_GUEST_PASSWORD: ${{ secrets.DEMO_GUEST_PASSWORD }}
     steps:
       - name: Check the image tag
         run: |

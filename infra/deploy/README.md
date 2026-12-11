@@ -32,7 +32,11 @@ Nothing secret is stored on the VM or in the repository. Each GitHub environment
 | `KEYCLOAK_ADMIN_PASSWORD` | secret | `openssl rand -hex 24` | another one |
 | `KEYCLOAK_BACKEND_CLIENT_SECRET` | secret | `openssl rand -hex 24` | another one |
 | `STRIPE_SECRET_KEY` | secret | Stripe **test mode** key (`sk_test_...`) | same or another test key |
-| `DEMO_USER_PASSWORD` | secret | password of the demo users, for example `openssl rand -base64 18` | another one |
+| `DEMO_GUEST_PASSWORD` | secret | password of `guest.demo`, for example `openssl rand -base64 18` | another one |
+| `DEMO_ADMIN_PASSWORD` | secret | password of `admin.riaride` | another one, optional |
+| `DEMO_OPERATOR_PASSWORD` | secret | password of `operator.rodaleve` | another one, optional |
+| `DEMO_TECHNICIAN_PASSWORD` | secret | password of `technician.rodaleve` | another one, optional |
+| `DEMO_MANAGER_PASSWORD` | secret | password of the three `manager.*` | another one, optional |
 
 PostgreSQL keeps the passwords it was first started with. To change `POSTGRES_PASSWORD` or `KEYCLOAK_DB_PASSWORD` later, run Clean without keeping the data, then redeploy.
 
@@ -58,17 +62,24 @@ Each environment's certificate is on the VM in `/srv/riaride/<env>/tls/`.
 
 Both stacks run the backend with the `demo` profile ([`compose.deploy.yaml`](../compose.deploy.yaml)), so every deploy has the synthetic data of [`infra/README.md`](../README.md#demo-data): it is loaded once into the database, and later deploys, restarts and the daily refresh only add what is new (a month that has ended) and extend the demo stays. There are no real guests in either environment.
 
-After `configure-realm.sh`, [`create-demo-users.sh`](create-demo-users.sh) creates these users, once, and links the demo data to `guest.demo` and `technician.rodaleve`:
+After `configure-realm.sh`, [`create-demo-users.sh`](create-demo-users.sh) creates these users and links the demo data to `guest.demo` and `technician.rodaleve`:
 
-| User | Role |
-|---|---|
-| `manager.centro`, `manager.praia`, `manager.salinas` | Hotel manager of Marés Centro, Praia or Salinas |
-| `operator.rodaleve` | Operator |
-| `technician.rodaleve` | Technician |
-| `admin.riaride` | Admin |
-| `guest.demo` | Guest with an active stay pass and past trips |
+| User | Role | Password secret |
+|---|---|---|
+| `guest.demo` | Guest with an active stay pass and past trips | `DEMO_GUEST_PASSWORD` |
+| `admin.riaride` | Admin | `DEMO_ADMIN_PASSWORD` |
+| `operator.rodaleve` | Operator | `DEMO_OPERATOR_PASSWORD` |
+| `technician.rodaleve` | Technician | `DEMO_TECHNICIAN_PASSWORD` |
+| `manager.centro`, `manager.praia`, `manager.salinas` | Hotel manager of Marés Centro, Praia or Salinas | `DEMO_MANAGER_PASSWORD` |
 
-All have the password in `DEMO_USER_PASSWORD`, set again on every deploy: to change it, change the secret and run Deploy (a password changed in Keycloak is overwritten). No client is added to the realm, so the dev-only password-grant client of the local stack does not exist here. Give the password to the teaching staff privately; never write it in the repository, a pull request or a workflow input.
+Rules:
+
+- **One secret per role, no two equal** (the deploy fails otherwise), so a password handed to someone opens that role only. The three managers are one role and share one.
+- **Create-only.** A user that exists is never modified: not their password, not whether they are enabled, not their roles. An account an admin disabled or demoted stays so after a deploy. Changing a secret therefore changes nothing for an existing user: set the new password in Keycloak's admin console (*Users*), or delete the user there and run Deploy. A deleted user is created again by the next deploy; to keep an account out, disable it.
+- **Production creates a staff account only while its secret is set**, so there is no privileged demo account unless the team asks for one. Removing the secret later does not remove the account. Staging requires every secret.
+- Without the technician's account, the demo tickets stay unassigned to a real user until a deploy with its secret links them.
+
+No client is added to the realm, so the dev-only password-grant client of the local stack does not exist here. Give each password privately to the people who need that role; never write one in the repository, a pull request or a workflow input.
 
 If an environment already has hubs or bikes entered by hand, run Clean without keeping the data before the first deploy with the demo data: a hand-made hub or bike with the name or code of a demo one stops the backend from starting.
 
