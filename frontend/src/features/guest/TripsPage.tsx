@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { PATHS } from '../../app/paths';
 import { useHubs, useMyPasses, useMyTrips } from '../../backend/queries';
 import type { OvertimeStatus, Trip, TripOvertime } from '../../backend/types';
+import LoadError from '../../components/ui/LoadError';
 import { EmptyState, Icon, Skeleton } from '../../components/ui/ui';
 import { formatClock, formatDateTime, formatMoney } from '../../lib/format';
 import './guest.css';
@@ -55,6 +56,9 @@ export default function TripsPage() {
         <h2 id="trips-list" className="section-title">
           {t('trips.trips')}
         </h2>
+        {trips.isError && (
+          <LoadError message={t('trips.loadError')} onRetry={() => void trips.refetch()} />
+        )}
         <ul className="history sq" aria-busy={trips.isPending}>
           {trips.isPending &&
             [0, 1].map((i) => (
@@ -117,10 +121,9 @@ export default function TripsPage() {
         <h2 id="charges" className="section-title">
           {t('trips.charges')}
         </h2>
+        {/* The charges come from the passes and the trips; a failure of the trips is said above. */}
         {passes.isError && (
-          <p role="alert" className="form-error">
-            {t('trips.chargesError')}
-          </p>
+          <LoadError message={t('trips.chargesError')} onRetry={() => void passes.refetch()} />
         )}
         <ul className="history sq">
           {overtimeCharges.map(({ trip, overtime }) => (
@@ -140,11 +143,14 @@ export default function TripsPage() {
           {passes.data?.map((pass) => (
             <PassCharges key={pass.id} pass={pass} />
           ))}
-          {passes.data?.length === 0 && overtimeCharges.length === 0 && (
-            <li>
-              <EmptyState title={t('trips.noChargesTitle')} />
-            </li>
-          )}
+          {trips.isSuccess &&
+            passes.isSuccess &&
+            passes.data.length === 0 &&
+            overtimeCharges.length === 0 && (
+              <li>
+                <EmptyState title={t('trips.noChargesTitle')} />
+              </li>
+            )}
         </ul>
       </section>
     </div>

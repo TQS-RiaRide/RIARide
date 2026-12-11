@@ -78,6 +78,19 @@ test.describe('Guest sign-up with a stay code @RIA-51', { annotation: STORY }, (
     await expectAccountWorks(page, email, GUEST_PASSWORD);
   });
 
+  // RIA-1141: a stay is not active before its check-in day.
+  test('a guest cannot sign up before the check-in day @BR1', async ({ page }) => {
+    const stay = await stayAt(manager, HOTELS.centro.id, lisbonDate(30), lisbonDate(34));
+
+    await openSignUpFromLanding(page);
+    await fillSignUp(page, stay.stayCode, newGuestEmail(), GUEST_PASSWORD);
+
+    await expect(page.getByRole('alert')).toContainText('Your stay starts on');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Create your account' }),
+    ).toBeVisible();
+  });
+
   // "A guest with a stay code for an ended stay cannot sign up" (BR1) needs a stay whose
   // check-out has passed. The platform refuses to register a stay that has already ended, and the
   // tests do not change the clock, so that scenario stays in Cucumber (fixed clock) only.
