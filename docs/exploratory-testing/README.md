@@ -70,7 +70,7 @@ A member does not explore their own story when another charter is available, so 
 
 | Member | Charter | Status |
 |---|---|---|
-| Inês | [The bike's state from telemetry](charters/i5-ines-telemetry-state-from-the-simulator.md) | Done by an agent: RIA-1134, RIA-1135, RIA-1136, RIA-1137 |
+| Inês | [The bike's state from telemetry](charters/i5-ines-telemetry-state-from-the-simulator.md) | Agent run (about 10 min), not the member's 60-minute session, which is still to do: RIA-1134, RIA-1135, RIA-1136, RIA-1137 |
 | Maria | [Suggested routes and a full hub, with the keyboard only](charters/i5-maria-keyboard-only-routes-and-full-hubs.md) (this iteration's keyboard-only guest session) | Planned |
 | Martim | [A whole stay on staging](charters/i5-martim-a-whole-stay-on-staging.md) | Planned |
 | Tomás | [Account administration and live sessions](charters/i5-tomas-account-administration-and-roles.md) | Planned |
