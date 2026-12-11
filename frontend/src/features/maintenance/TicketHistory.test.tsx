@@ -15,6 +15,8 @@ import { renderApp } from '../../testing/renderApp';
 requirement('RIA-1145');
 
 const HOUR = 3_600_000;
+// A failed load is retried once on its own before the page says it failed.
+const AFTER_RETRY = { timeout: 4000 };
 const RESOLVED_AT = '2026-11-30T09:15:00Z';
 
 beforeEach(async () => {
@@ -151,15 +153,15 @@ describe('closed tickets', () => {
   it('say when they could not be loaded and offer another try', async () => {
     const myClosedTickets = vi
       .fn<Backend['myClosedTickets']>()
-      .mockRejectedValueOnce(new NetworkError())
-      .mockResolvedValue([closedTicket('t-1', 'EB-602')]);
+      .mockRejectedValue(new NetworkError());
     const backend = demoWith({ myClosedTickets });
     await renderApp({ path: '/maintenance', user: 'technician', backend });
 
     const region = await showClosedTickets();
     expect(
-      await within(region).findByText('We could not load the closed tickets.'),
+      await within(region).findByText('We could not load the closed tickets.', {}, AFTER_RETRY),
     ).toBeInTheDocument();
+    myClosedTickets.mockResolvedValue([closedTicket('t-1', 'EB-602')]);
     await click(within(region).getByRole('button', { name: 'Try again' }));
 
     expect(await within(region).findByText('EB-602')).toBeInTheDocument();

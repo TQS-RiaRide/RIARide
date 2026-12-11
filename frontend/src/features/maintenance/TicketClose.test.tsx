@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Backend } from '../../backend/Backend';
 import { createDemoBackend } from '../../backend/demoBackend';
 import { NetworkError, ProblemError } from '../../backend/problem';
@@ -13,6 +13,15 @@ import { renderApp } from '../../testing/renderApp';
 // admins cannot close tickets.
 
 requirement('RIA-94');
+
+// jsdom never ends vaul's closing animation, so a closed dialog would stay mounted and keep the
+// page behind it hidden from role queries. A browser removes it once the animation ends.
+beforeAll(() => {
+  const style = document.createElement('style');
+  style.textContent =
+    '[data-vaul-drawer], [data-vaul-overlay] { animation-name: none !important; }';
+  document.head.append(style);
+});
 
 const HOUR = 3_600_000;
 
