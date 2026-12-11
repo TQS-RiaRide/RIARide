@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -108,6 +109,65 @@ public class TicketClosingSteps {
     context.setLastResponse(close(name, code));
   }
 
+  // RIA-1145: the resolution note, and the lists of open and closed tickets.
+
+  @Given("technician {string} has closed the ticket for bike {string} with the note {string}")
+  public void technicianHasClosedTheTicketWithTheNote(String name, String code, String note) {
+    var closed = close(name, code, note);
+    assertThat(closed.statusCode()).as("close with a note").isEqualTo(200);
+  }
+
+  @When("technician {string} closes the ticket for bike {string} with a note of {int} characters")
+  public void technicianClosesTheTicketWithANoteOf(String name, String code, int length) {
+    context.setLastResponse(close(name, code, "x".repeat(length)));
+  }
+
+  @When("technician {string} lists their open tickets")
+  public void technicianListsOpenTickets(String name) {
+    context.setLastResponse(list(technician(name).accessToken(), "/api/v1/tickets/assigned-to-me"));
+  }
+
+  @When("technician {string} lists their closed tickets")
+  public void technicianListsClosedTickets(String name) {
+    context.setLastResponse(
+        list(technician(name).accessToken(), "/api/v1/tickets/assigned-to-me/closed"));
+  }
+
+  @When("the operator lists the closed tickets")
+  public void theOperatorListsClosedTickets() {
+    context.setLastResponse(list(operatorToken(), "/api/v1/tickets/closed"));
+  }
+
+  @Then("the listed ticket for bike {string} shows the hub {string}")
+  public void theListedTicketShowsTheHub(String code, String hubName) {
+    assertThat(listed(code)).containsEntry("hubName", hubName);
+  }
+
+  @Then("the listed ticket for bike {string} shows no hub")
+  public void theListedTicketShowsNoHub(String code) {
+    assertThat(listed(code)).containsEntry("hubName", null);
+  }
+
+  @Then("the listed ticket for bike {string} has the time it was closed and the note {string}")
+  public void theListedTicketHasTheTimeAndTheNote(String code, String note) {
+    assertListedAsClosed(code, note);
+  }
+
+  @Then("the listed ticket for bike {string} has the time it was closed and no note")
+  public void theListedTicketHasTheTimeAndNoNote(String code) {
+    assertListedAsClosed(code, null);
+  }
+
+  @Then("no ticket for bike {string} is listed")
+  public void noTicketIsListed(String code) {
+    assertThat(listedCodes()).doesNotContain(code);
+  }
+
+  @Then("the listed tickets are for bikes {string} and {string}, in that order")
+  public void theListedTicketsAreFor(String first, String second) {
+    assertThat(listedCodes()).containsSubsequence(first, second);
+  }
+
   // --- Then ----------------------------------------------------------------------------------
 
   @Then("the ticket for bike {string} is closed, with the time it was resolved")
@@ -144,8 +204,47 @@ public class TicketClosingSteps {
     return technicians.computeIfAbsent(name, key -> users.logInUser(key, "TECHNICIAN", null));
   }
 
+  // No note, so no body. The content type is JSON because the endpoint now reads an optional JSON
+  // body (RIA-1145), and REST Assured would otherwise label a bodyless POST as a form.
   private Response close(String name, String code) {
-    return given().auth().oauth2(technician(name).accessToken()).when().post(CLOSE, ticketOf(code));
+    return given()
+        .auth()
+        .oauth2(technician(name).accessToken())
+        .contentType(ContentType.JSON)
+        .when()
+        .post(CLOSE, ticketOf(code));
+  }
+
+  private Response close(String name, String code, String note) {
+    return given()
+        .auth()
+        .oauth2(technician(name).accessToken())
+        .contentType(ContentType.JSON)
+        .body(Map.of("resolutionNote", note))
+        .when()
+        .post(CLOSE, ticketOf(code));
+  }
+
+  private static Response list(String token, String path) {
+    return given().auth().oauth2(token).when().get(path);
+  }
+
+  private List<String> listedCodes() {
+    return context.lastResponse().jsonPath().getList("vehicleCode", String.class);
+  }
+
+  private Map<String, Object> listed(String code) {
+    List<Map<String, Object>> tickets = context.lastResponse().jsonPath().getList("$");
+    return tickets.stream()
+        .filter(ticket -> code.equals(ticket.get("vehicleCode")))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("No ticket listed for bike " + code));
+  }
+
+  private void assertListedAsClosed(String code, String note) {
+    var ticket = listed(code);
+    assertThat(ticket).containsEntry("status", "CLOSED").containsEntry("resolutionNote", note);
+    assertThat(Instant.parse((String) ticket.get("resolvedAt"))).isEqualTo(storedResolvedAt(code));
   }
 
   // The scenarios open one ticket per bike.

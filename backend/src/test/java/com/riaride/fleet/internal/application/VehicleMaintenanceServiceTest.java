@@ -9,12 +9,17 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.fleet.FaultHandling;
 import com.riaride.fleet.FaultyVehicle;
 import com.riaride.fleet.ServiceReturn;
+import com.riaride.fleet.VehicleCondition;
 import com.riaride.fleet.VehicleNotFoundException;
 import com.riaride.fleet.VehicleRetiredException;
+import com.riaride.fleet.internal.domain.Hub;
+import com.riaride.fleet.internal.domain.HubKind;
 import com.riaride.fleet.internal.domain.Vehicle;
 import com.riaride.fleet.internal.domain.VehicleStatus;
 import com.riaride.fleet.internal.domain.VehicleType;
+import com.riaride.fleet.internal.persistence.HubRepository;
 import com.riaride.fleet.internal.persistence.VehicleRepository;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,11 +38,13 @@ class VehicleMaintenanceServiceTest {
 
   @Mock private VehicleRepository vehicles;
 
+  @Mock private HubRepository hubs;
+
   private VehicleMaintenanceService service;
 
   @BeforeEach
   void setUp() {
-    service = new VehicleMaintenanceService(vehicles);
+    service = new VehicleMaintenanceService(vehicles, hubs);
   }
 
   @Requirement("RIA-92")
@@ -127,5 +134,31 @@ class VehicleMaintenanceServiceTest {
     assertThatThrownBy(() -> service.returnToService(unknown))
         .isInstanceOf(VehicleNotFoundException.class)
         .hasMessage("No bike has this id.");
+  }
+
+  // RIA-1145: the technician reads where the bike is.
+  @Requirement("RIA-1145")
+  @Test
+  void shouldNameTheHubOfADockedBike() {
+    var hub = Hub.register("Marés Centro", HubKind.TOURIST_SPOT, null, 40.64, -8.65, 5);
+    var bike = Vehicle.register("EB-901", VehicleType.E_BIKE, hub.getId());
+    when(vehicles.findAllById(List.of(bike.getId()))).thenReturn(List.of(bike));
+    when(hubs.findAllById(List.of(hub.getId()))).thenReturn(List.of(hub));
+
+    assertThat(service.conditions(List.of(bike.getId())))
+        .containsExactly(
+            new VehicleCondition(bike.getId(), "EB-901", "AVAILABLE", false, "Marés Centro"));
+  }
+
+  @Requirement("RIA-1145")
+  @Test
+  void shouldNameNoHubForABikeThatHasNone() {
+    var bike = Vehicle.register("EB-901", VehicleType.E_BIKE, HUB);
+    bike.changeStatusAsOperator(VehicleStatus.RETIRED);
+    when(vehicles.findAllById(List.of(bike.getId()))).thenReturn(List.of(bike));
+
+    assertThat(service.conditions(List.of(bike.getId())))
+        .extracting(VehicleCondition::hubName)
+        .containsOnlyNulls();
   }
 }

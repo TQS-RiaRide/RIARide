@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.fleet.ServiceReturn;
 import com.riaride.fleet.VehicleMaintenance;
+import com.riaride.maintenance.internal.domain.InvalidTicketException;
 import com.riaride.maintenance.internal.domain.MaintenanceTicket;
 import com.riaride.maintenance.internal.domain.NotAssignedTechnicianException;
 import com.riaride.maintenance.internal.domain.TicketNotOpenException;
@@ -80,7 +81,7 @@ class CloseTicketServiceTest {
     when(tickets.existsByVehicleIdAndStatusAndIdNot(VEHICLE, TicketStatus.OPEN, ticket.getId()))
         .thenReturn(false);
 
-    service.close(TICKET, BRUNO);
+    service.close(TICKET, BRUNO, null);
 
     var order = inOrder(fleet, tickets);
     order.verify(fleet).lock(VEHICLE);
@@ -99,7 +100,7 @@ class CloseTicketServiceTest {
         .thenReturn(false);
     when(fleet.returnToService(VEHICLE)).thenReturn(ServiceReturn.BACK_IN_SERVICE);
 
-    var closed = service.close(TICKET, BRUNO);
+    var closed = service.close(TICKET, BRUNO, null);
 
     assertThat(closed.getStatus()).isEqualTo(TicketStatus.CLOSED);
     assertThat(closed.getResolvedAt()).isEqualTo(NOW_AS_STORED);
@@ -115,7 +116,7 @@ class CloseTicketServiceTest {
     when(tickets.existsByVehicleIdAndStatusAndIdNot(VEHICLE, TicketStatus.OPEN, ticket.getId()))
         .thenReturn(true);
 
-    var closed = service.close(TICKET, BRUNO);
+    var closed = service.close(TICKET, BRUNO, null);
 
     assertThat(closed.getStatus()).isEqualTo(TicketStatus.CLOSED);
     verify(fleet, never()).returnToService(VEHICLE);
@@ -126,7 +127,7 @@ class CloseTicketServiceTest {
   void shouldRefuseAnotherTechnicianWithoutTouchingTheBike() {
     var ticket = givenATicketAssignedToBruno();
 
-    assertThatThrownBy(() -> service.close(TICKET, CARLA))
+    assertThatThrownBy(() -> service.close(TICKET, CARLA, null))
         .isInstanceOf(NotAssignedTechnicianException.class);
     assertThat(ticket.getStatus()).isEqualTo(TicketStatus.OPEN);
     verify(fleet, never()).returnToService(any());
@@ -136,9 +137,9 @@ class CloseTicketServiceTest {
   @Test
   void shouldRefuseASecondCloseWithoutTouchingTheBike() {
     var ticket = givenATicketAssignedToBruno();
-    ticket.close(BRUNO, ASSIGNED_AT.plus(Duration.ofHours(1)));
+    ticket.close(BRUNO, ASSIGNED_AT.plus(Duration.ofHours(1)), null);
 
-    assertThatThrownBy(() -> service.close(TICKET, BRUNO))
+    assertThatThrownBy(() -> service.close(TICKET, BRUNO, null))
         .isInstanceOf(TicketNotOpenException.class);
     assertThat(ticket.getResolvedAt()).isEqualTo(ASSIGNED_AT.plus(Duration.ofHours(1)));
     verify(fleet, never()).returnToService(any());
@@ -149,7 +150,7 @@ class CloseTicketServiceTest {
   void shouldReportAnUnknownTicket() {
     when(tickets.findVehicleIdById(TICKET)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> service.close(TICKET, BRUNO))
+    assertThatThrownBy(() -> service.close(TICKET, BRUNO, null))
         .isInstanceOf(TicketNotFoundException.class);
     verifyNoInteractions(fleet);
   }
@@ -161,8 +162,28 @@ class CloseTicketServiceTest {
     when(tickets.findVehicleIdById(TICKET)).thenReturn(Optional.of(VEHICLE));
     when(tickets.findByIdForUpdate(TICKET)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> service.close(TICKET, BRUNO))
+    assertThatThrownBy(() -> service.close(TICKET, BRUNO, null))
         .isInstanceOf(TicketNotFoundException.class);
     verify(fleet, never()).returnToService(any());
+  }
+
+  @Requirement("RIA-1145")
+  @Test
+  void shouldStoreTheResolutionNoteOfTheClose() {
+    var ticket = givenATicketAssignedToBruno();
+
+    service.close(TICKET, BRUNO, "Replaced the chain");
+
+    assertThat(ticket.getResolutionNote()).isEqualTo("Replaced the chain");
+  }
+
+  // An invalid request is refused before anything is read or locked.
+  @Requirement("RIA-1145")
+  @Test
+  void shouldRefuseATooLongNoteBeforeTouchingTheTicketOrTheBike() {
+    assertThatThrownBy(() -> service.close(TICKET, BRUNO, "x".repeat(501)))
+        .isInstanceOf(InvalidTicketException.class);
+
+    verifyNoInteractions(tickets, fleet);
   }
 }

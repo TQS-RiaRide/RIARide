@@ -201,6 +201,18 @@ class RoleAccessMatrixIT {
               "/api/v1/tickets/{id}/close",
               "/api/v1/tickets/" + ANY_ID + "/close",
               Set.of(Role.TECHNICIAN)),
+          // Closed tickets with their resolution notes (RIA-1145): every one for operators and
+          // admins, and their own for technicians.
+          new Endpoint(
+              "GET",
+              "/api/v1/tickets/closed",
+              "/api/v1/tickets/closed",
+              Set.of(Role.OPERATOR, Role.ADMIN)),
+          new Endpoint(
+              "GET",
+              "/api/v1/tickets/assigned-to-me/closed",
+              "/api/v1/tickets/assigned-to-me/closed",
+              Set.of(Role.TECHNICIAN)),
           // The dashboard's open tickets with their out-of-SLA mark (RIA-95).
           new Endpoint(
               "GET", "/api/v1/tickets", "/api/v1/tickets", Set.of(Role.OPERATOR, Role.ADMIN)),

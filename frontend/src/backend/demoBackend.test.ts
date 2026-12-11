@@ -182,6 +182,18 @@ describe('demo writes', () => {
     expect((await backend.tickets()).map((t) => t.id)).not.toContain(opened.id);
   });
 
+  it('should list closed tickets with their note, the last one closed first (RIA-1145)', async () => {
+    const opened = await backend.openTicket({ vehicleCode: 'eb-520', description: 'Bell.' });
+    await backend.assignTicket(opened.id, DEMO_TECHNICIAN_ID);
+
+    await backend.closeTicket(opened.id, 'New bell.');
+
+    expect(await backend.myClosedTickets()).toMatchObject([
+      { id: opened.id, status: 'CLOSED', resolutionNote: 'New bell.' },
+    ]);
+    expect((await backend.closedTickets()).map((t) => t.id)).toEqual([opened.id]);
+  });
+
   it('should publish a route from the hotel of its first stop', async () => {
     const route = await backend.publishRoute({
       name: ' Salinas ',

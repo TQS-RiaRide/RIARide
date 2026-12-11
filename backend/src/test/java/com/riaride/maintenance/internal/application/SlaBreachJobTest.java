@@ -85,7 +85,7 @@ class SlaBreachJobTest {
   void shouldNeverMarkTicketClosedInTime() {
     var ticket = openTicket();
     ticket.assignTo(BRUNO, OPENED_AT.plusSeconds(60));
-    ticket.close(BRUNO, OPENED_AT.plus(Duration.ofHours(23).plusMinutes(59)));
+    ticket.close(BRUNO, OPENED_AT.plus(Duration.ofHours(23).plusMinutes(59)), null);
     found(ticket);
 
     var marked = jobAt(Duration.ofHours(25)).markOverdue();
@@ -103,7 +103,7 @@ class SlaBreachJobTest {
     when(tickets.findByIdForUpdate(ticket.getId()))
         .thenAnswer(invocation -> {
           ticket.assignTo(BRUNO, OPENED_AT.plusSeconds(60));
-          ticket.close(BRUNO, OPENED_AT.plus(Duration.ofHours(23)));
+          ticket.close(BRUNO, OPENED_AT.plus(Duration.ofHours(23)), null);
           return Optional.of(ticket);
         });
 

@@ -22,7 +22,14 @@ test.describe('Close a maintenance ticket @RIA-94', { annotation: STORY }, () =>
     await page.getByRole('link', { name: 'Maintenance tickets' }).click();
     const mine = page.getByRole('region', { name: 'My open tickets' });
     await expect(mine.getByText(toRepair)).toBeVisible();
+    // RIA-1145: the technician reads where the bike is, then confirms with a note.
+    const row = mine.getByRole('listitem').filter({ hasText: toRepair });
+    await expect(row).toContainText('Hub: E2E hub');
     await mine.getByRole('button', { name: `Close ticket for ${toRepair}` }).click();
+    const dialog = page.getByRole('dialog', { name: `Close ticket for ${toRepair}?` });
+    await expectNoSeriousAccessibilityViolations(page);
+    await dialog.getByLabel('Resolution note (optional)').fill('Replaced the chain.');
+    await dialog.getByRole('button', { name: 'Confirm close' }).click();
 
     await expect(page.getByRole('status').filter({ hasText: 'closed' })).toHaveText(
       `Ticket for ${toRepair} closed. The bike is available again.`,
@@ -30,6 +37,14 @@ test.describe('Close a maintenance ticket @RIA-94', { annotation: STORY }, () =>
     // The status line names the bike too, so only the list itself is searched.
     await expect(mine.getByRole('list').getByText(toRepair)).toHaveCount(0);
     expect(await bikeStatus(operator, hubId, toRepair)).toBe('AVAILABLE');
+
+    // The last ticket closed is the first one listed (RIA-1145).
+    await page.getByRole('button', { name: 'Show closed tickets' }).click();
+    const history = page.getByRole('region', { name: 'Closed tickets' });
+    const closedRow = history.getByRole('listitem').filter({ hasText: toRepair });
+    await expect(closedRow).toContainText('Closed ');
+    await expect(closedRow).toContainText('Replaced the chain.');
+    await expectNoSeriousAccessibilityViolations(page);
   });
 
   test('the technician’s tickets have no serious accessibility violation, in English and Portuguese', async ({

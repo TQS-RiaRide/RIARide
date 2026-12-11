@@ -75,7 +75,7 @@ class MaintenanceTicketSlaTest {
   @Test
   void shouldNeverMarkTicketClosedInTime() {
     var ticket = ticketAssignedToBruno();
-    ticket.close(BRUNO, OPENED_AT.plus(Duration.ofHours(23).plusMinutes(59)));
+    ticket.close(BRUNO, OPENED_AT.plus(Duration.ofHours(23).plusMinutes(59)), null);
 
     var marked = ticket.markOutOfSla(OPENED_AT.plus(Duration.ofHours(25)));
 
@@ -91,7 +91,7 @@ class MaintenanceTicketSlaTest {
     var ticket = ticketAssignedToBruno();
     var closedAt = OPENED_AT.plus(afterOpening);
 
-    ticket.close(BRUNO, closedAt);
+    ticket.close(BRUNO, closedAt, null);
 
     assertThat(ticket.isOutOfSla()).isTrue();
     assertThat(ticket.getOutOfSlaAt()).isEqualTo(closedAt).isEqualTo(ticket.getResolvedAt());
@@ -104,7 +104,7 @@ class MaintenanceTicketSlaTest {
     var markedAt = OPENED_AT.plus(Duration.ofHours(24).plusMinutes(1));
     ticket.markOutOfSla(markedAt);
 
-    ticket.close(BRUNO, OPENED_AT.plus(Duration.ofHours(26)));
+    ticket.close(BRUNO, OPENED_AT.plus(Duration.ofHours(26)), null);
 
     assertThat(ticket.getOutOfSlaAt()).isEqualTo(markedAt);
   }
