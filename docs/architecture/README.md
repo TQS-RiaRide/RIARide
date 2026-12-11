@@ -131,6 +131,8 @@ Only the module's top-level package (its API, events and DTOs) is public. Event 
 
 *Exception:* `fleet` handles `VehicleTelemetryReceived` with a synchronous `@EventListener` in the telemetry port's transaction. The broker's QoS 1 delivery is the durable queue here: the message is acknowledged only after the reading is stored, so an after-commit listener would add nothing but a window in which an acknowledged reading is lost. `maintenance` handles `VehicleFaultDetected` the same way (RIA-97), for the same reason, and because the messages reach the listener one at a time, which makes the check for a repeated `messageId` reliable.
 
+*Exception:* `passes` handles `StayShortened` and `StayCancelled` from `accounts` (RIA-1147) with a synchronous `@EventListener` in the transaction that changes the stay, so the stay and the pass change together, and a cancellation is refused (rolled back) when the guest bought a pass. A purchase reads the stay again and locks it while it reserves the pass, so neither change is missed.
+
 | Event | Published by | Handled by | Effect |
 |---|---|---|---|
 | `VehicleTelemetryReceived` | `telemetry` | `fleet` | Updates latest vehicle state |
@@ -139,6 +141,8 @@ Only the module's top-level package (its API, events and DTOs) is public. Event 
 | `TripEnded` | `trips` | `trips` | Sends `LOCK` at the hub the trip ended at (RIA-55); charges overtime through `payments`, or takes it from the deposit if the charge fails permanently (story 2.3) |
 | `MaintenanceTicketOpened` | `maintenance` | `trips` | An operator opened a ticket (RIA-92): cancels the bike's active reservation, if any |
 | `TicketResolved` | `maintenance` | `passes` | Carries the linked pass, if any, and whether the damage was attributed to the guest. Withholds the deposit, or lets it be refunded |
+| `StayShortened` | `accounts` | `passes` | A guest was checked out early (RIA-1147): their open pass ends with the stay, at the end of that day |
+| `StayCancelled` | `accounts` | `passes` | A stay is being cancelled (RIA-1147): refused when the guest bought a pass |
 
 `passes` cannot depend on `trips`, because `trips` depends on `passes`. So `trips` tells `passes` when a trip starts, when it ends and when it is settled, through the `passes` public API. A pass that ends (expiry or check-out) during a trip stays `ACTIVE`, so the trip continues (BR8, BR9). The trip's end closes it, in the same transaction, after the trip row is locked (RIA-89). A pass that ends with no trip in progress, or a paid pass never used once the stay has ended, is closed by `EndedPassClosingJob` in `trips`, every minute, so the guest can buy another: a guest holds one open pass at a time. Closing does not refund the deposit: it stays `HELD` until every trip of the pass is settled **and** `maintenance` reports no open ticket linked to the pass. A trip is settled once it has ended and its overtime, if any, is paid or taken from the deposit (section 7), so the deposit cannot be refunded while an overtime charge is still pending. Each settled trip and each `TicketResolved` for the pass make `passes` check again (RIA-114).
 
@@ -199,7 +203,7 @@ The diagram above is the target model. This is what the migrations on `dev` crea
 | Table | Module | Migration | Rules the database enforces |
 |---|---|---|---|
 | `hotel` | `accounts` | V1 | Unique name; the three Marés hotels are seeded with fixed ids, carried in the `hotel_id` token claim |
-| `stay` | `accounts` | V1 | Unique stay code; check-out after check-in |
+| `stay` | `accounts` | V1, V31 | Unique stay code; check-out after check-in, or on it after an early check-out; status `ACTIVE`, `CHECKED_OUT` or `CANCELLED` |
 | `guest` | `accounts` | V2 | One account per stay, per email and per Keycloak id; locale `pt` or `en` |
 | `hub` | `fleet` | V3 | Unique name; a hotel hub has a hotel and a tourist spot none; capacity at least 1 |
 | `pass_price` | `passes` | V4 | One row per pass type, seeded; positive amounts |

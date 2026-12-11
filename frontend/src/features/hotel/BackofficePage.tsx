@@ -110,19 +110,15 @@ export default function BackofficePage() {
         </Panel>
       </div>
 
-      {asked && (
-        <StayChangeSheet
-          key={`${asked.stay.id}:${asked.change}`}
-          stay={asked.stay}
-          change={asked.change}
-          open={confirming}
-          onOpenChange={setConfirming}
-          onDone={() => {
-            setConfirming(false);
-            setDone({ name: asked.stay.guestName, change: asked.change });
-          }}
-        />
-      )}
+      <StayChangeSheet
+        asked={asked}
+        open={confirming}
+        onOpenChange={setConfirming}
+        onDone={() => {
+          setConfirming(false);
+          if (asked) setDone({ name: asked.stay.guestName, change: asked.change });
+        }}
+      />
 
       <KpiPanel />
 
