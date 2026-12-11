@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.IntegrationTest;
+import com.riaride.accounts.internal.domain.StayCodeGenerator;
+import java.security.SecureRandom;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -66,7 +68,7 @@ class ChangeStayApiIT {
         """,
         id,
         MARES_PRAIA,
-        id.toString().substring(0, 8).toUpperCase(java.util.Locale.ROOT),
+        new StayCodeGenerator(new SecureRandom()).next().value(),
         checkIn,
         checkOut);
     return id;

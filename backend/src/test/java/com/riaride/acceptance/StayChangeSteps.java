@@ -55,9 +55,9 @@ public class StayChangeSteps {
   // The manager acts while the guest stays logged in: the guest's token is put back afterwards.
   @Given("the hotel manager of {string} checks {string} out early")
   public void theManagerChecksOutEarly(String hotelName, String guestName) {
-    var guestToken = context.accessToken();
     var hotelId =
         jdbc.queryForObject("select id::text from hotel where name = ?", String.class, hotelName);
+    final var guestToken = context.accessToken();
     context.setAccessToken(users.logIn("Gestor " + hotelName, "HOTEL_MANAGER", hotelId));
     change(guestName, "check-out");
     assertThat(context.lastResponse().statusCode()).isEqualTo(200);
@@ -66,7 +66,8 @@ public class StayChangeSteps {
 
   // A pass bought before the check-in day, as the API allowed until BR1 was tightened (RIA-1141).
   @Given(
-      "a guest {string} with a stay at {string} from {string} to {string} has bought a {string} pass")
+      "a guest {string} with a stay at {string} from {string} to {string} has bought "
+          + "a {string} pass")
   public void aGuestWithAFutureStayHasBoughtAPass(
       String guestName, String hotelName, String checkIn, String checkOut, String passType) {
     var stayId = UUID.randomUUID().toString();
