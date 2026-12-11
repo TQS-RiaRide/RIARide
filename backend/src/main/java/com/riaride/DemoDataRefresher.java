@@ -1,7 +1,6 @@
 package com.riaride;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.annotation.Profile;
@@ -28,19 +27,12 @@ class DemoDataRefresher {
     this.jdbc = jdbc;
   }
 
-  // In one transaction: the seed uses temporary tables, and a half-added month would stay so.
+  // In one transaction: the seed uses temporary tables, and a half-added month would stay so. The
+  // seed is read before any statement runs, so failing to read it leaves nothing to roll back.
   @EventListener(ApplicationReadyEvent.class)
   @Scheduled(cron = "0 5 0 * * *", zone = "Europe/Lisbon")
   @Transactional
-  public void refresh() {
-    jdbc.execute(seed());
-  }
-
-  private static String seed() {
-    try {
-      return new ClassPathResource(SEED).getContentAsString(StandardCharsets.UTF_8);
-    } catch (IOException unreadable) {
-      throw new UncheckedIOException(unreadable);
-    }
+  public void refresh() throws IOException {
+    jdbc.execute(new ClassPathResource(SEED).getContentAsString(StandardCharsets.UTF_8));
   }
 }
