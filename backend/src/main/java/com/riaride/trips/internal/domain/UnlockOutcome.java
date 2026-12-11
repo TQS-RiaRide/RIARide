@@ -11,6 +11,9 @@ public enum UnlockOutcome {
   // The trip already ended (RIA-55): a reading sent while the bike was ridden arrived late. The
   // LOCK sent at the end answers it, so nothing changes.
   ALREADY_ENDED,
+  // The trip already ended, and the reading was emitted more than the clock skew after the end: the
+  // bike was unlocked with no trip (RIA-1134) and must be locked again.
+  UNLOCKED_AFTER_END,
   // The reading was emitted before the trip was requested (a redelivered QoS 1 message): ignored.
   STALE
 }

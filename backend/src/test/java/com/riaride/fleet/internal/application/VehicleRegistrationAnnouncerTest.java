@@ -55,6 +55,20 @@ class VehicleRegistrationAnnouncerTest {
 
   private Vehicle ridden(String code) {
     var vehicle = bike(code);
+    // Docked and locked, then reserved and unlocked as a trip does it: a bike that reports itself
+    // unlocked before it is reserved is not bookable (RIA-1134).
+    vehicle.recordTelemetry(
+        new TelemetryReading(
+            UUID.randomUUID(),
+            NOW.minusSeconds(60),
+            BatteryLevel.of(80),
+            LockState.LOCKED,
+            salinas.getId(),
+            40.6510,
+            -8.6820),
+        NOW);
+    vehicle.reserve(new BookingBatteryPolicy(20));
+    vehicle.startRide();
     vehicle.recordTelemetry(
         new TelemetryReading(
             UUID.randomUUID(),
@@ -65,8 +79,6 @@ class VehicleRegistrationAnnouncerTest {
             40.6444,
             -8.7001),
         NOW);
-    vehicle.reserve(new BookingBatteryPolicy(20));
-    vehicle.startRide();
     return vehicle;
   }
 
