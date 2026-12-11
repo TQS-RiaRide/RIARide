@@ -3,7 +3,6 @@ package com.riaride.acceptance;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.cucumber.java.After;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -25,14 +24,6 @@ public class PassPriceSteps {
     this.context = context;
     this.users = users;
     this.jdbc = jdbc;
-  }
-
-  // Puts the Flyway V4 seed back, so a changed price does not leak into later scenarios or other
-  // integration tests sharing the PostgreSQL container.
-  @After
-  public void restoreSeededPrices() {
-    jdbc.update("update pass_price set price_cents = 1000 where pass_type = 'ONE_DAY'");
-    jdbc.update("update pass_price set price_cents = 2500 where pass_type = 'THREE_DAY'");
   }
 
   private static int cents(String euros) {
