@@ -650,6 +650,25 @@ describe('live backend: tickets and stays', () => {
     expect(await backend.stays()).toEqual([stay, elsewhere]);
   });
 
+  // RIA-1147: early check-out and cancellation are POSTs on the stay.
+  it('checks a stay out early and cancels a stay', async () => {
+    const stay = {
+      id: 's-1',
+      hotelId: 'hotel-1',
+      guestName: 'Ana Ficticia',
+      stayCode: 'PRAIA-7K4Q',
+      checkIn: '2026-11-24',
+      checkOut: '2026-11-25',
+      status: 'ACTIVE',
+    };
+    const cancelled = { ...stay, status: 'CANCELLED' };
+    route('POST', '/api/v1/stays/s-1/check-out', json(stay));
+    route('POST', '/api/v1/stays/s-1/cancel', json(cancelled));
+
+    expect(await backend.checkOutStay('s-1')).toEqual(stay);
+    expect(await backend.cancelStay('s-1')).toEqual(cancelled);
+  });
+
   it('rejects a stay list that is not an array', async () => {
     route('GET', '/api/v1/stays', json({ not: 'a list' }));
 

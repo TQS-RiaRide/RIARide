@@ -99,6 +99,17 @@ class RoleAccessMatrixIT {
           // The stays that have not ended (RIA-1106): a manager without a hotel sees none.
           new Endpoint(
               "GET", "/api/v1/stays", "/api/v1/stays", Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
+          // Early check-out and cancellation of a stay (RIA-1147): of the manager's hotel only.
+          new Endpoint(
+              "POST",
+              "/api/v1/stays/{id}/check-out",
+              "/api/v1/stays/00000000-0000-0000-0000-000000001147/check-out",
+              Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
+          new Endpoint(
+              "POST",
+              "/api/v1/stays/{id}/cancel",
+              "/api/v1/stays/00000000-0000-0000-0000-000000001147/cancel",
+              Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
           new Endpoint("POST", "/api/v1/hubs", "/api/v1/hubs", Set.of(Role.OPERATOR, Role.ADMIN)),
           new Endpoint(
               "GET",
@@ -229,6 +240,16 @@ class RoleAccessMatrixIT {
   // Forbidden roles get 403 even when the path or query is malformed, before it is converted.
   private static final List<Endpoint> MALFORMED_REQUESTS =
       List.of(
+          new Endpoint(
+              "POST",
+              "/api/v1/stays/{id}/check-out",
+              "/api/v1/stays/not-a-uuid/check-out",
+              Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
+          new Endpoint(
+              "POST",
+              "/api/v1/stays/{id}/cancel",
+              "/api/v1/stays/not-a-uuid/cancel",
+              Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
           new Endpoint(
               "POST",
               "/api/v1/hubs/{hubId}/vehicles",
