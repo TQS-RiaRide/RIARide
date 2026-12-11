@@ -170,6 +170,25 @@ export interface Account {
   roles: AccountRole[];
 }
 
+/** The roles an account is created with (RIA-1148); the platform refuses any other. */
+export const CREATABLE_ROLES = ['OPERATOR', 'TECHNICIAN', 'HOTEL_MANAGER'] as const;
+export type CreatableRole = (typeof CREATABLE_ROLES)[number];
+
+export interface NewAccountRequest {
+  firstName: string;
+  lastName: string;
+  email: string;
+  role: CreatableRole;
+  /** A hotel manager's hotel; absent for every other role. */
+  hotelId?: string;
+}
+
+/** A new account and the password its user logs in with once, then has to change (RIA-1148). */
+export interface CreatedAccount {
+  account: Account;
+  temporaryPassword: string;
+}
+
 /** A technician a ticket can be given to (RIA-93): their Keycloak user id and name. */
 export interface Technician {
   id: string;

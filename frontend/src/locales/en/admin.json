@@ -1,5 +1,5 @@
 {
-  "intro": "Give or take away the staff roles and deactivate accounts. A role change applies at the user's next login.",
+  "intro": "Create staff and hotel manager accounts, give or take away the staff roles and deactivate accounts. A role change applies at the user's next login.",
   "search": "Search accounts",
   "searchPlaceholder": "Name, username or email",
   "table": "Accounts",
@@ -49,5 +49,26 @@
     "unavailable": "Accounts cannot be changed right now. Try again in a moment.",
     "sessionExpired": "Your session has expired. Log in again.",
     "unexpected": "The change could not be saved. Try again."
+  },
+  "create": {
+    "open": "New account",
+    "title": "New account",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "email": "Email",
+    "role": "Role",
+    "hotel": "Hotel",
+    "submit": "Create account",
+    "done": "Account created for {{name}}.",
+    "password": "Temporary password",
+    "once": "Give it to {{name}} now: it is shown only once. They log in with their email and choose their own password the first time.",
+    "copy": "Copy password",
+    "copied": "Password copied.",
+    "copyFailed": "The password could not be copied. Select it and copy it by hand.",
+    "close": "Done",
+    "errors": {
+      "duplicate": "An account with this email already exists.",
+      "invalid": "Check the name and the email, then try again."
+    }
   }
 }

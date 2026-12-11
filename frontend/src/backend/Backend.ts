@@ -1,6 +1,8 @@
 import type {
   Account,
   AccountRole,
+  CreatedAccount,
+  NewAccountRequest,
   FleetVehicle,
   Hub,
   HubCapacity,
@@ -107,6 +109,9 @@ export interface Backend {
   /** The accounts whose username, name or email contains the search; all when it is blank
    * (RIA-113, admins only). */
   accounts(search: string): Promise<Account[]>;
+  /** Creates a staff or hotel manager account; the answer is the only one with its temporary
+   * password (RIA-1148, admins only). */
+  createAccount(request: NewAccountRequest): Promise<CreatedAccount>;
   /** Sets the staff roles the account has; the roles that are not given here are kept (RIA-113). */
   changeAccountRoles(accountId: string, roles: AccountRole[]): Promise<Account>;
   /** Deactivates or reactivates an account; a deactivated account cannot log in (RIA-113). */

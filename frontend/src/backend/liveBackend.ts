@@ -4,6 +4,7 @@ import { isProblem } from './problem';
 import {
   list,
   parseAccount,
+  parseCreatedAccount,
   parseHub,
   parseHubCapacity,
   parseHubVehicle,
@@ -315,6 +316,15 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
         await call(`/api/v1/admin/accounts?${query.toString()}`),
         parseAccount,
         'accounts',
+      );
+    },
+
+    async createAccount(request) {
+      return parseCreatedAccount(
+        await call('/api/v1/admin/accounts', {
+          method: 'POST',
+          body: requestBody('NewAccountRequest', request),
+        }),
       );
     },
 

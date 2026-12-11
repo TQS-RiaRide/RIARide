@@ -4,9 +4,10 @@ import { toast } from 'sonner';
 import { isProblem } from '../../backend/problem';
 import { useAccounts, useChangeAccountRoles, useChangeAccountStatus } from '../../backend/queries';
 import { ASSIGNABLE_ROLES, type Account, type AccountRole } from '../../backend/types';
-import { EmptyState, Icon } from '../../components/ui/ui';
+import { Button, EmptyState, Icon } from '../../components/ui/ui';
 import { useAuth } from '../auth/useAuth';
 import AccountRow, { LoadingRows } from './AccountRow';
+import NewAccountSheet from './NewAccountSheet';
 import './admin.css';
 
 type ChangeError =
@@ -34,6 +35,7 @@ export default function AdminPage() {
   const changeRoles = useChangeAccountRoles();
   const changeStatus = useChangeAccountStatus();
   const [error, setError] = useState<ChangeError | null>(null);
+  const [creating, setCreating] = useState(false);
   const searchId = useId();
 
   const pendingId =
@@ -73,7 +75,11 @@ export default function AdminPage() {
       <header className="page-head">
         <h1 className="page-title display">{tw('ACCOUNT_ADMINISTRATION.title')}</h1>
         <p className="page-sub">{t('intro')}</p>
+        <Button variant="primary" className="admin-new-account" onClick={() => setCreating(true)}>
+          {t('create.open')}
+        </Button>
       </header>
+      <NewAccountSheet open={creating} onOpenChange={setCreating} />
       <div className="accounts-search">
         <label htmlFor={searchId} className="visually-hidden">
           {t('search')}

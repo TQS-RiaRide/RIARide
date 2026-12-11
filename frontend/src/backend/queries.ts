@@ -4,6 +4,7 @@ import { isProblem } from './problem';
 import type {
   Account,
   AccountRole,
+  NewAccountRequest,
   FleetVehicle,
   OpenTicketRequest,
   PassPrice,
@@ -433,6 +434,19 @@ function useAccountMutation<V>(run: (variables: V) => Promise<Account>) {
       client.setQueriesData<Account[]>({ queryKey: keys.accounts }, (current) =>
         current?.map((a) => (a.id === account.id ? account : a)),
       );
+      void client.invalidateQueries({ queryKey: keys.accounts });
+    },
+  });
+}
+
+// The answer holds a temporary password, so it leaves the cache as soon as nothing shows it.
+export function useCreateAccount() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (request: NewAccountRequest) => backend.createAccount(request),
+    gcTime: 0,
+    onSuccess: () => {
       void client.invalidateQueries({ queryKey: keys.accounts });
     },
   });

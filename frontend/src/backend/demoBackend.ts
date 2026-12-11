@@ -454,6 +454,21 @@ export function createDemoBackend({
       });
     },
 
+    createAccount({ firstName, lastName, email, role }) {
+      return settle(() => {
+        const account: Account = {
+          id: `account-${state.accounts.length + 1}`,
+          username: email,
+          name: `${firstName} ${lastName}`,
+          email,
+          active: true,
+          roles: [role],
+        };
+        state.accounts = [...state.accounts, account];
+        return { account, temporaryPassword: 'demo-temporary-password' };
+      });
+    },
+
     // A PUT of the staff roles: the roles that are not staff roles stay as they were.
     changeAccountRoles(accountId, roles) {
       return settle(() => {
