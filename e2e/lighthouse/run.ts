@@ -69,9 +69,13 @@ async function logInAsGuest(context: BrowserContext): Promise<void> {
 }
 
 async function measure(context: BrowserContext, page: GuestPage): Promise<Result> {
-  const cdp = await context.newCDPSession(context.pages()[0] ?? (await context.newPage()));
+  // A page opened here only to clear the cache is closed again, so none is left behind.
+  const existing = context.pages().at(0);
+  const target = existing ?? (await context.newPage());
+  const cdp = await context.newCDPSession(target);
   await cdp.send('Network.clearBrowserCache');
   await cdp.detach();
+  if (!existing) await target.close();
 
   // Lighthouse would otherwise clear the origin's storage, cookies included, and log the guest out.
   const run = await lighthouse(page.url, {
