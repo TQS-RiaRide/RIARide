@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useHubs, useRegisterVehicle } from '../../backend/queries';
+import LoadError from '../../components/ui/LoadError';
 import Sheet from '../../components/ui/Sheet';
 import { Button } from '../../components/ui/ui';
 import { useErrorText } from '../../lib/errors';
@@ -80,6 +81,9 @@ export default function RegisterBikeSheet({
               </option>
             ))}
           </select>
+          {hubs.isError && (
+            <LoadError message={t('loadError.hubs')} onRetry={() => void hubs.refetch()} />
+          )}
           {hubs.isSuccess && withRoom.length === 0 && (
             <p className="field-hint">{t('registerBike.noRoom')}</p>
           )}

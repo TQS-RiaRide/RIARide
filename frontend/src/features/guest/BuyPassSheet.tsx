@@ -5,6 +5,7 @@ import { newIdempotencyKey } from '../../backend/http';
 import { isProblem, NetworkError } from '../../backend/problem';
 import { useBuyPass, usePassPrices } from '../../backend/queries';
 import type { PassType } from '../../backend/types';
+import LoadError from '../../components/ui/LoadError';
 import Sheet from '../../components/ui/Sheet';
 import { Button, Skeleton } from '../../components/ui/ui';
 import { useErrorText } from '../../lib/errors';
@@ -168,9 +169,7 @@ export default function BuyPassSheet({ open, onOpenChange }: BuyPassSheetProps) 
       </div>
 
       {prices.isError && !prices.data && (
-        <p role="alert" className="form-error">
-          {t('buy.errors.prices')}
-        </p>
+        <LoadError message={t('buy.errors.prices')} onRetry={() => void prices.refetch()} />
       )}
 
       {buy.isError && (
