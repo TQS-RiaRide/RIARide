@@ -1,10 +1,14 @@
 package com.riaride.accounts.internal.web;
 
+import com.riaride.accounts.StayHasPassException;
 import com.riaride.accounts.internal.application.HotelAccessDeniedException;
 import com.riaride.accounts.internal.application.HotelNotFoundException;
 import com.riaride.accounts.internal.application.StayCodeUnavailableException;
+import com.riaride.accounts.internal.application.StayNotFoundException;
 import com.riaride.accounts.internal.domain.InvalidStayDatesException;
 import com.riaride.accounts.internal.domain.StayAlreadyEndedException;
+import com.riaride.accounts.internal.domain.StayAlreadyStartedException;
+import com.riaride.accounts.internal.domain.StayNotInProgressException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -19,6 +23,26 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 class StayProblemHandler {
 
   private static final Logger log = LoggerFactory.getLogger(StayProblemHandler.class);
+
+  @ExceptionHandler(StayNotFoundException.class)
+  ProblemDetail stayNotFound(StayNotFoundException exception) {
+    return problem(HttpStatus.NOT_FOUND, "Stay not found", exception.getMessage());
+  }
+
+  @ExceptionHandler(StayNotInProgressException.class)
+  ProblemDetail stayNotInProgress(StayNotInProgressException exception) {
+    return problem(HttpStatus.CONFLICT, "Stay not in progress", exception.getMessage());
+  }
+
+  @ExceptionHandler(StayAlreadyStartedException.class)
+  ProblemDetail stayAlreadyStarted(StayAlreadyStartedException exception) {
+    return problem(HttpStatus.CONFLICT, "Stay already started", exception.getMessage());
+  }
+
+  @ExceptionHandler(StayHasPassException.class)
+  ProblemDetail stayHasPass(StayHasPassException exception) {
+    return problem(HttpStatus.CONFLICT, "Stay has a pass", exception.getMessage());
+  }
 
   @ExceptionHandler(HotelNotFoundException.class)
   ProblemDetail hotelNotFound(HotelNotFoundException exception) {

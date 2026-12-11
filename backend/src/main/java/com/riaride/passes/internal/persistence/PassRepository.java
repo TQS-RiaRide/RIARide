@@ -19,6 +19,9 @@ public interface PassRepository extends JpaRepository<Pass, UUID> {
   /** Tells whether the guest holds a pass in any of the given statuses. */
   boolean existsByGuestIdAndStatusIn(UUID guestId, Collection<PassStatus> statuses);
 
+  /** Tells whether the guest holds, or ever held, a pass. */
+  boolean existsByGuestId(UUID guestId);
+
   /** Tells whether the pass exists and belongs to the guest. */
   boolean existsByIdAndGuestId(UUID id, UUID guestId);
 
@@ -55,6 +58,12 @@ public interface PassRepository extends JpaRepository<Pass, UUID> {
         and p.depositStatus = com.riaride.passes.internal.domain.DepositStatus.HELD
       """)
   List<UUID> findIdsOfClosedPassesWithHeldDeposit();
+
+  /** Finds a pass of the guest in any of the statuses and locks its row for writing. */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("select p from Pass p where p.guestId = :guestId and p.status in :statuses")
+  Optional<Pass> findByGuestIdAndStatusInForUpdate(
+      @Param("guestId") UUID guestId, @Param("statuses") Collection<PassStatus> statuses);
 
   /** Finds the pass and locks its row for writing until the transaction ends. */
   @Lock(LockModeType.PESSIMISTIC_WRITE)

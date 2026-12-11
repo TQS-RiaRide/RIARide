@@ -482,6 +482,60 @@
         }
       }
     },
+    "/api/v1/stays/{id}/check-out" : {
+      "post" : {
+        "tags" : [ "stay-controller" ],
+        "operationId" : "checkOut",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StayResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stays/{id}/cancel" : {
+      "post" : {
+        "tags" : [ "stay-controller" ],
+        "operationId" : "cancel",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StayResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/routes" : {
       "get" : {
         "tags" : [ "route-controller" ],
@@ -1441,7 +1495,7 @@
           },
           "status" : {
             "type" : "string",
-            "enum" : [ "ACTIVE", "CHECKED_OUT" ]
+            "enum" : [ "ACTIVE", "CHECKED_OUT", "CANCELLED" ]
           }
         }
       },

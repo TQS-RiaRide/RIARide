@@ -13,6 +13,7 @@ import jakarta.persistence.Transient;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.annotations.DynamicUpdate;
 import org.springframework.data.domain.Persistable;
 
 /**
@@ -25,6 +26,9 @@ import org.springframework.data.domain.Persistable;
  */
 @Entity
 @Table(name = "pass")
+// Only changed columns are written, so confirming a payment never puts back an end of the stay that
+// an early check-out changed meanwhile (RIA-1147).
+@DynamicUpdate
 public class Pass implements Persistable<UUID> {
 
   @Id private UUID id;
@@ -65,7 +69,7 @@ public class Pass implements Persistable<UUID> {
   @Column(name = "expires_at")
   private Instant expiresAt;
 
-  @Column(name = "stay_ends_at", nullable = false, updatable = false)
+  @Column(name = "stay_ends_at", nullable = false)
   private Instant stayEndsAt;
 
   // The id is assigned in the domain, so JPA cannot tell a new pass from an existing one.
@@ -156,6 +160,23 @@ public class Pass implements Persistable<UUID> {
             .map(at::plus)
             .filter(end -> end.isBefore(stayEndsAt))
             .orElse(stayEndsAt);
+  }
+
+  /**
+   * Brings the end of the guest's stay forward, after an early check-out (RIA-1147).
+   *
+   * <p>BR2 and BR9: an active pass then expires no later than that end. A stay is never extended.
+   *
+   * @param end the new end of the stay
+   */
+  public void endStayNoLaterThan(Instant end) {
+    if (!end.isBefore(stayEndsAt)) {
+      return;
+    }
+    this.stayEndsAt = end;
+    if (expiresAt != null && expiresAt.isAfter(end)) {
+      this.expiresAt = end;
+    }
   }
 
   /**

@@ -1,5 +1,6 @@
 package com.riaride.accounts;
 
+import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -12,6 +13,15 @@ public interface GuestDirectory {
    * @return the guest, or empty when the user is not a guest or their stay has ended
    */
   Optional<ActiveGuest> findActiveGuest(String keycloakId);
+
+  /**
+   * Reads the check-out date of the guest's stay and locks the stay until the caller's transaction
+   * ends, so it cannot be cancelled or shortened meanwhile (RIA-1147). Must be called inside a
+   * transaction, which it joins.
+   *
+   * @return the check-out date, or empty when the stay has ended or was cancelled
+   */
+  Optional<LocalDate> holdCheckOut(UUID guestId);
 
   /** Finds the id of the guest linked to this Keycloak user, whatever the state of their stay. */
   Optional<UUID> findGuestId(String keycloakId);

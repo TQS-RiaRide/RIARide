@@ -57,6 +57,10 @@ class SecurityConfiguration {
                 // The stays that have not ended (RIA-1106), for the backoffice.
                 .requestMatchers(HttpMethod.GET, "/api/v1/stays")
                 .hasAnyRole("HOTEL_MANAGER", "ADMIN")
+                // Early check-out and cancellation of a stay (RIA-1147).
+                .requestMatchers(
+                    HttpMethod.POST, "/api/v1/stays/*/check-out", "/api/v1/stays/*/cancel")
+                .hasAnyRole("HOTEL_MANAGER", "ADMIN")
                 // Vehicles at a hub (RIA-53, RIA-59): guests choose a bike, operators and admins
                 // follow the fleet.
                 .requestMatchers(HttpMethod.GET, "/api/v1/hubs/*/vehicles")

@@ -16,7 +16,6 @@ import com.riaride.payments.PurchaseResult;
 import com.riaride.payments.RefundRequest;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -120,7 +119,8 @@ public class PurchasePassService {
     // alone, and charges the amounts stored on it.
     var reservedHere = pending.isEmpty();
     var pass =
-        pending.orElseGet(() -> reserveNew(guestId, key, command, endOfStay(guest.checkOut())));
+        pending.orElseGet(
+            () -> reserveNew(guestId, key, command, StayEnd.of(guest.checkOut(), clock.getZone())));
     var paid = charge(pass, command, key, reservedHere);
     try {
       book.confirm(pass, key, paid);
@@ -137,11 +137,6 @@ public class PurchasePassService {
       throw notCreated;
     }
     return pass;
-  }
-
-  // The stay ends at the end of its check-out day in Vila Ria (Product Owner decision, RIA-87).
-  private Instant endOfStay(LocalDate checkOut) {
-    return checkOut.plusDays(1).atStartOfDay(clock.getZone()).toInstant();
   }
 
   private Pass reserveNew(

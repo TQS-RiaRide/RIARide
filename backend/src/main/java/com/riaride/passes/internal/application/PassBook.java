@@ -1,5 +1,6 @@
 package com.riaride.passes.internal.application;
 
+import com.riaride.accounts.GuestDirectory;
 import com.riaride.passes.internal.domain.Pass;
 import com.riaride.passes.internal.domain.PassQuote;
 import com.riaride.passes.internal.domain.PassStatus;
@@ -7,6 +8,7 @@ import com.riaride.passes.internal.persistence.PassQuoteRepository;
 import com.riaride.passes.internal.persistence.PassRepository;
 import com.riaride.payments.PaymentLedger;
 import com.riaride.payments.PurchaseResult;
+import java.time.Clock;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,11 +25,21 @@ public class PassBook {
   private final PassQuoteRepository quotes;
   private final PaymentLedger ledger;
 
-  /** Creates the book with the pass and quote repositories and the payment ledger. */
-  public PassBook(PassRepository passes, PassQuoteRepository quotes, PaymentLedger ledger) {
+  private final GuestDirectory guests;
+  private final Clock clock;
+
+  /** Creates the book with its repositories, the payment ledger, the guests and the clock. */
+  public PassBook(
+      PassRepository passes,
+      PassQuoteRepository quotes,
+      PaymentLedger ledger,
+      GuestDirectory guests,
+      Clock clock) {
     this.passes = passes;
     this.quotes = quotes;
     this.ledger = ledger;
+    this.guests = guests;
+    this.clock = clock;
   }
 
   /**
@@ -37,11 +49,17 @@ public class PassBook {
    * its card is charged. A new key's quote is stored with the reservation, and stays when the
    * reservation is released, so a retry with the key charges the same amounts.
    *
+   * <p>The stay is read again and held until the pass is stored, so a check-out or cancellation
+   * made meanwhile is never missed (RIA-1147).
+   *
+   * @throws NoActiveStayException if the stay has ended or was cancelled
    * @throws org.springframework.dao.DataIntegrityViolationException if the database refuses the
    *     reservation, for example because the guest already holds an open pass
    */
   @Transactional
   public void reserve(Pass pass, PassQuote quote) {
+    var checkOut = guests.holdCheckOut(pass.getGuestId()).orElseThrow(NoActiveStayException::new);
+    pass.endStayNoLaterThan(StayEnd.of(checkOut, clock.getZone()));
     if (quote.isNew()) {
       quotes.saveAndFlush(quote);
     }

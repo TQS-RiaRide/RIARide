@@ -9,6 +9,7 @@ import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -35,6 +36,17 @@ class JpaGuestDirectory implements GuestDirectory {
                 .findById(guest.getStayId())
                 .filter(stay -> !stay.hasEndedOn(today))
                 .map(stay -> new ActiveGuest(guest.getId(), stay.getId(), stay.getCheckOut())));
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Optional<LocalDate> holdCheckOut(UUID guestId) {
+    var today = LocalDate.now(clock);
+    return guests
+        .findById(guestId)
+        .flatMap(guest -> stays.findByIdForShare(guest.getStayId()))
+        .filter(stay -> !stay.hasEndedOn(today))
+        .map(stay -> stay.getCheckOut());
   }
 
   @Override

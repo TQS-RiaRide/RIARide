@@ -1,7 +1,8 @@
 package com.riaride.accounts.internal.domain;
 
-/** The state of a stay: active, or checked out by the hotel. */
+/** The state of a stay: active, checked out by the hotel, or cancelled before it started. */
 public enum StayStatus {
   ACTIVE,
-  CHECKED_OUT
+  CHECKED_OUT,
+  CANCELLED
 }

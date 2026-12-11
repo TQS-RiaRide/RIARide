@@ -39,6 +39,10 @@ public class Stay implements Persistable<UUID> {
   @Column(nullable = false)
   private StayStatus status;
 
+  // Only an early check-out may leave a stay without a night (RIA-1147).
+  @Column(name = "checked_out_early", nullable = false)
+  private boolean checkedOutEarly;
+
   // The id is assigned in the domain, so JPA cannot tell a new stay from an existing one.
   @Transient private boolean isNew;
 
@@ -89,12 +93,51 @@ public class Stay implements Persistable<UUID> {
    * Tells whether the stay has ended, so its code can no longer be used to sign up (BR1).
    *
    * <p>The code can be used until the end of the check-out day, unless the hotel has already
-   * checked the guest out.
+   * checked the guest out or cancelled the stay.
    *
    * @param today the current date at the hotel
    */
   public boolean hasEndedOn(LocalDate today) {
-    return status == StayStatus.CHECKED_OUT || today.isAfter(checkOut);
+    return status != StayStatus.ACTIVE || today.isAfter(checkOut);
+  }
+
+  /**
+   * Checks the guest out early (RIA-1147): today becomes the check-out day.
+   *
+   * <p>The stay stays active until the end of today, as on any check-out day (BR9).
+   *
+   * @param today the current date at the hotel
+   * @return {@code true} when the check-out changed, {@code false} when it already was today
+   * @throws StayNotInProgressException when the stay has not started, has ended or was cancelled
+   */
+  public boolean checkOutOn(LocalDate today) {
+    if (hasEndedOn(today) || today.isBefore(checkIn)) {
+      throw new StayNotInProgressException();
+    }
+    if (!checkOut.isAfter(today)) {
+      return false;
+    }
+    this.checkOut = today;
+    this.checkedOutEarly = true;
+    return true;
+  }
+
+  /**
+   * Cancels a stay before its check-in day (RIA-1147): its code no longer works.
+   *
+   * @param today the current date at the hotel
+   * @return {@code true} when this call cancelled the stay, {@code false} when it already was
+   * @throws StayAlreadyStartedException when today is the check-in day or later
+   */
+  public boolean cancelOn(LocalDate today) {
+    if (status == StayStatus.CANCELLED) {
+      return false;
+    }
+    if (status != StayStatus.ACTIVE || !today.isBefore(checkIn)) {
+      throw new StayAlreadyStartedException();
+    }
+    this.status = StayStatus.CANCELLED;
+    return true;
   }
 
   @Override
