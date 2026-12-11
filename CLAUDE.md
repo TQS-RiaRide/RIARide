@@ -21,6 +21,7 @@ Run from `backend/`, with JDK 21 active (`java -version`).
 | Style rules the formatter does not apply (Checkstyle with Google checks, `config/checkstyle/`; also runs in `verify` and CI, main and test code) | `./mvnw checkstyle:check` |
 | Single unit test | `./mvnw test -Dtest=ModularityTests` (or `-Dtest=ModularityTests#verifiesModuleStructure`) |
 | Single integration test | `./mvnw verify -DskipUnitTests=true -Dit.test=HealthEndpointIT` |
+| Rewrite the committed OpenAPI contract (`contracts/openapi/`) after a deliberate API change; `OpenApiContractIT` fails while they differ | `./mvnw verify -DskipUnitTests=true -Dit.test=OpenApiContractIT -Dopenapi.update=true`, then `npm run api:types` in `frontend/` |
 | Acceptance tests (Cucumber, Failsafe; needs Docker) | `./mvnw verify -DskipUnitTests=true -Dit.test=CucumberIT` (reports in `target/cucumber-reports/`; `@wip` scenarios are excluded) |
 | Run the app | Start `infra/compose.yaml` first (below), then `DB_PASSWORD=<POSTGRES_PASSWORD from infra/.env> ./mvnw spring-boot:run` (health at `http://localhost:8080/actuator/health`). Without an MQTT broker the backend still starts and retries every 5 s; `MQTT_ENABLED=false` turns the telemetry adapter off |
 | Mutation testing (PIT, on demand; trips, passes and maintenance; report in `target/pit-reports/`) | `./mvnw -Pmutation test-compile org.pitest:pitest-maven:mutationCoverage` |
@@ -73,6 +74,7 @@ Run from `frontend/`, with Node.js 22.22.2 or later in the 22 line, or 24.15.0 o
 | Tests with LCOV coverage (`coverage/`, read by SonarQube) | `npm run test:coverage` |
 | Single test file or test | `npx vitest run src/features/health/api.test.ts -t "unreachable"` |
 | Type check and production build (`dist/`) | `npm run build` |
+| Regenerate the API types after the OpenAPI contract changes / check them (CI) | `npm run api:types` / `npm run api:types:check` |
 | Dependency vulnerabilities (fails on high or critical) | `npm audit --audit-level=high` |
 | Keycloak login theme jar (`dist_keycloak/`; the app's components on Keycloak's pages; needs Maven and a JDK) | `npm run build:keycloak-theme` |
 | Docker image | `docker build -t riaride-frontend .` |
@@ -201,8 +203,8 @@ Pending team review. Full rationale, diagrams and ADRs are in [`docs/architectur
 | BDD         | Acceptance criteria of core stories in Gherkin, written at grooming and approved by the Product Owner; Cucumber JVM with REST Assured against the API                |
 | Unit        | All business logic, with boundary values; JUnit 5, Mockito, AssertJ / Vitest, React Testing Library / pytest. Business rules are developed test first (TDD)            |
 | Integration | `*IT.java`, run by Failsafe separately from Surefire unit tests. Testcontainers for PostgreSQL and Mosquitto; WireMock for payments; never an in-memory database         |
-| Contract    | MQTT message formats are JSON Schemas in the repo, validated by the simulator's tests and the backend adapter's tests                                                 |
-| E2E         | Playwright (TypeScript) with axe accessibility checks, against the Compose stack; nightly on `main` and `dev`, on demand and on each iteration tag, **not** on every build |
+| Contract    | MQTT message formats are JSON Schemas in the repo, validated by the simulator's tests and the backend adapter's tests; the OpenAPI document is committed in `contracts/openapi/`, checked by `OpenApiContractIT`, and the frontend's API types are generated from it |
+| E2E         | Playwright (TypeScript) with axe accessibility checks, against the Compose stack; nightly on `main`, on demand and on each iteration tag, **not** on every build      |
 | Load        | k6 on book-and-start: p95 < 500 ms and errors < 1 % at 50 virtual users; stress and soak before the final tag                                                         |
 | Pairwise    | PICT models in the repo feed JUnit parameterized tests where inputs interact                                                                                          |
 | Exploratory | From I3, one 60-minute session per member per iteration, guided by a written charter (one keyboard-only guest flow); process and charters in `docs/exploratory-testing/`|
