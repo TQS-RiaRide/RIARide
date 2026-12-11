@@ -1,5 +1,6 @@
 package com.riaride.accounts.internal.application;
 
+import com.riaride.accounts.StayNotStartedException;
 import com.riaride.accounts.internal.domain.Guest;
 import com.riaride.accounts.internal.domain.Stay;
 import com.riaride.accounts.internal.domain.StayAlreadyEndedException;
@@ -52,6 +53,7 @@ public class SignUpGuestService {
    * @return the stored guest
    * @throws InvalidStayCodeException when the code is malformed, unknown or already used
    * @throws StayAlreadyEndedException when the stay has ended or the hotel checked the guest out
+   * @throws StayNotStartedException before the check-in day
    * @throws EmailAlreadyRegisteredException when a guest or another identity provider user has the
    *     email
    * @throws IdentityRejectedException when the identity provider refuses the details
@@ -99,8 +101,12 @@ public class SignUpGuestService {
   private Stay usableStay(String typedCode) {
     var stay =
         parse(typedCode).flatMap(stays::findByStayCode).orElseThrow(InvalidStayCodeException::new);
-    if (stay.hasEndedOn(LocalDate.now(clock))) {
+    var today = LocalDate.now(clock);
+    if (stay.hasEndedOn(today)) {
       throw new StayAlreadyEndedException();
+    }
+    if (!stay.hasStartedOn(today)) {
+      throw new StayNotStartedException(stay.getCheckIn());
     }
     if (guests.existsByStayId(stay.getId())) {
       throw new InvalidStayCodeException();
