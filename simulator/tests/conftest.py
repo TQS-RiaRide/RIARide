@@ -100,6 +100,19 @@ def schemas() -> dict[str, dict]:
     }
 
 
+def registration(
+    hub_id: str | None, lat: object = 40.6405, lon: object = -8.7538, **changes: object
+) -> bytes:
+    payload = {
+        "messageId": str(uuid.uuid4()),
+        "emittedAt": "2026-11-20T10:00:00Z",
+        "hubId": hub_id,
+        "position": {"lat": lat, "lon": lon},
+        **changes,
+    }
+    return json.dumps(payload).encode()
+
+
 def command(
     name: str,
     hub_id: str | None = None,
