@@ -20,6 +20,7 @@ import {
   parseUsageRule,
   parseVehicle,
 } from './parse';
+import { requestBody } from './api';
 import type { FleetVehicle, Hub, Trip } from './types';
 
 const ACTIVE_TRIP = new Set(['STARTING', 'IN_USE']);
@@ -53,7 +54,11 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
     mode: 'live',
 
     async signUpGuest(request) {
-      await call('/api/v1/guests', { method: 'POST', body: request, anonymous: true });
+      await call('/api/v1/guests', {
+        method: 'POST',
+        body: requestBody('SignUpGuestRequest', request),
+        anonymous: true,
+      });
     },
 
     // RIA-121: public, as the landing page shows them before login.
@@ -69,7 +74,7 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       return parsePassPrice(
         await call(`/api/v1/pass-prices/${encodeURIComponent(passType)}`, {
           method: 'PUT',
-          body: { priceCents },
+          body: requestBody('PassPriceRequest', { priceCents }),
         }),
       );
     },
@@ -89,7 +94,7 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       return parsePass(
         await call('/api/v1/passes', {
           method: 'POST',
-          body: { passType, paymentMethod, expectedTotalCents },
+          body: requestBody('PurchasePassRequest', { passType, paymentMethod, expectedTotalCents }),
           headers: { 'Idempotency-Key': idempotencyKey },
         }),
       );
@@ -103,7 +108,10 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
 
     async bookBike(vehicleCode) {
       return parseReservation(
-        await call('/api/v1/reservations', { method: 'POST', body: { vehicleCode } }),
+        await call('/api/v1/reservations', {
+          method: 'POST',
+          body: requestBody('BookBikeRequest', { vehicleCode }),
+        }),
       );
     },
 
@@ -118,7 +126,12 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
     },
 
     async startTrip(vehicleCode) {
-      return parseTrip(await call('/api/v1/trips', { method: 'POST', body: { vehicleCode } }));
+      return parseTrip(
+        await call('/api/v1/trips', {
+          method: 'POST',
+          body: requestBody('StartTripRequest', { vehicleCode }),
+        }),
+      );
     },
 
     trip,
@@ -127,7 +140,7 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       return parseTrip(
         await call(`/api/v1/trips/${encodeURIComponent(id)}/end`, {
           method: 'POST',
-          body: { hubId },
+          body: requestBody('EndTripRequest', { hubId }),
         }),
       );
     },
@@ -160,7 +173,7 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       return parseHubCapacity(
         await call(`/api/v1/hubs/${encodeURIComponent(hubId)}/capacity`, {
           method: 'PUT',
-          body: { capacity },
+          body: requestBody('ChangeHubCapacityRequest', { capacity }),
         }),
       );
     },
@@ -171,19 +184,27 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
 
     async changeUsageRule(maxTripDurationMinutes) {
       return parseUsageRule(
-        await call('/api/v1/usage-rules', { method: 'PUT', body: { maxTripDurationMinutes } }),
+        await call('/api/v1/usage-rules', {
+          method: 'PUT',
+          body: requestBody('UsageRuleRequest', { maxTripDurationMinutes }),
+        }),
       );
     },
 
     async registerHub(request) {
-      return parseHub(await call('/api/v1/hubs', { method: 'POST', body: request }));
+      return parseHub(
+        await call('/api/v1/hubs', {
+          method: 'POST',
+          body: requestBody('RegisterHubRequest', request),
+        }),
+      );
     },
 
     async registerVehicle(hubId, code) {
       return parseVehicle(
         await call(`/api/v1/hubs/${encodeURIComponent(hubId)}/vehicles`, {
           method: 'POST',
-          body: { code, type: 'E_BIKE' },
+          body: requestBody('RegisterVehicleRequest', { code, type: 'E_BIKE' }),
         }),
       );
     },
@@ -192,7 +213,7 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       return parseVehicle(
         await call(`/api/v1/vehicles/${encodeURIComponent(vehicleId)}/status`, {
           method: 'PUT',
-          body: { status },
+          body: requestBody('ChangeVehicleStatusRequest', { status }),
         }),
       );
     },
@@ -203,7 +224,12 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
     },
 
     async openTicket(request) {
-      return parseTicket(await call('/api/v1/tickets', { method: 'POST', body: request }));
+      return parseTicket(
+        await call('/api/v1/tickets', {
+          method: 'POST',
+          body: requestBody('OpenTicketRequest', request),
+        }),
+      );
     },
 
     async technicians() {
@@ -214,7 +240,7 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       return parseTicket(
         await call(`/api/v1/tickets/${encodeURIComponent(ticketId)}/technician`, {
           method: 'PUT',
-          body: { technicianId },
+          body: requestBody('AssignTechnicianRequest', { technicianId }),
         }),
       );
     },
@@ -238,7 +264,12 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
     },
 
     async publishRoute(request) {
-      return parseRoute(await call('/api/v1/routes', { method: 'POST', body: request }));
+      return parseRoute(
+        await call('/api/v1/routes', {
+          method: 'POST',
+          body: requestBody('PublishRouteRequest', request),
+        }),
+      );
     },
 
     // RIA-1106: the stays that have not ended, registered on any device. The codes are only
@@ -248,7 +279,12 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
     },
 
     async registerStay(request) {
-      return parseStay(await call('/api/v1/stays', { method: 'POST', body: request }));
+      return parseStay(
+        await call('/api/v1/stays', {
+          method: 'POST',
+          body: requestBody('RegisterStayRequest', request),
+        }),
+      );
     },
 
     async accounts(search) {
@@ -264,7 +300,7 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       return parseAccount(
         await call(`/api/v1/admin/accounts/${encodeURIComponent(accountId)}/roles`, {
           method: 'PUT',
-          body: { roles },
+          body: requestBody('ChangeRolesRequest', { roles }),
         }),
       );
     },
@@ -273,7 +309,7 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       return parseAccount(
         await call(`/api/v1/admin/accounts/${encodeURIComponent(accountId)}/status`, {
           method: 'PUT',
-          body: { active },
+          body: requestBody('ChangeStatusRequest', { active }),
         }),
       );
     },
