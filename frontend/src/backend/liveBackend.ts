@@ -165,6 +165,11 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
             id: vehicle.id ?? known.find((k) => k.code === vehicle.code)?.id ?? null,
             hubId: hub.id,
             hubName: hub.name,
+            reportedHubName:
+              vehicle.reportedHubId && vehicle.reportedHubId !== hub.id
+                ? (hubs.find((other) => other.id === vehicle.reportedHubId)?.name ??
+                  vehicle.reportedHubId)
+                : null,
           })),
         ),
       );

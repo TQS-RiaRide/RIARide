@@ -230,6 +230,7 @@ export default function FleetPage() {
           onChangeStatus={change}
           onOpenTicket={openTicketFor}
           page={page}
+          now={now}
           onPage={(next) => setParam('page', next === 1 ? null : String(next))}
         />
       </div>

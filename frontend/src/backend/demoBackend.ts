@@ -154,6 +154,10 @@ export function createDemoBackend({
     status: vehicle.status,
     batteryPct: vehicle.batteryPct,
     bookable: state.bookable.get(vehicle.code) ?? false,
+    // The demo bikes report where they are docked, a minute ago (RIA-1135).
+    lockState: vehicle.status === 'IN_USE' ? 'UNLOCKED' : vehicle.hubId ? 'LOCKED' : null,
+    reportedHubId: vehicle.hubId,
+    lastTelemetryAt: vehicle.batteryPct === null ? null : at(-60_000),
   });
 
   // The unlock is confirmed when the trip is next read (the trip page polls it), as if telemetry
@@ -280,6 +284,7 @@ export function createDemoBackend({
           ...toHubVehicle(v),
           hubId: v.hubId,
           hubName: state.hubs.find((h) => h.id === v.hubId)?.name ?? null,
+          reportedHubName: null,
         })),
       );
     },

@@ -51,7 +51,14 @@
     "emptyTitle": "Ainda sem bicicletas",
     "emptyBody": "Registe bicicletas num hub para as ver aqui.",
     "noMatchTitle": "Nenhuma bicicleta corresponde",
-    "noMatchBody": "Limpe a pesquisa ou escolha outro filtro."
+    "noMatchBody": "Limpe a pesquisa ou escolha outro filtro.",
+    "lastReport": "Última leitura",
+    "noReading": "Ainda sem leituras",
+    "reportsHub": "Indica {{hub}}",
+    "lock": {
+      "LOCKED": "Trancada",
+      "UNLOCKED": "Destrancada"
+    }
   },
   "status": {
     "changed": "{{code}} está agora {{status}}.",

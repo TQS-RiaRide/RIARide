@@ -17,6 +17,7 @@ import {
 import VehicleActions from './VehicleActions';
 import Pagination from '../../components/ui/Pagination';
 import { paginate } from '../../lib/pagination';
+import { formatRelative } from '../../lib/format';
 
 export type StatusFilter = 'ALL' | VehicleStatus | 'LOW_BATTERY';
 
@@ -64,6 +65,8 @@ interface VehiclesTableProps {
   onOpenTicket: (vehicle: FleetVehicle) => void;
   page: number;
   onPage: (page: number) => void;
+  /** The current time, for how long ago each bike last reported (RIA-1135). */
+  now: number;
   /** Shown when the bikes could not be loaded (RIA-1138). */
   error?: ReactNode;
 }
@@ -75,7 +78,7 @@ export default function VehiclesTable(props: VehiclesTableProps) {
   const { vehicles, loading, query, status, hub, searchRef, error } = props;
   // A load that failed with nothing to show leaves the counts unknown, not zero.
   const unknown = Boolean(error) && !vehicles;
-  const { t } = useTranslation('fleet');
+  const { t, i18n } = useTranslation('fleet');
   const searchId = useId();
   const shown = vehicles ? filterVehicles(vehicles, { query, status, hubId: hub?.id ?? null }) : [];
   const page = paginate(shown, props.page, FLEET_PAGE_SIZE);
@@ -153,6 +156,7 @@ export default function VehiclesTable(props: VehiclesTableProps) {
               <th scope="col">{t('table.hub')}</th>
               <th scope="col">{t('table.status')}</th>
               <th scope="col">{t('table.battery')}</th>
+              <th scope="col">{t('table.lastReport')}</th>
               <th scope="col">
                 <span className="visually-hidden">{t('table.actions')}</span>
               </th>
@@ -174,6 +178,9 @@ export default function VehiclesTable(props: VehiclesTableProps) {
                   <td>
                     <Skeleton width={70} height={12} />
                   </td>
+                  <td>
+                    <Skeleton width={90} height={12} />
+                  </td>
                   <td />
                 </tr>
               ))}
@@ -187,12 +194,32 @@ export default function VehiclesTable(props: VehiclesTableProps) {
                 </th>
                 <td>
                   {vehicle.hubName ?? (vehicle.status === 'IN_USE' ? t('table.onTrip') : '—')}
+                  {vehicle.reportedHubName && (
+                    <span className="cell-flag">
+                      <Icon name="hub" size={14} />
+                      {t('table.reportsHub', { hub: vehicle.reportedHubName })}
+                    </span>
+                  )}
                 </td>
                 <td>
                   <StatusPill status={vehicle.status} />
                 </td>
                 <td>
                   <BatteryMeter pct={vehicle.batteryPct} />
+                </td>
+                <td className="cell-report">
+                  {vehicle.lastTelemetryAt ? (
+                    <>
+                      <time dateTime={vehicle.lastTelemetryAt}>
+                        {formatRelative(vehicle.lastTelemetryAt, props.now, i18n.language)}
+                      </time>
+                      {vehicle.lockState && (
+                        <span className="cell-sub">{t(`table.lock.${vehicle.lockState}`)}</span>
+                      )}
+                    </>
+                  ) : (
+                    t('table.noReading')
+                  )}
                 </td>
                 <td className="cell-actions">
                   <VehicleActions

@@ -139,6 +139,9 @@ export function parseHubVehicle(value: unknown): HubVehicle {
     status: oneOf<VehicleStatus>(r, 'status', VEHICLE_STATUSES, 'vehicle'),
     batteryPct: optNum(r, 'batteryPct'),
     bookable: r.bookable === true,
+    lockState: r.lockState === 'LOCKED' || r.lockState === 'UNLOCKED' ? r.lockState : null,
+    reportedHubId: optStr(r, 'reportedHubId'),
+    lastTelemetryAt: optStr(r, 'lastTelemetryAt'),
   };
 }
 
