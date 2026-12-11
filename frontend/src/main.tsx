@@ -5,6 +5,7 @@ import { dataMode } from './backend/config';
 import i18n from './i18n';
 import { KcPage, type KcContext } from './keycloak-theme/kc.gen';
 import { followKeycloakLanguage } from './keycloak-theme/login/language';
+import { showLoadFailure } from './showLoadFailure';
 import './styles/tokens.css';
 import './styles/base.css';
 
@@ -18,7 +19,7 @@ const root = createRoot(container);
 if (window.kcContext) {
   void renderKeycloakPage(root, window.kcContext);
 } else {
-  void renderApp(root);
+  void showLoadFailure(root, renderApp(root));
 }
 
 async function renderKeycloakPage(target: Root, kcContext: KcContext) {
