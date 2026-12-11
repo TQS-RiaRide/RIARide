@@ -40,6 +40,14 @@ export function unique(prefix: string): string {
   return `${prefix}-${randomUUID().slice(0, 8)}`.toUpperCase();
 }
 
+/**
+ * A code for a bike a test registers. The simulator of the local stack ignores its prefix
+ * (IGNORED_VEHICLE_PREFIXES in infra/compose.yaml), so only the test stands in for the bike.
+ */
+export function uniqueBikeCode(): string {
+  return unique('E2E');
+}
+
 export async function stayAt(
   managerToken: string,
   hotelId: string,

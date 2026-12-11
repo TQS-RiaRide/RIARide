@@ -19,15 +19,15 @@ OFFLINE_PUBLISH_TIMEOUT_SECONDS = 5.0
 
 
 class MqttPublisher:
-    """Publishes JSON messages and delivers commands to a handler."""
+    """Publishes JSON messages and delivers the platform's messages to a handler."""
 
     def __init__(
         self,
         config: Config,
-        on_command: Callable[[str, bytes], None],
+        on_message: Callable[[str, bytes], None],
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
-        self._on_command = on_command
+        self._on_message = on_message
         self._clock = clock
         # A persistent session keeps the commands sent during a short disconnection. Commands
         # older than COMMAND_MAX_AGE_SECONDS are dropped by the simulator (BR13).
@@ -77,8 +77,10 @@ class MqttPublisher:
         if reason_code.is_failure:
             log.error("MQTT connection refused: %s", reason_code)
             return
-        log.info("Connected; subscribing to %s", topics.COMMANDS_SUBSCRIPTION)
-        client.subscribe(topics.COMMANDS_SUBSCRIPTION, qos=QOS)
+        # Registrations first: the broker then sends the retained ones before new commands.
+        subscriptions = [topics.REGISTRATIONS_SUBSCRIPTION, topics.COMMANDS_SUBSCRIPTION]
+        log.info("Connected; subscribing to %s", ", ".join(subscriptions))
+        client.subscribe([(topic, QOS) for topic in subscriptions])
         # Runs on every reconnect: the broker published the OFFLINE will when the connection
         # dropped, and a broker restart loses the retained status (persistence is off).
         client.publish(
@@ -89,4 +91,4 @@ class MqttPublisher:
         )
 
     def _handle_message(self, client, userdata, message) -> None:
-        self._on_command(message.topic, message.payload)
+        self._on_message(message.topic, message.payload)
