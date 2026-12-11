@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { WORKSPACE_PATHS } from '../../app/paths';
 import { useFleet, useHubs } from '../../backend/queries';
+import LoadError from '../../components/ui/LoadError';
 import { Kbd, StatusPill } from '../../components/ui/ui';
 import { SUPPORTED_LANGUAGES, LANGUAGE_NAMES } from '../../i18n/config';
 import { useAuth } from '../auth/useAuth';
@@ -53,6 +54,15 @@ export default function CommandMenu() {
         <Command.Input className="cmd-input" placeholder={t('placeholder')} />
         <Kbd keys="esc" />
       </div>
+      {canSeeFleet && (fleet.isError || hubs.isError) && (
+        <LoadError
+          message={t('loadError')}
+          onRetry={() => {
+            void fleet.refetch();
+            void hubs.refetch();
+          }}
+        />
+      )}
       <Command.List className="cmd-list">
         <Command.Empty className="cmd-empty">{t('empty')}</Command.Empty>
 

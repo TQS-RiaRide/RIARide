@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { PATHS } from '../../app/paths';
 import { useChangeVehicleStatus, useFleet, useHubs, useTickets } from '../../backend/queries';
 import type { FleetVehicle, VehicleStatus } from '../../backend/types';
+import LoadError from '../../components/ui/LoadError';
 import { Button } from '../../components/ui/ui';
 import { useErrorText } from '../../lib/errors';
 import { formatRelative } from '../../lib/format';
@@ -159,7 +160,9 @@ export default function FleetPage() {
                 ? t('refreshing')
                 : updatedAt
                   ? t('updated', { when: formatRelative(updatedAt, now, i18n.language) })
-                  : t('loading')}
+                  : fleet.isError
+                    ? null
+                    : t('loading')}
             </span>
           </p>
         </div>
@@ -181,6 +184,11 @@ export default function FleetPage() {
             selectedHubId={hubId}
             onSelect={(id) => setParam('hub', id)}
             onRegisterHub={() => setHubOpen(true)}
+            error={
+              hubs.isError && (
+                <LoadError message={t('loadError.hubs')} onRetry={() => void hubs.refetch()} />
+              )
+            }
           />
           <section aria-labelledby="sla-title" className="panel sq">
             <header className="panel-head">
@@ -195,13 +203,23 @@ export default function FleetPage() {
                 </div>
               )}
             </header>
-            <TicketList tickets={tickets.data?.slice(0, 4)} loading={tickets.isPending} compact />
+            <TicketList
+              tickets={tickets.data?.slice(0, 4)}
+              loading={tickets.isPending}
+              retryLoad={tickets.isError ? () => void tickets.refetch() : undefined}
+              compact
+            />
           </section>
         </div>
 
         <VehiclesTable
           vehicles={fleet.data}
           loading={fleet.isPending}
+          error={
+            fleet.isError && (
+              <LoadError message={t('loadError.bikes')} onRetry={() => void fleet.refetch()} />
+            )
+          }
           query={query}
           status={status}
           hub={hub}

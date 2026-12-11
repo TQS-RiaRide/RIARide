@@ -380,6 +380,21 @@ textarea.input {
   font-size: var(--text-sm);
 }
 
+/* A failed load (RIA-1138): the message and its retry, inset when it sits straight in a card. */
+.load-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.panel > .load-error,
+.bike-panel > .load-error,
+.cmd > .load-error {
+  margin: var(--space-3) var(--space-5);
+}
+
 .form-success {
   padding: var(--space-3) var(--space-4);
   border-radius: 12px;
