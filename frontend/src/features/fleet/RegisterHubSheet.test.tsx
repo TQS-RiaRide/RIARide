@@ -78,7 +78,7 @@ describe('RegisterHubSheet', () => {
     );
   });
 
-  it.each(['0', '1.5', ''])('refuses %j slots', async (capacity) => {
+  it.each(['0', '1.5', '', '51'])('refuses %j slots', async (capacity) => {
     const sheet = await openSheet();
     await fill(sheet, {
       Name: 'Ponte Nova',
@@ -89,7 +89,7 @@ describe('RegisterHubSheet', () => {
 
     await submit(sheet);
 
-    expect(within(sheet).getByRole('alert')).toHaveTextContent('The hub needs at least 1 slot.');
+    expect(within(sheet).getByRole('alert')).toHaveTextContent('The hub needs from 1 to 50 slots.');
     expect(within(sheet).getByLabelText('Slots')).toHaveAttribute('aria-invalid', 'true');
   });
 
@@ -186,7 +186,7 @@ describe('RegisterHubSheet', () => {
     await submit(sheet);
 
     expect(await within(sheet).findByRole('alert')).toHaveTextContent(
-      'The hub needs at least 1 slot.',
+      'The hub needs from 1 to 50 slots.',
     );
     expect(within(sheet).getByLabelText('Slots')).toHaveAttribute('aria-invalid', 'true');
   });
