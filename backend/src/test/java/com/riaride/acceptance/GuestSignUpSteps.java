@@ -99,6 +99,14 @@ public class GuestSignUpSteps {
     assertThat(problem.getString("detail")).contains("already ended");
   }
 
+  @Then("the problem detail says the stay starts on {string}")
+  public void theProblemDetailSaysTheStayStartsOn(String checkIn) {
+    var problem = context.lastResponse().jsonPath();
+    assertThat(problem.getString("title")).isEqualTo("Stay not started");
+    assertThat(problem.getString("detail")).contains(checkIn);
+    assertThat(problem.getString("checkIn")).isEqualTo(checkIn);
+  }
+
   @Then("no account exists for {string}")
   public void noAccountExistsFor(String email) {
     var guests =
