@@ -97,6 +97,15 @@ public class Stay implements Persistable<UUID> {
     return status == StayStatus.CHECKED_OUT || today.isAfter(checkOut);
   }
 
+  /**
+   * Tells whether the check-in day has come: before it, the stay is not active (BR1).
+   *
+   * @param today the current date at the hotel
+   */
+  public boolean hasStartedOn(LocalDate today) {
+    return !today.isBefore(checkIn);
+  }
+
   @Override
   public UUID getId() {
     return id;

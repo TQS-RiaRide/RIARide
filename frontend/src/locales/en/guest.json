@@ -59,6 +59,7 @@
     "bought": "{{pass}} bought.",
     "errors": {
       "declined": "The card was declined and nothing was charged. Try another card.",
+      "stayNotStarted": "Your stay starts on {{date}}. You can buy a pass from that day.",
       "noStay": "Your stay is not active, so you cannot buy a pass. Check with the front desk.",
       "alreadyOpen": "You already have a pass that has not ended.",
       "inProgress": "This purchase is still being processed. Wait a moment and try again.",
@@ -81,6 +82,7 @@
   "start": {
     "errors": {
       "noPass": "Buy a pass before your first trip.",
+      "stayNotStarted": "Your stay starts on {{date}}. You can book and ride from that day.",
       "noStay": "Your stay is not active, so you cannot ride.",
       "notFound": "No bike has this code. Check the code on the frame.",
       "oneAtATime": "You already have a bike. End that trip first.",
