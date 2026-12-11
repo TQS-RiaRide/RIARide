@@ -3,10 +3,11 @@ import mqtt, { type MqttClient } from 'mqtt';
 import { MQTT_URL } from './env';
 
 // The platform reads the bikes only through MQTT (contracts/mqtt/, ADR 0006), so the tests stand
-// in for the bikes they create, the way the simulator does for the demo fleet: they publish each
+// in for the bikes they create, the way the simulator does for the other bikes: they publish each
 // bike's telemetry and answer the platform's UNLOCK and LOCK commands. That makes the battery and
 // the unlock confirmation (BR12, BR13) part of the arrange step, with no dependence on the
-// simulator's own fleet. A bike marked silent never answers, so its unlock is never confirmed.
+// simulator, which leaves these bikes alone by their code (uniqueBikeCode). A bike marked silent
+// never answers, so its unlock is never confirmed.
 
 const VEHICLES = 'riaride/vehicles';
 

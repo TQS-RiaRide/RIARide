@@ -3,6 +3,7 @@ package com.riaride.fleet.internal.application;
 import com.riaride.fleet.internal.domain.Vehicle;
 import com.riaride.fleet.internal.persistence.HubRepository;
 import com.riaride.fleet.internal.persistence.VehicleRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,10 +18,14 @@ public class RegisterVehicleService {
   private final HubRepository hubs;
   private final VehicleRepository vehicles;
 
-  /** Creates the service with its repositories. */
-  public RegisterVehicleService(HubRepository hubs, VehicleRepository vehicles) {
+  private final ApplicationEventPublisher events;
+
+  /** Creates the service with its repositories and the publisher of its events. */
+  public RegisterVehicleService(
+      HubRepository hubs, VehicleRepository vehicles, ApplicationEventPublisher events) {
     this.hubs = hubs;
     this.vehicles = vehicles;
+    this.events = events;
   }
 
   /**
@@ -50,6 +55,10 @@ public class RegisterVehicleService {
     if (vehicles.countByHubId(hub.getId()) >= hub.getCapacity()) {
       throw new HubFullException();
     }
-    return vehicles.saveAndFlush(vehicle);
+    var stored = vehicles.saveAndFlush(vehicle);
+    events.publishEvent(
+        new VehicleRegistered(
+            stored.getCode(), hub.getId(), hub.getLatitude(), hub.getLongitude()));
+    return stored;
   }
 }

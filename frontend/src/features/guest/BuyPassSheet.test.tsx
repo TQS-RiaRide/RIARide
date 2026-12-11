@@ -251,4 +251,23 @@ describe('BuyPassSheet', () => {
     );
     expect(within(sheet).getByRole('button', { name: 'Pay and get the pass' })).toBeDisabled();
   });
+
+  // BR1, RIA-1141: nothing is sold before the check-in day.
+  it('names the check-in day when the stay has not started', async () => {
+    const demo = createDemoBackend({ latencyMs: 0 });
+    const buyPass = vi
+      .fn()
+      .mockRejectedValue(
+        new ProblemError(422, 'Stay not started', null, [], { checkIn: '2026-12-30' }),
+      );
+    await renderApp({ path: '/guest', user: 'guest', backend: { ...demo, buyPass } });
+    const sheet = await openSheet();
+    await within(sheet).findByRole('radio', { name: /Stay pass/ });
+
+    pay(sheet);
+
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent(
+      /^Your stay starts on .*Dec 30\. You can buy a pass from that day\.$/,
+    );
+  });
 });

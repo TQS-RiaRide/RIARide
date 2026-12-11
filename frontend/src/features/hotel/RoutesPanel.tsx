@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useHubs, usePublishRoute, useRoutes } from '../../backend/queries';
 import type { Hub, SuggestedRoute } from '../../backend/types';
+import LoadError from '../../components/ui/LoadError';
 import { Button, EmptyState, Icon, Panel } from '../../components/ui/ui';
 import { useErrorText } from '../../lib/errors';
 
@@ -79,6 +80,9 @@ export default function RoutesPanel() {
 
   return (
     <Panel title={t('routes.title')} titleId="routes-title">
+      {hubs.isError && (
+        <LoadError message={t('capacity.errors.load')} onRetry={() => void hubs.refetch()} />
+      )}
       <form className="stay-form route-form" onSubmit={submit} noValidate>
         {published && (
           <p role="status" className="route-published">
@@ -165,6 +169,9 @@ export default function RoutesPanel() {
           {t('routes.publish')}
         </Button>
       </form>
+      {routes.isError && (
+        <LoadError message={t('routes.loadError')} onRetry={() => void routes.refetch()} />
+      )}
       <ul className="stays" aria-label={t('routes.list')} aria-busy={routes.isPending}>
         {routes.isSuccess && routes.data.length === 0 && (
           <li>
