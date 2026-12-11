@@ -10,10 +10,10 @@ Implemented so far, on `dev`:
 | `POST /api/v1/guests` | Public | Signs a guest up with an email, a password and a stay code | 1.2 (RIA-51) |
 | `POST /api/v1/passes` | Guest | Buys a pass, charging its price and the deposit | 2.1 (RIA-52) |
 | `GET /api/v1/hubs` | Any platform role | Lists every hub by name, with its hotel, capacity, docked bikes and free slots | RIA-107 |
-| `POST /api/v1/hubs` | Operator, admin | Registers a hub with its capacity | 6.1 (RIA-56) |
+| `POST /api/v1/hubs` | Operator, admin | Registers a hub with its capacity, 1 to 50 slots (RIA-1154) | 6.1 (RIA-56) |
 | `POST /api/v1/hubs/{hubId}/vehicles` | Operator, admin | Registers a bike at a hub with a free slot | 6.2 (RIA-57) |
 | `GET /api/v1/hubs/{hubId}/vehicles?type=` | Guest, operator, admin | Lists the vehicles at a hub, optionally of one type, each with its `id`, code, type, state and battery, and marked bookable; the operator changes a vehicle's state by its `id` | 3.1 and 9.2 (RIA-53, RIA-59), RIA-91 |
-| `PUT /api/v1/hubs/{hubId}/capacity` | Hotel manager, admin | Sets how many bikes a hub takes; a hotel manager changes the hubs of their hotel and the tourist spots, and a capacity below the bikes docked is a 409 | 8.2 (RIA-96) |
+| `PUT /api/v1/hubs/{hubId}/capacity` | Hotel manager, admin | Sets how many bikes a hub takes, 1 to 50 (RIA-1154); a hotel manager changes the hubs of their hotel and the tourist spots, and a capacity below the bikes docked is a 409 | 8.2 (RIA-96) |
 | `GET /api/v1/pass-prices` | Anyone, no login | Lists the base price and deposit of each pass type, the same at every hotel (BR3), shortest pass first | 8.2 (RIA-121) |
 | `PUT /api/v1/pass-prices/{passType}` | Hotel manager, admin | Changes the price of a pass type (0.01 EUR to 500.00 EUR) for new purchases at every hotel; passes already bought keep theirs, and the deposit is not changed. 404 for an unknown pass type | 8.2 (RIA-121) |
 | `POST /api/v1/routes` | Hotel manager, admin | Publishes a suggested route: a name (up to 80 characters) and 3 to 12 hub ids in order, starting at a hotel's hub and ending at the same hotel, never the same hub twice in a row. A hotel manager publishes from their own hotel only (403 otherwise). 201 with `Location` | 4.1 (RIA-115) |
