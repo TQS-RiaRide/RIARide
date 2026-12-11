@@ -9,8 +9,10 @@ import jakarta.persistence.PostLoad;
 import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
+import java.time.Instant;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import org.hibernate.annotations.SQLRestriction;
 import org.springframework.data.domain.Persistable;
 
 /**
@@ -18,9 +20,13 @@ import org.springframework.data.domain.Persistable;
  *
  * <p>A hub is at a hotel of the group or at a tourist spot, with a position in decimal degrees and
  * room for a number of bikes (BR10).
+ *
+ * <p>A removed hub (RIA-1149) keeps its row, for the trips and KPIs that reference it, and every
+ * query of the entity leaves it out.
  */
 @Entity
 @Table(name = "hub")
+@SQLRestriction("removed_at is null")
 public class Hub implements Persistable<UUID> {
 
   public static final int MAX_NAME_LENGTH = 120;
@@ -55,6 +61,9 @@ public class Hub implements Persistable<UUID> {
 
   @Column(nullable = false)
   private int capacity;
+
+  @Column(name = "removed_at")
+  private Instant removedAt;
 
   // The id is assigned in the domain, so JPA cannot tell a new hub from an existing one.
   @Transient private boolean isNew;
@@ -125,7 +134,33 @@ public class Hub implements Persistable<UUID> {
     this.capacity = capacity;
   }
 
-  private static String validName(String name) {
+  /**
+   * Renames and moves the hub (RIA-1149). Every detail is checked before any of them changes.
+   *
+   * @throws InvalidHubException when a detail breaks a rule of {@link #register}
+   */
+  public void revise(String name, double latitude, double longitude) {
+    final var strippedName = validName(name);
+    validatePosition(latitude, longitude);
+    this.name = strippedName;
+    this.latitude = latitude;
+    this.longitude = longitude;
+  }
+
+  /**
+   * Takes the hub out of the network (RIA-1149). The fleet module checks first, under the hub's
+   * lock, that no bike is docked there and no route goes through it.
+   */
+  public void remove(Instant at) {
+    this.removedAt = at;
+  }
+
+  /**
+   * Returns the name as it would be stored, without leading and trailing spaces.
+   *
+   * @throws InvalidHubException when it is not a valid hub name
+   */
+  public static String validName(String name) {
     var stripped = name == null ? "" : Names.stripSpaces(name);
     if (stripped.isEmpty()) {
       throw new InvalidHubException("name", "A hub needs a name.");
@@ -233,5 +268,9 @@ public class Hub implements Persistable<UUID> {
 
   public int getCapacity() {
     return capacity;
+  }
+
+  public Instant getRemovedAt() {
+    return removedAt;
   }
 }

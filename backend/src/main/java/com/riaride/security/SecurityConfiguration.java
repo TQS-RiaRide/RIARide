@@ -61,6 +61,17 @@ class SecurityConfiguration {
                 // Hub registration (RIA-56): operators and admins only.
                 .requestMatchers(HttpMethod.POST, "/api/v1/hubs")
                 .hasAnyRole("OPERATOR", "ADMIN")
+                // Renaming, moving and removing a hub (RIA-1149): operators and admins. One path
+                // segment only, so the capacity of a hub keeps its own rule below.
+                .requestMatchers(HttpMethod.PUT, "/api/v1/hubs/*")
+                .hasAnyRole("OPERATOR", "ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/v1/hubs/*")
+                .hasAnyRole("OPERATOR", "ADMIN")
+                // Editing and deleting a suggested route (RIA-1149): hotel managers and admins.
+                .requestMatchers(HttpMethod.PUT, "/api/v1/routes/*")
+                .hasAnyRole("HOTEL_MANAGER", "ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/v1/routes/*")
+                .hasAnyRole("HOTEL_MANAGER", "ADMIN")
                 // Rules of use (RIA-96): hotel managers and admins set the hub capacity and the
                 // maximum trip duration.
                 .requestMatchers(HttpMethod.PUT, "/api/v1/hubs/*/capacity")

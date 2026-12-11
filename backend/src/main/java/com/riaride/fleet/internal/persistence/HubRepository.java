@@ -3,6 +3,7 @@ package com.riaride.fleet.internal.persistence;
 import com.riaride.fleet.HotelHub;
 import com.riaride.fleet.internal.domain.Hub;
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,9 +29,34 @@ public interface HubRepository extends JpaRepository<Hub, UUID> {
   @Query("select h from Hub h where h.id = :id")
   Optional<Hub> findByIdForUpdate(@Param("id") UUID id);
 
-  /** Returns the hubs of the hotels, for the service KPIs (RIA-122); tourist spots are left out. */
+  /**
+   * Finds the hubs and locks their rows in share mode (SELECT ... FOR SHARE) until the transaction
+   * ends, so none is removed while a route through them is saved (RIA-1149).
+   */
+  @Lock(LockModeType.PESSIMISTIC_READ)
+  @Query("select h from Hub h where h.id in :ids")
+  List<Hub> findAllForShareByIdIn(@Param("ids") Collection<UUID> ids);
+
+  /**
+   * Returns the hubs of the hotels, for the service KPIs (RIA-122); tourist spots are left out.
+   * Removed hubs are included, so the trips that started there still count (RIA-1149).
+   */
+  default List<HotelHub> findHotelHubs() {
+    return findHotelHubRows().stream()
+        .map(row -> new HotelHub(row.getHubId(), row.getHotelId()))
+        .toList();
+  }
+
+  /** The rows behind {@link #findHotelHubs}; native, so removed hubs are not filtered out. */
   @Query(
-      "select new com.riaride.fleet.HotelHub(h.id, h.hotelId) from Hub h"
-          + " where h.hotelId is not null")
-  List<HotelHub> findHotelHubs();
+      value = "select id as hubId, hotel_id as hotelId from hub where hotel_id is not null",
+      nativeQuery = true)
+  List<HotelHubRow> findHotelHubRows();
+
+  /** A row of {@link #findHotelHubRows}. */
+  interface HotelHubRow {
+    UUID getHubId();
+
+    UUID getHotelId();
+  }
 }

@@ -118,7 +118,11 @@ insert into suggested_route (id, name, hotel_id, published_at) values
     ('5a00b22f-ab2a-5f08-a598-821069e3e3d5', 'Volta das Salinas', '00000000-0000-0000-0000-000000000003', now() - interval '3 days')
 on conflict do nothing;
 
-insert into route_stop (route_id, position, hub_id) values
+-- Only for a route with no stops yet, so applying the seed again never adds stops back to a route
+-- a manager has shortened (RIA-1149).
+insert into route_stop (route_id, position, hub_id)
+select seed.route_id::uuid, seed.position, seed.hub_id::uuid
+from (values
     ('a3dff3c9-5219-5ba3-abce-0f066b7c5281', 0, 'ded64655-0ca3-5c5c-9dd8-c641407a63c5'),
     ('a3dff3c9-5219-5ba3-abce-0f066b7c5281', 1, 'a2ff5b85-17ec-5a42-b41f-b28472ce98e9'),
     ('a3dff3c9-5219-5ba3-abce-0f066b7c5281', 2, '9d167da8-b70c-52fd-9bf1-e93b581f6a95'),
@@ -132,6 +136,8 @@ insert into route_stop (route_id, position, hub_id) values
     ('5a00b22f-ab2a-5f08-a598-821069e3e3d5', 1, 'f3d87655-7120-5c90-9cf7-bac3066fbe62'),
     ('5a00b22f-ab2a-5f08-a598-821069e3e3d5', 2, 'a2ff5b85-17ec-5a42-b41f-b28472ce98e9'),
     ('5a00b22f-ab2a-5f08-a598-821069e3e3d5', 3, 'b4739d07-b5ff-5a7d-8f4f-2b8ee06ae7fe')
+) as seed (route_id, position, hub_id)
+where not exists (select 1 from route_stop s where s.route_id = seed.route_id::uuid)
 on conflict do nothing;
 
 -- ---------------------------------------------------------------------------------------------
