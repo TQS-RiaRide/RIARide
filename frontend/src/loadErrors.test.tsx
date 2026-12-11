@@ -184,7 +184,7 @@ const SCREENS: ScreenCase[] = [
     name: 'charges',
     path: '/guest/trips',
     user: 'guest',
-    reads: ['currentPass'],
+    reads: ['myPasses'],
     message: 'We could not load your charges.',
     never: 'No charges',
   },

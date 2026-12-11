@@ -21,8 +21,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 // Buying a pass (RIA-52). The client sends an Idempotency-Key header per purchase attempt and
 // repeats it on a retry, so a retried request returns the same pass instead of charging twice.
 // The guest reads their current pass for the dashboard (RIA-107), and every pass they bought,
-// closed
-// ones included, for the charges (bug RIA-1140).
+// closed ones included, for the charges (bug RIA-1140).
 @RestController
 @RequestMapping("/api/v1/passes")
 class PassController {
