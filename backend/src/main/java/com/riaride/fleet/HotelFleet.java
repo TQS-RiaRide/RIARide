@@ -5,8 +5,8 @@ import java.util.List;
 /**
  * Public API of the fleet module for the backoffice's service KPIs (RIA-122).
  *
- * <p>Bikes keep only their current hub, so a bike counts for the hotel of the hub it is docked at
- * now; a ridden, retired or deactivated bike, or one at a tourist spot, counts for no hotel.
+ * <p>Bikes keep only their current hub; where a bike was earlier comes from its trips (RIA-1130). A
+ * retired or deactivated bike counts for no hotel.
  */
 public interface HotelFleet {
 
@@ -14,8 +14,8 @@ public interface HotelFleet {
   List<HotelHub> hotelHubs();
 
   /**
-   * Returns the bikes of the hotels' fleets: docked at a hotel's hub, neither retired nor
-   * deactivated.
+   * Returns the bikes of the fleet, neither retired nor deactivated, wherever they are now: at a
+   * hotel's hub, at a tourist spot or ridden.
    */
-  List<HotelBike> bikesAtHotelHubs();
+  List<FleetBike> fleetBikes();
 }

@@ -2,24 +2,30 @@ package com.riaride.backoffice.internal.application;
 
 import com.riaride.accounts.HotelDirectory;
 import com.riaride.accounts.HotelSummary;
+import com.riaride.backoffice.internal.domain.BikeTrip;
+import com.riaride.backoffice.internal.domain.BikeWhereabouts;
 import com.riaride.backoffice.internal.domain.ClosedTicket;
 import com.riaride.backoffice.internal.domain.HotelActivity;
+import com.riaride.backoffice.internal.domain.HubPeriod;
 import com.riaride.backoffice.internal.domain.KpiCalculator;
 import com.riaride.backoffice.internal.domain.ReportingMonth;
-import com.riaride.fleet.HotelBike;
+import com.riaride.fleet.FleetBike;
 import com.riaride.fleet.HotelFleet;
 import com.riaride.fleet.HotelHub;
 import com.riaride.maintenance.RepairHistory;
 import com.riaride.maintenance.RepairedTicket;
 import com.riaride.trips.HubTripTotals;
+import com.riaride.trips.StartedTrip;
 import com.riaride.trips.TripStatistics;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -28,10 +34,12 @@ import org.springframework.stereotype.Service;
  * Computes the service KPIs of a month per hotel (RIA-122, story 8.3).
  *
  * <p>A trip counts for the hotel of the hub it started at (Product Owner decision, RIA-127); a
- * bike, and its tickets, for the hotel of the hub it is docked at now (the only link from a bike to
- * a hotel; architecture, section 7), so a bike ridden, retired or deactivated when the KPIs are
- * read counts for no hotel, nor do its tickets. The default month is the last one in Lisbon time; a
- * month that is not over is refused, as its KPIs would still change.
+ * bike's time for the hotel of the hub it was at then, and a ticket for the hotel of the hub its
+ * bike was at when it was opened (Product Owner decision, RIA-1130), as BikeWhereabouts finds them
+ * from the bike's trips. So a closed month does not change when a bike moves later. A bike retired
+ * or deactivated when the KPIs are read counts for no hotel, nor do its tickets. The default month
+ * is the last one in Lisbon time; a month that is not over is refused, as its KPIs would still
+ * change.
  */
 @Service
 public class KpiService {
@@ -97,29 +105,53 @@ public class KpiService {
   private MonthActivity activityOf(ReportingMonth period) {
     Map<UUID, UUID> hotelOfHub =
         fleet.hotelHubs().stream().collect(Collectors.toMap(HotelHub::hubId, HotelHub::hotelId));
-    List<HotelBike> fleetBikes = fleet.bikesAtHotelHubs();
-    Map<UUID, UUID> hotelOfBike =
-        fleetBikes.stream().collect(Collectors.toMap(HotelBike::vehicleId, HotelBike::hotelId));
+    Map<UUID, List<BikeTrip>> tripsOfBike =
+        trips.startedTrips().stream()
+            .collect(
+                Collectors.groupingBy(
+                    StartedTrip::vehicleId,
+                    Collectors.mapping(
+                        trip ->
+                            new BikeTrip(
+                                trip.startHubId(),
+                                trip.startedAt(),
+                                trip.endHubId(),
+                                trip.endedAt()),
+                        Collectors.toList())));
+    Map<UUID, BikeWhereabouts> whereabouts = new HashMap<>();
+    Map<UUID, Duration> fleetTimeByHotel = new HashMap<>();
+    for (FleetBike bike : fleet.fleetBikes()) {
+      var bikeWhereabouts =
+          new BikeWhereabouts(
+              bike.registeredAt(),
+              bike.hubId(),
+              tripsOfBike.getOrDefault(bike.vehicleId(), List.of()));
+      whereabouts.put(bike.vehicleId(), bikeWhereabouts);
+      for (HubPeriod spent : bikeWhereabouts.periodsBetween(period.from(), period.to())) {
+        UUID hotel = hotelOfHub.get(spent.hubId());
+        if (hotel != null) {
+          fleetTimeByHotel.merge(hotel, spent.duration(), Duration::plus);
+        }
+      }
+    }
     Map<UUID, List<HubTripTotals>> tripsByHotel =
         trips.tripsStartedByStartHub(period.from(), period.to()).stream()
             .filter(total -> hotelOfHub.containsKey(total.hubId()))
             .collect(Collectors.groupingBy(total -> hotelOfHub.get(total.hubId())));
-    Map<UUID, List<RepairedTicket>> ticketsByHotel =
-        repairs.repairedBetween(period.from(), period.to()).stream()
-            .filter(ticket -> hotelOfBike.containsKey(ticket.vehicleId()))
-            .collect(Collectors.groupingBy(ticket -> hotelOfBike.get(ticket.vehicleId())));
-    Map<UUID, List<Instant>> bikesByHotel =
-        fleetBikes.stream()
-            .collect(
-                Collectors.groupingBy(
-                    HotelBike::hotelId,
-                    Collectors.mapping(HotelBike::registeredAt, Collectors.toList())));
-    return new MonthActivity(bikesByHotel, tripsByHotel, ticketsByHotel);
+    Map<UUID, List<RepairedTicket>> ticketsByHotel = new HashMap<>();
+    for (RepairedTicket ticket : repairs.repairedBetween(period.from(), period.to())) {
+      Optional.ofNullable(whereabouts.get(ticket.vehicleId()))
+          .flatMap(bike -> bike.hubAt(ticket.openedAt()))
+          .map(hotelOfHub::get)
+          .ifPresent(
+              hotel -> ticketsByHotel.computeIfAbsent(hotel, h -> new ArrayList<>()).add(ticket));
+    }
+    return new MonthActivity(fleetTimeByHotel, tripsByHotel, ticketsByHotel);
   }
 
-  // The month's bikes, trips and tickets, grouped by hotel.
+  // The month's fleet time, trips and tickets, grouped by hotel.
   private record MonthActivity(
-      Map<UUID, List<Instant>> bikes,
+      Map<UUID, Duration> fleetTime,
       Map<UUID, List<HubTripTotals>> trips,
       Map<UUID, List<RepairedTicket>> tickets) {
 
@@ -132,7 +164,8 @@ public class KpiService {
           tickets.getOrDefault(hotelId, List.of()).stream()
               .map(t -> new ClosedTicket(t.openedAt(), t.resolvedAt(), t.slaDueAt()))
               .toList();
-      return new HotelActivity(bikes.getOrDefault(hotelId, List.of()), tripCount, tripTime, closed);
+      return new HotelActivity(
+          fleetTime.getOrDefault(hotelId, Duration.ZERO), tripCount, tripTime, closed);
     }
   }
 }

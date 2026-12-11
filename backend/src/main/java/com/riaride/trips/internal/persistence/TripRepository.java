@@ -1,5 +1,6 @@
 package com.riaride.trips.internal.persistence;
 
+import com.riaride.trips.StartedTrip;
 import com.riaride.trips.internal.domain.Trip;
 import com.riaride.trips.internal.domain.TripStatus;
 import jakarta.persistence.LockModeType;
@@ -68,6 +69,20 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
       "select t.status as status, t.vehicleId as vehicleId from Trip t"
           + " where t.id = :id and t.guestId = :guestId")
   Optional<TripState> findStateByIdAndGuestId(@Param("id") UUID id, @Param("guestId") UUID guestId);
+
+  /**
+   * Returns every trip that started, ended or still in use, in the order it started, for the
+   * service KPIs to find where each bike was (RIA-1130).
+   */
+  @Query(
+      """
+      select new com.riaride.trips.StartedTrip(t.vehicleId, t.hubId, t.startedAt, t.endHubId,
+          t.endedAt)
+      from Trip t
+      where t.startedAt is not null
+      order by t.startedAt, t.id
+      """)
+  List<StartedTrip> findStartedTrips();
 
   /**
    * Returns the trips started in [from, to), per start hub, for the service KPIs (RIA-122, Product

@@ -1,6 +1,7 @@
 package com.riaride.trips.internal.application;
 
 import com.riaride.trips.HubTripTotals;
+import com.riaride.trips.StartedTrip;
 import com.riaride.trips.TripStatistics;
 import com.riaride.trips.internal.persistence.TripRepository;
 import java.time.Duration;
@@ -9,7 +10,8 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// Reads the trips started in a month for the backoffice's service KPIs (RIA-122).
+// Reads the trips started in a month, and where bikes went, for the backoffice's service KPIs
+// (RIA-122, RIA-1130).
 @Service
 class TripStatisticsService implements TripStatistics {
 
@@ -27,5 +29,11 @@ class TripStatisticsService implements TripStatistics {
             new HubTripTotals(
                 total.getHubId(), total.getTrips(), Duration.ofSeconds(total.getTripSeconds())))
         .toList();
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<StartedTrip> startedTrips() {
+    return trips.findStartedTrips();
   }
 }

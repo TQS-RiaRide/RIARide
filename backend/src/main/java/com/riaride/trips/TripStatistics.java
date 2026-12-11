@@ -18,4 +18,12 @@ public interface TripStatistics {
    * @return one entry per hub where a trip started in the period
    */
   List<HubTripTotals> tripsStartedByStartHub(Instant from, Instant to);
+
+  /**
+   * Returns every trip that started, in the order it started, with the hubs it went between
+   * (RIA-1130). A trip that failed to start moved no bike and is left out.
+   *
+   * @return the started trips, ended or still in use
+   */
+  List<StartedTrip> startedTrips();
 }
