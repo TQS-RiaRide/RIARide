@@ -487,8 +487,17 @@ describe('live backend: hubs and fleet', () => {
     );
   });
 
-  it('registers a vehicle with a POST and lists the fleet with the ids the API reports', async () => {
+  // RIA-1138: a fleet with a hub missing would read as complete, or as no bikes at all.
+  it('reports a failure to read the bikes of any hub', async () => {
     route('GET', '/api/v1/hubs', json([HUB, { ...HUB, id: 'h-broken', name: 'Broken' }]));
+    route('GET', '/api/v1/hubs/h-farol/vehicles', json([]));
+    route('GET', '/api/v1/hubs/h-broken/vehicles', problem(500, { title: 'Boom' }));
+
+    await expect(backend.fleet()).rejects.toMatchObject({ status: 500 });
+  });
+
+  it('registers a vehicle with a POST and lists the fleet with the ids the API reports', async () => {
+    route('GET', '/api/v1/hubs', json([HUB]));
     route(
       'POST',
       '/api/v1/hubs/h-farol/vehicles',
@@ -526,7 +535,6 @@ describe('live backend: hubs and fleet', () => {
         },
       ]),
     );
-    route('GET', '/api/v1/hubs/h-broken/vehicles', problem(500, { title: 'Boom' }));
 
     const vehicle = await backend.registerVehicle('h-farol', 'EB-9');
     const fleet = await backend.fleet();

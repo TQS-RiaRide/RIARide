@@ -10,6 +10,7 @@ public interface GuestDirectory {
    * Finds the guest linked to this Keycloak user, if their stay is active today in Vila Ria.
    *
    * @return the guest, or empty when the user is not a guest or their stay has ended
+   * @throws StayNotStartedException when today is before the check-in day of their stay
    */
   Optional<ActiveGuest> findActiveGuest(String keycloakId);
 

@@ -55,7 +55,7 @@ describe('BackofficePage', () => {
     const stays = screen.getByRole('region', { name: 'Stays' });
     // The query retries once before it gives up.
     expect(await within(stays).findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent(
-      'The stays could not be loaded. Try again in a moment.',
+      'We could not load the stays.',
     );
     expect(within(stays).queryByText('No stays yet')).not.toBeInTheDocument();
   });
