@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.context.event.EventListener;
@@ -17,6 +18,8 @@ import org.springframework.stereotype.Component;
  * Observes the platform for the technical metrics (RIA-123): the latency and outcome of each API
  * request, and the lag of each telemetry reading. The latency percentile covers Micrometer's recent
  * window, so it follows the platform's current state; the error rate covers the time since startup.
+ * The telemetry lag is the latest reading's, until more than {@link #QUIET_LIMIT} passes with no
+ * reading: then the feed has stopped, and the lag is the age of the latest reading (RIA-1136).
  */
 @Component
 public class ServiceMetrics {
@@ -25,11 +28,14 @@ public class ServiceMetrics {
   private static final int FIRST_SERVER_ERROR = 500;
   private static final int PERCENT = 100;
 
+  /** How long with no reading counts as a stopped feed; the simulator reports every 5 s. */
+  static final Duration QUIET_LIMIT = Duration.ofSeconds(30);
+
   private final Timer latency;
   private final Counter requests;
   private final Counter serverErrors;
   private final Clock clock;
-  private final AtomicReference<Duration> telemetryLag = new AtomicReference<>(Duration.ZERO);
+  private final AtomicReference<LatestReading> latestReading = new AtomicReference<>();
 
   ServiceMetrics(MeterRegistry registry, Clock clock) {
     this.clock = clock;
@@ -50,11 +56,10 @@ public class ServiceMetrics {
     }
   }
 
-  /** Keeps the lag of the latest telemetry reading, never negative. */
+  /** Keeps the latest telemetry reading's emission time and when it was received. */
   @EventListener
   void on(VehicleTelemetryReceived reading) {
-    var lag = Duration.between(reading.emittedAt(), clock.instant());
-    telemetryLag.set(lag.isNegative() ? Duration.ZERO : lag);
+    latestReading.set(new LatestReading(reading.emittedAt(), clock.instant()));
   }
 
   /** The metrics as observed now. */
@@ -80,7 +85,16 @@ public class ServiceMetrics {
   }
 
   private BigDecimal lagSeconds() {
-    return BigDecimal.valueOf(telemetryLag.get().toMillis())
+    var latest = latestReading.get();
+    var lag = Duration.ZERO;
+    if (latest != null) {
+      var now = clock.instant();
+      var quiet = Duration.between(latest.receivedAt(), now).compareTo(QUIET_LIMIT) > 0;
+      lag = Duration.between(latest.emittedAt(), quiet ? now : latest.receivedAt());
+    }
+    return BigDecimal.valueOf((lag.isNegative() ? Duration.ZERO : lag).toMillis())
         .divide(BigDecimal.valueOf(1000), 1, RoundingMode.HALF_UP);
   }
+
+  private record LatestReading(Instant emittedAt, Instant receivedAt) {}
 }
