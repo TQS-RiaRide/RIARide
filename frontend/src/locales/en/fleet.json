@@ -101,5 +101,9 @@
       "taken": "Another bike already has this code.",
       "invalid": "Use letters, digits and hyphens, for example EB-701."
     }
+  },
+  "loadError": {
+    "bikes": "We could not load the bikes.",
+    "hubs": "We could not load the hubs."
   }
 }
