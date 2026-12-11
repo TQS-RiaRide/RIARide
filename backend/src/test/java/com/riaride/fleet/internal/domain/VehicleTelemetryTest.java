@@ -141,4 +141,43 @@ class VehicleTelemetryTest {
 
     assertThat(vehicle.isBookable(policy)).isTrue();
   }
+
+  // RIA-1135: a bike that reports another hub is not where a guest would look for it.
+  @Requirement("RIA-58")
+  @Test
+  void shouldNotBeBookableWhileItReportsAnotherHub() {
+    var policy = new BookingBatteryPolicy(20);
+    vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 80, LockState.LOCKED, HUB_B), NOW);
+
+    assertThat(vehicle.isBookable(policy)).isFalse();
+
+    vehicle.recordTelemetry(
+        reading(MESSAGE_Y, NOW.plusSeconds(5), 80, LockState.LOCKED, HUB_A), NOW.plusSeconds(5));
+
+    assertThat(vehicle.isBookable(policy)).isTrue();
+  }
+
+  // The simulator may leave the hub out; only a different hub is a reason to hold the bike back.
+  @Requirement("RIA-58")
+  @Test
+  void shouldStayBookableWhenItReportsNoHub() {
+    vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 80, LockState.LOCKED, null), NOW);
+
+    assertThat(vehicle.isBookable(new BookingBatteryPolicy(20))).isTrue();
+  }
+
+  // The ride's readings name no hub; once docked at another hub, the bike is offered there
+  // before its next reading.
+  @Requirement("RIA-58")
+  @Test
+  void shouldBeBookableAtTheHubItWasReturnedToBeforeItReportsIt() {
+    var policy = new BookingBatteryPolicy(20);
+    vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 80, LockState.LOCKED, HUB_A), NOW);
+    vehicle.reserve(policy);
+    vehicle.startRide();
+
+    vehicle.endRide(HUB_B);
+
+    assertThat(vehicle.isBookable(policy)).isTrue();
+  }
 }
