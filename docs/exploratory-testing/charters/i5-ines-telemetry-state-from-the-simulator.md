@@ -47,13 +47,15 @@ Questions for the Product Owner:
 
 ## Debrief
 
-Filled in after the session, with another member or at the iteration review.
+**Run by an agent.** This session was run by Claude (`ai:assisted`) on Inês's request. With the simulator stopped, the agent answered as the bikes with `mosquitto_pub` and `mosquitto_sub`, and checked the result through the API, the database and the operator's Fleet page (Playwright). Session date: 11 December 2026, with `dev` at `3c2dfaca` and the demo data.
 
 | Field | Value |
 |---|---|
-| Session notes | <link to the Jira comment> |
-| Time spent on the charter / off it / on setup | <for example, 40 / 5 / 15 min> |
-| Bugs | RIA-<n> (<one line>) |
-| New automated tests | <test class or PR> |
-| Open questions | <for the Product Owner, or "none"> |
-| Next charter | <area worth exploring next iteration, or "none"> |
+| Session notes | [RIA-142, comment of 11 December](https://riaride.atlassian.net/browse/RIA-142?focusedCommentId=10211) |
+| Time spent on the charter / off it / on setup | About 10 / 0 / 10 min |
+| Bugs | [RIA-1134](https://riaride.atlassian.net/browse/RIA-1134) (High): a bike that reports itself unlocked with no trip stays available and bookable, and nothing locks it. [RIA-1135](https://riaride.atlassian.net/browse/RIA-1135): the hub a bike reports, its lock state and its last reading are stored but shown and used nowhere, so a bike is offered at a hub where it says it is not. [RIA-1136](https://riaride.atlassian.net/browse/RIA-1136): when telemetry stops, the lag shows 0.0 s and the fleet page says "Updated now". [RIA-1137](https://riaride.atlassian.net/browse/RIA-1137): `GET /reservations/current` with no booking mentions an id |
+| New automated tests | To come with the fixes: an UNLOCKED reading newer than the end of the last trip (RIA-1134), and the lag with no reading (RIA-1136) |
+| Open questions | For the Product Owner: should the start of a booked trip check the battery again (BR12)? Should a bike refused for low battery say so? |
+| Next charter | The fleet's telemetry over a longer run on staging: the simulator restarted or the broker down while trips are in progress |
+
+Everything else matched the rules: no booking below 20 % and none after a trip that ended below it (BR12); an unanswered unlock fails the trip and keeps the booking, and a late unlock is locked again (BR13); repeated, older, far-future and invalid readings are ignored or dropped with a warning; a fault older than the last reading still opens one ticket, once per fault id; and a fault on a reserved bike sends it to maintenance and cancels the booking.
