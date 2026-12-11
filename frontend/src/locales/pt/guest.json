@@ -58,6 +58,7 @@
     "bought": "{{pass}} comprado.",
     "errors": {
       "declined": "O cartão foi recusado e nada foi cobrado. Experimente outro cartão.",
+      "stayNotStarted": "A sua estadia começa a {{date}}. Pode comprar um passe a partir desse dia.",
       "noStay": "A sua estadia não está ativa, por isso não pode comprar um passe. Fale com a receção.",
       "alreadyOpen": "Já tem um passe que ainda não terminou.",
       "inProgress": "Esta compra ainda está a ser processada. Aguarde um momento e tente novamente.",
@@ -79,6 +80,7 @@
   "start": {
     "errors": {
       "noPass": "Compre um passe antes da primeira viagem.",
+      "stayNotStarted": "A sua estadia começa a {{date}}. Pode reservar e andar a partir desse dia.",
       "noStay": "A sua estadia não está ativa, por isso não pode andar.",
       "notFound": "Nenhuma bicicleta tem este código. Confirme o código no quadro.",
       "oneAtATime": "Já tem uma bicicleta. Termine essa viagem primeiro.",
