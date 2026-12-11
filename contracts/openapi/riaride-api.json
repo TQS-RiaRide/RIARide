@@ -421,6 +421,15 @@
             "format" : "uuid"
           }
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CloseTicketRequest"
+              }
+            }
+          }
+        },
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -752,10 +761,52 @@
         }
       }
     },
+    "/api/v1/tickets/closed" : {
+      "get" : {
+        "tags" : [ "closed-ticket-controller" ],
+        "operationId" : "closedTickets",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AssignedTicketResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/tickets/assigned-to-me" : {
       "get" : {
         "tags" : [ "ticket-assignment-controller" ],
         "operationId" : "assignedToMe",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AssignedTicketResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/assigned-to-me/closed" : {
+      "get" : {
+        "tags" : [ "closed-ticket-controller" ],
+        "operationId" : "myClosedTickets",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -1136,6 +1187,12 @@
           "outOfSlaAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "hubName" : {
+            "type" : "string"
+          },
+          "resolutionNote" : {
+            "type" : "string"
           }
         }
       },
@@ -1368,6 +1425,14 @@
           },
           "maintenancePending" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "CloseTicketRequest" : {
+        "type" : "object",
+        "properties" : {
+          "resolutionNote" : {
+            "type" : "string"
           }
         }
       },

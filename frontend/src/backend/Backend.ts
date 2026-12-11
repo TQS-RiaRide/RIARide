@@ -92,8 +92,12 @@ export interface Backend {
   /** The open tickets assigned to the logged-in technician, nearest deadline first (RIA-93). */
   myTickets(): Promise<Ticket[]>;
   /** The logged-in technician closes their ticket after the repair; its bike returns to service
-   * unless another ticket keeps it out (RIA-94). */
-  closeTicket(ticketId: string): Promise<Ticket>;
+   * unless another ticket keeps it out (RIA-94). The note on the repair is optional (RIA-1145). */
+  closeTicket(ticketId: string, resolutionNote?: string): Promise<Ticket>;
+  /** Every closed ticket, the last one closed first; for operators and admins (RIA-1145). */
+  closedTickets(): Promise<Ticket[]>;
+  /** The logged-in technician's closed tickets, the last one closed first (RIA-1145). */
+  myClosedTickets(): Promise<Ticket[]>;
 
   /** The suggested routes; for a guest, those from their hotel first (RIA-116). */
   routes(): Promise<SuggestedRoute[]>;

@@ -55,6 +55,18 @@ public class TicketViews {
     return withVehicles(tickets.findOpen());
   }
 
+  /** Lists every closed ticket, the last one closed first (RIA-1145). */
+  @Transactional(readOnly = true)
+  public List<TicketView> closedTickets() {
+    return withVehicles(tickets.findClosed());
+  }
+
+  /** Returns the caller's own closed tickets, the last one closed first (RIA-1145). */
+  @Transactional(readOnly = true)
+  public List<TicketView> closedTicketsOf(String technicianId) {
+    return withVehicles(tickets.findClosedByTechnicianId(technicianId));
+  }
+
   private List<TicketView> withVehicles(List<MaintenanceTicket> found) {
     if (found.isEmpty()) {
       return List.of();

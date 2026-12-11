@@ -6,11 +6,16 @@ import com.riaride.fleet.VehicleCondition;
 import com.riaride.fleet.VehicleMaintenance;
 import com.riaride.fleet.VehicleNotFoundException;
 import com.riaride.fleet.VehicleRetiredException;
+import com.riaride.fleet.internal.domain.Hub;
+import com.riaride.fleet.internal.domain.Vehicle;
 import com.riaride.fleet.internal.domain.VehicleStatusChangeRefusedException;
+import com.riaride.fleet.internal.persistence.HubRepository;
 import com.riaride.fleet.internal.persistence.VehicleRepository;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,8 +29,11 @@ class VehicleMaintenanceService implements VehicleMaintenance {
 
   private final VehicleRepository vehicles;
 
-  VehicleMaintenanceService(VehicleRepository vehicles) {
+  private final HubRepository hubs;
+
+  VehicleMaintenanceService(VehicleRepository vehicles, HubRepository hubs) {
     this.vehicles = vehicles;
+    this.hubs = hubs;
   }
 
   // noRollbackFor: nothing is written before these exceptions, and the telemetry path (RIA-97)
@@ -68,13 +76,19 @@ class VehicleMaintenanceService implements VehicleMaintenance {
     if (vehicleIds.isEmpty()) {
       return List.of();
     }
-    return vehicles.findAllById(vehicleIds).stream()
+    var found = vehicles.findAllById(vehicleIds);
+    // One query for the hubs, whatever the number of bikes (RIA-1145).
+    var hubIds = found.stream().map(Vehicle::getHubId).filter(Objects::nonNull).distinct().toList();
+    var hubNames =
+        hubs.findAllById(hubIds).stream().collect(Collectors.toMap(Hub::getId, Hub::getName));
+    return found.stream()
         .map(vehicle ->
             new VehicleCondition(
                 vehicle.getId(),
                 vehicle.getCode(),
                 vehicle.getStatus().name(),
-                vehicle.isMaintenancePending()))
+                vehicle.isMaintenancePending(),
+                vehicle.getHubId() == null ? null : hubNames.get(vehicle.getHubId())))
         .toList();
   }
 }

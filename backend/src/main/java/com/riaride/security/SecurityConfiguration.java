@@ -109,6 +109,12 @@ class SecurityConfiguration {
                 // GET /api/v1/tickets/*, which would also match this path.
                 .requestMatchers(HttpMethod.GET, "/api/v1/tickets/assigned-to-me")
                 .hasRole("TECHNICIAN")
+                // Closed tickets (RIA-1145): every one for operators and admins, and their own
+                // for technicians.
+                .requestMatchers(HttpMethod.GET, "/api/v1/tickets/closed")
+                .hasAnyRole("OPERATOR", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/v1/tickets/assigned-to-me/closed")
+                .hasRole("TECHNICIAN")
                 // The technicians an operator can give a ticket to (RIA-93).
                 .requestMatchers(HttpMethod.GET, "/api/v1/technicians")
                 .hasAnyRole("OPERATOR", "ADMIN")

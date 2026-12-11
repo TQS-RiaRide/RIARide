@@ -265,10 +265,25 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
       return list(await call('/api/v1/tickets/assigned-to-me'), parseTicket, 'tickets');
     },
 
-    async closeTicket(ticketId) {
+    async closeTicket(ticketId, resolutionNote) {
+      // No note, no body (RIA-1145).
+      const body = resolutionNote
+        ? { body: requestBody('CloseTicketRequest', { resolutionNote }) }
+        : {};
       return parseTicket(
-        await call(`/api/v1/tickets/${encodeURIComponent(ticketId)}/close`, { method: 'POST' }),
+        await call(`/api/v1/tickets/${encodeURIComponent(ticketId)}/close`, {
+          method: 'POST',
+          ...body,
+        }),
       );
+    },
+
+    async closedTickets() {
+      return list(await call('/api/v1/tickets/closed'), parseTicket, 'tickets');
+    },
+
+    async myClosedTickets() {
+      return list(await call('/api/v1/tickets/assigned-to-me/closed'), parseTicket, 'tickets');
     },
 
     async routes() {

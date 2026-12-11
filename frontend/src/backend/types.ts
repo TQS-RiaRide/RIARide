@@ -150,6 +150,10 @@ export interface Ticket {
   outOfSla: boolean;
   /** When the platform marked it out of SLA; absent while it is within its deadline. */
   outOfSlaAt?: string;
+  /** The hub the bike is docked at now; absent for a bike with no hub (RIA-1145). */
+  hubName?: string;
+  /** What the technician wrote about the repair when closing it; absent if nothing (RIA-1145). */
+  resolutionNote?: string;
 }
 
 /** The platform roles, in the order the backend lists them (RIA-86). */

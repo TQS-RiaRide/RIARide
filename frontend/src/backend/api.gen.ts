@@ -308,6 +308,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tickets/closed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["closedTickets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tickets/assigned-to-me": {
         parameters: {
             query?: never;
@@ -316,6 +332,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["assignedToMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tickets/assigned-to-me/closed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myClosedTickets"];
         put?: never;
         post?: never;
         delete?: never;
@@ -538,6 +570,8 @@ export interface components {
             outOfSla?: boolean;
             /** Format: date-time */
             outOfSlaAt?: string;
+            hubName?: string;
+            resolutionNote?: string;
         };
         PassPriceRequest: {
             /** Format: int32 */
@@ -628,6 +662,9 @@ export interface components {
             slaDueAt?: string;
             vehicleStatus?: string;
             maintenancePending?: boolean;
+        };
+        CloseTicketRequest: {
+            resolutionNote?: string;
         };
         RegisterStayRequest: {
             /** Format: uuid */
@@ -1142,7 +1179,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CloseTicketRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -1413,7 +1454,47 @@ export interface operations {
             };
         };
     };
+    closedTickets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AssignedTicketResponse"][];
+                };
+            };
+        };
+    };
     assignedToMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AssignedTicketResponse"][];
+                };
+            };
+        };
+    };
+    myClosedTickets: {
         parameters: {
             query?: never;
             header?: never;

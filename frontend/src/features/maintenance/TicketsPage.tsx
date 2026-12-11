@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { useBackend } from '../../backend/BackendContext';
@@ -18,6 +18,8 @@ import { useShortcuts } from '../../lib/hooks';
 import { useAuth } from '../auth/useAuth';
 import { usePageCommands } from '../command/commands';
 import { isBikeState, TicketError, type OpenedTicket, type OpenTicketRequest } from './api';
+import ClosedTickets from './ClosedTickets';
+import CloseTicketDialog from './CloseTicketDialog';
 import OpenTicketForm from './OpenTicketForm';
 import TicketList, { type TicketAssignment, type TicketClosing } from './TicketList';
 import './maintenance.css';
@@ -104,6 +106,13 @@ export default function TicketsPage() {
   const close = useCloseTicket();
   const [closingTicketId, setClosingTicketId] = useState<string | null>(null);
   const [closeOutcome, setCloseOutcome] = useState<CloseOutcome | null>(null);
+  // The ticket whose close is being confirmed (RIA-1145). It is kept, with the note, after the
+  // dialog closes: a failed close need not be written again.
+  const [draft, setDraft] = useState<{ ticket: Ticket; note: string } | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  // The close button that opened the dialog is disabled and then gone, so the outcome takes focus.
+  const outcomeRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => outcomeRef.current?.focus(), [closeOutcome]);
   const codeRef = useRef<HTMLInputElement>(null);
 
   const onAssign = (ticket: Ticket, technicianId: string) => {
@@ -123,23 +132,36 @@ export default function TicketsPage() {
   };
 
   const onClose = (ticket: Ticket) => {
+    setDraft((previous) => ({
+      ticket,
+      note: previous?.ticket.id === ticket.id ? previous.note : '',
+    }));
+    setConfirming(true);
+  };
+
+  const confirmClose = () => {
+    setConfirming(false);
     // One close at a time: the buttons are disabled until the answer, but a fast second click may
     // arrive before React renders them. A second mutate would also replace the first one's
     // callbacks, so its answer would never be shown.
-    if (closingTicketId !== null) return;
+    if (!draft || closingTicketId !== null) return;
+    const { ticket, note } = draft;
     setClosingTicketId(ticket.id);
     setCloseOutcome(null);
-    close.mutate(ticket.id, {
-      onSuccess: (closed) => {
-        setCloseOutcome({
-          kind: 'closed',
-          code: closed.vehicleCode,
-          available: closed.vehicleStatus === 'AVAILABLE',
-        });
+    close.mutate(
+      { ticketId: ticket.id, note: note.trim() || undefined },
+      {
+        onSuccess: (closed) => {
+          setCloseOutcome({
+            kind: 'closed',
+            code: closed.vehicleCode,
+            available: closed.vehicleStatus === 'AVAILABLE',
+          });
+        },
+        onError: (error) => setCloseOutcome({ kind: 'refused', reason: closeErrorOf(error) }),
+        onSettled: () => setClosingTicketId(null),
       },
-      onError: (error) => setCloseOutcome({ kind: 'refused', reason: closeErrorOf(error) }),
-      onSettled: () => setClosingTicketId(null),
-    });
+    );
   };
 
   const closing: TicketClosing = { pendingTicketId: closingTicketId, onClose };
@@ -200,13 +222,13 @@ export default function TicketsPage() {
         {ownTicketsOnly ? (
           <section aria-label={t('list.mineTitle')} className="panel sq tickets-panel">
             {closeOutcome?.kind === 'closed' && (
-              <p role="status" className="ticket-assign-status">
+              <p ref={outcomeRef} tabIndex={-1} role="status" className="ticket-assign-status">
                 {t('close.closed', { code: closeOutcome.code })}
                 {closeOutcome.available && ` ${t('close.available')}`}
               </p>
             )}
             {closeOutcome?.kind === 'refused' && (
-              <p role="alert" className="ticket-assign-error">
+              <p ref={outcomeRef} tabIndex={-1} role="alert" className="ticket-assign-error">
                 {t(`close.errors.${closeOutcome.reason}`)}
               </p>
             )}
@@ -255,6 +277,17 @@ export default function TicketsPage() {
           />
         )}
       </div>
+      <ClosedTickets own={ownTicketsOnly} />
+      {/* Always mounted, closed until asked: a sheet mounted already open would close at once in
+          development, where effects run twice (useBackToClose). */}
+      <CloseTicketDialog
+        open={confirming}
+        vehicleCode={draft?.ticket.vehicleCode ?? ''}
+        note={draft?.note ?? ''}
+        onNoteChange={(note) => setDraft((previous) => previous && { ...previous, note })}
+        onCancel={() => setConfirming(false)}
+        onConfirm={confirmClose}
+      />
     </div>
   );
 }
