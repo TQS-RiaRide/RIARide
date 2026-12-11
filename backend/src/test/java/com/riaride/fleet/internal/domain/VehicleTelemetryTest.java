@@ -1,8 +1,10 @@
 package com.riaride.fleet.internal.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import com.riaride.fleet.VehicleNotBookableException;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -103,5 +105,40 @@ class VehicleTelemetryTest {
     assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
     assertThat(vehicle.getHubId()).isEqualTo(HUB_A);
     assertThat(vehicle.getReportedHubId()).isEqualTo(HUB_B);
+  }
+
+  // RIA-1134: a docked bike that reports itself unlocked is no longer where a guest would look
+  // for it, so it is not offered until it reports itself locked again.
+  @Requirement("RIA-58")
+  @Test
+  void shouldNotBeBookableWhileADockedBikeReportsItselfUnlocked() {
+    var policy = new BookingBatteryPolicy(20);
+    vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 80, LockState.UNLOCKED, null), NOW);
+
+    assertThat(vehicle.isBookable(policy)).isFalse();
+    assertThatThrownBy(() -> vehicle.reserve(policy))
+        .isInstanceOf(VehicleNotBookableException.class);
+
+    vehicle.recordTelemetry(
+        reading(MESSAGE_Y, NOW.plusSeconds(5), 80, LockState.LOCKED, HUB_A), NOW.plusSeconds(5));
+
+    assertThat(vehicle.isBookable(policy)).isTrue();
+  }
+
+  // The ride's last readings say UNLOCKED; once docked, the bike is offered again before the
+  // next reading arrives, as it is locked at the hub when the trip ends.
+  @Requirement("RIA-58")
+  @Test
+  void shouldBeBookableOnceItsRideEndsBeforeTheNextReading() {
+    var policy = new BookingBatteryPolicy(20);
+    vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 80, LockState.LOCKED, HUB_A), NOW);
+    vehicle.reserve(policy);
+    vehicle.startRide();
+    vehicle.recordTelemetry(
+        reading(MESSAGE_Y, NOW.plusSeconds(60), 75, LockState.UNLOCKED, null), NOW.plusSeconds(60));
+
+    vehicle.endRide(HUB_B);
+
+    assertThat(vehicle.isBookable(policy)).isTrue();
   }
 }

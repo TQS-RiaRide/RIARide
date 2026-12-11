@@ -3,6 +3,7 @@ package com.riaride.trips;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -63,6 +64,8 @@ class TripCommandsOverMqttIT {
 
   private UUID startHub;
   private UUID endHub;
+  private UUID passId;
+  private UUID bikeId;
 
   @DynamicPropertySource
   static void mqtt(DynamicPropertyRegistry registry) {
@@ -73,10 +76,10 @@ class TripCommandsOverMqttIT {
   void guestWithAPassAndABike() {
     when(jwtDecoder.decode(GUEST)).thenReturn(guestToken());
     var guestId = TestRows.guest(jdbc, STAY_CODE, "joana.matos@example.test", GUEST_SUBJECT);
-    TestRows.pass(jdbc, guestId, "INACTIVE");
+    passId = TestRows.pass(jdbc, guestId, "INACTIVE");
     startHub = TestRows.touristSpot(jdbc, "Ponte de Carcavelos", 4);
     endHub = TestRows.touristSpot(jdbc, "Fábrica Centro de Ciência Viva", 4);
-    TestRows.vehicle(jdbc, BIKE, "AVAILABLE", startHub);
+    bikeId = TestRows.vehicle(jdbc, BIKE, "AVAILABLE", startHub);
   }
 
   @AfterEach
@@ -128,6 +131,48 @@ class TripCommandsOverMqttIT {
       assertThat(MqttContracts.commandViolations(lock.payload())).isEmpty();
       assertThat(JsonPath.<String>read(lock.payload(), "$.hubId")).isEqualTo(endHub.toString());
     }
+  }
+
+  // RIA-1134: a docked bike that reports itself unlocked an hour after its last trip ended is
+  // locked again at the hub it was returned to, and is not offered until it reports itself locked.
+  @Requirement("RIA-55")
+  @Test
+  void shouldLockABikeUnlockedWithNoTripAndNotOfferItUntilItIsLocked() throws Exception {
+    var now = FixedClockConfiguration.NOW;
+    TestRows.endedTrip(
+        jdbc,
+        passId,
+        bikeId,
+        startHub,
+        endHub,
+        now.minus(Duration.ofHours(2)),
+        now.minus(Duration.ofHours(1)));
+    jdbc.update("update vehicle set hub_id = ? where id = ?", endHub, bikeId);
+
+    try (var recorder = TestMosquitto.recordCommands()) {
+      TestMosquitto.publishTelemetry(BIKE, 80, null, "UNLOCKED", now);
+
+      var lock = awaitCommand(recorder, "LOCK");
+      assertThat(MqttContracts.commandViolations(lock.payload())).isEmpty();
+      assertThat(JsonPath.<String>read(lock.payload(), "$.hubId")).isEqualTo(endHub.toString());
+      await().atMost(MQTT_DELIVERY).until(() -> !bookableAtEndHub());
+
+      TestMosquitto.publishTelemetry(BIKE, 80, endHub.toString(), "LOCKED", now.plusSeconds(5));
+      await().atMost(MQTT_DELIVERY).until(this::bookableAtEndHub);
+    }
+  }
+
+  private boolean bookableAtEndHub() throws Exception {
+    var body =
+        mvc.perform(
+                get("/api/v1/hubs/{hubId}/vehicles", endHub)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + GUEST))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    return JsonPath.<List<Boolean>>read(body, "$[?(@.code == '" + BIKE + "')].bookable")
+        .contains(true);
   }
 
   private String startTrip() throws Exception {
