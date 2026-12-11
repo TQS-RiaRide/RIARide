@@ -6,6 +6,7 @@ import static org.assertj.core.groups.Tuple.tuple;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.TestRows;
 import com.riaride.TestcontainersConfiguration;
+import com.riaride.trips.StartedTrip;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -89,5 +90,36 @@ class TripTotalsRepositoryIT {
     assertThat(trips.totalsOfTripsStartedBetween(FROM, TO))
         .extracting(StartedTripTotals::getTrips, StartedTripTotals::getTripSeconds)
         .containsExactly(tuple(1L, 0L));
+  }
+
+  // Where each bike went, for the KPIs to find where it was at any time (RIA-1130): every trip that
+  // started, in the order it started, ended or not; a trip that failed to start moved no bike.
+  @Test
+  void shouldListEveryTripThatStartedWithItsHubsInTheOrderTheyStarted() {
+    trip(praia, centro, "2026-12-02T10:00:00Z", "2026-12-02T11:00:00Z");
+    trip(centro, praia, "2026-11-05T10:00:00Z", "2026-11-05T11:00:00Z");
+    TestRows.tripInUse(jdbc, passId, bike, centro, Instant.parse("2026-12-03T10:00:00Z"));
+    var failed =
+        TestRows.tripInUse(jdbc, passId, bike, centro, Instant.parse("2026-11-20T10:00:00Z"));
+    jdbc.update(
+        "update trip set status = 'FAILED', started_at = null,"
+            + " failed_at = requested_at + interval '30 seconds' where id = ?",
+        failed);
+
+    assertThat(trips.findStartedTrips())
+        .containsExactly(
+            new StartedTrip(
+                bike,
+                centro,
+                Instant.parse("2026-11-05T10:00:00Z"),
+                praia,
+                Instant.parse("2026-11-05T11:00:00Z")),
+            new StartedTrip(
+                bike,
+                praia,
+                Instant.parse("2026-12-02T10:00:00Z"),
+                centro,
+                Instant.parse("2026-12-02T11:00:00Z")),
+            new StartedTrip(bike, centro, Instant.parse("2026-12-03T10:00:00Z"), null, null));
   }
 }

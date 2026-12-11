@@ -9,12 +9,13 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.accounts.HotelDirectory;
 import com.riaride.accounts.HotelSummary;
 import com.riaride.backoffice.internal.domain.KpiCalculator;
-import com.riaride.fleet.HotelBike;
+import com.riaride.fleet.FleetBike;
 import com.riaride.fleet.HotelFleet;
 import com.riaride.fleet.HotelHub;
 import com.riaride.maintenance.RepairHistory;
 import com.riaride.maintenance.RepairedTicket;
 import com.riaride.trips.HubTripTotals;
+import com.riaride.trips.StartedTrip;
 import com.riaride.trips.TripStatistics;
 import java.time.Clock;
 import java.time.Duration;
@@ -32,8 +33,9 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 // Unit test (Surefire): the service KPIs per hotel for a month (RIA-122). Trips count for the hotel
-// of the hub they started at; bikes, and their tickets, for the hotel of the hub they are docked
-// at. A manager sees their own hotel; an admin, every hotel. The month must be over.
+// of the hub they started at; a bike's time, and its tickets, for the hotel of the hub it was at
+// then, so a closed month never changes when a bike moves later (RIA-1130). A manager sees their
+// own hotel; an admin, every hotel. The month must be over.
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 @Requirement("RIA-122")
@@ -55,7 +57,7 @@ class KpiServiceTest {
   private static final UUID BIKE_402 = UUID.randomUUID();
   private static final UUID BIKE_403 = UUID.randomUUID();
   private static final UUID BIKE_101 = UUID.randomUUID();
-  private static final UUID RIDDEN_BIKE = UUID.randomUUID();
+  private static final UUID RETIRED_BIKE = UUID.randomUUID();
 
   @Mock private HotelDirectory hotels;
   @Mock private HotelFleet fleet;
@@ -82,13 +84,14 @@ class KpiServiceTest {
                 new HotelSummary(CENTRO, "Marés Centro")));
     when(fleet.hotelHubs())
         .thenReturn(List.of(new HotelHub(CENTRO_HUB, CENTRO), new HotelHub(SALINAS_HUB, SALINAS)));
-    when(fleet.bikesAtHotelHubs())
+    when(fleet.fleetBikes())
         .thenReturn(
             List.of(
-                new HotelBike(BIKE_401, SALINAS, REGISTERED),
-                new HotelBike(BIKE_402, SALINAS, REGISTERED),
-                new HotelBike(BIKE_403, SALINAS, REGISTERED),
-                new HotelBike(BIKE_101, CENTRO, REGISTERED)));
+                new FleetBike(BIKE_401, SALINAS_HUB, REGISTERED),
+                new FleetBike(BIKE_402, SALINAS_HUB, REGISTERED),
+                new FleetBike(BIKE_403, SALINAS_HUB, REGISTERED),
+                new FleetBike(BIKE_101, CENTRO_HUB, REGISTERED)));
+    when(trips.startedTrips()).thenReturn(List.of());
     when(trips.tripsStartedByStartHub(FROM, TO))
         .thenReturn(
             List.of(
@@ -102,7 +105,7 @@ class KpiServiceTest {
                 repaired(BIKE_401, NOV_3.plus(Duration.ofDays(7)), 4),
                 repaired(BIKE_402, NOV_3.plus(Duration.ofDays(14)), 6),
                 repaired(BIKE_403, NOV_3.plus(Duration.ofDays(21)), 30),
-                repaired(RIDDEN_BIKE, NOV_3, 10)));
+                repaired(RETIRED_BIKE, NOV_3, 10)));
   }
 
   @Test
@@ -137,12 +140,69 @@ class KpiServiceTest {
     ServiceKpis kpis = service.kpis(KpiViewer.managerOf(CENTRO), null);
 
     var centro = kpis.hotels().getFirst().kpis();
-    // 30 trip hours of one bike's 720; the ridden bike's ticket counts for no hotel.
+    // 30 trip hours of one bike's 720; a bike no longer in the fleet counts for no hotel.
     assertThat(centro.trips()).isEqualTo(30);
     assertThat(centro.utilizationPct()).isEqualByComparingTo("4.2");
     assertThat(centro.tripsPerDay()).isEqualByComparingTo("1.0");
     assertThat(centro.availabilityPct()).isEqualByComparingTo("0.0");
     assertThat(centro.avgHoursToRepair()).isEqualByComparingTo("0.0");
+  }
+
+  // The bug: BIKE_101 spent November at Marés Centro and was ridden to Marés Salinas on
+  // 2 December. November stays as it was for both hotels, and the ticket opened on it in November
+  // still counts for Marés Centro.
+  @Test
+  void shouldKeepAClosedMonthWhenABikeMovesToAnotherHotelAfterIt() {
+    when(fleet.fleetBikes())
+        .thenReturn(
+            List.of(
+                new FleetBike(BIKE_401, SALINAS_HUB, REGISTERED),
+                new FleetBike(BIKE_402, SALINAS_HUB, REGISTERED),
+                new FleetBike(BIKE_403, SALINAS_HUB, REGISTERED),
+                new FleetBike(BIKE_101, SALINAS_HUB, REGISTERED)));
+    when(trips.startedTrips())
+        .thenReturn(
+            List.of(
+                new StartedTrip(
+                    BIKE_101,
+                    CENTRO_HUB,
+                    Instant.parse("2026-12-02T09:00:00Z"),
+                    SALINAS_HUB,
+                    Instant.parse("2026-12-02T10:00:00Z"))));
+    when(repairs.repairedBetween(FROM, TO)).thenReturn(List.of(repaired(BIKE_101, NOV_3, 30)));
+
+    ServiceKpis kpis = service.kpis(KpiViewer.admin(), null);
+
+    var centro = kpis.hotels().get(0).kpis();
+    var salinas = kpis.hotels().get(1).kpis();
+    // Centro: 30 trip hours of BIKE_101's 720, and its late ticket; Salinas: 216 of 3 x 720.
+    assertThat(centro.utilizationPct()).isEqualByComparingTo("4.2");
+    assertThat(centro.availabilityPct()).isEqualByComparingTo("0.0");
+    assertThat(centro.avgHoursToRepair()).isEqualByComparingTo("30.0");
+    assertThat(salinas.utilizationPct()).isEqualByComparingTo("10.0");
+    assertThat(salinas.avgHoursToRepair()).isEqualByComparingTo("0.0");
+  }
+
+  // A bike moved during the month counts for each hotel for the time it spent at its hubs.
+  @Test
+  void shouldSplitABikesMonthBetweenTheHotelsItWasAt() {
+    when(trips.startedTrips())
+        .thenReturn(
+            List.of(
+                new StartedTrip(
+                    BIKE_101,
+                    SALINAS_HUB,
+                    Instant.parse("2026-11-15T23:00:00Z"),
+                    CENTRO_HUB,
+                    Instant.parse("2026-11-16T00:00:00Z"))));
+
+    ServiceKpis kpis = service.kpis(KpiViewer.admin(), null);
+
+    // BIKE_101 was at Salinas until 16 November (360 hours) and at Centro after it (360 hours).
+    var centro = kpis.hotels().get(0).kpis();
+    var salinas = kpis.hotels().get(1).kpis();
+    assertThat(centro.utilizationPct()).isEqualByComparingTo("8.3");
+    assertThat(salinas.utilizationPct()).isEqualByComparingTo("8.6");
   }
 
   @Test

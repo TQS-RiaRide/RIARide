@@ -51,6 +51,12 @@ class KpiApiIT {
 
   @Autowired private JwtDecoder jwtDecoder;
 
+  private UUID bike401;
+  private UUID bike101;
+  private UUID pass;
+  private UUID salinasHub;
+  private UUID centroHub;
+
   @BeforeEach
   void representativeOctober() {
     when(jwtDecoder.decode(SALINAS_MANAGER))
@@ -64,24 +70,28 @@ class KpiApiIT {
     UUID salinas = TestRows.hotelHub(jdbc, "Marés Salinas", MARES_SALINAS);
     UUID centro = TestRows.hotelHub(jdbc, "Marés Centro", TestRows.MARES_CENTRO);
     UUID farol = TestRows.touristSpot(jdbc, "Farol da Barra", 10);
-    UUID bike401 = TestRows.vehicle(jdbc, "EB-401", "AVAILABLE", salinas, REGISTERED);
+    bike401 = TestRows.vehicle(jdbc, "EB-401", "AVAILABLE", salinas, REGISTERED);
     TestRows.vehicle(jdbc, "EB-402", "AVAILABLE", salinas, REGISTERED);
-    TestRows.vehicle(jdbc, "EB-101", "AVAILABLE", centro, REGISTERED);
-    UUID pass =
+    bike101 = TestRows.vehicle(jdbc, "EB-101", "AVAILABLE", centro, REGISTERED);
+    salinasHub = salinas;
+    centroHub = centro;
+    pass =
         TestRows.pass(jdbc, TestRows.guest(jdbc, "KPIAPI12", "kpi.api@example.test"), "INACTIVE");
     for (var day = 0; day < 31; day++) {
       Instant morning = OCT_1.plus(Duration.ofDays(day));
       for (var trip = 0; trip < 2; trip++) {
         Instant start = morning.plus(Duration.ofHours(trip * 2L));
-        TestRows.endedTrip(
-            jdbc, pass, bike401, salinas, farol, start, start.plus(Duration.ofHours(1)));
+        // A round trip: the bike is back at Marés Salinas, where it spends the month (RIA-1130).
+        TestRows.endedTrip(jdbc, pass, bike401, salinas, start, start.plus(Duration.ofHours(1)));
       }
     }
     Instant oct20 = Instant.parse("2026-10-20T08:00:00Z");
     TestRows.endedTrip(jdbc, pass, bike401, farol, salinas, oct20, oct20.plus(Duration.ofHours(1)));
     Instant oct10 = Instant.parse("2026-10-10T00:00:00Z");
     TestRows.ticket(jdbc, bike401, oct10, oct10.plus(Duration.ofHours(72)));
-    TestRows.ticket(jdbc, bike401, oct20, oct20.plus(Duration.ofHours(4)));
+    // Opened once the bike is back from the trip from the tourist spot.
+    Instant oct21 = Instant.parse("2026-10-21T08:00:00Z");
+    TestRows.ticket(jdbc, bike401, oct21, oct21.plus(Duration.ofHours(4)));
   }
 
   @AfterEach
@@ -135,6 +145,35 @@ class KpiApiIT {
         .andExpect(jsonPath("$.hotels[0].utilizationPct").value(4.2))
         .andExpect(jsonPath("$.hotels[0].availabilityPct").value(50.0))
         .andExpect(jsonPath("$.hotels[0].tripsPerDay").value(2.0))
+        .andExpect(jsonPath("$.hotels[0].avgHoursToRepair").value(38.0));
+  }
+
+  // RIA-1130: EB-101 spent October at Marés Centro and was ridden to Marés Salinas in November,
+  // after October closed. October stays as it was: Marés Salinas still has two bikes in it.
+  @Test
+  void shouldKeepAClosedMonthWhenABikeMovesToAnotherHotelsHubLater() throws Exception {
+    Instant nov2 = Instant.parse("2026-11-02T10:00:00Z");
+    TestRows.endedTrip(
+        jdbc, pass, bike101, centroHub, salinasHub, nov2, nov2.plus(Duration.ofMinutes(20)));
+    jdbc.update("update vehicle set hub_id = ? where id = ?", salinasHub, bike101);
+
+    getKpis(SALINAS_MANAGER, "")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.month").value("2026-10"))
+        .andExpect(jsonPath("$.hotels[0].utilizationPct").value(4.2))
+        .andExpect(jsonPath("$.hotels[0].availabilityPct").value(50.0));
+  }
+
+  // While a bike is ridden it still counts for the hotel it left from, so its tickets do too.
+  @Test
+  void shouldCountABikeInUseForTheHotelItLeftFrom() throws Exception {
+    jdbc.update("update vehicle set status = 'IN_USE', hub_id = null where id = ?", bike401);
+    TestRows.tripInUse(jdbc, pass, bike401, salinasHub, Instant.parse("2026-11-29T10:00:00Z"));
+
+    getKpis(SALINAS_MANAGER, "")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.hotels[0].utilizationPct").value(4.2))
+        .andExpect(jsonPath("$.hotels[0].availabilityPct").value(50.0))
         .andExpect(jsonPath("$.hotels[0].avgHoursToRepair").value(38.0));
   }
 

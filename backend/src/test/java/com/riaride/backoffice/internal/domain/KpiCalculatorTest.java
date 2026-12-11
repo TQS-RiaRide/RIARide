@@ -8,7 +8,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneId;
-import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -20,14 +19,15 @@ class KpiCalculatorTest {
 
   private static final ZoneId LISBON = ZoneId.of("Europe/Lisbon");
   private static final ReportingMonth NOVEMBER = new ReportingMonth(YearMonth.of(2026, 11), LISBON);
-  private static final Instant BEFORE_NOVEMBER = Instant.parse("2026-10-15T00:00:00Z");
   private static final Instant NOV_3 = Instant.parse("2026-11-03T09:00:00Z");
   private static final Duration SLA = Duration.ofHours(24);
 
   private final KpiCalculator calculator = new KpiCalculator();
 
-  private static List<Instant> bikesSince(Instant registeredAt, int bikes) {
-    return Collections.nCopies(bikes, registeredAt);
+  // The fleet time of bikes at the hotel's hubs for the whole of November: 720 hours each. Where a
+  // bike was, and from when, is BikeWhereabouts' job (RIA-1130).
+  private static Duration wholeMonthOf(int bikes) {
+    return Duration.ofHours(720L * bikes);
   }
 
   // A ticket repaired after the given time, with the 24-hour deadline every ticket gets.
@@ -36,14 +36,14 @@ class KpiCalculatorTest {
   }
 
   private static HotelActivity tickets(ClosedTicket... tickets) {
-    return new HotelActivity(bikesSince(BEFORE_NOVEMBER, 3), 0, Duration.ZERO, List.of(tickets));
+    return new HotelActivity(wholeMonthOf(3), 0, Duration.ZERO, List.of(tickets));
   }
 
   @Test
   void shouldComputeTheFourIndicatorsOfTheProductOwnersExample() {
     HotelActivity activity =
         new HotelActivity(
-            bikesSince(BEFORE_NOVEMBER, 3),
+            wholeMonthOf(3),
             72,
             Duration.ofHours(72 * 3),
             List.of(
@@ -76,7 +76,7 @@ class KpiCalculatorTest {
 
   @Test
   void shouldGiveZeroUtilizationForAHotelWithNoBikesInTheFleet() {
-    HotelActivity activity = new HotelActivity(List.of(), 3, Duration.ofHours(6), List.of());
+    HotelActivity activity = new HotelActivity(Duration.ZERO, 3, Duration.ofHours(6), List.of());
 
     HotelKpis kpis = calculator.calculate(NOVEMBER, activity);
 
@@ -85,26 +85,13 @@ class KpiCalculatorTest {
   }
 
   @Test
-  void shouldCountABikeRegisteredDuringTheMonthOnlyFromThen() {
-    // 16 November 00:00 in Lisbon (UTC in winter): 360 of the month's 720 hours.
-    Instant midMonth = Instant.parse("2026-11-16T00:00:00Z");
+  void shouldDivideTheTripTimeByTheFleetTimeItIsGiven() {
+    // Half of the month for one bike, as a bike registered on 16 November: 360 hours.
     HotelActivity activity =
-        new HotelActivity(bikesSince(midMonth, 1), 1, Duration.ofHours(36), List.of());
+        new HotelActivity(Duration.ofHours(360), 1, Duration.ofHours(36), List.of());
 
     HotelKpis kpis = calculator.calculate(NOVEMBER, activity);
 
-    assertThat(kpis.utilizationPct()).isEqualByComparingTo("10.0");
-  }
-
-  @Test
-  void shouldNotCountABikeRegisteredAfterTheMonth() {
-    Instant december = Instant.parse("2026-12-01T10:00:00Z");
-    HotelActivity activity =
-        new HotelActivity(List.of(BEFORE_NOVEMBER, december), 1, Duration.ofHours(72), List.of());
-
-    HotelKpis kpis = calculator.calculate(NOVEMBER, activity);
-
-    // 72 of one bike's 720 hours.
     assertThat(kpis.utilizationPct()).isEqualByComparingTo("10.0");
   }
 
@@ -143,7 +130,7 @@ class KpiCalculatorTest {
     // 50 trips in 30 days: 1.666...; 2 of 3 tickets on time: 66.666...
     HotelActivity activity =
         new HotelActivity(
-            bikesSince(BEFORE_NOVEMBER, 3),
+            wholeMonthOf(3),
             50,
             Duration.ofHours(50),
             List.of(
@@ -166,7 +153,13 @@ class KpiCalculatorTest {
 
   @Test
   void shouldRefuseANegativeTripCount() {
-    assertThatThrownBy(() -> new HotelActivity(List.of(), -1, Duration.ZERO, List.of()))
+    assertThatThrownBy(() -> new HotelActivity(Duration.ZERO, -1, Duration.ZERO, List.of()))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void shouldRefuseANegativeFleetTime() {
+    assertThatThrownBy(() -> new HotelActivity(Duration.ofHours(-1), 0, Duration.ZERO, List.of()))
         .isInstanceOf(IllegalArgumentException.class);
   }
 }
