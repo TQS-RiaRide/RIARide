@@ -118,7 +118,7 @@ class TripProblemHandlerTest {
   @Requirement("RIA-54")
   @Test
   void shouldAnswerBikeNotFound() {
-    assertProblem(handler.bikeNotFound(new VehicleNotFoundException()), 404, "Bike not found");
+    assertProblem(handler.bikeNotFound(VehicleNotFoundException.withCode()), 404, "Bike not found");
   }
 
   // A refusal because of the pass's state is a 409; 403 stays for a role that may not call the
