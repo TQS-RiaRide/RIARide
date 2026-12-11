@@ -2,6 +2,7 @@ import type {
   Account,
   AccountRole,
   FleetVehicle,
+  GuestStay,
   Hub,
   HubCapacity,
   HubVehicle,
@@ -42,6 +43,10 @@ export interface Backend {
   readonly mode: DataMode;
 
   signUpGuest(request: SignUpRequest): Promise<void>;
+  /** The logged-in guest's stay; null for a user without a guest account. */
+  currentStay(): Promise<GuestStay | null>;
+  /** Links the account to the stay of a new visit, once the current one has ended (RIA-1142). */
+  addStay(stayCode: string): Promise<GuestStay>;
 
   /** The base price and deposit of each pass type, the same at every hotel (BR3). No login needed. */
   passPrices(): Promise<PassPrice[]>;

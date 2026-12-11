@@ -230,6 +230,13 @@ export interface RegisterStayRequest {
   checkOut: string;
 }
 
+/** The stay a guest's account is linked to; once it has ended a new one can be added (RIA-1142). */
+export interface GuestStay {
+  checkIn: string;
+  checkOut: string;
+  ended: boolean;
+}
+
 export interface SignUpRequest {
   email: string;
   password: string;

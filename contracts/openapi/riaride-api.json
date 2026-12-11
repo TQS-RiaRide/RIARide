@@ -725,6 +725,34 @@
         "security" : [ ]
       }
     },
+    "/api/v1/guests/me/stays" : {
+      "post" : {
+        "tags" : [ "guest-stay-controller" ],
+        "operationId" : "addStay",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AddStayRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CurrentStay"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/trips/{id}" : {
       "get" : {
         "tags" : [ "trip-controller" ],
@@ -960,6 +988,24 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/KpiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/guests/me/stay" : {
+      "get" : {
+        "tags" : [ "guest-stay-controller" ],
+        "operationId" : "currentStay",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CurrentStay"
                 }
               }
             }
@@ -1702,6 +1748,33 @@
           },
           "locale" : {
             "type" : "string"
+          }
+        }
+      },
+      "AddStayRequest" : {
+        "type" : "object",
+        "properties" : {
+          "stayCode" : {
+            "type" : "string",
+            "maxLength" : 32,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "stayCode" ]
+      },
+      "CurrentStay" : {
+        "type" : "object",
+        "properties" : {
+          "checkIn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "checkOut" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "ended" : {
+            "type" : "boolean"
           }
         }
       },

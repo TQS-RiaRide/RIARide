@@ -6,6 +6,7 @@ import { PATHS } from '../../app/paths';
 import { isActiveTrip } from '../../backend/liveBackend';
 import {
   useCurrentPass,
+  useCurrentStay,
   useHubs,
   useMyTrips,
   usePassPrices,
@@ -22,6 +23,7 @@ import BikeCodeSheet from './BikeCodeSheet';
 import BuyPassSheet from './BuyPassSheet';
 import HeldBike from './HeldBike';
 import HubVehicles from './HubVehicles';
+import NewStayCard from './NewStayCard';
 import PassCard from './PassCard';
 import { cheapestPrice } from './prices';
 import './guest.css';
@@ -40,6 +42,7 @@ export default function GuestHome() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const pass = useCurrentPass();
+  const stay = useCurrentStay();
   const prices = usePassPrices();
   const hubs = useHubs();
   const trips = useMyTrips();
@@ -56,6 +59,14 @@ export default function GuestHome() {
   const hubId = params.get('hub') ?? hubs.data?.[0]?.id;
   // Without a pass an unlock can only fail, so buying one is the next step (BR1, BR4).
   const needsPass = pass.isSuccess && (!pass.data || pass.data.status === 'CLOSED');
+  // A returning guest adds the stay of the new visit before anything else (BR1, RIA-1142). A pass
+  // still open from the earlier stay, such as one with a bike not yet returned, stays in sight.
+  const stayEnded = stay.data?.ended === true;
+  const showPass = !stayEnded || !needsPass;
+  const askForPass = () => {
+    if (stayEnded) toast.error(t('start.errors.noStay'));
+    else setBuyOpen(true);
+  };
   const cheapest = cheapestPrice(prices.data ?? []);
   const fromPrice = cheapest
     ? formatMoney(cheapest.priceCents, cheapest.currency, i18n.language)
@@ -64,7 +75,7 @@ export default function GuestHome() {
   const startTrip = (vehicleCode: string) => {
     if (needsPass) {
       setCodeOpen(false);
-      setBuyOpen(true);
+      askForPass();
       return;
     }
     start.mutate(vehicleCode, {
@@ -96,7 +107,7 @@ export default function GuestHome() {
   // RIA-1098: the bike is held for 15 minutes (BR11); without a pass, buying one comes first.
   const bookBike = (vehicleCode: string) => {
     if (needsPass) {
-      setBuyOpen(true);
+      askForPass();
       return;
     }
     book.mutate(vehicleCode, {
@@ -142,12 +153,16 @@ export default function GuestHome() {
           </Link>
         )}
 
-        <PassCard
-          pass={pass.data}
-          loading={pass.isPending}
-          onBuy={() => setBuyOpen(true)}
-          fromPrice={fromPrice}
-        />
+        {stayEnded && <NewStayCard />}
+
+        {showPass && (
+          <PassCard
+            pass={pass.data}
+            loading={pass.isPending}
+            onBuy={() => setBuyOpen(true)}
+            fromPrice={fromPrice}
+          />
+        )}
       </div>
 
       <section className="hub-section" aria-labelledby="hub-heading">

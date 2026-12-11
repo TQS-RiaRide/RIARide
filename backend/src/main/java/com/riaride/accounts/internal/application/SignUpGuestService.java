@@ -2,15 +2,12 @@ package com.riaride.accounts.internal.application;
 
 import com.riaride.accounts.StayNotStartedException;
 import com.riaride.accounts.internal.domain.Guest;
-import com.riaride.accounts.internal.domain.Stay;
 import com.riaride.accounts.internal.domain.StayAlreadyEndedException;
-import com.riaride.accounts.internal.domain.StayCode;
 import com.riaride.accounts.internal.persistence.GuestRepository;
 import com.riaride.accounts.internal.persistence.StayRepository;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Locale;
-import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -62,7 +59,7 @@ public class SignUpGuestService {
    */
   public Guest signUp(SignUpGuestCommand command) {
     var email = command.email().strip().toLowerCase(Locale.ROOT);
-    var stay = usableStay(command.stayCode());
+    var stay = StayCodes.usableStay(stays, guests, command.stayCode(), LocalDate.now(clock));
     if (guests.existsByEmail(email)) {
       throw new EmailAlreadyRegisteredException();
     }
@@ -94,31 +91,6 @@ public class SignUpGuestService {
           "Could not delete Keycloak user {} after a failed sign-up ({})",
           user.id(),
           cleanup.getClass().getSimpleName());
-    }
-  }
-
-  // Malformed, unknown and already used codes fail the same way (InvalidStayCodeException).
-  private Stay usableStay(String typedCode) {
-    var stay =
-        parse(typedCode).flatMap(stays::findByStayCode).orElseThrow(InvalidStayCodeException::new);
-    var today = LocalDate.now(clock);
-    if (stay.hasEndedOn(today)) {
-      throw new StayAlreadyEndedException();
-    }
-    if (!stay.hasStartedOn(today)) {
-      throw new StayNotStartedException(stay.getCheckIn());
-    }
-    if (guests.existsByStayId(stay.getId())) {
-      throw new InvalidStayCodeException();
-    }
-    return stay;
-  }
-
-  private static Optional<StayCode> parse(String typedCode) {
-    try {
-      return Optional.of(new StayCode(typedCode.strip().toUpperCase(Locale.ROOT)));
-    } catch (IllegalArgumentException malformed) {
-      return Optional.empty();
     }
   }
 }

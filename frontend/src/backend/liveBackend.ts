@@ -9,6 +9,7 @@ import {
   parseHubVehicle,
   parseKpis,
   parseTechMetrics,
+  parseGuestStay,
   parsePass,
   parseReservation,
   parsePassPrice,
@@ -61,6 +62,25 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
         body: requestBody('SignUpGuestRequest', request),
         anonymous: true,
       });
+    },
+
+    // RIA-1142: the guest's own stay; 404 means this user has no guest account.
+    async currentStay() {
+      try {
+        return parseGuestStay(await call('/api/v1/guests/me/stay'));
+      } catch (error) {
+        if (isProblem(error, 404)) return null;
+        throw error;
+      }
+    },
+
+    async addStay(stayCode) {
+      return parseGuestStay(
+        await call('/api/v1/guests/me/stays', {
+          method: 'POST',
+          body: requestBody('AddStayRequest', { stayCode }),
+        }),
+      );
     },
 
     // RIA-121: public, as the landing page shows them before login.

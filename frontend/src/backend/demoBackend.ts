@@ -173,10 +173,21 @@ export function createDemoBackend({
     return started;
   };
 
+  // The demo guest is the first demo stay's (Sophie Laurent), the last in the list.
+  const demoGuestStay = () => {
+    const stay = state.stays[state.stays.length - 1];
+    return { checkIn: stay.checkIn, checkOut: stay.checkOut, ended: false };
+  };
+
   return {
     mode: 'demo',
 
     signUpGuest: () => settle(() => undefined),
+
+    // The demo guest is staying, so adding a code just keeps that stay.
+    currentStay: () => settle(demoGuestStay),
+
+    addStay: () => settle(demoGuestStay),
 
     passPrices: () => settle(() => [...state.prices]),
 

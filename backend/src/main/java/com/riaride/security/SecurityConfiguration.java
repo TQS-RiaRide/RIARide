@@ -51,6 +51,11 @@ class SecurityConfiguration {
                 // Guest sign-up (RIA-51): the guest has no account, and so no token, yet.
                 .requestMatchers(HttpMethod.POST, "/api/v1/guests")
                 .permitAll()
+                // A returning guest's own stay (RIA-1142): guests only.
+                .requestMatchers(HttpMethod.GET, "/api/v1/guests/me/stay")
+                .hasRole("GUEST")
+                .requestMatchers(HttpMethod.POST, "/api/v1/guests/me/stays")
+                .hasRole("GUEST")
                 // Stay registration (RIA-50): hotel managers and admins only.
                 .requestMatchers(HttpMethod.POST, "/api/v1/stays")
                 .hasAnyRole("HOTEL_MANAGER", "ADMIN")

@@ -200,7 +200,7 @@ The diagram above is the target model. This is what the migrations on `dev` crea
 |---|---|---|---|
 | `hotel` | `accounts` | V1 | Unique name; the three Marés hotels are seeded with fixed ids, carried in the `hotel_id` token claim |
 | `stay` | `accounts` | V1 | Unique stay code; check-out after check-in |
-| `guest` | `accounts` | V2 | One account per stay, per email and per Keycloak id; locale `pt` or `en` |
+| `guest` | `accounts` | V2 | One account per stay, per email and per Keycloak id; locale `pt` or `en`. `stay_id` is the account's current stay: a returning guest replaces it after it ends (RIA-1142) |
 | `hub` | `fleet` | V3 | Unique name; a hotel hub has a hotel and a tourist spot none; capacity at least 1 |
 | `pass_price` | `passes` | V4 | One row per pass type, seeded; positive amounts |
 | `pass_purchase_quote` | `passes` | V23 | The pass type and amounts quoted the first time a purchase key was used; id is the pass id the key gives; kept when a pending pass is released |

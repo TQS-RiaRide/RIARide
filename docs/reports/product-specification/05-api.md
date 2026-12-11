@@ -8,6 +8,8 @@ Implemented so far, on `dev`:
 |---|---|---|---|
 | `POST /api/v1/stays` | Hotel manager, admin | Registers a stay and returns its stay code | 1.1 (RIA-50) |
 | `POST /api/v1/guests` | Public | Signs a guest up with an email, a password and a stay code | 1.2 (RIA-51) |
+| `GET /api/v1/guests/me/stay` | Guest | Reads the stay the caller's account is linked to: `checkIn`, `checkOut` and `ended` (past the check-out day in Vila Ria, or checked out). 404 `Guest account not found` for a user who never signed up with a stay code | RIA-1142 |
+| `POST /api/v1/guests/me/stays` | Guest | A returning guest adds the stay of a new visit with its `stayCode`; the account, with its passes, trips and charges, is then linked to that stay (201). 409 `Current stay not ended` while the account's stay has not ended, checked before the code is looked at; then as sign-up: 422 `Invalid stay code` (malformed, unknown or used by an account, with one answer for all three), `Stay already ended` or `Stay not started`. As at sign-up there is no rate limit: codes are random, 8 characters out of 32 | RIA-1142 |
 | `POST /api/v1/passes` | Guest | Buys a pass, charging its price and the deposit | 2.1 (RIA-52) |
 | `GET /api/v1/hubs` | Any platform role | Lists every hub by name, with its hotel, capacity, docked bikes and free slots | RIA-107 |
 | `POST /api/v1/hubs` | Operator, admin | Registers a hub with its capacity | 6.1 (RIA-56) |

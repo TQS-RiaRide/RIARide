@@ -22,6 +22,7 @@ import type {
 export const keys = {
   prices: ['passes', 'prices'] as const,
   pass: ['passes', 'current'] as const,
+  guestStay: ['guests', 'stay'] as const,
   reservation: ['reservations', 'current'] as const,
   hubs: ['hubs'] as const,
   hubVehicles: (hubId: string) => ['hubs', hubId, 'vehicles'] as const,
@@ -74,6 +75,25 @@ export function useChangePassPrice() {
 export function useCurrentPass() {
   const backend = useBackend();
   return useQuery({ queryKey: keys.pass, queryFn: () => backend.currentPass() });
+}
+
+export function useCurrentStay() {
+  const backend = useBackend();
+  return useQuery({ queryKey: keys.guestStay, queryFn: () => backend.currentStay() });
+}
+
+/** Adds the stay of a new visit; the pass card and the routes then read it (RIA-1142). */
+export function useAddStay() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (stayCode: string) => backend.addStay(stayCode),
+    onSuccess: (stay) => {
+      client.setQueryData(keys.guestStay, stay);
+      void client.invalidateQueries({ queryKey: keys.pass });
+      void client.invalidateQueries({ queryKey: keys.routes });
+    },
+  });
 }
 
 /** The booking that holds a bike for the guest now (RIA-1098); refreshed so a hold that ends shows. */

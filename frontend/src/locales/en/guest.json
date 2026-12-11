@@ -13,6 +13,22 @@
       "rule": "Until your check-out."
     }
   },
+  "newStay": {
+    "title": "Your stay has ended",
+    "body": "Enter the stay code of your new stay to ride again. Your trips and charges stay in this account.",
+    "code": "New stay code",
+    "hint": "On your new key card, e.g. Q7K4MPRA",
+    "submit": "Add stay",
+    "sending": "Adding…",
+    "added": "New stay added.",
+    "errors": {
+      "required": "Enter the stay code from the front desk.",
+      "unknown": "This stay code is not valid. Check it with the front desk.",
+      "ended": "That stay has already ended. Ask the front desk.",
+      "notStarted": "That stay starts on {{date}}. You can add it from that day.",
+      "notEnded": "Your current stay has not ended yet."
+    }
+  },
   "pass": {
     "label": "Your pass",
     "noneTitle": "No pass yet",

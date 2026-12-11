@@ -10,7 +10,7 @@ The class diagram shows the business concepts of RiaRide and how they relate, in
 
 | Module | Concepts | Role in the domain |
 |---|---|---|
-| `accounts` | Hotel, Stay, Guest | At check-in, the hotel registers a stay, which yields a stay code. A guest registers with that code. |
+| `accounts` | Hotel, Stay, Guest | At check-in, the hotel registers a stay, which yields a stay code. A guest registers with that code; a returning guest adds the code of a new stay to the same account, once the previous stay has ended (RIA-1142). |
 | `passes` | PassPrice, Pass, UsageRule | A guest buys a pass at the chain's base price. The pass copies the price and deposit at purchase, so later price changes do not affect it. The deposit is refunded when the pass ends, unless a maintenance ticket linked to it is still open or unpaid overtime was taken from it. UsageRule holds the thresholds the hotel manager configures. |
 | `payments` | Payment | The purchase, the deposit refund and any overtime charge of a pass. |
 | `trips` | Reservation, Trip | A reservation holds a vehicle. It can lead to several trips, because a trip that fails to start leaves the reservation active until it expires. |
