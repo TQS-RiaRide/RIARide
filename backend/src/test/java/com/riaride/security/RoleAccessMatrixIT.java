@@ -155,6 +155,8 @@ class RoleAccessMatrixIT {
               "/api/v1/routes/" + ANY_ID,
               Set.of(Role.GUEST, Role.HOTEL_MANAGER, Role.ADMIN)),
           new Endpoint("POST", "/api/v1/passes", "/api/v1/passes", Set.of(Role.GUEST)),
+          // The guest's passes, closed ones included (bug RIA-1140).
+          new Endpoint("GET", "/api/v1/passes", "/api/v1/passes", Set.of(Role.GUEST)),
           new Endpoint(
               "GET", "/api/v1/passes/current", "/api/v1/passes/current", Set.of(Role.GUEST)),
           new Endpoint(

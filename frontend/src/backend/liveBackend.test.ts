@@ -250,6 +250,22 @@ describe('live backend: passes', () => {
     expect(await backend.currentPass()).toBeNull();
   });
 
+  // Bug RIA-1140: every pass the guest bought, closed ones included, with its deposit state.
+  it('reads the passes of the guest with what happened to each deposit', async () => {
+    const closed = {
+      ...PASS,
+      status: 'CLOSED',
+      depositStatus: 'REFUNDED',
+      depositRefundedCents: 4600,
+    };
+    route('GET', '/api/v1/passes', json([closed, { ...PASS, depositStatus: 'HELD' }]));
+
+    expect(await backend.myPasses()).toEqual([closed, { ...PASS, depositStatus: 'HELD' }]);
+    expect(requestTo('GET', '/api/v1/passes').headers).toMatchObject({
+      Authorization: 'Bearer guest-token',
+    });
+  });
+
   it('turns a refused payment into a ProblemError with its fields', async () => {
     route(
       'POST',

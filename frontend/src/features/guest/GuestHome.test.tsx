@@ -5,6 +5,7 @@ import { createDemoBackend } from '../../backend/demoBackend';
 import { ProblemError } from '../../backend/problem';
 import i18n from '../../i18n';
 import { renderApp } from '../../testing/renderApp';
+import { requirement } from '../../test/xray';
 
 beforeEach(async () => {
   await i18n.changeLanguage('en');
@@ -315,5 +316,36 @@ describe('GuestHome: booking a bike', () => {
     expect(
       await screen.findByText('This bike is not available now. Choose another bike.'),
     ).toBeInTheDocument();
+  });
+});
+
+// Bug RIA-1140: after the pass closes the dashboard said "No pass yet", as if none was bought.
+describe('GuestHome after a pass closed', () => {
+  requirement('RIA-117');
+
+  it('says the pass ended and still offers a new one', async () => {
+    const backend: Backend = {
+      ...createDemoBackend({ latencyMs: 0 }),
+      currentPass: () => Promise.resolve(null),
+      myPasses: () =>
+        Promise.resolve([
+          {
+            id: 'pass-closed',
+            passType: 'ONE_DAY',
+            status: 'CLOSED',
+            priceCents: 1000,
+            depositCents: 5000,
+            currency: 'EUR',
+            depositStatus: 'REFUNDED',
+            depositRefundedCents: 5000,
+          },
+        ]),
+    };
+
+    await renderApp({ path: '/guest', user: 'guest', backend });
+
+    expect(await screen.findByRole('heading', { name: 'Pass ended' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'No pass yet' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Buy a pass/ })).toBeInTheDocument();
   });
 });

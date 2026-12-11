@@ -1,5 +1,6 @@
 package com.riaride.acceptance;
 
+import static com.riaride.acceptance.PassSteps.passType;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -32,6 +33,30 @@ public class TripHistorySteps {
     context.setLastResponse(trips(context.accessToken()));
   }
 
+  // Bug RIA-1140: the trips page also lists the guest's passes, closed ones included.
+  @When("the guest lists their passes")
+  public void theGuestListsTheirPasses() {
+    context.setLastResponse(
+        given().auth().oauth2(context.accessToken()).when().get("/api/v1/passes"));
+  }
+
+  @Then(
+      "the guest sees a closed {string} pass with a deposit of {word} EUR, {word} EUR of it"
+          + " refunded")
+  public void theGuestSeesAClosedPass(String type, String deposit, String refunded) {
+    var list = context.lastResponse().jsonPath();
+    assertThat(list.getList("$")).hasSize(1);
+    assertThat(list.getString("[0].passType")).isEqualTo(passType(type));
+    assertThat(list.getString("[0].status")).isEqualTo("CLOSED");
+    assertThat(list.getInt("[0].depositCents")).isEqualTo(cents(deposit));
+    assertThat(list.getString("[0].depositStatus")).isEqualTo("REFUNDED");
+    assertThat(list.getInt("[0].depositRefundedCents")).isEqualTo(cents(refunded));
+  }
+
+  private static int cents(String euros) {
+    return new BigDecimal(euros).movePointRight(2).intValueExact();
+  }
+
   @Then(
       "the guest sees {int} trips, the newest with bike {string} and {int} blocks of overtime,"
           + " {word} EUR, charged")
@@ -49,7 +74,7 @@ public class TripHistorySteps {
     assertThat(list.getString("[0].status")).isEqualTo("ENDED");
     assertThat(list.getInt("[0].overtime.blocks")).isEqualTo(blocks);
     assertThat(list.getInt("[0].overtime.amountCents"))
-        .isEqualTo(new BigDecimal(euros).movePointRight(2).intValueExact());
+        .isEqualTo(cents(euros));
     assertThat(list.getString("[0].overtime.status")).isEqualTo("CHARGED");
   }
 
