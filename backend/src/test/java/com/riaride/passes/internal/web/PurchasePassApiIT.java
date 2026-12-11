@@ -670,6 +670,25 @@ class PurchasePassApiIT {
     buy(GUEST_TOKEN, body("STAY"), "purchase-1").andExpect(status().isCreated());
   }
 
+  // RIA-1141: nothing is charged before the check-in day.
+  @Requirement("RIA-52")
+  @Test
+  void shouldRefuseAPassBeforeTheCheckInDayAndNameTheCheckInDate() throws Exception {
+    givenStripeAcceptsTheCard();
+    jdbc.update(
+        "update stay set check_in = date '2026-12-01', check_out = date '2026-12-03' where id = "
+            + "(select stay_id from guest where keycloak_id = ?)",
+        GUEST_SUBJECT);
+
+    buy(GUEST_TOKEN, body("STAY"), "purchase-1")
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.title").value("Stay not started"))
+        .andExpect(jsonPath("$.checkIn").value("2026-12-01"));
+
+    assertThat(jdbc.queryForObject("select count(*) from pass", Integer.class)).isZero();
+    stripe.verify(0, postRequestedFor(urlPathEqualTo("/v1/payment_intents")));
+  }
+
   @Requirement("RIA-52")
   @Test
   void shouldSellAPassOnTheCheckOutDay() throws Exception {

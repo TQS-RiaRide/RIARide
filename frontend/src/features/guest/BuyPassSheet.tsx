@@ -10,6 +10,7 @@ import Sheet from '../../components/ui/Sheet';
 import { Button, Skeleton } from '../../components/ui/ui';
 import { useErrorText } from '../../lib/errors';
 import { formatMoney } from '../../lib/format';
+import { stayStartOptions } from '../../lib/stayStart';
 
 // Stripe test mode payment methods (ADR 0008): no real card is ever charged.
 const TEST_CARDS = ['pm_card_visa', 'pm_card_mastercard', 'pm_card_chargeDeclined'] as const;
@@ -174,15 +175,20 @@ export default function BuyPassSheet({ open, onOpenChange }: BuyPassSheetProps) 
 
       {buy.isError && (
         <p role="alert" className="form-error">
-          {errorText(buy.error, {
-            '402': 'guest:buy.errors.declined',
-            '403': 'guest:buy.errors.noStay',
-            '409:Pass already open': 'guest:buy.errors.alreadyOpen',
-            [`409:${PRICE_CHANGED}`]: 'guest:buy.errors.priceChanged',
-            '409': 'guest:buy.errors.inProgress',
-            '503': 'guest:buy.errors.retry',
-            network: 'guest:buy.errors.retry',
-          })}
+          {errorText(
+            buy.error,
+            {
+              '402': 'guest:buy.errors.declined',
+              '403': 'guest:buy.errors.noStay',
+              '409:Pass already open': 'guest:buy.errors.alreadyOpen',
+              [`409:${PRICE_CHANGED}`]: 'guest:buy.errors.priceChanged',
+              '409': 'guest:buy.errors.inProgress',
+              '422:Stay not started': 'guest:buy.errors.stayNotStarted',
+              '503': 'guest:buy.errors.retry',
+              network: 'guest:buy.errors.retry',
+            },
+            stayStartOptions(buy.error, i18n.language),
+          )}
         </p>
       )}
     </Sheet>
