@@ -21,6 +21,7 @@ import type {
   Technician,
   Ticket,
   Trip,
+  UpdateHubRequest,
   UsageRule,
   Vehicle,
   VehicleStatus,
@@ -74,6 +75,10 @@ export interface Backend {
 
   fleet(): Promise<FleetVehicle[]>;
   registerHub(request: RegisterHubRequest): Promise<Hub>;
+  /** An operator or admin renames and moves a hub (RIA-1149). */
+  updateHub(hubId: string, request: UpdateHubRequest): Promise<Hub>;
+  /** Takes a hub with no bikes and on no route out of the network (RIA-1149). */
+  removeHub(hubId: string): Promise<void>;
   /** A hotel manager (their hotel's hubs) or admin sets how many bikes a hub takes (RIA-96). */
   changeHubCapacity(hubId: string, capacity: number): Promise<HubCapacity>;
   /** The rules of use of the hotel group (RIA-96): the maximum trip duration (BR7). */
@@ -100,6 +105,9 @@ export interface Backend {
   route(id: string): Promise<SuggestedRoute>;
   /** A hotel manager, from their own hotel, or an admin publishes a route (RIA-115). */
   publishRoute(request: PublishRouteRequest): Promise<SuggestedRoute>;
+  /** The manager of the route's hotel, or an admin, changes its name and stops (RIA-1149). */
+  updateRoute(id: string, request: PublishRouteRequest): Promise<SuggestedRoute>;
+  deleteRoute(id: string): Promise<void>;
 
   stays(): Promise<Stay[]>;
   registerStay(request: RegisterStayRequest): Promise<Stay>;

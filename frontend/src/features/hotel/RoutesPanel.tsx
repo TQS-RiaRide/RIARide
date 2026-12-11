@@ -1,15 +1,18 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useHubs, usePublishRoute, useRoutes } from '../../backend/queries';
+import { useHubs, usePublishRoute, useRoutes, useUpdateRoute } from '../../backend/queries';
 import type { Hub, SuggestedRoute } from '../../backend/types';
 import { Button, EmptyState, Icon, Panel } from '../../components/ui/ui';
 import { useErrorText } from '../../lib/errors';
+import { useAuth } from '../auth/useAuth';
+import RouteActions from './RouteActions';
 
 // The platform's limits (RIA-115): 3 to 12 stops, so up to 10 between the start and the return.
 const MAX_MIDDLE_STOPS = 10;
 const MAX_NAME_LENGTH = 80;
 
 type LocalError = 'name' | 'start' | 'stops' | 'repeated';
+type Done = { what: 'published' | 'saved' | 'deleted'; name: string };
 
 // The checks the platform makes, so a manager is told before the route is sent.
 function localError(name: string, start: string, middle: string[]): LocalError | null {
@@ -23,19 +26,27 @@ function localError(name: string, start: string, middle: string[]): LocalError |
 
 // Suggested routes (RIA-115): a hotel manager publishes one from their hotel's hub back to the same
 // hub, with the stops in between in order; the platform refuses another hotel (Product Owner,
-// 2 December). The routes already published are listed below.
+// 2 December). The routes already published are listed below; a manager edits and deletes those of
+// their hotel, an admin any (RIA-1149). Editing reuses the form.
 export default function RoutesPanel() {
   const { t } = useTranslation('hotel');
   const hubs = useHubs();
   const routes = useRoutes();
   const publish = usePublishRoute();
+  const update = useUpdateRoute();
+  const { state } = useAuth();
   const errorText = useErrorText();
   const ids = { name: useId(), start: useId(), stop: useId(), error: useId() };
   const [name, setName] = useState('');
   const [start, setStart] = useState('');
   const [stops, setStops] = useState<string[]>(['']);
   const [invalid, setInvalid] = useState<LocalError | null>(null);
-  const [published, setPublished] = useState<SuggestedRoute | null>(null);
+  const [done, setDone] = useState<Done | null>(null);
+  const [editing, setEditing] = useState<SuggestedRoute | null>(null);
+  const user = state.status === 'authenticated' ? state.user : null;
+  const mayChange = (route: SuggestedRoute) =>
+    (user?.roles.includes('ADMIN') ?? false) || route.hotelId === user?.hotelId;
+  const saving = editing ? update : publish;
 
   const allHubs = hubs.data ?? [];
   const hotelHubs = allHubs.filter((hub) => hub.kind === 'HOTEL');
@@ -56,33 +67,44 @@ export default function RoutesPanel() {
     setStops((current) => current.map((stop, i) => (i === args.index ? args.value : stop))),
   );
 
+  // The form takes the route, or is emptied again.
+  const load = (route: SuggestedRoute | null) => {
+    const ids = route?.stops.map((stop) => stop.hubId) ?? [];
+    setEditing(route);
+    setName(route?.name ?? '');
+    setStart(ids[0] ?? '');
+    setStops(route ? ids.slice(1, -1) : ['']);
+    setInvalid(null);
+    publish.reset();
+    update.reset();
+  };
+
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setPublished(null);
+    setDone(null);
     const local = localError(name, start, middle);
     setInvalid(local);
     if (local) return;
-    publish.mutate(
-      { name: name.trim(), hubIds: [start, ...middle, start] },
-      {
-        onSuccess: (route) => {
-          setPublished(route);
-          setName('');
-          setStart('');
-          setStops(['']);
-        },
-      },
-    );
+    const request = { name: name.trim(), hubIds: [start, ...middle, start] };
+    const finish = (what: Done['what']) => (route: SuggestedRoute) => {
+      load(null);
+      setDone({ what, name: route.name });
+    };
+    if (editing) {
+      update.mutate({ id: editing.id, ...request }, { onSuccess: finish('saved') });
+    } else {
+      publish.mutate(request, { onSuccess: finish('published') });
+    }
   };
 
-  const failed = invalid !== null || publish.isError;
+  const failed = invalid !== null || saving.isError;
 
   return (
     <Panel title={t('routes.title')} titleId="routes-title">
       <form className="stay-form route-form" onSubmit={submit} noValidate>
-        {published && (
+        {done && (
           <p role="status" className="route-published">
-            {t('routes.published', { name: published.name })}
+            {t(`routes.${done.what}`, { name: done.name })}
           </p>
         )}
         <div className="field">
@@ -149,9 +171,11 @@ export default function RoutesPanel() {
           <p id={ids.error} role="alert" className="form-error">
             {invalid
               ? t(`routes.errors.${invalid}`)
-              : errorText(publish.error, {
+              : errorText(saving.error, {
                   '400': 'hotel:routes.errors.refused',
-                  '403': 'hotel:routes.errors.otherHotel',
+                  '403': editing
+                    ? 'hotel:routes.errors.cannotChange'
+                    : 'hotel:routes.errors.otherHotel',
                 })}
           </p>
         )}
@@ -159,11 +183,12 @@ export default function RoutesPanel() {
           type="submit"
           variant="primary"
           size="lg"
-          busy={publish.isPending}
-          disabled={publish.isPending}
+          busy={saving.isPending}
+          disabled={saving.isPending}
         >
-          {t('routes.publish')}
+          {editing ? t('routes.save') : t('routes.publish')}
         </Button>
+        {editing && <Button onClick={() => load(null)}>{t('routes.cancel')}</Button>}
       </form>
       <ul className="stays" aria-label={t('routes.list')} aria-busy={routes.isPending}>
         {routes.isSuccess && routes.data.length === 0 && (
@@ -177,6 +202,19 @@ export default function RoutesPanel() {
               <span className="stay-name">{route.name}</span>
               <span className="stay-sub">{route.stops.map((s) => s.name).join(' → ')}</span>
             </span>
+            {mayChange(route) && (
+              <RouteActions
+                route={route}
+                onEdit={() => {
+                  setDone(null);
+                  load(route);
+                }}
+                onDeleted={() => {
+                  if (editing?.id === route.id) load(null);
+                  setDone({ what: 'deleted', name: route.name });
+                }}
+              />
+            )}
           </li>
         ))}
       </ul>

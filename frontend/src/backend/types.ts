@@ -223,6 +223,13 @@ export interface RegisterHubRequest {
   capacity: number;
 }
 
+/** A hub's new name and position (RIA-1149). */
+export interface UpdateHubRequest {
+  name: string;
+  latitude: number;
+  longitude: number;
+}
+
 export interface RegisterStayRequest {
   hotelId: string;
   guestName: string;

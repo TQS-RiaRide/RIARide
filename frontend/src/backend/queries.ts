@@ -13,6 +13,7 @@ import type {
   RegisterStayRequest,
   Ticket,
   Trip,
+  UpdateHubRequest,
   VehicleStatus,
 } from './types';
 
@@ -288,6 +289,31 @@ export function useRegisterHub() {
   });
 }
 
+/** Renames and moves a hub (RIA-1149); the routes and the fleet show its name. */
+export function useUpdateHub() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ hubId, ...request }: UpdateHubRequest & { hubId: string }) =>
+      backend.updateHub(hubId, request),
+    onSuccess: () =>
+      Promise.all(
+        [keys.hubs, keys.routes, keys.fleet].map((queryKey) =>
+          client.invalidateQueries({ queryKey }),
+        ),
+      ),
+  });
+}
+
+export function useRemoveHub() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (hubId: string) => backend.removeHub(hubId),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.hubs }),
+  });
+}
+
 export function useRegisterVehicle() {
   const backend = useBackend();
   const client = useQueryClient();
@@ -373,6 +399,26 @@ export function usePublishRoute() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (request: PublishRouteRequest) => backend.publishRoute(request),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.routes }),
+  });
+}
+
+/** The manager of the route's hotel, or an admin, changes it (RIA-1149). */
+export function useUpdateRoute() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...request }: PublishRouteRequest & { id: string }) =>
+      backend.updateRoute(id, request),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.routes }),
+  });
+}
+
+export function useDeleteRoute() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => backend.deleteRoute(id),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.routes }),
   });
 }

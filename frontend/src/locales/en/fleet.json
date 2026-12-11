@@ -7,7 +7,8 @@
     "registerHub": "Register hub",
     "registerBike": "Register bike",
     "search": "Search bikes",
-    "lowBattery": "Show bikes with low battery"
+    "lowBattery": "Show bikes with low battery",
+    "manageHubs": "Manage hubs"
   },
   "hubs": {
     "title": "Hub occupancy",
@@ -100,6 +101,24 @@
       "full": "This hub has no free slot. Choose another hub.",
       "taken": "Another bike already has this code.",
       "invalid": "Use letters, digits and hyphens, for example EB-701."
+    }
+  },
+  "manageHubs": {
+    "title": "Manage hubs",
+    "edit": "Edit",
+    "editLabel": "Edit {{name}}",
+    "remove": "Remove",
+    "removeLabel": "Remove {{name}}",
+    "confirm": "Remove “{{name}}”? Past trips keep their record.",
+    "confirmRemove": "Remove hub",
+    "keep": "Keep it",
+    "save": "Save changes",
+    "cancel": "Cancel",
+    "saved": "Hub “{{name}}” saved.",
+    "removed": "Hub “{{name}}” removed.",
+    "errors": {
+      "bikes": "Move the bikes docked there first.",
+      "route": "A suggested route goes through this hub. Change or delete the route first."
     }
   }
 }

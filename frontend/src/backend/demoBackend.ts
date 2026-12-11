@@ -36,6 +36,7 @@ import {
   type HubVehicle,
   type Pass,
   type PassPrice,
+  type PublishRouteRequest,
   type Reservation,
   type Stay,
   type SuggestedRoute,
@@ -92,6 +93,10 @@ interface DemoState {
 
 function notFound(what: string): ProblemError {
   return new ProblemError(404, `${what} not found`, `No ${what.toLowerCase()} has this id.`, []);
+}
+
+function conflict(title: string): ProblemError {
+  return new ProblemError(409, title, null, []);
 }
 
 function find<T extends { id: string | null }>(items: readonly T[], id: string, what: string): T {
@@ -171,6 +176,19 @@ export function createDemoBackend({
       };
     }
     return started;
+  };
+
+  // A route's name, hotel and named stops, as the platform derives them from the request.
+  const routeDetails = (request: PublishRouteRequest) => {
+    const hotel = state.hubs.find((hub) => hub.id === request.hubIds[0])?.hotel;
+    return {
+      name: request.name.trim(),
+      hotelId: HOTELS.find((h) => h.name === hotel)?.id ?? '',
+      stops: request.hubIds.map((hubId) => ({
+        hubId,
+        name: state.hubs.find((hub) => hub.id === hubId)?.name ?? '',
+      })),
+    };
   };
 
   return {
@@ -316,6 +334,36 @@ export function createDemoBackend({
       });
     },
 
+    updateHub(hubId, request) {
+      return settle(() => {
+        const current = find(state.hubs, hubId, 'Hub');
+        const name = request.name.trim();
+        if (state.hubs.some((hub) => hub.id !== hubId && hub.name === name)) {
+          throw conflict('Hub name already in use');
+        }
+        const hub: Hub = { ...current, ...request, name };
+        state.hubs = state.hubs.map((h) => (h.id === hubId ? hub : h));
+        state.routes = state.routes.map((route) => ({
+          ...route,
+          stops: route.stops.map((stop) => (stop.hubId === hubId ? { ...stop, name } : stop)),
+        }));
+        return hub;
+      });
+    },
+
+    removeHub(hubId) {
+      return settle(() => {
+        const hub = find(state.hubs, hubId, 'Hub');
+        if (hub.dockedBikes > 0 || state.vehicles.some((v) => v.hubId === hubId)) {
+          throw conflict('Hub has bikes');
+        }
+        if (state.routes.some((route) => route.stops.some((stop) => stop.hubId === hubId))) {
+          throw conflict('Hub on a route');
+        }
+        state.hubs = state.hubs.filter((h) => h.id !== hubId);
+      });
+    },
+
     registerVehicle(hubId, code) {
       return settle(() => {
         const vehicle: Vehicle = {
@@ -409,21 +457,29 @@ export function createDemoBackend({
 
     publishRoute(request) {
       return settle(() => {
-        const stops = request.hubIds.map((hubId) => ({
-          hubId,
-          name: state.hubs.find((hub) => hub.id === hubId)?.name ?? '',
-        }));
-        const hotel = state.hubs.find((hub) => hub.id === request.hubIds[0])?.hotel;
         const route: SuggestedRoute = {
           id: crypto.randomUUID(),
-          name: request.name.trim(),
-          hotelId: HOTELS.find((h) => h.name === hotel)?.id ?? '',
+          ...routeDetails(request),
           publishedAt: at(),
-          stops,
           bookableBikesAtStart: 0,
         };
         state.routes = [...state.routes, route];
         return route;
+      });
+    },
+
+    updateRoute(id, request) {
+      return settle(() => {
+        const route = { ...find(state.routes, id, 'Route'), ...routeDetails(request) };
+        state.routes = state.routes.map((r) => (r.id === id ? route : r));
+        return route;
+      });
+    },
+
+    deleteRoute(id) {
+      return settle(() => {
+        find(state.routes, id, 'Route');
+        state.routes = state.routes.filter((route) => route.id !== id);
       });
     },
 

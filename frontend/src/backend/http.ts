@@ -3,7 +3,7 @@ import { NetworkError, problemFrom } from './problem';
 export type TokenSource = () => Promise<string>;
 
 export interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PUT';
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
   /** Public endpoints (guest sign-up) are called without a token. */
   anonymous?: boolean;

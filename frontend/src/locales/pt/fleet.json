@@ -7,7 +7,8 @@
     "registerHub": "Registar hub",
     "registerBike": "Registar bicicleta",
     "search": "Procurar bicicletas",
-    "lowBattery": "Mostrar bicicletas com pouca bateria"
+    "lowBattery": "Mostrar bicicletas com pouca bateria",
+    "manageHubs": "Gerir hubs"
   },
   "hubs": {
     "title": "Ocupação dos hubs",
@@ -100,6 +101,24 @@
       "full": "Este hub não tem lugar livre. Escolha outro hub.",
       "taken": "Já existe uma bicicleta com este código.",
       "invalid": "Use letras, algarismos e hífenes, por exemplo EB-701."
+    }
+  },
+  "manageHubs": {
+    "title": "Gerir hubs",
+    "edit": "Editar",
+    "editLabel": "Editar {{name}}",
+    "remove": "Remover",
+    "removeLabel": "Remover {{name}}",
+    "confirm": "Remover “{{name}}”? As viagens passadas mantêm o registo.",
+    "confirmRemove": "Remover hub",
+    "keep": "Manter",
+    "save": "Guardar alterações",
+    "cancel": "Cancelar",
+    "saved": "Hub “{{name}}” guardado.",
+    "removed": "Hub “{{name}}” removido.",
+    "errors": {
+      "bikes": "Primeiro retire as bicicletas lá estacionadas.",
+      "route": "Uma rota sugerida passa por este hub. Altere ou apague primeiro a rota."
     }
   }
 }

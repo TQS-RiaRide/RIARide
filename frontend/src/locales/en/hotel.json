@@ -105,7 +105,19 @@
       "stops": "Add at least one stop between the start and the return.",
       "repeated": "Two stops in a row cannot be the same hub.",
       "refused": "The platform refused this route. Check that it starts and ends at the same hotel.",
-      "otherHotel": "You can only publish routes that start at the hotel you manage."
-    }
+      "otherHotel": "You can only publish routes that start at the hotel you manage.",
+      "cannotChange": "You can only change the routes of the hotel you manage."
+    },
+    "edit": "Edit",
+    "editLabel": "Edit route {{name}}",
+    "delete": "Delete",
+    "deleteLabel": "Delete route {{name}}",
+    "confirm": "Delete “{{name}}”? Guests will no longer see it.",
+    "confirmDelete": "Delete route",
+    "keep": "Keep it",
+    "save": "Save changes",
+    "cancel": "Cancel",
+    "saved": "Route “{{name}}” saved.",
+    "deleted": "Route “{{name}}” deleted."
   }
 }

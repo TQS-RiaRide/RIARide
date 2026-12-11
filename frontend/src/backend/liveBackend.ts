@@ -210,6 +210,28 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
       return hub;
     },
 
+    async updateHub(hubId, request) {
+      const hub = parseHub(
+        await call(`/api/v1/hubs/${encodeURIComponent(hubId)}`, {
+          method: 'PUT',
+          body: requestBody('UpdateHubRequest', request),
+        }),
+      );
+      registry.update((current) => ({
+        ...current,
+        hubs: upsertBy(current.hubs, hub, (a, b) => a.id === b.id),
+      }));
+      return hub;
+    },
+
+    async removeHub(hubId) {
+      await call(`/api/v1/hubs/${encodeURIComponent(hubId)}`, { method: 'DELETE' });
+      registry.update((current) => ({
+        ...current,
+        hubs: current.hubs.filter((hub) => hub.id !== hubId),
+      }));
+    },
+
     async registerVehicle(hubId, code) {
       const vehicle = parseVehicle(
         await call(`/api/v1/hubs/${encodeURIComponent(hubId)}/vehicles`, {
@@ -289,6 +311,19 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
           body: requestBody('PublishRouteRequest', request),
         }),
       );
+    },
+
+    async updateRoute(id, request) {
+      return parseRoute(
+        await call(`/api/v1/routes/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          body: requestBody('PublishRouteRequest', request),
+        }),
+      );
+    },
+
+    async deleteRoute(id) {
+      await call(`/api/v1/routes/${encodeURIComponent(id)}`, { method: 'DELETE' });
     },
 
     async stays() {

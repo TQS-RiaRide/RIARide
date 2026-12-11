@@ -417,3 +417,38 @@ button.occupancy-row:hover {
   height: 20px;
   accent-color: var(--color-ink);
 }
+
+/* RIA-1149: the hubs an operator renames, moves or removes. */
+.manage-hubs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.manage-hub {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+}
+
+.manage-hub-head,
+.manage-hub-actions,
+.manage-hub-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.manage-hub-head {
+  justify-content: space-between;
+}
+
+.manage-hub-name {
+  font-weight: 600;
+}
+
+.manage-hub-confirm p {
+  flex-basis: 100%;
+  margin: 0;
+}

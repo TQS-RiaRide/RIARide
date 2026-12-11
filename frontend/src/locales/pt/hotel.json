@@ -105,7 +105,19 @@
       "stops": "Adicione pelo menos uma paragem entre a partida e o regresso.",
       "repeated": "Duas paragens seguidas não podem ser o mesmo hub.",
       "refused": "A plataforma recusou esta rota. Confirme que começa e acaba no mesmo hotel.",
-      "otherHotel": "Só pode publicar rotas que começam no hotel que gere."
-    }
+      "otherHotel": "Só pode publicar rotas que começam no hotel que gere.",
+      "cannotChange": "Só pode alterar as rotas do hotel que gere."
+    },
+    "edit": "Editar",
+    "editLabel": "Editar a rota {{name}}",
+    "delete": "Apagar",
+    "deleteLabel": "Apagar a rota {{name}}",
+    "confirm": "Apagar “{{name}}”? Os hóspedes deixam de a ver.",
+    "confirmDelete": "Apagar rota",
+    "keep": "Manter",
+    "save": "Guardar alterações",
+    "cancel": "Cancelar",
+    "saved": "Rota “{{name}}” guardada.",
+    "deleted": "Rota “{{name}}” apagada."
   }
 }
