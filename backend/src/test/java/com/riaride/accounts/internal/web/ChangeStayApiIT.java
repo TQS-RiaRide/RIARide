@@ -64,7 +64,7 @@ class ChangeStayApiIT {
     jdbc.update(
         """
         insert into stay (id, hotel_id, guest_name, stay_code, check_in, check_out, status)
-        values (?, ?::uuid, 'Rita Almeida', ?, ?::date, ?::date, 'ACTIVE')
+        values (?, ?::uuid, 'Gil Mudança', ?, ?::date, ?::date, 'ACTIVE')
         """,
         id,
         MARES_PRAIA,
