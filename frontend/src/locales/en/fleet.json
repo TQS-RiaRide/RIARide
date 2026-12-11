@@ -80,7 +80,7 @@
       "hotel": "Choose the hotel of this hub.",
       "latitude": "Enter the latitude as a number, for example 40.6405.",
       "longitude": "Enter the longitude as a number, for example -8.6538.",
-      "capacity": "The hub needs at least 1 slot.",
+      "capacity": "The hub needs from 1 to 50 slots.",
       "taken": "Another hub already has this name.",
       "invalid": "Check the fields of the hub."
     }

@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { HOTELS } from '../../backend/hotels';
+import { MAX_CAPACITY, MIN_CAPACITY } from '../../backend/hubCapacity';
 import { useRegisterHub } from '../../backend/queries';
 import type { HubKind } from '../../backend/types';
 import Sheet from '../../components/ui/Sheet';
@@ -64,7 +65,9 @@ export default function RegisterHubSheet({ open, onOpenChange }: RegisterHubShee
       ...(Number.isFinite(toNumber(values.longitude)) && values.longitude !== ''
         ? []
         : ['longitude']),
-      ...(Number.isInteger(toNumber(values.capacity)) && toNumber(values.capacity) >= 1
+      ...(Number.isInteger(toNumber(values.capacity)) &&
+      toNumber(values.capacity) >= MIN_CAPACITY &&
+      toNumber(values.capacity) <= MAX_CAPACITY
         ? []
         : ['capacity']),
     ];
