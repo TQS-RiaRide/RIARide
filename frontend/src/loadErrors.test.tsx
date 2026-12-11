@@ -48,6 +48,7 @@ type Reads =
   | 'fleet'
   | 'hubs'
   | 'kpis'
+  | 'myPasses'
   | 'myTickets'
   | 'myTrips'
   | 'route'
