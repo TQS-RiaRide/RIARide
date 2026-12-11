@@ -5,9 +5,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Port to the identity provider for account administration (RIA-113, Keycloak Admin API). Every
- * method throws IdentityProviderUnavailableException when the identity provider cannot be reached
- * or answers with an error.
+ * Port to the identity provider for account administration (RIA-113, RIA-1148, Keycloak Admin API).
+ * Every method throws IdentityProviderUnavailableException when the identity provider cannot be
+ * reached or answers with an error.
  */
 public interface AccountDirectory {
 
@@ -19,6 +19,16 @@ public interface AccountDirectory {
 
   /** Empty for an id that names no account. */
   Optional<Account> find(String id);
+
+  /**
+   * Creates an enabled account with its one role and, for a hotel manager, the hotel; the user must
+   * change the temporary password at the first login. When it fails, no account that can log in is
+   * left behind.
+   *
+   * @throws EmailAlreadyRegisteredException when the email already has an account
+   * @throws IdentityRejectedException when the identity provider refuses the details
+   */
+  Account create(NewStaffAccount account);
 
   /** Gives and takes away the roles of the change on the account. */
   void changeRoles(String id, RoleChange change);

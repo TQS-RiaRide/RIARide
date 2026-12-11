@@ -1,8 +1,9 @@
 package com.riaride.accounts.internal.domain;
 
 /**
- * The admin asked for a role that is not given from account administration: guest comes with a stay
- * and hotel manager with a hotel (RIA-113).
+ * The admin asked for a role that account administration does not give: guest and hotel manager are
+ * not added to an existing account (RIA-113), and no account is created as guest or admin
+ * (RIA-1148).
  */
 public class RoleNotAssignableException extends RuntimeException {
 
