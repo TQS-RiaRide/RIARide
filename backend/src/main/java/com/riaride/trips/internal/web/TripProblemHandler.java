@@ -2,6 +2,7 @@ package com.riaride.trips.internal.web;
 
 import com.riaride.fleet.HubWithoutFreeSlotException;
 import com.riaride.fleet.UnknownHubException;
+import com.riaride.fleet.VehicleBatteryTooLowException;
 import com.riaride.fleet.VehicleNotBookableException;
 import com.riaride.fleet.VehicleNotFoundException;
 import com.riaride.trips.internal.application.NoActiveStayException;
@@ -50,6 +51,12 @@ class TripProblemHandler {
   @ExceptionHandler(VehicleNotBookableException.class)
   ProblemDetail bikeNotAvailable(VehicleNotBookableException exception) {
     return problem(HttpStatus.CONFLICT, "Bike not available", exception.getMessage());
+  }
+
+  // Its own title, so the web app can say the battery is the reason (RIA-1156).
+  @ExceptionHandler(VehicleBatteryTooLowException.class)
+  ProblemDetail batteryTooLow(VehicleBatteryTooLowException exception) {
+    return problem(HttpStatus.CONFLICT, "Battery too low", exception.getMessage());
   }
 
   @ExceptionHandler(VehicleNotFoundException.class)
