@@ -2,7 +2,14 @@ import { expect, test, type Page } from '@playwright/test';
 import { openTicket, tokenFor } from '../support/api';
 import { FakeBikes } from '../support/bikes';
 import { OPERATOR, TECHNICIAN } from '../support/env';
-import { newHub, registerBike, unique, vehiclesAt, type Hub } from '../support/guests';
+import {
+  newHub,
+  registerBike,
+  unique,
+  uniqueBikeCode,
+  vehiclesAt,
+  type Hub,
+} from '../support/guests';
 import { expectNoSeriousAccessibilityViolations, logIn, switchLanguage } from '../support/pages';
 
 // RIA-120: the operator opens the fleet dashboard and sees each hub's occupancy and the open
@@ -16,7 +23,7 @@ async function hubWithBikes(operator: string, capacity: number, count: number) {
   const hub = await newHub(operator, unique('E2E fleet'), capacity);
   const codes: string[] = [];
   for (let i = 0; i < count; i += 1) {
-    codes.push((await registerBike(operator, hub.id, unique('EB'))).code);
+    codes.push((await registerBike(operator, hub.id, uniqueBikeCode())).code);
   }
   return { hub, codes };
 }
@@ -134,7 +141,7 @@ test.describe('Fleet dashboard @RIA-120', { annotation: STORY }, () => {
 
   test('the operator registers a bike at a hub with a free slot @BR10', async ({ page }) => {
     const hub = await newHub(operator, unique('E2E free'), 3);
-    const code = unique('EB');
+    const code = uniqueBikeCode();
     await logIn(page, OPERATOR);
 
     await page.getByRole('button', { name: 'Register bike' }).click();
