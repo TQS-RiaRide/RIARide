@@ -154,6 +154,12 @@ class RoleAccessMatrixIT {
               "/api/v1/routes/{id}",
               "/api/v1/routes/" + ANY_ID,
               Set.of(Role.GUEST, Role.HOTEL_MANAGER, Role.ADMIN)),
+          // A returning guest's own stay (RIA-1142): these users have no guest account, so reading
+          // is a 404, and the empty body is refused with 400, so nothing changes.
+          new Endpoint(
+              "GET", "/api/v1/guests/me/stay", "/api/v1/guests/me/stay", Set.of(Role.GUEST)),
+          new Endpoint(
+              "POST", "/api/v1/guests/me/stays", "/api/v1/guests/me/stays", Set.of(Role.GUEST)),
           new Endpoint("POST", "/api/v1/passes", "/api/v1/passes", Set.of(Role.GUEST)),
           new Endpoint(
               "GET", "/api/v1/passes/current", "/api/v1/passes/current", Set.of(Role.GUEST)),

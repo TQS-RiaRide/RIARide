@@ -36,6 +36,15 @@ public class GuestSignUpSteps {
     this.clock = clock;
   }
 
+  // The stay of the latest "a stay at ..." step, for the stories that add it to an account.
+  String stayId() {
+    return stayId;
+  }
+
+  String stayCode() {
+    return stayCode;
+  }
+
   private static String newStayCode() {
     var code = new StringBuilder();
     for (int i = 0; i < StayCode.LENGTH; i++) {
