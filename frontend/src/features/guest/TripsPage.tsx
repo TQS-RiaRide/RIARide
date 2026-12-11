@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { PATHS } from '../../app/paths';
 import { useCurrentPass, useHubs, useMyTrips } from '../../backend/queries';
 import type { OvertimeStatus, Trip, TripOvertime } from '../../backend/types';
+import LoadError from '../../components/ui/LoadError';
 import { EmptyState, Icon, Skeleton } from '../../components/ui/ui';
 import { formatClock, formatDateTime, formatMoney } from '../../lib/format';
 import './guest.css';
@@ -54,6 +55,9 @@ export default function TripsPage() {
         <h2 id="trips-list" className="section-title">
           {t('trips.trips')}
         </h2>
+        {trips.isError && (
+          <LoadError message={t('trips.loadError')} onRetry={() => void trips.refetch()} />
+        )}
         <ul className="history sq" aria-busy={trips.isPending}>
           {trips.isPending &&
             [0, 1].map((i) => (
@@ -116,6 +120,10 @@ export default function TripsPage() {
         <h2 id="charges" className="section-title">
           {t('trips.charges')}
         </h2>
+        {/* The charges come from the pass and the trips; a failure of the trips is said above. */}
+        {pass.isError && (
+          <LoadError message={t('trips.chargesError')} onRetry={() => void pass.refetch()} />
+        )}
         <ul className="history sq">
           {overtimeCharges.map(({ trip, overtime }) => (
             <li key={`overtime-${trip.id}`} className="history-row">
@@ -152,7 +160,7 @@ export default function TripsPage() {
               </li>
             </>
           )}
-          {!pass.data && overtimeCharges.length === 0 && (
+          {trips.isSuccess && pass.isSuccess && !pass.data && overtimeCharges.length === 0 && (
             <li>
               <EmptyState title={t('trips.noChargesTitle')} />
             </li>

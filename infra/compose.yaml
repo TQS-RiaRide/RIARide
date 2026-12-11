@@ -139,13 +139,16 @@ services:
       retries: 10
 
   simulator:
-    # Publishes the demo fleet's telemetry and answers lock commands (simulator/README.md).
+    # Publishes the telemetry of the demo fleet and of registered bikes, and answers their
+    # commands (simulator/README.md).
     profiles: [sim]
     build: ../simulator
     environment:
       MQTT_HOST: mosquitto
       MQTT_PORT: "1883"
       TELEMETRY_INTERVAL_SECONDS: "5"
+      # The E2E tests stand in for the bikes they register, whose codes start with E2E-.
+      IGNORED_VEHICLE_PREFIXES: "E2E-"
       # Per bike and 5-second round: about 15 faults a day across the 43 demo bikes, so automatic
       # tickets (RIA-97) stay readable on the dashboard. The simulator's own default is 0.001.
       FAULT_PROBABILITY: "0.00002"

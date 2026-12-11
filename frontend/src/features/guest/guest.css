@@ -204,10 +204,6 @@
   overflow: hidden;
 }
 
-.bike-error {
-  margin: var(--space-3);
-}
-
 .bike-row {
   display: flex;
   align-items: center;

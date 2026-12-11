@@ -20,15 +20,15 @@ def run(config: Config, stop: threading.Event) -> None:
     """Simulate the fleet over MQTT until `stop` is set, then publish OFFLINE and disconnect."""
     fleet = Fleet.from_file(config.fleet_file)
 
-    # Commands arrive on paho's network thread while ticks run on this one.
+    # Messages arrive on paho's network thread while ticks run on this one.
     lock = threading.Lock()
     simulator: Simulator
 
-    def on_command(topic: str, payload: bytes) -> None:
+    def on_message(topic: str, payload: bytes) -> None:
         with lock:
-            simulator.handle_command(topic, payload)
+            simulator.handle_message(topic, payload)
 
-    publisher = MqttPublisher(config, on_command)
+    publisher = MqttPublisher(config, on_message)
     simulator = Simulator(
         fleet,
         publisher,
@@ -36,6 +36,7 @@ def run(config: Config, stop: threading.Event) -> None:
         rng=random.Random(config.random_seed),
         fault_probability=config.fault_probability,
         max_command_age=timedelta(seconds=config.command_max_age_seconds),
+        ignored_prefixes=config.ignored_vehicle_prefixes,
     )
     publisher.connect()
     try:
