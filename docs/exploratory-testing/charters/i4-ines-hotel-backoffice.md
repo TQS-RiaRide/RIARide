@@ -49,13 +49,15 @@ Questions for the Product Owner:
 
 ## Debrief
 
-Filled in after the session, with another member or at the iteration review.
+**Run by an agent.** This session was run by Claude (`ai:assisted`) on Inês's request, through the API with each role's token, the database to check the KPIs by hand, and Playwright for the backoffice screens in English and Portuguese. Session date: 11 December 2026, during I5, so the build is `dev` at `3c2dfaca` with the demo data; the rules of use and hub capacity panels were already merged.
 
 | Field | Value |
 |---|---|
-| Session notes | <link to the Jira comment> |
-| Time spent on the charter / off it / on setup | <for example, 40 / 5 / 15 min> |
-| Bugs | RIA-<n> (<one line>) |
-| New automated tests | <test class or PR> |
-| Open questions | <for the Product Owner, or "none"> |
-| Next charter | <area worth exploring next iteration, or "none"> |
+| Session notes | [RIA-142, comment of 11 December](https://riaride.atlassian.net/browse/RIA-142?focusedCommentId=10210) |
+| Time spent on the charter / off it / on setup | About 15 / 0 / 20 min |
+| Bugs | [RIA-1130](https://riaride.atlassian.net/browse/RIA-1130) (High): a closed month's KPIs change when a bike moves to another hotel's hub today, since fleet time and tickets go to the hotel where the bike is now. [RIA-1131](https://riaride.atlassian.net/browse/RIA-1131): a month with no closed tickets shows 0.0 % availability against the SLA. [RIA-1132](https://riaride.atlassian.net/browse/RIA-1132): the stay and route forms offer a hotel manager the other hotels, which the backend refuses with 403. [RIA-1133](https://riaride.atlassian.net/browse/RIA-1133): "cabe" for "cabem" in the Portuguese capacity panel |
+| New automated tests | To come with the fixes: a closed month's KPIs unchanged after a bike moves (RIA-1130), and `KpiCalculator` with no closed tickets (RIA-1131) |
+| Open questions | For the Product Owner: which hotel a bike's month counts for (RIA-1130); "—" or 100 % for a month with no closed tickets (RIA-1131); whether a hub's capacity has an upper limit (1 000 000 is accepted) |
+| Next charter | The KPIs again once RIA-1130 is fixed, across a month boundary and with bikes moving between hotels |
+
+Everything else matched the rules: the November KPIs checked by hand (utilization 0.8 %, 1.0 trips per day, 83.3 % availability, 11.3 h to repair); a change of the maximum duration left the trip in progress with its overtime at 3 h (BR7); the duration limits of 15 min and 24 h, with the values just outside refused; two managers saving at once got a 409 instead of a lost update; a capacity below the docked bikes refused with 409, and a full hub refusing the end of a trip with three nearby hubs (BR10); and every attempt by the Marés Praia manager on Marés Centro's hubs, KPIs, stays and routes refused or ignored.
