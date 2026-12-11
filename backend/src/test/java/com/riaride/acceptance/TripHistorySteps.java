@@ -73,8 +73,7 @@ public class TripHistorySteps {
     assertThat(list.getString("[0].vehicleCode")).isEqualTo(code);
     assertThat(list.getString("[0].status")).isEqualTo("ENDED");
     assertThat(list.getInt("[0].overtime.blocks")).isEqualTo(blocks);
-    assertThat(list.getInt("[0].overtime.amountCents"))
-        .isEqualTo(cents(euros));
+    assertThat(list.getInt("[0].overtime.amountCents")).isEqualTo(cents(euros));
     assertThat(list.getString("[0].overtime.status")).isEqualTo("CHARGED");
   }
 

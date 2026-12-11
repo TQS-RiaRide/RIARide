@@ -344,8 +344,8 @@ describe('GuestHome after a pass closed', () => {
 
     await renderApp({ path: '/guest', user: 'guest', backend });
 
-    expect(await screen.findByRole('heading', { name: 'Pass ended' })).toBeInTheDocument();
+    const card = await screen.findByRole('region', { name: 'Pass ended' });
     expect(screen.queryByRole('heading', { name: 'No pass yet' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Buy a pass/ })).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: /^Buy a pass/ })).toBeInTheDocument();
   });
 });
