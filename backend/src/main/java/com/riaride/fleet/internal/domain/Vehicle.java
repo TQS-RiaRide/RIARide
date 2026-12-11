@@ -174,15 +174,26 @@ public class Vehicle implements Persistable<UUID> {
    *     the minimum (RIA-1156)
    */
   public void reserve(BookingBatteryPolicy policy) {
-    if (status == VehicleStatus.AVAILABLE
-        && battery() != null
-        && !policy.allowsBooking(battery())) {
-      throw new VehicleBatteryTooLowException(policy.minimumPercent());
+    if (status == VehicleStatus.AVAILABLE) {
+      requireBatteryToRide(policy);
     }
     if (!isBookable(policy)) {
       throw new VehicleNotBookableException();
     }
     this.status = VehicleStatus.RESERVED;
+  }
+
+  /**
+   * Checks the battery again before a held bike is ridden: it may have fallen while the bike was
+   * held (BR12, RIA-1155). A bike with no reading yet is left to the other checks.
+   *
+   * @throws VehicleBatteryTooLowException when the latest battery reading is below the minimum
+   */
+  public void requireBatteryToRide(BookingBatteryPolicy policy) {
+    var level = battery();
+    if (level != null && !policy.allowsBooking(level)) {
+      throw new VehicleBatteryTooLowException(policy.minimumPercent());
+    }
   }
 
   /**

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -15,6 +16,7 @@ import com.riaride.FixedClockConfiguration;
 import com.riaride.accounts.ActiveGuest;
 import com.riaride.accounts.GuestDirectory;
 import com.riaride.fleet.ReservedVehicle;
+import com.riaride.fleet.VehicleBatteryTooLowException;
 import com.riaride.fleet.VehicleNotBookableException;
 import com.riaride.fleet.VehicleReservations;
 import com.riaride.passes.PassUsage;
@@ -187,6 +189,28 @@ class StartTripServiceTest {
     verify(vehicles, never()).reserve(anyString());
     verify(reservations, never()).saveAndFlush(any());
     verify(events).publishEvent(new TripStartRequested("EB-201"));
+  }
+
+  // The held bike's battery fell below 20 % while it was held (BR12, RIA-1155): the start is
+  // refused, the hold ends and the bike is released, so the guest can take another one at once.
+  @Requirement("RIA-59")
+  @Test
+  void shouldRefuseAHeldBikeWhoseBatteryFellAndEndTheHold() {
+    givenAUsablePass();
+    var held = Reservation.hold(PASS, EB_201, NOW.minusSeconds(120), Duration.ofMinutes(15));
+    when(reservations.findByPassIdAndStatus(PASS, ReservationStatus.ACTIVE))
+        .thenReturn(Optional.of(held));
+    when(vehicles.isReserved(VEHICLE)).thenReturn(true);
+    doThrow(new VehicleBatteryTooLowException(20)).when(vehicles).requireBatteryToRide(VEHICLE);
+
+    assertThatThrownBy(() -> service.start(start("EB-201")))
+        .isInstanceOf(VehicleBatteryTooLowException.class);
+
+    assertThat(held.getStatus()).isEqualTo(ReservationStatus.CANCELLED);
+    verify(reservations).saveAndFlush(held);
+    verify(vehicles).release(VEHICLE);
+    verify(trips, never()).saveAndFlush(any());
+    verifyNoInteractions(events);
   }
 
   // A ticket took the held bike out of service and its reservation was not cancelled yet (the
