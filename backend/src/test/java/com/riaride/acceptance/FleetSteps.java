@@ -6,13 +6,12 @@ import static org.awaitility.Awaitility.await;
 
 import com.riaride.TestMosquitto;
 import io.cucumber.datatable.DataTable;
-import io.cucumber.java.After;
-import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
@@ -31,14 +30,6 @@ public class FleetSteps {
   public FleetSteps(ScenarioContext context, JdbcTemplate jdbc) {
     this.context = context;
     this.jdbc = jdbc;
-  }
-
-  // Before the hubs are removed (HubSteps, default order): vehicles reference hubs.
-  // Also after each scenario, so no vehicle is left to block a later "delete from hub".
-  @Before(order = 7000)
-  @After
-  public void removeVehicles() {
-    jdbc.update("delete from vehicle");
   }
 
   // A hub at the hotel of the same name, with one available e-bike docked there. Hub names are
@@ -202,14 +193,22 @@ public class FleetSteps {
         .containsExactlyElementsOf(expected);
   }
 
+  @Then("bike {string} is bookable")
+  public void bikeIsBookable(String code) {
+    assertThat(bookableFlags(code)).containsExactly(true);
+  }
+
   @Then("bike {string} is not bookable")
   public void bikeIsNotBookable(String code) {
+    assertThat(bookableFlags(code)).containsExactly(false);
+  }
+
+  // The "bookable" flag of that bike in the last list of bikes at a hub.
+  private List<Boolean> bookableFlags(String code) {
     var response = context.lastResponse();
     assertThat(response.statusCode()).isEqualTo(200);
-    var bookable =
-        response
-            .jsonPath()
-            .getList("findAll { it.code == '" + code + "' }.bookable", Boolean.class);
-    assertThat(bookable).containsExactly(false);
+    return response
+        .jsonPath()
+        .getList("findAll { it.code == '" + code + "' }.bookable", Boolean.class);
   }
 }
