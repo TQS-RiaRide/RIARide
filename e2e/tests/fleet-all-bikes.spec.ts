@@ -35,7 +35,7 @@ test.describe('Fleet dashboard: bikes without a hub @RIA-120', { annotation: STO
       await search.fill(codes[0]);
       await expect(row(page, codes[0])).toContainText('On a trip');
       await expect(row(page, codes[0])).toContainText('In use');
-      await expect(row(page, codes[0])).toContainText('80%');
+      await expect(row(page, codes[0])).toContainText(/80\s*%/);
       await expect(
         page.getByRole('toolbar', { name: 'Filter bikes' }).getByRole('button', {
           name: /^In use/,
