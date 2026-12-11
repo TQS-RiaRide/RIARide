@@ -809,6 +809,11 @@ export interface components {
             /** Format: int32 */
             batteryPct?: number;
             bookable?: boolean;
+            lockState?: string;
+            /** Format: uuid */
+            reportedHubId?: string;
+            /** Format: date-time */
+            lastTelemetryAt?: string;
         };
     };
     responses: never;

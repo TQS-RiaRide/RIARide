@@ -1833,6 +1833,17 @@
           },
           "bookable" : {
             "type" : "boolean"
+          },
+          "lockState" : {
+            "type" : "string"
+          },
+          "reportedHubId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "lastTelemetryAt" : {
+            "type" : "string",
+            "format" : "date-time"
           }
         }
       }
