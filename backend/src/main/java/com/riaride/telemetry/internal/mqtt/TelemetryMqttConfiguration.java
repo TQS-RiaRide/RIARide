@@ -35,4 +35,10 @@ class TelemetryMqttConfiguration {
       TelemetryMqttProperties properties, JsonMapper json, Clock clock) {
     return new MqttVehicleCommandPublisher(properties, json, clock);
   }
+
+  @Bean
+  MqttVehicleRegistrationPublisher mqttVehicleRegistrationPublisher(
+      TelemetryMqttProperties properties, JsonMapper json, Clock clock) {
+    return new MqttVehicleRegistrationPublisher(properties, json, clock);
+  }
 }

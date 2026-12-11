@@ -9,6 +9,7 @@ import {
   registerBike,
   setVehicleStatus,
   unique,
+  uniqueBikeCode,
   vehiclesAt,
   type Guest,
   type Hub,
@@ -38,7 +39,7 @@ async function hubWithBatteries(
   const hub = await newHub(operator, unique('E2E bikes'), 10);
   const codes: string[] = [];
   for (const battery of batteries) {
-    const code = unique('EB');
+    const code = uniqueBikeCode();
     await registerBike(operator, hub.id, code);
     await bikes.dock(code, hub.id, battery);
     codes.push(code);
@@ -95,9 +96,9 @@ test.describe('Find available bikes @RIA-53', { annotation: FIND }, () => {
 
   test('a bike in maintenance or retired is not offered', async ({ page }) => {
     const hub = await newHub(operator, unique('E2E bikes'), 10);
-    const kept = await registerBike(operator, hub.id, unique('EB'));
-    const repaired = await registerBike(operator, hub.id, unique('EB'));
-    const retired = await registerBike(operator, hub.id, unique('EB'));
+    const kept = await registerBike(operator, hub.id, uniqueBikeCode());
+    const repaired = await registerBike(operator, hub.id, uniqueBikeCode());
+    const retired = await registerBike(operator, hub.id, uniqueBikeCode());
     for (const bike of [kept, repaired, retired]) await bikes.dock(bike.code, hub.id, 80);
     await expect
       .poll(async () => (await vehiclesAt(operator, hub.id)).filter((v) => v.bookable).length)
