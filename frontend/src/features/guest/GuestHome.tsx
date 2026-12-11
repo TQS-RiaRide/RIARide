@@ -16,6 +16,7 @@ import {
 import LoadError from '../../components/ui/LoadError';
 import { Icon } from '../../components/ui/ui';
 import { errorMessageKey, useErrorText } from '../../lib/errors';
+import { stayStartOptions } from '../../lib/stayStart';
 import { formatMoney } from '../../lib/format';
 import { useAuth } from '../auth/useAuth';
 import BikeCodeSheet from './BikeCodeSheet';
@@ -78,6 +79,7 @@ export default function GuestHome() {
         const map = {
           '409:No valid pass': 'guest:start.errors.noPass',
           '403': 'guest:start.errors.noStay',
+          '422:Stay not started': 'guest:start.errors.stayNotStarted',
           '404': 'guest:start.errors.notFound',
           '409:Trip already in progress': 'guest:start.errors.oneAtATime',
           '409:Reservation held for another bike': 'guest:start.errors.reservedElsewhere',
@@ -85,7 +87,7 @@ export default function GuestHome() {
         };
         const needsPass = errorMessageKey(error, map) === 'guest:start.errors.noPass';
         toast.error(
-          errorText(error, map),
+          errorText(error, map, stayStartOptions(error, i18n.language)),
           needsPass
             ? { action: { label: t('pass.buy'), onClick: () => setBuyOpen(true) } }
             : undefined,
@@ -104,13 +106,18 @@ export default function GuestHome() {
       onSuccess: (booking) => toast.success(t('booking.booked', { code: booking.vehicleCode })),
       onError: (error) =>
         toast.error(
-          errorText(error, {
-            '409:No valid pass': 'guest:start.errors.noPass',
-            '403': 'guest:start.errors.noStay',
-            '404': 'guest:start.errors.notFound',
-            '409:Booking already held': 'guest:booking.errors.alreadyHeld',
-            '409': 'guest:start.errors.unavailable',
-          }),
+          errorText(
+            error,
+            {
+              '409:No valid pass': 'guest:start.errors.noPass',
+              '403': 'guest:start.errors.noStay',
+              '422:Stay not started': 'guest:start.errors.stayNotStarted',
+              '404': 'guest:start.errors.notFound',
+              '409:Booking already held': 'guest:booking.errors.alreadyHeld',
+              '409': 'guest:start.errors.unavailable',
+            },
+            stayStartOptions(error, i18n.language),
+          ),
         ),
     });
   };

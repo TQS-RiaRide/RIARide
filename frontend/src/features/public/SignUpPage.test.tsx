@@ -285,4 +285,22 @@ describe('SignUpPage', () => {
     expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument();
     expect(screen.queryByLabelText('Stay code')).not.toBeInTheDocument();
   });
+
+  // BR1, RIA-1141: the code cannot be used before the check-in day, and the guest is told which.
+  it('names the check-in day of a stay that has not started', async () => {
+    await renderApp({
+      path: '/sign-up',
+      backend: refusing(
+        new ProblemError(422, 'Stay not started', null, [], { checkIn: '2026-12-30' }),
+      ),
+    });
+    fill({});
+
+    await submit();
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Your stay starts on Wed, Dec 30. You can create your account from that day.',
+    );
+    expect(screen.getByLabelText('Stay code')).toHaveAttribute('aria-invalid', 'true');
+  });
 });
