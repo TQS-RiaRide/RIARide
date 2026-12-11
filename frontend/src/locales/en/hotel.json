@@ -21,7 +21,8 @@
   },
   "stays": {
     "title": "Stays",
-    "emptyTitle": "No stays yet"
+    "emptyTitle": "No stays yet",
+    "loadError": "We could not load the stays."
   },
   "kpis": {
     "title": "Service indicators",
@@ -39,7 +40,9 @@
     "seconds": "{{value}} s",
     "unavailableTitle": "The indicators are not available yet",
     "unavailableBody": "They appear here once the platform computes them.",
-    "availabilityNote": "Availability against the SLA: share of the tickets closed last month within their 24-hour deadline."
+    "availabilityNote": "Availability against the SLA: share of the tickets closed last month within their 24-hour deadline.",
+    "loadError": "We could not load the indicators.",
+    "techLoadError": "We could not load the technical metrics."
   },
   "prices": {
     "title": "Base prices of the passes",
@@ -106,6 +109,7 @@
       "repeated": "Two stops in a row cannot be the same hub.",
       "refused": "The platform refused this route. Check that it starts and ends at the same hotel.",
       "otherHotel": "You can only publish routes that start at the hotel you manage."
-    }
+    },
+    "loadError": "We could not load the routes."
   }
 }
