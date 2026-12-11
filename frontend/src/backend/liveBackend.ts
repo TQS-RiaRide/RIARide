@@ -158,18 +158,15 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
       const hubs = await listHubs();
       const known = registry.read().vehicles;
       const perHub = await Promise.all(
-        hubs.map(async (hub) => {
-          try {
-            return (await hubVehicles(hub.id)).map((vehicle): FleetVehicle => ({
-              ...vehicle,
-              id: vehicle.id ?? known.find((k) => k.code === vehicle.code)?.id ?? null,
-              hubId: hub.id,
-              hubName: hub.name,
-            }));
-          } catch {
-            return [];
-          }
-        }),
+        // One unreadable hub fails the whole fleet (RIA-1138): a partial list would look complete.
+        hubs.map(async (hub) =>
+          (await hubVehicles(hub.id)).map((vehicle): FleetVehicle => ({
+            ...vehicle,
+            id: vehicle.id ?? known.find((k) => k.code === vehicle.code)?.id ?? null,
+            hubId: hub.id,
+            hubName: hub.name,
+          })),
+        ),
       );
       return perHub.flat();
     },
