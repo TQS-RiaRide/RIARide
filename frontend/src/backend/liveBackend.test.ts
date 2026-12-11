@@ -134,6 +134,12 @@ describe('live backend: requests', () => {
     expect(await backend.kpis()).toEqual({ month: '2026-10', hotels: [salinas] });
   });
 
+  it('asks for the service KPIs of the chosen month (RIA-1151)', async () => {
+    route('GET', '/api/v1/kpis?month=2026-08', json({ month: '2026-08', hotels: [] }));
+
+    expect(await backend.kpis('2026-08')).toEqual({ month: '2026-08', hotels: [] });
+  });
+
   it('rejects KPIs whose hotel lacks an indicator', async () => {
     route(
       'GET',

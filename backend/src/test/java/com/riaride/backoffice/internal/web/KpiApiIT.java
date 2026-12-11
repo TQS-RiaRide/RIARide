@@ -163,6 +163,29 @@ class KpiApiIT {
         .andExpect(jsonPath("$.hotels[0].avgHoursToRepair").value(0.0));
   }
 
+  // The current month, up to the clock: 15 one-hour trips over the 30 days begun by 30 November.
+  @Test
+  @Requirement("RIA-1151")
+  void shouldShowTheCurrentMonthSoFar() throws Exception {
+    UUID salinas =
+        jdbc.queryForObject("select id from hub where name = 'Marés Salinas'", UUID.class);
+    UUID bike = jdbc.queryForObject("select id from vehicle where code = 'EB-402'", UUID.class);
+    UUID pass = jdbc.queryForObject("select id from pass", UUID.class);
+    Instant nov2 = Instant.parse("2026-11-02T08:00:00Z");
+    for (var day = 0; day < 15; day++) {
+      Instant start = nov2.plus(Duration.ofDays(day));
+      TestRows.endedTrip(
+          jdbc, pass, bike, salinas, salinas, start, start.plus(Duration.ofHours(1)));
+    }
+
+    getKpis(SALINAS_MANAGER, "?month=2026-11")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.month").value("2026-11"))
+        .andExpect(jsonPath("$.hotels[0].trips").value(15))
+        .andExpect(jsonPath("$.hotels[0].tripsPerDay").value(0.5))
+        .andExpect(jsonPath("$.hotels[0].utilizationPct").value(1.1));
+  }
+
   @Test
   void shouldShowAManagerWithoutAHotelNoHotels() throws Exception {
     getKpis(MANAGER_WITHOUT_HOTEL, "")
@@ -171,8 +194,8 @@ class KpiApiIT {
   }
 
   @ParameterizedTest(name = "month={0} is refused")
-  @ValueSource(strings = {"2026-11", "2027-01", "2026-13", "october", "2026-1"})
-  void shouldRefuseAMonthThatIsNotOverOrNotValid(String month) throws Exception {
+  @ValueSource(strings = {"2026-12", "2027-01", "2026-13", "october", "2026-1"})
+  void shouldRefuseAMonthThatHasNotStartedOrIsNotValid(String month) throws Exception {
     getKpis(ADMIN, "?month=" + month)
         .andExpect(status().isBadRequest())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))

@@ -33,7 +33,9 @@ import org.mockito.quality.Strictness;
 
 // Unit test (Surefire): the service KPIs per hotel for a month (RIA-122). Trips count for the hotel
 // of the hub they started at; bikes, and their tickets, for the hotel of the hub they are docked
-// at. A manager sees their own hotel; an admin, every hotel. The month must be over.
+// at. A manager sees their own hotel; an admin, every hotel. The current month is computed up to
+// now
+// (RIA-1151); a month that has not started is refused.
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 @Requirement("RIA-122")
@@ -166,9 +168,26 @@ class KpiServiceTest {
   }
 
   @Test
-  void shouldRefuseAMonthThatIsNotOverYet() {
-    assertThatThrownBy(() -> service.kpis(KpiViewer.admin(), YearMonth.of(2026, 12)))
-        .isInstanceOf(MonthNotOverException.class);
+  void shouldRefuseAMonthThatHasNotStarted() {
+    assertThatThrownBy(() -> service.kpis(KpiViewer.admin(), YearMonth.of(2027, 1)))
+        .isInstanceOf(MonthNotStartedException.class);
     verifyNoInteractions(trips, repairs);
+  }
+
+  // The clock is 1 December 2026, 10:00: one day of December has begun, ten hours of it.
+  @Test
+  @Requirement("RIA-1151")
+  void shouldComputeTheCurrentMonthUpToNow() {
+    Instant now = CLOCK.instant();
+    when(trips.tripsStartedByStartHub(TO, now))
+        .thenReturn(List.of(new HubTripTotals(CENTRO_HUB, 2, Duration.ofHours(1))));
+    when(repairs.repairedBetween(TO, now)).thenReturn(List.of());
+
+    ServiceKpis kpis = service.kpis(KpiViewer.managerOf(CENTRO), YearMonth.of(2026, 12));
+
+    var centro = kpis.hotels().getFirst().kpis();
+    assertThat(kpis.month()).isEqualTo(YearMonth.of(2026, 12));
+    assertThat(centro.tripsPerDay()).isEqualByComparingTo("2.0");
+    assertThat(centro.utilizationPct()).isEqualByComparingTo("10.0");
   }
 }

@@ -42,6 +42,7 @@ describe('demo fixtures', () => {
     expect(await backend.technicians()).toHaveLength(2);
     expect(await backend.myTrips()).toHaveLength(2);
     expect(await backend.kpis()).toEqual(DEMO_KPIS);
+    expect((await backend.kpis('2026-08'))?.month).toBe('2026-08');
     expect(await backend.techMetrics()).toEqual({
       apiP95Ms: 182,
       errorRatePct: 0.3,

@@ -62,4 +62,41 @@ class ReportingMonthTest {
     assertThat(october.isOverAt(Instant.parse("2026-10-31T23:59:59Z"))).isFalse();
     assertThat(october.isOverAt(Instant.parse("2026-11-01T00:00:00Z"))).isTrue();
   }
+
+  @Test
+  @Requirement("RIA-1151")
+  void shouldHaveStartedFromItsFirstInstant() {
+    ReportingMonth october = new ReportingMonth(YearMonth.of(2026, 10), LISBON);
+
+    assertThat(october.hasStartedAt(Instant.parse("2026-09-30T22:59:59Z"))).isFalse();
+    assertThat(october.hasStartedAt(Instant.parse("2026-09-30T23:00:00Z"))).isTrue();
+  }
+
+  @Test
+  @Requirement("RIA-1151")
+  void shouldEndNowWhileTheMonthIsRunning() {
+    Instant now = Instant.parse("2026-10-03T09:00:00Z");
+
+    ReportingMonth soFar = new ReportingMonth(YearMonth.of(2026, 10), LISBON).asOf(now);
+
+    assertThat(soFar.to()).isEqualTo(now);
+    assertThat(soFar.days()).isEqualTo(3);
+    assertThat(soFar.length()).isEqualTo(Duration.ofHours(58));
+  }
+
+  @Test
+  @Requirement("RIA-1151")
+  void shouldCountTheFirstDayFromTheFirstInstantOfTheMonth() {
+    ReportingMonth october = new ReportingMonth(YearMonth.of(2026, 10), LISBON);
+
+    assertThat(october.asOf(october.from()).days()).isEqualTo(1);
+  }
+
+  @Test
+  @Requirement("RIA-1151")
+  void shouldKeepTheWholeMonthOnceItIsOver() {
+    ReportingMonth october = new ReportingMonth(YearMonth.of(2026, 10), LISBON);
+
+    assertThat(october.asOf(Instant.parse("2026-11-20T00:00:00Z"))).isEqualTo(october);
+  }
 }

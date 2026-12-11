@@ -3,7 +3,7 @@ Feature: Service KPIs
   As a hotel manager, I want to see utilization, availability against the SLA, trips per day and
   time to repair, so that I can assess the operator.
 
-  The KPIs are for the previous calendar month, per hotel: the trips that started at the hotel's
+  The KPIs are for the previous calendar month unless another is chosen (RIA-1151), per hotel: the trips that started at the hotel's
   hubs and the tickets for bikes docked at them (Product Owner decision, RIA-127):
 
   - utilization: trip time divided by the time the bikes were in the fleet (not retired or
@@ -55,6 +55,15 @@ Feature: Service KPIs
       | availability against the SLA | 0.0 % |
       | trips per day                | 0.0   |
       | average time to repair       | 0.0 h |
+
+  @RIA-1151
+  Scenario: The manager sees the current month so far
+    Given hub "Marés Centro" had 3 bikes in the fleet for the whole of November 2026
+    And a trip of 2 hours started at hub "Marés Centro" at "30 November 2026, 12:00"
+    And a trip of 2 hours started at hub "Marés Centro" at "1 December 2026, 00:30"
+    When the manager opens the service KPIs of December 2026
+    Then the response status is 200
+    And the KPIs of "Marés Centro" for December 2026 count 1 trip
 
   Scenario: A guest cannot open the service KPIs
     Given a user "Rita Almeida" with the "guest" role is logged in
