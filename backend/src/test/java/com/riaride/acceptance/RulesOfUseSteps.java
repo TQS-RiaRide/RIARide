@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.riaride.TestClock;
-import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.restassured.http.ContentType;
@@ -17,8 +16,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 // their own, so the scenario's logged-in guest keeps theirs.
 public class RulesOfUseSteps {
 
-  private static final String SEEDED_RULE = "00000000-0000-0000-0000-000000000096";
-
   private final KeycloakTestUsers users;
   private final JdbcTemplate jdbc;
   private final TestClock clock;
@@ -27,13 +24,6 @@ public class RulesOfUseSteps {
     this.users = users;
     this.jdbc = jdbc;
     this.clock = clock;
-  }
-
-  // Scenarios share one database and the TestClock starts each one at the same instant, so each
-  // starts with only the seeded rule (3 h).
-  @Before
-  public void keepOnlyTheSeededRule() {
-    jdbc.update("delete from usage_rule where id <> ?::uuid", SEEDED_RULE);
   }
 
   private String managerOf(String hotelName) {
