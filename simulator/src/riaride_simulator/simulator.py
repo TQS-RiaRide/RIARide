@@ -17,7 +17,7 @@ from typing import Protocol
 
 from riaride_simulator import messages, topics
 from riaride_simulator.fleet import Fleet, FleetRates, Vehicle
-from riaride_simulator.messages import CommandType, InvalidCommandError
+from riaride_simulator.messages import CommandType, InvalidMessageError
 
 log = logging.getLogger(__name__)
 
@@ -60,6 +60,7 @@ class Simulator:
         rates: FleetRates | None = None,
         new_id: IdFactory = messages.new_message_id,
         max_command_age: timedelta = DEFAULT_MAX_COMMAND_AGE,
+        ignored_prefixes: tuple[str, ...] = (),
     ) -> None:
         if not 0.0 <= fault_probability <= 1.0:
             raise ValueError("fault_probability must be between 0 and 1")
@@ -73,6 +74,7 @@ class Simulator:
         self._rates = rates or FleetRates()
         self._new_id = new_id
         self._max_command_age = max_command_age
+        self._ignored_prefixes = ignored_prefixes
         self._recent_commands = _RecentIds()
         self._last_tick: datetime | None = None
 
@@ -108,6 +110,35 @@ class Simulator:
         log.info("Fault %s on vehicle %s", fault_code, vehicle_id)
         self._publisher.publish(topics.events_topic(vehicle_id), event)
 
+    def handle_message(self, topic: str, payload: bytes) -> None:
+        """Route a message from the platform: a vehicle registration or a command."""
+        if topics.vehicle_id_from_registration_topic(topic):
+            self.handle_registration(topic, payload)
+        else:
+            self.handle_command(topic, payload)
+
+    def handle_registration(self, topic: str, payload: bytes) -> None:
+        """Start simulating a vehicle the platform registered, and report it at once.
+
+        The platform repeats registrations (they are retained, and sent again on every
+        connection), so a known vehicle keeps its state. Vehicles whose code starts with an
+        ignored prefix are left to whoever else stands in for them.
+        """
+        vehicle_id = topics.vehicle_id_from_registration_topic(topic)
+        if vehicle_id is None or vehicle_id in self._fleet.vehicles:
+            return
+        if vehicle_id.startswith(self._ignored_prefixes):
+            log.debug("Not simulating vehicle %s: its prefix is ignored", vehicle_id)
+            return
+        try:
+            registration = messages.parse_registration(json.loads(payload))
+        except (json.JSONDecodeError, UnicodeDecodeError, InvalidMessageError) as error:
+            log.warning("Ignoring invalid registration of vehicle %s: %s", vehicle_id, error)
+            return
+        vehicle = self._fleet.register(vehicle_id, registration.hub_id, registration.position)
+        log.info("Simulating registered vehicle %s", vehicle_id)
+        self._publish_telemetry(vehicle, self._clock())
+
     def handle_command(self, topic: str, payload: bytes) -> None:
         """Apply an UNLOCK or LOCK command and answer with the vehicle's telemetry.
 
@@ -121,7 +152,7 @@ class Simulator:
             return
         try:
             command = messages.parse_command(json.loads(payload))
-        except (json.JSONDecodeError, UnicodeDecodeError, InvalidCommandError) as error:
+        except (json.JSONDecodeError, UnicodeDecodeError, InvalidMessageError) as error:
             log.warning("Ignoring invalid command for vehicle %s: %s", vehicle_id, error)
             return
         age = self._clock() - command.emitted_at
