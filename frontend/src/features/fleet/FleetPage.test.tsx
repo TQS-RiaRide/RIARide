@@ -90,7 +90,7 @@ describe('FleetPage', () => {
     const sla = screen.getByRole('region', { name: 'Tickets by SLA deadline' });
     expect(within(sla).getByText('Rear brake does not hold.')).toBeInTheDocument();
     expect(within(sla).getByRole('link', { name: 'All tickets' })).toBeInTheDocument();
-    expect(await screen.findByText(/^Updated /)).toBeInTheDocument();
+    expect(await screen.findByText(/^List refreshed /)).toBeInTheDocument();
   });
 
   it('filters the bikes by the search in the URL and by what the operator types', async () => {
@@ -365,7 +365,7 @@ describe('FleetPage', () => {
 
   it('keeps a static dot next to the update time, with no pulsing animation class', async () => {
     await renderApp({ path: '/fleet', user: 'operator' });
-    await screen.findByText(/^Updated /);
+    await screen.findByText(/^List refreshed /);
 
     const dot = document.querySelector('.updated-dot');
     expect(dot).not.toBeNull();

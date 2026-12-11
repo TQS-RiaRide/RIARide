@@ -3,6 +3,7 @@ package com.riaride.backoffice.internal.application;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import com.riaride.TestClock;
 import com.riaride.telemetry.VehicleTelemetryReceived;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
@@ -92,5 +93,39 @@ class ServiceMetricsTest {
     metrics.on(reading(NOW.plusSeconds(5)));
 
     assertThat(metrics.snapshot().telemetryLagSeconds()).isEqualByComparingTo(BigDecimal.ZERO);
+  }
+
+  // RIA-1136: the simulator reports every 5 s. After more than 30 s with no reading the feed has
+  // stopped, and the lag is the age of the latest reading, growing until readings come back.
+  @Test
+  @Requirement("RIA-123")
+  void shouldLetTheLagGrowOnceNoReadingArrivedForMoreThan30Seconds() {
+    var clock = new TestClock();
+    var observed = new ServiceMetrics(new SimpleMeterRegistry(), clock);
+    observed.on(reading(clock.instant().minusMillis(1400)));
+
+    clock.advance(Duration.ofSeconds(30));
+    var stillQuiet = observed.snapshot().telemetryLagSeconds();
+    clock.advance(Duration.ofSeconds(1));
+    var stopped = observed.snapshot().telemetryLagSeconds();
+    clock.advance(Duration.ofMinutes(2));
+    var later = observed.snapshot().telemetryLagSeconds();
+
+    assertThat(stillQuiet).isEqualByComparingTo("1.4");
+    assertThat(stopped).isEqualByComparingTo("32.4");
+    assertThat(later).isEqualByComparingTo("152.4");
+  }
+
+  @Test
+  @Requirement("RIA-123")
+  void shouldGoBackToTheLatestReadingsLagOnceReadingsArriveAgain() {
+    var clock = new TestClock();
+    var observed = new ServiceMetrics(new SimpleMeterRegistry(), clock);
+    observed.on(reading(clock.instant()));
+    clock.advance(Duration.ofMinutes(5));
+
+    observed.on(reading(clock.instant().minusMillis(800)));
+
+    assertThat(observed.snapshot().telemetryLagSeconds()).isEqualByComparingTo("0.8");
   }
 }
