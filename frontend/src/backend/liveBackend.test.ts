@@ -540,6 +540,29 @@ describe('live backend: hubs and fleet', () => {
     ]);
   });
 
+  // RIA-1135: a bike that reports another hub is flagged with that hub's name.
+  it('names the hub a bike reports when it is not the hub the bike is docked at', async () => {
+    route('GET', '/api/v1/hubs', json([HUB, { ...HUB, id: 'h-centro', name: 'Marés Centro' }]));
+    route(
+      'GET',
+      '/api/v1/hubs/h-farol/vehicles',
+      json([
+        { code: 'EB-1', type: 'E_BIKE', status: 'AVAILABLE', reportedHubId: 'h-farol' },
+        { code: 'EB-2', type: 'E_BIKE', status: 'AVAILABLE', reportedHubId: 'h-centro' },
+        { code: 'EB-3', type: 'E_BIKE', status: 'AVAILABLE' },
+      ]),
+    );
+    route('GET', '/api/v1/hubs/h-centro/vehicles', json([]));
+
+    const fleet = await backend.fleet();
+
+    expect(fleet.map((bike) => [bike.code, bike.reportedHubName])).toEqual([
+      ['EB-1', null],
+      ['EB-2', 'Marés Centro'],
+      ['EB-3', null],
+    ]);
+  });
+
   // RIA-1091: the operator changes the state of any bike, also one registered elsewhere.
   it('gives each bike in the fleet the id the API reports, even one this browser never saw', async () => {
     route('GET', '/api/v1/hubs', json([HUB]));

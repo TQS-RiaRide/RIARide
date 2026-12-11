@@ -135,6 +135,9 @@ describe('parseHubVehicle', () => {
       status: 'AVAILABLE',
       batteryPct: 80,
       bookable: true,
+      lockState: null,
+      reportedHubId: null,
+      lastTelemetryAt: null,
     });
   });
 
@@ -144,6 +147,35 @@ describe('parseHubVehicle', () => {
     expect(vehicle.id).toBeNull();
     expect(vehicle.batteryPct).toBeNull();
     expect(vehicle.bookable).toBe(false);
+  });
+
+  // RIA-1135: the operator sees the latest reading of each bike.
+  it('reads the lock state, the reported hub and the time of the latest reading', () => {
+    const vehicle = parseHubVehicle({
+      code: 'EB-1',
+      type: 'E_BIKE',
+      status: 'AVAILABLE',
+      lockState: 'LOCKED',
+      reportedHubId: 'h-centro',
+      lastTelemetryAt: '2026-12-11T10:00:00Z',
+    });
+
+    expect(vehicle).toMatchObject({
+      lockState: 'LOCKED',
+      reportedHubId: 'h-centro',
+      lastTelemetryAt: '2026-12-11T10:00:00Z',
+    });
+  });
+
+  it('treats an unknown lock state as unknown', () => {
+    const vehicle = parseHubVehicle({
+      code: 'EB-1',
+      type: 'E_BIKE',
+      status: 'AVAILABLE',
+      lockState: 'JAMMED',
+    });
+
+    expect(vehicle.lockState).toBeNull();
   });
 
   it('rejects an unknown vehicle type', () => {
