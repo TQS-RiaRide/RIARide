@@ -165,7 +165,14 @@
     "emptyTitle": "No trips yet",
     "emptyBody": "Your trips show here once you ride.",
     "charges": "Charges",
-    "depositHeld": "Held",
+    "deposit": "Deposit",
+    "depositStatus": {
+      "HELD": "Held",
+      "REFUNDED": "Refunded {{amount}}",
+      "WITHHELD": "Withheld",
+      "REFUND_FAILED": "Refund failed"
+    },
+    "chargesError": "We could not load your charges.",
     "noChargesTitle": "No charges",
     "overtime": "Overtime {{amount}}",
     "overtimeCharge": "Overtime, bike {{vehicle}}",

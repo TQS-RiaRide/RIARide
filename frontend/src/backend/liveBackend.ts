@@ -10,6 +10,7 @@ import {
   parseKpis,
   parseTechMetrics,
   parsePass,
+  parsePassRecord,
   parseReservation,
   parsePassPrice,
   parseRoute,
@@ -90,6 +91,11 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
         if (isProblem(error, 404)) return null;
         throw error;
       }
+    },
+
+    // RIA-1140: the history keeps the passes that closed, with their deposit state.
+    async myPasses() {
+      return list(await call('/api/v1/passes'), parsePassRecord, 'passes');
     },
 
     async buyPass(passType, paymentMethod, idempotencyKey, expectedTotalCents) {

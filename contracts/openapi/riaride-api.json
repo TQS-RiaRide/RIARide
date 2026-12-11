@@ -539,6 +539,25 @@
       }
     },
     "/api/v1/passes" : {
+      "get" : {
+        "tags" : [ "pass-controller" ],
+        "operationId" : "history",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PassResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "post" : {
         "tags" : [ "pass-controller" ],
         "operationId" : "purchase",
@@ -1579,6 +1598,14 @@
           "stayEndsAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "depositStatus" : {
+            "type" : "string",
+            "enum" : [ "HELD", "REFUNDED", "WITHHELD", "REFUND_FAILED" ]
+          },
+          "depositRefundedCents" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },

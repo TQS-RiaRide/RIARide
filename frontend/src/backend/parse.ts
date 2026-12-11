@@ -9,6 +9,7 @@ import type {
   TechMetrics,
   Pass,
   PassPrice,
+  PassRecord,
   PassStatus,
   PassType,
   Reservation,
@@ -23,7 +24,13 @@ import type {
   Vehicle,
   VehicleStatus,
 } from './types';
-import { ACCOUNT_ROLES, OVERTIME_STATUSES, PASS_TYPES, VEHICLE_STATUSES } from './types';
+import {
+  ACCOUNT_ROLES,
+  DEPOSIT_STATUSES,
+  OVERTIME_STATUSES,
+  PASS_TYPES,
+  VEHICLE_STATUSES,
+} from './types';
 import type { ApiFields, ApiSchemas } from './api';
 
 // Bodies come from outside the app, so each one is checked before the UI uses it. Each parser
@@ -100,6 +107,18 @@ export function parsePass(value: unknown): Pass {
     activatedAt: optStr(r, 'activatedAt') ?? undefined,
     expiresAt: optStr(r, 'expiresAt') ?? undefined,
     stayEndsAt: optStr(r, 'stayEndsAt') ?? undefined,
+  };
+}
+
+export function parsePassRecord(value: unknown): PassRecord {
+  const r = object<'PassResponse'>(value, 'pass');
+  const refunded = r.depositRefundedCents;
+  return {
+    ...parsePass(value),
+    depositStatus: oneOf(r, 'depositStatus', DEPOSIT_STATUSES, 'pass'),
+    ...(refunded === undefined || refunded === null
+      ? {}
+      : { depositRefundedCents: num(r, 'depositRefundedCents', 'pass') }),
   };
 }
 
