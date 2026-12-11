@@ -1,6 +1,7 @@
 package com.riaride;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -11,6 +12,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -461,11 +463,11 @@ class DemoDataIT {
   }
 
   // Runs the steps in a transaction that is rolled back, so the other tests see the loaded data.
-  private void rollingBack(Runnable steps) {
+  private void rollingBack(ThrowingCallable steps) {
     new TransactionTemplate(new DataSourceTransactionManager(dataSource))
         .executeWithoutResult(transaction -> {
           transaction.setRollbackOnly();
-          steps.run();
+          assertThatCode(steps).doesNotThrowAnyException();
         });
   }
 
