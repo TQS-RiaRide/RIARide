@@ -35,8 +35,13 @@ The tests open the frontend container at `http://localhost:8081`, the only addre
 | `npm test`                                | Runs every test: first `npm run test:core`, then `npm run test:global-settings`, even if the first fails    |
 | `npx playwright test -g "retired"`        | Runs the tests whose title matches                                                                          |
 | `npm run test:global-settings`            | Runs only the tests of group-wide settings (base prices, rules of use), which must not run alongside others |
+| `npm run lighthouse`                      | Measures the guest pages with Lighthouse (below)                                                            |
 | `npm run typecheck`                       | Type checks the tests                                                                                       |
 | `npm run format` / `npm run format:check` | Formats / checks formatting (Prettier)                                                                      |
+
+## Lighthouse
+
+`npm run lighthouse` measures the guest pages with Lighthouse's mobile settings (RIA-1117, QA Manual 5.4): the landing page, the Keycloak login page, the guest home (bikes and the pass) and the trips page, logged in as `guest.demo`. Run it against the same stack as the tests, with `DEV_USER_PASSWORD` set. Each page must score at least 95 for accessibility and 80 for performance (`lighthouse/run.ts`); it exits with an error if one misses a budget. The HTML reports and a summary go to `lighthouse-report/` (not committed). The E2E workflow runs it after the tests; a missed budget does not fail the job.
 
 ## Tests
 
@@ -54,6 +59,7 @@ Each spec names its story in the `requirements` annotation; stories that are not
 | `tests/view-pass-and-trips.spec.ts`      | RIA-117, RIA-118         | The pass and its end, in both languages; the trips and charges, never another guest's; axe                                                                                     |
 | `tests/responsive-guest.spec.ts`         | RIA-51, RIA-52, RIA-53   | Sign-up, log in, the bikes and the pass dialog on a phone viewport, with no sideways scrolling                                                                                 |
 | `tests/fleet-dashboard.spec.ts`          | RIA-120 (RIA-56, RIA-57) | Hub occupancy (full, almost empty) and open tickets; register a hub and a bike with their errors; search and low battery filter; axe                                           |
+| `tests/fleet-all-bikes.spec.ts`          | RIA-120 (RIA-1139)       | A bike on a trip and a retired bike stay listed at no hub, in both languages, and take no slot; axe                                                                            |
 | `tests/change-bike-state.spec.ts`        | RIA-91                   | Retire, deactivate and activate a bike, open a ticket from its actions; axe                                                                                                    |
 | `tests/telemetry.spec.ts`                | RIA-58                   | A battery reading sent over MQTT shows on the fleet dashboard within 5 seconds                                                                                                 |
 | `tests/open-maintenance-ticket.spec.ts`  | RIA-92                   | An operator opens a ticket; a retired bike and an empty fault are refused; a technician has no form; axe                                                                       |
@@ -68,6 +74,6 @@ Each spec names its story in the `requirements` annotation; stories that are not
 | `tests/log-out.spec.ts`                  | RIA-86                   | Log out and back on the landing page; axe on the log-in page (Keycloak theme) in English and Portuguese                                                                        |
 | `tests/switch-language.spec.ts`          | RIA-119                  | A Portuguese browser switched to English on the home page, axe in both languages; the main screens in Portuguese and back in English, no raw translation keys, the choice kept |
 | `tests/service-kpis.spec.ts`             | RIA-122, RIA-123         | The four service indicators per hotel and the technical metrics; axe                                                                                                           |
-| `tests/view-kpis.spec.ts`                | RIA-122                  | A hotel manager sees last month's four indicators for their hotel only; axe                                                                                                    |
+| `tests/view-kpis.spec.ts`                | RIA-122                  | A hotel manager sees last month's four indicators for their hotel only                                                                                                         |
 | `tests/set-base-pass-prices.spec.ts`     | RIA-121                  | A new price for new purchases at every hotel, bought passes keep theirs, invalid prices; operator refused; axe                                                                 |
 | `tests/usage-rules.spec.ts`              | RIA-96                   | The manager sets the maximum trip duration and a hub's capacity in the backoffice                                                                                              |

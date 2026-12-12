@@ -1,13 +1,14 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { PATHS } from '../../app/paths';
-import { useCurrentPass, useHubs, useMyTrips } from '../../backend/queries';
+import { useHubs, useMyPasses, useMyTrips } from '../../backend/queries';
 import type { OvertimeStatus, Trip, TripOvertime } from '../../backend/types';
 import LoadError from '../../components/ui/LoadError';
 import { EmptyState, Icon, Skeleton } from '../../components/ui/ui';
 import { formatClock, formatDateTime, formatMoney } from '../../lib/format';
 import './guest.css';
 import Pagination from '../../components/ui/Pagination';
+import PassCharges from './PassCharges';
 import { usePagination } from '../../lib/pagination';
 
 function durationSeconds(trip: Trip): number | null {
@@ -24,23 +25,23 @@ function overtimeOf(trip: Trip): OwedOvertime | null {
   return { ...overtime, status: overtime.status };
 }
 
-// The backend charges in euros; the pass names the currency when the guest still holds one.
+// The backend charges in euros; the guest's passes name the currency when there is one.
 const DEFAULT_CURRENCY = 'EUR';
 
-// The guest's trips and what they paid, newest first (RIA-118). Charges are the pass, its deposit
-// and the overtime of each trip that went over (RIA-88), so a guest whose pass has ended still sees
-// what was charged.
+// The guest's trips and what they paid, newest first (RIA-118). Charges are the overtime of each
+// trip that went over (RIA-88), and each pass bought with its deposit, closed passes included
+// (RIA-1140).
 export const TRIPS_PAGE_SIZE = 8;
 
 export default function TripsPage() {
   const { t, i18n } = useTranslation('guest');
   const trips = useMyTrips();
-  const pass = useCurrentPass();
+  const passes = useMyPasses();
   const hubs = useHubs();
   const hubName = (id: string | null) => hubs.data?.find((h) => h.id === id)?.name;
   const sorted = [...(trips.data ?? [])].sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
   const page = usePagination(sorted, TRIPS_PAGE_SIZE);
-  const currency = pass.data?.currency ?? DEFAULT_CURRENCY;
+  const currency = passes.data?.[0]?.currency ?? DEFAULT_CURRENCY;
   const overtimeCharges = sorted.flatMap((trip) => {
     const overtime = overtimeOf(trip);
     return overtime ? [{ trip, overtime }] : [];
@@ -120,9 +121,9 @@ export default function TripsPage() {
         <h2 id="charges" className="section-title">
           {t('trips.charges')}
         </h2>
-        {/* The charges come from the pass and the trips; a failure of the trips is said above. */}
-        {pass.isError && (
-          <LoadError message={t('trips.chargesError')} onRetry={() => void pass.refetch()} />
+        {/* The charges come from the passes and the trips; a failure of the trips is said above. */}
+        {passes.isError && (
+          <LoadError message={t('trips.chargesError')} onRetry={() => void passes.refetch()} />
         )}
         <ul className="history sq">
           {overtimeCharges.map(({ trip, overtime }) => (
@@ -139,32 +140,17 @@ export default function TripsPage() {
               <span className="num history-value">{money(overtime.amountCents)}</span>
             </li>
           ))}
-          {pass.data && (
-            <>
-              <li className="history-row">
-                <span className="history-main">
-                  <span className="history-title">{t(`passTypes.${pass.data.passType}.name`)}</span>
-                </span>
-                <span className="num history-value">
-                  {formatMoney(pass.data.priceCents, pass.data.currency, i18n.language)}
-                </span>
+          {passes.data?.map((pass) => (
+            <PassCharges key={pass.id} pass={pass} />
+          ))}
+          {trips.isSuccess &&
+            passes.isSuccess &&
+            passes.data.length === 0 &&
+            overtimeCharges.length === 0 && (
+              <li>
+                <EmptyState title={t('trips.noChargesTitle')} />
               </li>
-              <li className="history-row">
-                <span className="history-main">
-                  <span className="history-title">{t('pass.deposit')}</span>
-                  <span className="history-sub">{t('trips.depositHeld')}</span>
-                </span>
-                <span className="num history-value">
-                  {formatMoney(pass.data.depositCents, pass.data.currency, i18n.language)}
-                </span>
-              </li>
-            </>
-          )}
-          {trips.isSuccess && pass.isSuccess && !pass.data && overtimeCharges.length === 0 && (
-            <li>
-              <EmptyState title={t('trips.noChargesTitle')} />
-            </li>
-          )}
+            )}
         </ul>
       </section>
     </div>

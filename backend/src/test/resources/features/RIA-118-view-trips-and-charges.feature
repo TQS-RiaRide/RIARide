@@ -29,3 +29,18 @@ Feature: See trips and costs
     Then the response status is 200
     And the guest sees 2 trips, the newest with bike "EB-302" and 2 blocks of overtime, 4.00 EUR, charged
     And the trip with bike "EB-301" has no overtime
+
+  # Bug RIA-1140: a pass that closed stays in the guest's history, with what happened to its
+  # deposit (BR5).
+  @BR5
+  Scenario: A guest still sees a pass that closed, with its deposit refunded
+    Given the guest has a trip in progress with bike "EB-301"
+    And the trip has lasted 1 h 0 min
+    And the guest ends the trip at hub "Marés Praia"
+    And the payment sandbox accepts refunds
+    And it is "3 December 2026, 00:05" in Vila Ria
+    And the job that closes ended passes runs
+    And the deposits of the passes that ended are settled
+    When the guest lists their passes
+    Then the response status is 200
+    And the guest sees a closed "stay" pass with a deposit of 50.00 EUR, 50.00 EUR of it refunded

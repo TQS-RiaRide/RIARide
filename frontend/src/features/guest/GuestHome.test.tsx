@@ -5,6 +5,7 @@ import { createDemoBackend } from '../../backend/demoBackend';
 import { ProblemError } from '../../backend/problem';
 import i18n from '../../i18n';
 import { renderApp } from '../../testing/renderApp';
+import { requirement } from '../../test/xray';
 
 beforeEach(async () => {
   await i18n.changeLanguage('en');
@@ -122,7 +123,7 @@ describe('GuestHome', () => {
     expect(await screen.findByRole('dialog', { name: 'Choose your pass' })).toBeInTheDocument();
   });
 
-  // One message for a bike another guest holds or below 20 % battery (Product Owner, RIA-142).
+  // A bike another guest holds or out of service (Product Owner, RIA-142).
   it('says the bike is not available when the backend refuses it', async () => {
     const demo = createDemoBackend({ latencyMs: 0 });
     await demo.buyPass('STAY', 'pm_card_visa', 'key-1');
@@ -136,6 +137,25 @@ describe('GuestHome', () => {
 
     expect(
       await screen.findByText('This bike is not available now. Choose another bike.'),
+    ).toBeInTheDocument();
+  });
+
+  // A bike refused for its battery says so (Product Owner, RIA-1156).
+  it('says the battery is too low when the backend refuses the bike for it', async () => {
+    const demo = createDemoBackend({ latencyMs: 0 });
+    await demo.buyPass('STAY', 'pm_card_visa', 'key-1');
+    const backend: Backend = {
+      ...demo,
+      startTrip: vi.fn().mockRejectedValue(new ProblemError(409, 'Battery too low', null, [])),
+    };
+    await renderApp({ path: '/guest', user: 'guest', backend });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Unlock EB-101' }));
+
+    expect(
+      await screen.findByText(
+        "This bike's battery is too low to ride (below 20 %). Choose another bike.",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -317,6 +337,20 @@ describe('GuestHome: booking a bike', () => {
     ).toBeInTheDocument();
   });
 
+  it('says the battery is too low when a booking is refused for it', async () => {
+    await homeWithPass({
+      bookBike: vi.fn().mockRejectedValue(new ProblemError(409, 'Battery too low', null, [])),
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Book EB-101' }));
+
+    expect(
+      await screen.findByText(
+        "This bike's battery is too low to ride (below 20 %). Choose another bike.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   // BR1, RIA-1141: a pass gives no bike before the check-in day.
   it.each(['Unlock EB-101', 'Book EB-101'])(
     'names the check-in day when "%s" is refused for a stay that has not started',
@@ -338,4 +372,35 @@ describe('GuestHome: booking a bike', () => {
       ).toBeInTheDocument();
     },
   );
+});
+
+// Bug RIA-1140: after the pass closes the dashboard said "No pass yet", as if none was bought.
+describe('GuestHome after a pass closed', () => {
+  requirement('RIA-117');
+
+  it('says the pass ended and still offers a new one', async () => {
+    const backend: Backend = {
+      ...createDemoBackend({ latencyMs: 0 }),
+      currentPass: () => Promise.resolve(null),
+      myPasses: () =>
+        Promise.resolve([
+          {
+            id: 'pass-closed',
+            passType: 'ONE_DAY',
+            status: 'CLOSED',
+            priceCents: 1000,
+            depositCents: 5000,
+            currency: 'EUR',
+            depositStatus: 'REFUNDED',
+            depositRefundedCents: 5000,
+          },
+        ]),
+    };
+
+    await renderApp({ path: '/guest', user: 'guest', backend });
+
+    const card = await screen.findByRole('region', { name: 'Pass ended' });
+    expect(screen.queryByRole('heading', { name: 'No pass yet' })).not.toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: /^Buy a pass/ })).toBeInTheDocument();
+  });
 });

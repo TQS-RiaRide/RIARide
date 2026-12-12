@@ -2,9 +2,11 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Backend } from '../../backend/Backend';
 import { createDemoBackend } from '../../backend/demoBackend';
-import type { Trip } from '../../backend/types';
+import { ProblemError } from '../../backend/problem';
+import type { PassRecord, Trip } from '../../backend/types';
 import i18n from '../../i18n';
 import { renderApp } from '../../testing/renderApp';
+import { requirement } from '../../test/xray';
 import { TRIPS_PAGE_SIZE } from './TripsPage';
 
 beforeEach(async () => {
@@ -291,5 +293,117 @@ describe('TripsPage pagination', () => {
 
     expect(shownCodes(trips)).toHaveLength(TRIPS_PAGE_SIZE);
     expect(within(trips).queryByRole('navigation')).not.toBeInTheDocument();
+  });
+});
+
+// A pass whose time ran out on 29 November, with its deposit refunded in full (BR5).
+function closedPass(overrides: Partial<PassRecord> = {}): PassRecord {
+  return {
+    id: 'pass-closed',
+    passType: 'ONE_DAY',
+    status: 'CLOSED',
+    priceCents: 1000,
+    depositCents: 5000,
+    currency: 'EUR',
+    activatedAt: '2026-11-28T15:00:00Z',
+    expiresAt: '2026-11-29T15:00:00Z',
+    depositStatus: 'REFUNDED',
+    depositRefundedCents: 5000,
+    ...overrides,
+  };
+}
+
+async function renderWithPasses(passes: PassRecord[]): Promise<HTMLElement> {
+  const backend: Backend = {
+    ...createDemoBackend({ latencyMs: 0 }),
+    myTrips: () => Promise.resolve([]),
+    myPasses: () => Promise.resolve(passes),
+  };
+  await renderApp({ path: '/guest/trips', user: 'guest', backend });
+  return section(i18n.language === 'pt' ? 'Pagamentos' : 'Charges');
+}
+
+// Bug RIA-1140: a pass that closed stays in the guest's history.
+describe('TripsPage closed passes', () => {
+  requirement('RIA-118');
+
+  it('keeps the price and the refunded deposit of a pass that ended', async () => {
+    const charges = await renderWithPasses([closedPass()]);
+
+    expect(await within(charges).findByText('1-day pass')).toBeInTheDocument();
+    expect(within(charges).getByText(/^Pass ended/)).toBeInTheDocument();
+    expect(within(charges).getByText('€10.00')).toBeInTheDocument();
+    expect(within(charges).getByText('Deposit')).toBeInTheDocument();
+    expect(within(charges).getByText('Refunded €50.00')).toBeInTheDocument();
+    expect(within(charges).getByText('€50.00')).toBeInTheDocument();
+    expect(within(charges).queryByText('No charges')).not.toBeInTheDocument();
+  });
+
+  // BR5: unpaid overtime is taken from the deposit and the rest is refunded.
+  it('says how much of the deposit was refunded', async () => {
+    const charges = await renderWithPasses([closedPass({ depositRefundedCents: 4600 })]);
+
+    expect(await within(charges).findByText('Refunded €46.00')).toBeInTheDocument();
+    expect(within(charges).getByText('€50.00')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['HELD', 'Held'],
+    ['WITHHELD', 'Withheld'],
+    ['REFUND_FAILED', 'Refund failed'],
+  ] as const)('says when the deposit of an ended pass is %s', async (depositStatus, label) => {
+    const charges = await renderWithPasses([
+      closedPass({ depositStatus, depositRefundedCents: undefined }),
+    ]);
+
+    expect(await within(charges).findByText(label)).toBeInTheDocument();
+  });
+
+  it('lists every pass of the guest', async () => {
+    const charges = await renderWithPasses([
+      closedPass({
+        id: 'pass-open',
+        passType: 'STAY',
+        status: 'INACTIVE',
+        priceCents: 2500,
+        expiresAt: undefined,
+        depositStatus: 'HELD',
+        depositRefundedCents: undefined,
+      }),
+      closedPass(),
+    ]);
+
+    expect(await within(charges).findByText('Stay pass')).toBeInTheDocument();
+    expect(within(charges).getByText('1-day pass')).toBeInTheDocument();
+    expect(within(charges).getByText('€25.00')).toBeInTheDocument();
+    expect(within(charges).getByText('€10.00')).toBeInTheDocument();
+    expect(within(charges).getByText('Held')).toBeInTheDocument();
+    expect(within(charges).getByText('Refunded €50.00')).toBeInTheDocument();
+  });
+
+  it('shows an ended pass and its deposit in Portuguese', async () => {
+    await i18n.changeLanguage('pt');
+
+    const charges = await renderWithPasses([closedPass({ depositRefundedCents: 4600 })]);
+
+    expect(await within(charges).findByText('Passe 1 dia')).toBeInTheDocument();
+    expect(within(charges).getByText(/^Passe terminado/)).toBeInTheDocument();
+    expect(within(charges).getByText('Caução')).toBeInTheDocument();
+    expect(within(charges).getByText('Devolvida 46,00 €')).toBeInTheDocument();
+  });
+
+  it('says the charges could not be loaded, not that there are none', async () => {
+    const backend: Backend = {
+      ...createDemoBackend({ latencyMs: 0 }),
+      myTrips: () => Promise.resolve([]),
+      myPasses: () => Promise.reject(new ProblemError(503, 'Unavailable', '', [])),
+    };
+    await renderApp({ path: '/guest/trips', user: 'guest', backend });
+
+    // The query is retried once, a second later (App.tsx), before it fails.
+    expect(
+      await within(section('Charges')).findByRole('alert', {}, { timeout: 4000 }),
+    ).toHaveTextContent('We could not load your charges.');
+    expect(within(section('Charges')).queryByText('No charges')).not.toBeInTheDocument();
   });
 });

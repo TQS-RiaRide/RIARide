@@ -32,6 +32,9 @@ public interface PassRepository extends JpaRepository<Pass, UUID> {
   /** Finds a pass of the guest in any of the given statuses. */
   Optional<Pass> findFirstByGuestIdAndStatusIn(UUID guestId, Collection<PassStatus> statuses);
 
+  /** Returns the guest's latest passes, closed ones included, newest first (bug RIA-1140). */
+  List<Pass> findTop100ByGuestIdOrderByCreatedAtDesc(UUID guestId);
+
   /**
    * Returns the ids of the passes that have ended by the given time (RIA-89).
    *

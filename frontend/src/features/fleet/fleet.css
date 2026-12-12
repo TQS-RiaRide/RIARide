@@ -25,6 +25,12 @@
   font-weight: 500;
 }
 
+/* About four compact ticket rows; the rest scrolls (the box is focusable, see FleetPage). */
+.ticket-scroll {
+  max-height: 15rem;
+  overflow-y: auto;
+}
+
 /* Hub occupancy */
 .occupancy {
   display: grid;
@@ -401,19 +407,4 @@ button.occupancy-row:hover {
 
 .field-narrow {
   max-width: 160px;
-}
-
-.check {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--hit);
-  font-size: var(--text-sm);
-  cursor: pointer;
-}
-
-.check input {
-  width: 20px;
-  height: 20px;
-  accent-color: var(--color-ink);
 }

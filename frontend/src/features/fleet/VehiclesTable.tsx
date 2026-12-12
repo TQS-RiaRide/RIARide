@@ -186,7 +186,8 @@ export default function VehiclesTable(props: VehiclesTableProps) {
                   {vehicle.code}
                 </th>
                 <td>
-                  {vehicle.hubName ?? (vehicle.status === 'IN_USE' ? t('table.onTrip') : '—')}
+                  {vehicle.hubName ??
+                    t(vehicle.status === 'IN_USE' ? 'table.onTrip' : 'table.noHub')}
                 </td>
                 <td>
                   <StatusPill status={vehicle.status} />
