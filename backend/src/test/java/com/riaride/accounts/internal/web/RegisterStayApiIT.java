@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import com.jayway.jsonpath.JsonPath;
 import com.riaride.IntegrationTest;
 import java.time.Instant;
 import java.util.List;
@@ -349,5 +350,72 @@ class RegisterStayApiIT {
         .andExpect(jsonPath("$.status").value(422));
 
     assertThat(staysFor("Estadia Terminada")).isZero();
+  }
+
+  // RIA-1106: GET /api/v1/stays lists the stays that have not ended, so the backoffice shows
+  // the stays registered on any device, not only the ones this browser registered.
+  private ResultActions getStays(String token) throws Exception {
+    var request = MockMvcRequestBuilders.get(STAYS);
+    if (token != null) {
+      request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+    }
+    return mvc.perform(request);
+  }
+
+  @Requirement("RIA-50")
+  @Test
+  void shouldListTheManagersStaysWithTheirCodesAndNotAnotherHotels() throws Exception {
+    var registered =
+        postStay(MANAGER_PRAIA, body(MARES_PRAIA, "Lista Praia", "2026-12-01", "2026-12-05"))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    var code = JsonPath.<String>read(registered, "$.stayCode");
+    postStay(ADMIN, body(MARES_CENTRO, "Lista Centro", "2026-12-01", "2026-12-05"))
+        .andExpect(status().isCreated());
+
+    getStays(MANAGER_PRAIA)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[?(@.guestName == 'Lista Praia')].stayCode").value(code))
+        .andExpect(jsonPath("$[?(@.guestName == 'Lista Praia')].hotelId").value(MARES_PRAIA))
+        .andExpect(jsonPath("$[?(@.guestName == 'Lista Centro')]").isEmpty())
+        .andExpect(jsonPath("$[?(@.hotelId != '" + MARES_PRAIA + "')]").isEmpty());
+  }
+
+  @Requirement("RIA-50")
+  @Test
+  void shouldListTheStaysOfEveryHotelForAnAdmin() throws Exception {
+    postStay(ADMIN, body(MARES_CENTRO, "Lista Admin Centro", "2026-12-01", "2026-12-05"))
+        .andExpect(status().isCreated());
+    postStay(ADMIN, body(MARES_PRAIA, "Lista Admin Praia", "2026-12-01", "2026-12-05"))
+        .andExpect(status().isCreated());
+
+    getStays(ADMIN)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[?(@.guestName == 'Lista Admin Centro')]").isNotEmpty())
+        .andExpect(jsonPath("$[?(@.guestName == 'Lista Admin Praia')]").isNotEmpty());
+  }
+
+  @Requirement("RIA-50")
+  @Test
+  void shouldListNoStayForAManagerWhoseTokenHasNoHotel() throws Exception {
+    getStays(MANAGER_NO_HOTEL).andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+  }
+
+  @Requirement("RIA-50")
+  @Test
+  void shouldReturn403ProblemWhenAGuestListsStays() throws Exception {
+    getStays(GUEST)
+        .andExpect(status().isForbidden())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON));
+  }
+
+  @Requirement("RIA-50")
+  @Test
+  void shouldReturn401ProblemWhenStaysAreListedWithoutAToken() throws Exception {
+    getStays(null)
+        .andExpect(status().isUnauthorized())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON));
   }
 }

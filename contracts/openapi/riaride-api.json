@@ -436,6 +436,25 @@
       }
     },
     "/api/v1/stays" : {
+      "get" : {
+        "tags" : [ "stay-controller" ],
+        "operationId" : "current_1",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/StayResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "post" : {
         "tags" : [ "stay-controller" ],
         "operationId" : "register",
@@ -909,7 +928,7 @@
     "/api/v1/reservations/current" : {
       "get" : {
         "tags" : [ "reservation-controller" ],
-        "operationId" : "current_1",
+        "operationId" : "current_2",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -927,7 +946,7 @@
     "/api/v1/passes/current" : {
       "get" : {
         "tags" : [ "pass-controller" ],
-        "operationId" : "current_2",
+        "operationId" : "current_3",
         "responses" : {
           "200" : {
             "description" : "OK",

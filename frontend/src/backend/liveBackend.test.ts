@@ -4,7 +4,6 @@ import type { Backend } from './Backend';
 import { createLiveBackend, isActiveTrip } from './liveBackend';
 import { InvalidResponseError } from './parse';
 import { NetworkError, ProblemError } from './problem';
-import { createRegistryStore, type RegistryStore } from './registry';
 import type { Hub, Trip } from './types';
 
 type Route = (init: RequestInit) => Response;
@@ -50,7 +49,6 @@ function problem(status: number, body: Record<string, unknown>): Response {
 
 let routes: Map<string, Route>;
 let fetchImpl: ReturnType<typeof vi.fn<typeof fetch>>;
-let registry: RegistryStore;
 let backend: Backend;
 const getToken = vi.fn(() => Promise.resolve('guest-token'));
 
@@ -75,8 +73,7 @@ beforeEach(() => {
       answer ? answer(init ?? {}) : problem(404, { title: `No route for ${key}` }),
     );
   });
-  registry = createRegistryStore(() => 'guest-a');
-  backend = createLiveBackend({ getToken, registry, fetchImpl });
+  backend = createLiveBackend({ getToken, fetchImpl });
 });
 
 afterEach(() => {
@@ -545,7 +542,6 @@ describe('live backend: hubs and fleet', () => {
       type: 'E_BIKE',
     });
     expect(vehicle.id).toBe('v-9');
-    expect(registry.read().vehicles).toEqual([{ id: 'v-9', code: 'EB-9', hubId: 'h-farol' }]);
   });
 
   describe('bikes without a hub', () => {
@@ -649,7 +645,8 @@ describe('live backend: tickets and stays', () => {
     await expect(backend.tickets()).rejects.toThrow('The backend returned an invalid tickets');
   });
 
-  it('registers a stay and lists it', async () => {
+  // RIA-1106: the stays come from the API, so one registered on another device shows too.
+  it('registers a stay with a POST and lists the stays from the API', async () => {
     const stay = {
       id: 's-1',
       hotelId: 'hotel-1',
@@ -659,7 +656,9 @@ describe('live backend: tickets and stays', () => {
       checkOut: '2026-11-27',
       status: 'ACTIVE',
     };
+    const elsewhere = { ...stay, id: 's-2', guestName: 'Rui Ficticio', stayCode: 'PRAIA-9M2P' };
     route('POST', '/api/v1/stays', json(stay, 201));
+    route('GET', '/api/v1/stays', json([stay, elsewhere]));
 
     await backend.registerStay({
       hotelId: 'hotel-1',
@@ -668,7 +667,13 @@ describe('live backend: tickets and stays', () => {
       checkOut: '2026-11-27',
     });
 
-    expect(await backend.stays()).toEqual([stay]);
+    expect(await backend.stays()).toEqual([stay, elsewhere]);
+  });
+
+  it('rejects a stay list that is not an array', async () => {
+    route('GET', '/api/v1/stays', json({ not: 'a list' }));
+
+    await expect(backend.stays()).rejects.toThrow(InvalidResponseError);
   });
 
   it('rejects a stay the backend refuses, naming the field', async () => {
@@ -692,48 +697,6 @@ describe('live backend: tickets and stays', () => {
 
     expect(error).toBeInstanceOf(ProblemError);
     expect((error as ProblemError).fields).toEqual(['checkOut']);
-    expect(await backend.stays()).toEqual([]);
-  });
-});
-
-describe('live backend: registry', () => {
-  it('replaces a remembered entry with the same id instead of duplicating it', async () => {
-    const stay = {
-      id: 's-1',
-      hotelId: 'hotel-1',
-      guestName: 'Ana Ficticia',
-      stayCode: 'PRAIA-7K4Q',
-      checkIn: '2026-11-24',
-      checkOut: '2026-11-27',
-      status: 'ACTIVE' as const,
-    };
-    registry.update((current) => ({
-      ...current,
-      hubs: [{ ...HUB, name: 'Old name' }],
-      vehicles: [{ id: 'v-9', code: 'EB-9', hubId: null }],
-      stays: [{ ...stay, guestName: 'Old name' }],
-    }));
-    route('POST', '/api/v1/hubs', json(HUB, 201));
-    route(
-      'POST',
-      '/api/v1/hubs/h-farol/vehicles',
-      json({ id: 'v-9', code: 'EB-9', type: 'E_BIKE', status: 'AVAILABLE', hubId: 'h-farol' }),
-    );
-    route('POST', '/api/v1/stays', json(stay, 201));
-
-    await backend.registerHub({ ...HUB, hotel: null });
-    await backend.registerVehicle('h-farol', 'EB-9');
-    await backend.registerStay({
-      hotelId: 'hotel-1',
-      guestName: 'Ana Ficticia',
-      checkIn: '2026-11-24',
-      checkOut: '2026-11-27',
-    });
-
-    const remembered = registry.read();
-    expect(remembered.hubs).toEqual([HUB]);
-    expect(remembered.vehicles).toEqual([{ id: 'v-9', code: 'EB-9', hubId: 'h-farol' }]);
-    expect(remembered.stays).toEqual([stay]);
   });
 });
 
