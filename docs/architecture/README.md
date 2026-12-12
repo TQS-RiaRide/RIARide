@@ -282,12 +282,12 @@ The `PaymentGateway` port reports a failed charge as transient (network error, S
 
 | KPI | Per hotel, for the month (Product Owner decision, RIA-127) |
 |---|---|
-| Utilization | Trip time of the trips that started at the hotel's hubs in the month (the whole trip, even past the month's end) over the time the hotel's bikes were in the fleet during the month: from the month's start, or from `vehicle.created_at` for a bike registered during it |
-| Availability against the SLA | Share of the tickets of the hotel's bikes closed in the month that were closed by their deadline (`resolved_at <= sla_due_at`, 24 h after opening; RIA-92) |
+| Utilization | Trip time of the trips that started at the hotel's hubs in the month (the whole trip, even past the month's end) over the time the bikes spent at the hotel's hubs during the month, from the month's start or from `vehicle.created_at` for a bike registered during it |
+| Availability against the SLA | Share of the tickets closed in the month that were closed by their deadline (`resolved_at <= sla_due_at`, 24 h after opening; RIA-92); a ticket counts for the hotel whose hub the bike was at when the ticket was opened |
 | Trips per day | Trips that started at the hotel's hubs in the month (ended or still in use) over the month's days |
 | Average time to repair | Mean of `resolved_at − opened_at` of the tickets closed in the month |
 
-Each value is rounded to one decimal, half up; an empty month gives zero for all four, never an error. The response also carries the number of trips. A trip counts for the hotel of the hub it started at (`trip.hub_id`), so a trip that starts at a tourist spot counts for no hotel, wherever it ends. A bike counts for the hotel of the hub it is docked at when the KPIs are read, the only link from a bike to a hotel: a bike being ridden, retired or deactivated by an operator is not in any hotel's fleet, and a bike moved to another hotel takes its tickets of the month with it. A history of vehicle states would remove this approximation.
+Each value is rounded to one decimal, half up; an empty month gives zero for all four, never an error. The response also carries the number of trips. A trip counts for the hotel of the hub it started at (`trip.hub_id`), so a trip that starts at a tourist spot counts for no hotel, wherever it ends. A bike counts for the hotel of the hub where it was at each moment, rebuilt from its trips (RIA-1130): it is at the start hub of its first trip until then (at its current hub if it has made none), moves to a trip's end hub when the trip ends, and counts for the hub it left while it is ridden. A month already closed therefore keeps its values when a bike later moves to another hotel, and a bike's month is split between the hotels it was at. A retired or deactivated bike is still left out of every month, since its status has no history.
 
 ## 8. Vehicle lifecycle
 
