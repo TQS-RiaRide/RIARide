@@ -237,4 +237,15 @@ class TripTest {
         .isInstanceOf(IllegalStateException.class);
     assertThat(trip.getFailedAt()).isEqualTo(secondsAfterRequest(30));
   }
+
+  @Requirement("RIA-54")
+  @Test
+  void shouldBeNewUntilItIsStoredOrLoaded() {
+    var trip = startingTrip();
+    assertThat(trip.isNew()).isTrue();
+
+    trip.markNotNew();
+
+    assertThat(trip.isNew()).isFalse();
+  }
 }

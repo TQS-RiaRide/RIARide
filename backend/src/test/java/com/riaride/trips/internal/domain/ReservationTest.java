@@ -141,4 +141,15 @@ class ReservationTest {
     assertThatThrownBy(reservation::expire).isInstanceOf(IllegalStateException.class);
     assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.CANCELLED);
   }
+
+  @Requirement("RIA-54")
+  @Test
+  void shouldBeNewUntilItIsStoredOrLoaded() {
+    var reservation = Reservation.hold(PASS, EB_201, NOW, HOLD);
+    assertThat(reservation.isNew()).isTrue();
+
+    reservation.markNotNew();
+
+    assertThat(reservation.isNew()).isFalse();
+  }
 }

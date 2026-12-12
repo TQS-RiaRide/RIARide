@@ -140,4 +140,25 @@ class PassDepositTest {
     assertThatThrownBy(() -> pass.depositRefundRequested(AFTER))
         .isInstanceOf(IllegalStateException.class);
   }
+
+  // The boundary of a valid refund: a deposit kept in full is refunded as 0 cents, which is not a
+  // negative amount.
+  @Requirement("RIA-114")
+  @Test
+  void shouldRecordARefundOfNothingWhenTheUnpaidOvertimeTakesTheWholeDeposit() {
+    var pass = closedPass();
+
+    pass.depositRefunded(0);
+
+    assertThat(pass.getDepositStatus()).isEqualTo(DepositStatus.REFUNDED);
+    assertThat(pass.getDepositRefundedCents()).isZero();
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldRefuseANegativeRefund() {
+    var pass = closedPass();
+
+    assertThatThrownBy(() -> pass.depositRefunded(-1)).isInstanceOf(IllegalArgumentException.class);
+  }
 }
