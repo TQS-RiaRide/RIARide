@@ -20,6 +20,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 public class PendingPurchaseSteps {
 
   private static final String SEARCH = "/v1/payment_intents/search";
+  private static final String LIST = "/v1/payment_intents";
 
   private final JdbcTemplate jdbc;
   private final StalePurchaseReconciliationJob job;
@@ -61,6 +62,15 @@ public class PendingPurchaseSteps {
   @Given("the payment sandbox shows no payment for that purchase")
   public void theSandboxShowsNoPayment() {
     searchAnswers();
+    // An empty search is checked against the list of recent payment intents (review of #192).
+    CucumberSpringConfiguration.STRIPE.stubFor(
+        get(urlPathEqualTo(LIST))
+            .willReturn(
+                okJson(
+                    """
+                    {"object": "list", "url": "/v1/payment_intents", "has_more": false,
+                     "data": []}
+                    """)));
   }
 
   @Given("the payment sandbox shows a payment still processing for that purchase")
