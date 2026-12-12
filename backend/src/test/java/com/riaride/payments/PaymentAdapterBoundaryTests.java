@@ -48,7 +48,8 @@ class PaymentAdapterBoundaryTests {
   }
 
   // The adapter talks to the provider and nothing else: what is recorded about a payment is the
-  // ledger's business, so another gateway cannot skip or change it.
+  // ledger's business, so another gateway cannot skip or change it. The ledger's API lives in the
+  // module package, next to the port, so it is banned by name as well as by package.
   @Test
   void theStripeAdapterDoesNotTouchTheLedger() {
     noClasses()
@@ -57,17 +58,30 @@ class PaymentAdapterBoundaryTests {
         .should()
         .dependOnClassesThat()
         .resideInAPackage("com.riaride.payments.internal.ledger..")
+        .orShould()
+        .dependOnClassesThat()
+        .belongToAnyOf(PaymentLedger.class, DepositRefunds.class, OvertimeCharges.class)
         .check(CLASSES);
   }
 
+  // An allowlist, so a module added later is covered without editing the rule: the adapter may use
+  // itself, the module's own package (the port, its value types and exceptions), the SDK, and
+  // framework and JDK types, and nothing else of the platform.
   @Test
-  void theStripeAdapterDoesNotKnowTheModulesThatPay() {
-    noClasses()
+  void theStripeAdapterDependsOnlyOnThePortTheSdkAndTheFramework() {
+    classes()
         .that()
         .resideInAPackage(STRIPE_ADAPTER)
         .should()
-        .dependOnClassesThat()
-        .resideInAnyPackage("com.riaride.passes..", "com.riaride.trips..", "com.riaride.accounts..")
+        .onlyDependOnClassesThat()
+        .resideInAnyPackage(
+            STRIPE_ADAPTER,
+            "com.riaride.payments",
+            "com.stripe..",
+            "java..",
+            "jakarta.validation..",
+            "org.slf4j..",
+            "org.springframework..")
         .check(CLASSES);
   }
 
