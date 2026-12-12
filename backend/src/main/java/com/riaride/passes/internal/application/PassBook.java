@@ -7,6 +7,7 @@ import com.riaride.passes.internal.persistence.PassQuoteRepository;
 import com.riaride.passes.internal.persistence.PassRepository;
 import com.riaride.payments.PaymentLedger;
 import com.riaride.payments.PurchaseResult;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,23 +58,32 @@ public class PassBook {
    * Marks the reserved pass paid and records its payment in the same transaction.
    *
    * <p>There is thus never a paid pass without its payment, or a payment without its pass. The
-   * given pass is marked paid too.
+   * given pass is marked paid too. The pass row is locked, so the reconciliation job (RIA-174) and
+   * this purchase never both confirm it. If it is already paid, by the job or by a concurrent
+   * request with the same key, the charge of this request was that same payment (the provider
+   * replays a charge for its idempotency key): the pass is returned as it is, and no second payment
+   * is recorded.
    *
    * @param pass the reserved pass
    * @param idempotencyKey the guest-scoped idempotency key of the purchase
    * @param result the payment provider's result of the charge
-   * @throws IllegalStateException if the reservation no longer exists or is no longer pending
+   * @return the pass, if it was already paid; empty if this call confirmed it
+   * @throws IllegalStateException if the reservation no longer exists
    */
   @Transactional
-  public void confirm(Pass pass, String idempotencyKey, PurchaseResult result) {
+  public Optional<Pass> confirm(Pass pass, String idempotencyKey, PurchaseResult result) {
     var stored =
         passes
-            .findById(pass.getId())
+            .findByIdForUpdate(pass.getId())
             .orElseThrow(() -> new IllegalStateException("No reserved pass"));
+    if (stored.getStatus() != PassStatus.PENDING) {
+      return Optional.of(stored);
+    }
     stored.confirmPayment();
     pass.confirmPayment();
     passes.saveAndFlush(stored);
     ledger.recordPurchase(stored.getId(), idempotencyKey, stored.amountToCharge(), result);
+    return Optional.empty();
   }
 
   /**

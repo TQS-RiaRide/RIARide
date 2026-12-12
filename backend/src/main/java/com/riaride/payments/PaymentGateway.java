@@ -50,7 +50,7 @@ public interface PaymentGateway {
    *
    * @param reference the reference the purchase was sent with, such as {@code pass-<id>}
    * @return the provider's references of the successful payment, or empty if no payment with this
-   *     reference succeeded
+   *     reference succeeded or the one that did was refunded
    * @throws TransientPaymentException if a payment with this reference is still processing, or the
    *     provider cannot answer now
    * @throws PermanentPaymentException if the provider refuses the lookup for good
