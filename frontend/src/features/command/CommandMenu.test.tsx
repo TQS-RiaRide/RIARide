@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import i18n from '../../i18n';
 import { IS_MAC } from '../../lib/hooks';
 import { renderApp } from '../../testing/renderApp';
+import { linkToStory } from '../../test/xray';
 
 // The command menu (⌘K / Ctrl K): go anywhere, find a bike or a hub, or run the page's actions.
 
@@ -96,6 +97,18 @@ describe('CommandMenu', () => {
     expect(screen.getByRole('searchbox', { name: 'Code or hub' })).toHaveValue('EB-401');
     expect(await screen.findByRole('rowheader', { name: 'EB-401' })).toBeInTheDocument();
     expect(screen.queryByRole('rowheader', { name: 'EB-101' })).not.toBeInTheDocument();
+  });
+
+  // RIA-1139: a retired bike is at no hub, but it is not on a trip either.
+  it('says whether a bike without a hub is on a trip', async (context) => {
+    await linkToStory('RIA-120')(context);
+    await renderApp({ path: '/maintenance', user: 'operator' });
+    const menu = await openMenu();
+
+    expect(await within(menu).findByRole('option', { name: /^EB-514/ })).toHaveTextContent(
+      'On a trip',
+    );
+    expect(within(menu).getByRole('option', { name: /^EB-099/ })).toHaveTextContent('No hub');
   });
 
   it('filters the dashboard to a hub chosen in the menu', async () => {

@@ -6,7 +6,6 @@ import { routes } from './app/routes';
 import type { Backend } from './backend/Backend';
 import { BackendProvider } from './backend/BackendContext';
 import { createLiveBackend } from './backend/liveBackend';
-import { createRegistryStore } from './backend/registry';
 import { useAuth } from './features/auth/useAuth';
 
 interface AppProps {
@@ -26,14 +25,9 @@ function newQueryClient(): QueryClient {
 }
 
 export default function App({ backend: given, initialPath }: AppProps) {
-  const { state, getToken } = useAuth();
+  const { getToken } = useAuth();
   const [queryClient] = useState(newQueryClient);
-  const userId = state.status === 'authenticated' ? state.user.id : 'anonymous';
-
-  const backend = useMemo(
-    () => given ?? createLiveBackend({ getToken, registry: createRegistryStore(() => userId) }),
-    [given, getToken, userId],
-  );
+  const backend = useMemo(() => given ?? createLiveBackend({ getToken }), [given, getToken]);
 
   const [router] = useState(() =>
     initialPath === undefined

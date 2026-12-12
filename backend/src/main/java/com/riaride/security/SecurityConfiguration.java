@@ -54,10 +54,16 @@ class SecurityConfiguration {
                 // Stay registration (RIA-50): hotel managers and admins only.
                 .requestMatchers(HttpMethod.POST, "/api/v1/stays")
                 .hasAnyRole("HOTEL_MANAGER", "ADMIN")
+                // The stays that have not ended (RIA-1106), for the backoffice.
+                .requestMatchers(HttpMethod.GET, "/api/v1/stays")
+                .hasAnyRole("HOTEL_MANAGER", "ADMIN")
                 // Vehicles at a hub (RIA-53, RIA-59): guests choose a bike, operators and admins
                 // follow the fleet.
                 .requestMatchers(HttpMethod.GET, "/api/v1/hubs/*/vehicles")
                 .hasAnyRole("GUEST", "OPERATOR", "ADMIN")
+                // The whole fleet, bikes at no hub included (RIA-1139): operators and admins only.
+                .requestMatchers(HttpMethod.GET, "/api/v1/vehicles")
+                .hasAnyRole("OPERATOR", "ADMIN")
                 // Hub registration (RIA-56): operators and admins only.
                 .requestMatchers(HttpMethod.POST, "/api/v1/hubs")
                 .hasAnyRole("OPERATOR", "ADMIN")
@@ -101,9 +107,14 @@ class SecurityConfiguration {
                 // that the caller is the ticket's technician.
                 .requestMatchers(HttpMethod.POST, "/api/v1/tickets/*/close")
                 .hasRole("TECHNICIAN")
-                // The dashboard's open tickets with their out-of-SLA mark (RIA-95): operators and
-                // admins only. An exact path, so it never matches GET /api/v1/tickets/*.
+                // The tickets page's list of open tickets with their out-of-SLA mark (RIA-95):
+                // operators and admins only. An exact path, so it never matches
+                // GET /api/v1/tickets/*.
                 .requestMatchers(HttpMethod.GET, "/api/v1/tickets")
+                .hasAnyRole("OPERATOR", "ADMIN")
+                // The fleet dashboard (RIA-120), which reuses the open tickets: operators and
+                // admins only.
+                .requestMatchers(HttpMethod.GET, "/api/v1/fleet-dashboard")
                 .hasAnyRole("OPERATOR", "ADMIN")
                 // A technician's own open tickets (RIA-93). Must stay before any later rule for
                 // GET /api/v1/tickets/*, which would also match this path.

@@ -9,7 +9,8 @@ Feature: Service KPIs
   - utilization: trip time divided by the time the bikes were in the fleet (not retired or
     deactivated);
   - availability against the SLA: the share of the tickets closed in the month that were closed
-    within their 24-hour deadline (RIA-95);
+    within their 24-hour deadline (RIA-95), and 100 % when no ticket was closed, since none was late
+    (Product Owner decision, RIA-1131);
   - trips per day: the trips started in the month divided by the days in the month;
   - time to repair: the average time from opening to closing of the tickets closed in the month.
 
@@ -46,15 +47,15 @@ Feature: Service KPIs
     Then the response status is 200
     And the KPIs of "Marés Centro" for November 2026 count 1 trip
 
-  Scenario: A month with no trips and no tickets gives zero, not an error
+  Scenario: A month with no trips and no tickets gives zero, and full availability, not an error
     Given hub "Marés Centro" had 3 bikes in the fleet for the whole of November 2026
     When the manager opens the service KPIs
     Then the response status is 200
     And the KPIs of "Marés Centro" for November 2026 are:
-      | utilization                  | 0.0 % |
-      | availability against the SLA | 0.0 % |
-      | trips per day                | 0.0   |
-      | average time to repair       | 0.0 h |
+      | utilization                  | 0.0 %   |
+      | availability against the SLA | 100.0 % |
+      | trips per day                | 0.0     |
+      | average time to repair       | 0.0 h   |
 
   Scenario: A guest cannot open the service KPIs
     Given a user "Rita Almeida" with the "guest" role is logged in

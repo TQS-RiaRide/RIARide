@@ -45,6 +45,7 @@
     "battery": "Bateria",
     "actions": "Ações",
     "onTrip": "Numa viagem",
+    "noHub": "Sem hub",
     "actionsFor": "Ações para {{code}}",
     "changeStatus": "Mudar estado",
     "openTicket": "Abrir um pedido",

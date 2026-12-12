@@ -71,9 +71,6 @@ Feature: Assign a ticket to a technician
     And the problem detail reports an invalid field "technicianId"
     And the ticket is still assigned to nobody
 
-  # RIA-94 adds the closed status, and with it the step "Given a ticket that is no longer open"
-  # and this scenario's step definitions; until then the runner excludes it (@wip).
-  @wip
   Scenario: Assigning a ticket that is no longer open
     Given a ticket that is no longer open
     When an operator assigns it to a technician

@@ -173,7 +173,14 @@
     "emptyTitle": "Ainda sem viagens",
     "emptyBody": "As suas viagens aparecem aqui depois de andar.",
     "charges": "Pagamentos",
-    "depositHeld": "Retida",
+    "deposit": "Caução",
+    "depositStatus": {
+      "HELD": "Retida",
+      "REFUNDED": "Devolvida {{amount}}",
+      "WITHHELD": "Não devolvida",
+      "REFUND_FAILED": "A devolução falhou"
+    },
+    "chargesError": "Não foi possível carregar os seus pagamentos.",
     "noChargesTitle": "Sem pagamentos",
     "overtime": "Tempo extra {{amount}}",
     "overtimeCharge": "Tempo extra, bicicleta {{vehicle}}",
