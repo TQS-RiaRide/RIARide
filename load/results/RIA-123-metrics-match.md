@@ -43,5 +43,6 @@ docker compose -f infra/compose.yaml --profile monitoring up -d
 # then, back in the first terminal, from the repository root:
 docker run --rm --user "$(id -u):$(id -g)" --network host -e BASE_URL=http://localhost:8080 \
   -v "$PWD/load:/load:ro" -v "$PWD/load/results:/load/results" \
-  grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e run /load/api-metrics.js
+  grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e \
+  run --summary-export /load/results/api-metrics-summary.json /load/api-metrics.js
 ```

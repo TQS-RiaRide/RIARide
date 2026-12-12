@@ -12,10 +12,10 @@ It uses the public price list because it needs no login, no seed data and change
 # from the repository root; BASE_URL defaults to http://localhost:8080
 docker run --rm --user "$(id -u):$(id -g)" --network host -e BASE_URL=http://localhost:8080 \
   -v "$PWD/load:/load:ro" -v "$PWD/load/results:/load/results" \
-  grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e run /load/api-metrics.js
+  grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e run --summary-export /load/results/api-metrics-summary.json /load/api-metrics.js
 ```
 
-The `--user` form has not been run yet (the recorded run used the command without it). `--user` lets k6 write to `results/` (the image runs as another user, and the summary would fail with "permission denied"). `--network host` makes `localhost` the host. `results/` is mounted read-write: k6 writes `api-metrics-summary.json` there (git-ignored). The script imports k6's summary helper from `jslib.k6.io`, so it needs internet access.
+The recorded run used the command without `--user`; this form was checked on 12 December with one iteration and no network, and wrote the summary. `--user` lets k6 write to `results/` (the image runs as another user, and the summary would fail with "permission denied"). `--network host` makes `localhost` the host. `results/` is mounted read-write: `--summary-export` makes k6 write `api-metrics-summary.json` there (git-ignored); the text summary goes to the terminal. The script imports only k6's built-in modules, so it runs offline with the pinned image.
 
 ### Comparison procedure
 

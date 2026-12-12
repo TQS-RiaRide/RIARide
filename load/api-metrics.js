@@ -3,7 +3,6 @@
 // It is not the book-and-start load test: see load/README.md.
 import http from 'k6/http';
 import { check, sleep } from 'k6';
-import { textSummary } from 'https://jslib.k6.io/k6-summary/0.1.0/index.js';
 
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
 
@@ -32,11 +31,4 @@ export default function () {
   const response = http.get(`${BASE_URL}/api/v1/pass-prices`);
   check(response, { 'status is 200': (r) => r.status === 200 });
   sleep(0.2);
-}
-
-export function handleSummary(data) {
-  return {
-    stdout: textSummary(data, { indent: ' ', enableColors: false }),
-    '/load/results/api-metrics-summary.json': JSON.stringify(data, null, 2),
-  };
 }
