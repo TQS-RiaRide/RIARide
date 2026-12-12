@@ -10,7 +10,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
 // Sends the trips module's commands to the bike only after the transaction that decided them
 // commits. The simulator answers UNLOCK with telemetry at once, so the trip must already be stored
 // when that answer arrives; and a rolled-back start must never unlock a bike. An ended trip
-// (RIA-55) locks the bike at the hub it was returned to.
+// (RIA-55) locks the bike at the hub it was returned to, as does an unlock with no trip after it
+// (RIA-1134).
 @Component
 class VehicleCommandSender {
 
@@ -33,6 +34,14 @@ class VehicleCommandSender {
         "LOCK",
         failed.vehicleCode(),
         () -> commands.lock(failed.vehicleCode(), Objects.toString(failed.hubId(), null)));
+  }
+
+  @TransactionalEventListener
+  void on(UnexpectedUnlock unexpected) {
+    send(
+        "LOCK",
+        unexpected.vehicleCode(),
+        () -> commands.lock(unexpected.vehicleCode(), unexpected.hubId().toString()));
   }
 
   @TransactionalEventListener

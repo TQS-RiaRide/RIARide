@@ -47,6 +47,7 @@ class UnlockConfirmationListenerTest {
   private static final UUID PASS = UUID.fromString("0ca7add9-0d29-380f-80b5-f8bed8397bea");
   private static final UUID VEHICLE = UUID.fromString("00000000-0000-0000-0000-0000000e0201");
   private static final UUID HUB = UUID.fromString("00000000-0000-0000-0000-00000000a001");
+  private static final UUID END_HUB = UUID.fromString("00000000-0000-0000-0000-00000000a002");
   private static final TripsProperties PROPERTIES =
       new TripsProperties(TIMEOUT, Duration.ofMinutes(15));
 
@@ -178,6 +179,37 @@ class UnlockConfirmationListenerTest {
 
     listenerAt(10)
         .on(new VehicleUnlocked("EB-999", UUID.randomUUID().toString(), REQUESTED.plusSeconds(9)));
+
+    verifyNoInteractions(vehicles, passes, events);
+  }
+
+  // RIA-1134: an unlock long after the bike's last trip ended is not a ride; the bike is locked at
+  // the hub it was returned to.
+  @Requirement("RIA-55")
+  @Test
+  void shouldLockABikeUnlockedWellAfterItsLastTripEnded() {
+    givenTheBikesLatestTripIsTheStartingOne();
+    var ended = REQUESTED.plus(Duration.ofMinutes(40));
+    trip.confirmUnlock(REQUESTED.plusSeconds(5), REQUESTED.plusSeconds(5), TIMEOUT);
+    trip.end(END_HUB, ended);
+
+    listenerAt(3600).on(unlockedAt(ended.plus(Duration.ofMinutes(10))));
+
+    assertThat(trip.getStatus()).isEqualTo(TripStatus.ENDED);
+    verify(events).publishEvent(new UnexpectedUnlock("EB-201", END_HUB));
+    verifyNoInteractions(vehicles, passes);
+  }
+
+  // A reading sent during the ride and handled after its end is no reason to lock it again.
+  @Requirement("RIA-55")
+  @Test
+  void shouldIgnoreAnUnlockSentDuringTheRideAndHandledAfterTheEnd() {
+    givenTheBikesLatestTripIsTheStartingOne();
+    var ended = REQUESTED.plus(Duration.ofMinutes(40));
+    trip.confirmUnlock(REQUESTED.plusSeconds(5), REQUESTED.plusSeconds(5), TIMEOUT);
+    trip.end(END_HUB, ended);
+
+    listenerAt(2402).on(unlockedAt(ended.minusSeconds(3)));
 
     verifyNoInteractions(vehicles, passes, events);
   }

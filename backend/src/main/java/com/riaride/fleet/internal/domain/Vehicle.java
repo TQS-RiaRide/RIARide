@@ -158,11 +158,14 @@ public class Vehicle implements Persistable<UUID> {
   }
 
   /**
-   * Tells whether the vehicle can be booked: only when available and the battery is at or above the
-   * policy's minimum (BR12).
+   * Tells whether the vehicle can be booked: only when available, not reporting itself unlocked
+   * (RIA-1134: then it may no longer be at its hub), and the battery is at or above the policy's
+   * minimum (BR12).
    */
   public boolean isBookable(BookingBatteryPolicy policy) {
-    return status == VehicleStatus.AVAILABLE && policy.allowsBooking(battery());
+    return status == VehicleStatus.AVAILABLE
+        && lockState != LockState.UNLOCKED
+        && policy.allowsBooking(battery());
   }
 
   /**
@@ -242,8 +245,8 @@ public class Vehicle implements Persistable<UUID> {
    * Docks the vehicle at the hub where its trip ended (RIA-55, BR10).
    *
    * <p>The vehicle can then be booked again, unless a fault was reported during the trip (RIA-92):
-   * then it is in maintenance. Whether the hub has a free slot needs the other vehicles, so
-   * VehicleDockingService checks it.
+   * then it is in maintenance. Its lock state is unknown until its next reading. Whether the hub
+   * has a free slot needs the other vehicles, so VehicleDockingService checks it.
    *
    * @throws IllegalArgumentException when the hub id is null
    * @throws IllegalStateException when the vehicle is not in use
@@ -258,6 +261,9 @@ public class Vehicle implements Persistable<UUID> {
     this.status = maintenancePending ? VehicleStatus.MAINTENANCE : VehicleStatus.AVAILABLE;
     this.maintenancePending = false;
     this.hubId = hubId;
+    // The ride's readings said UNLOCKED; the bike is sent LOCK at this hub, so the lock state is
+    // unknown until it reports again (RIA-1134).
+    this.lockState = null;
   }
 
   /**
