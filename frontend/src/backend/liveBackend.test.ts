@@ -250,6 +250,22 @@ describe('live backend: passes', () => {
     expect(await backend.currentPass()).toBeNull();
   });
 
+  // Bug RIA-1140: every pass the guest bought, closed ones included, with its deposit state.
+  it('reads the passes of the guest with what happened to each deposit', async () => {
+    const closed = {
+      ...PASS,
+      status: 'CLOSED',
+      depositStatus: 'REFUNDED',
+      depositRefundedCents: 4600,
+    };
+    route('GET', '/api/v1/passes', json([closed, { ...PASS, depositStatus: 'HELD' }]));
+
+    expect(await backend.myPasses()).toEqual([closed, { ...PASS, depositStatus: 'HELD' }]);
+    expect(requestTo('GET', '/api/v1/passes').headers).toMatchObject({
+      Authorization: 'Bearer guest-token',
+    });
+  });
+
   it('turns a refused payment into a ProblemError with its fields', async () => {
     route(
       'POST',
@@ -490,17 +506,22 @@ describe('live backend: hubs and fleet', () => {
     );
   });
 
-  // RIA-1138: a fleet with a hub missing would read as complete, or as no bikes at all.
-  it('reports a failure to read the bikes of any hub', async () => {
-    route('GET', '/api/v1/hubs', json([HUB, { ...HUB, id: 'h-broken', name: 'Broken' }]));
-    route('GET', '/api/v1/hubs/h-farol/vehicles', json([]));
-    route('GET', '/api/v1/hubs/h-broken/vehicles', problem(500, { title: 'Boom' }));
+  // RIA-1138: a list that failed to load must not read as no bikes at all.
+  it('reports a failure to read the bikes', async () => {
+    route('GET', '/api/v1/hubs', json([HUB]));
+    route('GET', '/api/v1/vehicles', problem(500, { title: 'Boom' }));
 
     await expect(backend.fleet()).rejects.toMatchObject({ status: 500 });
   });
 
-  it('registers a vehicle and names it in the fleet with its known id', async () => {
-    route('GET', '/api/v1/hubs', json([HUB]));
+  it('reports a failure to read the hubs, whose names the fleet shows', async () => {
+    route('GET', '/api/v1/hubs', problem(500, { title: 'Boom' }));
+    route('GET', '/api/v1/vehicles', json([]));
+
+    await expect(backend.fleet()).rejects.toMatchObject({ status: 500 });
+  });
+
+  it('registers a vehicle with a POST', async () => {
     route(
       'POST',
       '/api/v1/hubs/h-farol/vehicles',
@@ -516,17 +537,8 @@ describe('live backend: hubs and fleet', () => {
         201,
       ),
     );
-    route(
-      'GET',
-      '/api/v1/hubs/h-farol/vehicles',
-      json([
-        { code: 'EB-9', type: 'E_BIKE', status: 'AVAILABLE', batteryPct: 100, bookable: true },
-        { code: 'EB-X', type: 'E_BIKE', status: 'AVAILABLE', batteryPct: 50, bookable: true },
-      ]),
-    );
 
     const vehicle = await backend.registerVehicle('h-farol', 'EB-9');
-    const fleet = await backend.fleet();
 
     expect(JSON.parse(String(requestTo('POST', '/api/v1/hubs/h-farol/vehicles').body))).toEqual({
       code: 'EB-9',
@@ -534,33 +546,47 @@ describe('live backend: hubs and fleet', () => {
     });
     expect(vehicle.id).toBe('v-9');
     expect(registry.read().vehicles).toEqual([{ id: 'v-9', code: 'EB-9', hubId: 'h-farol' }]);
-    expect(fleet).toEqual([
-      expect.objectContaining({ code: 'EB-9', id: 'v-9', hubId: 'h-farol', hubName: HUB.name }),
-      expect.objectContaining({ code: 'EB-X', id: null, hubId: 'h-farol' }),
-    ]);
   });
 
-  // RIA-1091: the operator changes the state of any bike, also one registered elsewhere.
-  it('gives each bike in the fleet the id the API reports, even one this browser never saw', async () => {
-    route('GET', '/api/v1/hubs', json([HUB]));
-    route(
-      'GET',
-      '/api/v1/hubs/h-farol/vehicles',
-      json([
-        {
-          id: 'v-elsewhere',
-          code: 'EB-7',
-          type: 'E_BIKE',
-          status: 'AVAILABLE',
-          batteryPct: 80,
-          bookable: true,
-        },
-      ]),
-    );
+  describe('bikes without a hub', () => {
+    requirement('RIA-120');
 
-    const fleet = await backend.fleet();
+    // RIA-1139: a bike in use or retired is at no hub, and the operator still sees it. Each bike
+    // carries the id the platform reports (RIA-1091).
+    it('lists every registered bike, naming the hub of the docked ones', async () => {
+      const docked = {
+        id: 'v-1',
+        code: 'EB-1',
+        type: 'E_BIKE',
+        status: 'AVAILABLE',
+        batteryPct: 80,
+        bookable: true,
+        hubId: 'h-farol',
+      };
+      const riding = {
+        id: 'v-2',
+        code: 'EB-2',
+        type: 'E_BIKE',
+        status: 'IN_USE',
+        batteryPct: 55,
+        bookable: false,
+      };
+      const retired = {
+        id: 'v-3',
+        code: 'EB-3',
+        type: 'E_BIKE',
+        status: 'RETIRED',
+        bookable: false,
+      };
+      route('GET', '/api/v1/hubs', json([HUB]));
+      route('GET', '/api/v1/vehicles', json([docked, riding, retired]));
 
-    expect(fleet).toEqual([expect.objectContaining({ code: 'EB-7', id: 'v-elsewhere' })]);
+      expect(await backend.fleet()).toEqual([
+        { ...docked, hubName: HUB.name },
+        { ...riding, hubId: null, hubName: null },
+        { ...retired, batteryPct: null, hubId: null, hubName: null },
+      ]);
+    });
   });
 
   it('changes a vehicle status with a PUT', async () => {
@@ -966,5 +992,41 @@ describe('live backend: suggested routes (RIA-115, RIA-116)', () => {
       name: 'Ria em família',
       hubIds: ['h-praia', 'h-historic', 'h-praia'],
     });
+  });
+});
+
+describe('live backend: the fleet dashboard (RIA-120)', () => {
+  requirement('RIA-120');
+
+  it('reads the fleet dashboard from GET /api/v1/fleet-dashboard', async () => {
+    const hub = {
+      id: 'h-1',
+      name: 'Marés Centro',
+      hotel: 'Marés Centro',
+      capacity: 10,
+      dockedBikes: 1,
+      freeSlots: 9,
+      occupancy: 'ALMOST_EMPTY',
+    };
+    const ticket = {
+      id: 't-7',
+      vehicleCode: 'EB-911',
+      status: 'OPEN',
+      description: 'Display does not turn on.',
+      openedAt: '2026-11-25T10:00:00Z',
+      slaDueAt: '2026-11-26T10:00:00Z',
+      vehicleStatus: 'MAINTENANCE',
+      maintenancePending: false,
+      outOfSla: false,
+    };
+    route('GET', '/api/v1/fleet-dashboard', json({ hubs: [hub], openTickets: [ticket] }));
+
+    expect(await backend.fleetDashboard()).toEqual({ hubs: [hub], openTickets: [ticket] });
+  });
+
+  it('rejects a dashboard that is not an object', async () => {
+    route('GET', '/api/v1/fleet-dashboard', json([]));
+
+    await expect(backend.fleetDashboard()).rejects.toThrow(InvalidResponseError);
   });
 });
