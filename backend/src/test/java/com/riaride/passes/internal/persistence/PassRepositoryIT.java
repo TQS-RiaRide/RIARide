@@ -123,6 +123,37 @@ class PassRepositoryIT {
     assertThat(passes.existsById(pending)).isFalse();
   }
 
+  // RIA-174: a purchase left pending for longer than the timeout is settled by
+  // StalePurchaseReconciliationJob; a newer pending one, or a paid pass, is left alone. The age is
+  // measured with the database's time, which created_at is stored with.
+  @Requirement("RIA-174")
+  @Test
+  void shouldFindThePurchasesPendingLongerThanTheTimeout() {
+    var stale = TestRows.pass(jdbc, guestId, "PENDING");
+    var recent = TestRows.pass(jdbc, anotherGuest(), "PENDING");
+    var paid = TestRows.pass(jdbc, anotherGuest(), "INACTIVE");
+    reservedMinutesAgo(stale, 20);
+    reservedMinutesAgo(recent, 5);
+    reservedMinutesAgo(paid, 20);
+
+    var found = passes.findIdsOfPurchasesPendingLongerThan(Duration.ofMinutes(15).toSeconds());
+
+    assertThat(found).contains(stale).doesNotContain(recent, paid);
+  }
+
+  // One open pass per guest, so each pending pass above needs a guest of its own.
+  private UUID anotherGuest() {
+    var code = "Q" + UUID.randomUUID().toString().substring(0, 7).toUpperCase();
+    return TestRows.guest(jdbc, code, code.toLowerCase() + "@example.test");
+  }
+
+  private void reservedMinutesAgo(UUID passId, int minutes) {
+    jdbc.update(
+        "update pass set created_at = now() - make_interval(mins => ?) where id = ?",
+        minutes,
+        passId);
+  }
+
   // One open pass per guest (RIA-52): the partial unique index refuses a second one, pending
   // included, so a concurrent purchase fails before its card is charged.
   @Requirement("RIA-52")
