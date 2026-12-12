@@ -12,6 +12,7 @@ import com.riaride.passes.internal.domain.PassStatus;
 import com.riaride.passes.internal.domain.PassType;
 import com.riaride.passes.internal.persistence.PassRepository;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -66,6 +67,31 @@ class PassQueryServiceTest {
     when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.empty());
 
     assertThat(service.currentPass(KEYCLOAK_ID)).isEmpty();
+    verifyNoInteractions(passes);
+  }
+
+  // Bug RIA-1140: the history of what was paid keeps the passes that closed.
+  @Requirement("RIA-118")
+  @Test
+  void shouldGiveEveryPassOfTheGuestNewestFirst() {
+    var pass =
+        Pass.purchase(
+            GUEST,
+            new PassPrice(PassType.STAY, 2500, 5000),
+            GUEST + ":purchase-1",
+            Instant.parse("2026-12-03T00:00:00Z"));
+    when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.of(GUEST));
+    when(passes.findTop100ByGuestIdOrderByCreatedAtDesc(GUEST)).thenReturn(List.of(pass));
+
+    assertThat(service.passes(KEYCLOAK_ID)).containsExactly(pass);
+  }
+
+  @Requirement("RIA-118")
+  @Test
+  void shouldGiveNoPassesToAUserWhoIsNotAGuest() {
+    when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.empty());
+
+    assertThat(service.passes(KEYCLOAK_ID)).isEmpty();
     verifyNoInteractions(passes);
   }
 }

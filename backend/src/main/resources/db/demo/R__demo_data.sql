@@ -3,7 +3,9 @@
 -- Vila Ria, the Marés hotels and RodaLeve are invented, and so are every name and stay code.
 --
 -- A repeatable migration: Flyway applies it after the versioned ones, and again whenever this file
--- changes. Every insert skips rows that already exist, so applying it again adds only what is new.
+-- changes, and DemoDataRefresher applies it on every start and once a day (RIA-1144). Every insert
+-- skips rows that already exist, so applying it again adds only what is new (a month that has just
+-- ended); the only updates extend the demo stays and guest.demo's pass before they end.
 -- It is meant for an empty database (docker compose down -v); times are relative to when it runs.
 --
 -- The hub ids and vehicle codes match the simulator's fleet (simulator/src/riaride_simulator/
@@ -96,8 +98,8 @@ insert into maintenance_ticket (id, vehicle_id, source, status, description, ope
 on conflict do nothing;
 
 -- Stays at the three hotels. DMGUEST5 is guest.demo's; the other active codes are free for signing
--- up during a demo. They last about two weeks, so a stack loaded a few days before a demo still has
--- them; DMCENTR6 has ended.
+-- up during a demo. They last about two weeks and are extended below before they end; DMCENTR6 has
+-- ended.
 insert into stay (id, hotel_id, guest_name, stay_code, check_in, check_out, status) values
     ('256f122b-670b-5868-85ea-8b773dfb260c', '00000000-0000-0000-0000-000000000002', 'Tomás Ferreira', 'DMGUEST5', current_date + -1, current_date + 14, 'ACTIVE'),
     ('6eebacb0-979a-5388-9b71-b37c208d0142', '00000000-0000-0000-0000-000000000001', 'Sophie Laurent', 'DMCENTR2', current_date + 0, current_date + 14, 'ACTIVE'),
@@ -105,6 +107,11 @@ insert into stay (id, hotel_id, guest_name, stay_code, check_in, check_out, stat
     ('6c779d2e-854f-50ce-8e33-e9c89a4584b7', '00000000-0000-0000-0000-000000000003', 'Rita Almeida', 'DMSALNS4', current_date + 0, current_date + 12, 'ACTIVE'),
     ('08cfcc2f-301d-5356-8eb6-98baa793cf01', '00000000-0000-0000-0000-000000000001', 'Hans Becker', 'DMCENTR6', current_date + -10, current_date + -6, 'CHECKED_OUT')
 on conflict do nothing;
+
+update stay set check_out = current_date + 14
+where status = 'ACTIVE' and check_out <= current_date + 7
+  and id in ('256f122b-670b-5868-85ea-8b773dfb260c', '6eebacb0-979a-5388-9b71-b37c208d0142',
+             '6e0dafbe-eb10-5f02-8e8f-f96e0635b752', '6c779d2e-854f-50ce-8e33-e9c89a4584b7');
 
 -- guest.demo, linked to stay DMGUEST5 at Marés Praia. create-dev-users.sh sets its Keycloak id.
 insert into guest (id, keycloak_id, stay_id, email, locale) values
@@ -136,26 +143,42 @@ on conflict do nothing;
 
 -- ---------------------------------------------------------------------------------------------
 -- Part 2: passes, trips and payments, for the guest's dashboard (RIA-117, RIA-118), the deposit
--- (RIA-114) and last month's KPIs (RIA-122). Ids come from md5 of a fixed name, so they are the
--- same on every run and `on conflict do nothing` keeps applying the seed again harmless.
+-- (RIA-114) and last month's KPIs (RIA-122). Ids come from md5 of a fixed name, with the month in
+-- last month's rows, so they are the same on every run in a month and `on conflict do nothing`
+-- keeps applying the seed again harmless.
 -- Times are in Vila Ria (Europe/Lisbon). Prices and deposits are read from pass_price.
 -- ---------------------------------------------------------------------------------------------
+
+-- Last month in Vila Ria: its first day, its length, its tag in the ids (YYYYMM) and its number, for
+-- the stay codes. DemoDataIT sets riaride.demo_now to see a later month.
+drop table if exists demo_period;
+create temp table demo_period as
+select m.start::date as first_day,
+       extract(day from m.start + interval '1 month' - interval '1 day')::int as days,
+       to_char(m.start, 'YYYYMM') as tag,
+       (extract(year from m.start) * 12 + extract(month from m.start))::int as month_number
+from (select date_trunc('month', coalesce(nullif(current_setting('riaride.demo_now', true), '')::timestamptz,
+                                          now()) at time zone 'Europe/Lisbon')
+             - interval '1 month' as start) m;
 
 -- Closed tickets last month, six per hotel on bikes docked at the hotel's hub, for availability
 -- against the SLA and time to repair (RIA-122): one in six closed after its 24-hour deadline.
 insert into maintenance_ticket (id, vehicle_id, source, status, description, opened_at, sla_due_at,
                                 technician_id, assigned_at, resolved_at)
-select md5('riaride-demo:ticket:' || n)::uuid, b.id, 'OPERATOR', 'CLOSED',
+select md5('riaride-demo:ticket:' || p.tag || ':' || n)::uuid, b.id, 'OPERATOR', 'CLOSED',
        (array['Brake pads worn.', 'Gear cable stretched.', 'Puncture in the rear tyre.',
               'Kickstand loose.', 'Display shows a battery error.', 'Bell missing.'])[(n - 1) % 6 + 1],
-       t.opened_at, t.opened_at + interval '24 hours', 'demo-technician',
+       t.opened_at, t.opened_at + interval '24 hours',
+       -- The technician of the first open ticket above, which create-dev-users.sh may have linked.
+       coalesce((select technician_id from maintenance_ticket
+                 where id = 'af71696f-34d8-573c-95ea-b251f415e3af'), 'demo-technician'),
        t.opened_at + interval '30 minutes',
        t.opened_at + (array[3, 5, 8, 20, 30, 2])[(n - 1) / 3 % 6 + 1] * interval '1 hour'
 from generate_series(1, 18) as n
+cross join demo_period p
 cross join lateral (
-    select ((date_trunc('month', now() at time zone 'Europe/Lisbon') - interval '1 month'
-             + (n - 1) * interval '36 hours' + interval '9 hours') at time zone 'Europe/Lisbon')
-           as opened_at) t
+    select ((p.first_day + (n - 1) * interval '36 hours' + interval '9 hours')
+                at time zone 'Europe/Lisbon') as opened_at) t
 join (select v.id, row_number() over (partition by h.hotel_id order by v.code) as nth,
              dense_rank() over (order by h.hotel_id) as hotel
       from vehicle v join hub h on h.id = v.hub_id
@@ -168,32 +191,37 @@ on conflict do nothing;
 drop table if exists demo_past_stay;
 create temp table demo_past_stay as
 select i,
-       md5('riaride-demo:stay:' || i)::uuid as stay_id,
-       md5('riaride-demo:guest:' || i)::uuid as guest_id,
-       md5('riaride-demo:pass:' || i)::uuid as pass_id,
+       p.tag,
+       p.month_number,
+       md5('riaride-demo:stay:' || p.tag || ':' || i)::uuid as stay_id,
+       md5('riaride-demo:guest:' || p.tag || ':' || i)::uuid as guest_id,
+       md5('riaride-demo:pass:' || p.tag || ':' || i)::uuid as pass_id,
        ('00000000-0000-0000-0000-00000000000' || ((i - 1) % 3 + 1))::uuid as hotel_id,
        (array['ded64655-0ca3-5c5c-9dd8-c641407a63c5', '3249f7af-8922-558b-be13-7de56e9b83d4',
               'b4739d07-b5ff-5a7d-8f4f-2b8ee06ae7fe'])[(i - 1) % 3 + 1]::uuid as hotel_hub,
        (array['STAY', 'ONE_DAY', 'THREE_DAY'])[i % 3 + 1] as pass_type,
-       m.first_day + ((i - 1) * 7) % (m.days - 3) as check_in
+       p.first_day + ((i - 1) * 7) % (p.days - 3) as check_in
 from generate_series(1, 45) as i
-cross join (
-    select (date_trunc('month', now() at time zone 'Europe/Lisbon') - interval '1 month')::date
-               as first_day,
-           extract(day from date_trunc('month', now() at time zone 'Europe/Lisbon')
-                            - interval '1 day')::int as days) m;
+cross join demo_period p;
 
+-- Their stay codes use the domain's alphabet (StayCode): DH, the month, P and the guest, in base 32.
 insert into stay (id, hotel_id, guest_name, stay_code, check_in, check_out, status)
 select stay_id, hotel_id,
        (array['Ana', 'Pierre', 'Mia', 'João', 'Emma', 'Luca', 'Inês', 'Oliver', 'Clara'])[(i - 1) % 9 + 1]
            || ' ' ||
        (array['Costa', 'Martin', 'Weber', 'Lopes', 'Rossi', 'Smith', 'Duarte', 'Novak', 'Silva'])[(i * 4) % 9 + 1],
-       'DH' || lpad(i::text, 2, '0') || 'PAST', check_in, check_in + 3, 'CHECKED_OUT'
+       'DH' || substr(a.chars, month_number / 1024 % 32 + 1, 1)
+            || substr(a.chars, month_number / 32 % 32 + 1, 1)
+            || substr(a.chars, month_number % 32 + 1, 1)
+            || 'P' || substr(a.chars, i / 32 + 1, 1) || substr(a.chars, i % 32 + 1, 1),
+       check_in, check_in + 3, 'CHECKED_OUT'
 from demo_past_stay
+cross join (select 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' as chars) a
 on conflict do nothing;
 
 insert into guest (id, keycloak_id, stay_id, email, locale)
-select guest_id, 'demo-past-guest-' || i, stay_id, 'guest.past' || i || '@example.test',
+select guest_id, 'demo-past-guest-' || tag || '-' || i, stay_id,
+       'guest.past' || i || '.' || tag || '@example.test',
        case when i % 2 = 0 then 'pt' else 'en' end
 from demo_past_stay
 on conflict do nothing;
@@ -202,15 +230,16 @@ on conflict do nothing;
 -- or all on the first day for a 1-day pass (BR2). Out from the hotel, back to it, and out again in
 -- the evening; only trips that start at a hotel's hub count for its KPIs. Durations repeat every ten
 -- trips; two in ten go past the 3 hours (BR7: 2.00 EUR per started 15 minutes after 180 minutes).
--- The bike is the k-th of 43, so no bike is on two trips at once.
+-- The bike is the k-th of the 43 that are not retired in the seed, so no bike is on two trips at once.
 drop table if exists demo_past_trip;
 create temp table demo_past_trip as
 select t.*, b.id as vehicle_id, b.code as vehicle_code,
        greatest(0, ceil((t.minutes - 180) / 15.0))::bigint * 200 as overtime_cents
 from (
-    select s.i, j, (s.i - 1) * 3 + j as k, s.pass_id, s.guest_id,
-           md5('riaride-demo:trip:' || ((s.i - 1) * 3 + j))::uuid as trip_id,
-           md5('riaride-demo:reservation:' || ((s.i - 1) * 3 + j))::uuid as reservation_id,
+    select s.i, s.tag, j, (s.i - 1) * 3 + j as k, s.pass_id, s.guest_id,
+           md5('riaride-demo:trip:' || s.tag || ':' || ((s.i - 1) * 3 + j))::uuid as trip_id,
+           md5('riaride-demo:reservation:' || s.tag || ':' || ((s.i - 1) * 3 + j))::uuid
+               as reservation_id,
            case j when 2 then tourist.hub else s.hotel_hub end as start_hub,
            case j when 2 then s.hotel_hub
                   else (array['a2ff5b85-17ec-5a42-b41f-b28472ce98e9', 'ffe00f04-7df3-5623-ad22-945760eec5f0',
@@ -228,7 +257,7 @@ from (
                       'e0157338-c6df-56c5-8def-cf005eb0c803'])[(s.i + 1) % 5 + 1]::uuid as hub) tourist
 ) t
 join (select id, code, row_number() over (order by code) - 1 as nth
-      from vehicle where status <> 'RETIRED' and code like 'EB-1%') b
+      from vehicle where code between 'EB-101' and 'EB-143') b
   on b.nth = t.k % 43;
 
 -- Closed passes. Each was activated by its first trip (BR4) and ended with its time or its stay
@@ -278,18 +307,18 @@ on conflict do nothing;
 -- at the end of its trip, with trip 5's card declined; each deposit refunded with the key the
 -- refund job uses, so the ledger answers for it.
 insert into payment (id, pass_id, kind, amount_cents, status, provider_ref, idempotency_key, created_at)
-select md5('riaride-demo:purchase:' || s.i)::uuid, s.pass_id, 'PURCHASE',
+select md5('riaride-demo:purchase:' || s.tag || ':' || s.i)::uuid, s.pass_id, 'PURCHASE',
        p.price_cents + p.deposit_cents, 'SUCCEEDED',
-       'pi_demo_' || left(md5('riaride-demo:purchase-ref:' || s.i), 24),
-       md5('riaride-demo:purchase-key:' || s.i)::uuid::text,
+       'pi_demo_' || left(md5('riaride-demo:purchase-ref:' || s.tag || ':' || s.i), 24),
+       md5('riaride-demo:purchase-key:' || s.tag || ':' || s.i)::uuid::text,
        (s.check_in + time '08:30') at time zone 'Europe/Lisbon'
 from demo_past_stay s join pass_price p on p.pass_type = s.pass_type
 on conflict do nothing;
 
 insert into payment (id, pass_id, kind, amount_cents, status, provider_ref, idempotency_key, created_at)
-select md5('riaride-demo:overtime:' || k)::uuid, pass_id, 'OVERTIME', overtime_cents,
+select md5('riaride-demo:overtime:' || tag || ':' || k)::uuid, pass_id, 'OVERTIME', overtime_cents,
        case when k = 5 then 'FAILED' else 'SUCCEEDED' end,
-       case when k = 5 then null else 'pi_demo_' || left(md5('riaride-demo:overtime-ref:' || k), 24) end,
+       case when k = 5 then null else 'pi_demo_' || left(md5('riaride-demo:overtime-ref:' || tag || ':' || k), 24) end,
        'trip-' || trip_id || ':overtime',
        started_at + minutes * interval '1 minute' + interval '1 minute'
 from demo_past_trip
@@ -297,10 +326,10 @@ where overtime_cents > 0
 on conflict do nothing;
 
 insert into payment (id, pass_id, kind, amount_cents, status, provider_ref, idempotency_key, created_at)
-select md5('riaride-demo:deposit:' || s.i)::uuid, s.pass_id, 'DEPOSIT_REFUND',
+select md5('riaride-demo:deposit:' || s.tag || ':' || s.i)::uuid, s.pass_id, 'DEPOSIT_REFUND',
        case when s.i = 13 then p.deposit_cents else p.deposit_refunded_cents end,
        case when s.i = 13 then 'FAILED' else 'SUCCEEDED' end,
-       case when s.i = 13 then null else 're_demo_' || left(md5('riaride-demo:deposit-ref:' || s.i), 24) end,
+       case when s.i = 13 then null else 're_demo_' || left(md5('riaride-demo:deposit-ref:' || s.tag || ':' || s.i), 24) end,
        'pass-' || s.pass_id || ':deposit',
        p.deposit_refund_requested_at
 from demo_past_stay s join pass p on p.id = s.pass_id
@@ -308,6 +337,7 @@ on conflict do nothing;
 
 drop table demo_past_trip;
 drop table demo_past_stay;
+drop table demo_period;
 
 -- guest.demo's stay pass at Marés Praia, bought and activated yesterday, valid until the end of the
 -- stay (BR2, BR9), with its deposit held. Two trips yesterday: a short one to Farol da Ria and one
@@ -325,6 +355,13 @@ cross join (select (now() at time zone 'Europe/Lisbon')::date - 1 as yesterday) 
 join stay s on s.id = '256f122b-670b-5868-85ea-8b773dfb260c'
 where p.pass_type = 'STAY'
 on conflict do nothing;
+
+-- The pass lasts as long as the stay, which may have been extended above (BR2, BR9).
+update pass p set expires_at = e.ends_at, stay_ends_at = e.ends_at
+from (select ((check_out + 1)::timestamp at time zone 'Europe/Lisbon') as ends_at
+      from stay where id = '256f122b-670b-5868-85ea-8b773dfb260c') e
+where p.id = md5('riaride-demo:pass:guest.demo')::uuid and p.status = 'ACTIVE'
+  and p.stay_ends_at < e.ends_at;
 
 insert into reservation (id, pass_id, vehicle_id, vehicle_code, hub_id, status, created_at, expires_at)
 select md5('riaride-demo:reservation:guest.demo:' || t.n)::uuid, md5('riaride-demo:pass:guest.demo')::uuid,
