@@ -423,3 +423,19 @@ button.occupancy-row:hover {
   height: 20px;
   accent-color: var(--color-ink);
 }
+
+/* RIA-1135: a hub the bike reports that is not the one it is docked at, and its latest reading. */
+.cell-flag {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  color: var(--color-warn);
+}
+
+.cell-report .cell-sub {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--color-ink-3);
+}

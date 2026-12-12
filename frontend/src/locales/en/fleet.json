@@ -52,7 +52,14 @@
     "emptyTitle": "No bikes yet",
     "emptyBody": "Register bikes at a hub to see them here.",
     "noMatchTitle": "No bike matches",
-    "noMatchBody": "Clear the search or pick another filter."
+    "noMatchBody": "Clear the search or pick another filter.",
+    "lastReport": "Last report",
+    "noReading": "No reading yet",
+    "reportsHub": "Reports {{hub}}",
+    "lock": {
+      "LOCKED": "Locked",
+      "UNLOCKED": "Unlocked"
+    }
   },
   "status": {
     "changed": "{{code}} is now {{status}}.",

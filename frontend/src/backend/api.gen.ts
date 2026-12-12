@@ -811,6 +811,12 @@ export interface components {
             bookable?: boolean;
             /** Format: uuid */
             hubId?: string;
+            /** @enum {string} */
+            lockState?: "LOCKED" | "UNLOCKED";
+            /** Format: uuid */
+            reportedHubId?: string;
+            /** Format: date-time */
+            lastTelemetryAt?: string;
         };
         TechnicianResponse: {
             id?: string;

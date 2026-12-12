@@ -103,10 +103,24 @@ export interface HubVehicle {
   bookable: boolean;
 }
 
-/** A bike in the operator's fleet view. */
-export interface FleetVehicle extends HubVehicle {
+export type LockState = 'LOCKED' | 'UNLOCKED';
+
+/** A bike as the operator's fleet list gives it (RIA-1139), with its latest reading (RIA-1135). */
+export interface ListedVehicle extends HubVehicle {
   hubId: string | null;
+  /** The latest reading's lock state, null when unknown. */
+  lockState: LockState | null;
+  /** The hub the latest reading named, null when it named none. */
+  reportedHubId: string | null;
+  /** When the latest reading was taken, null before the first one. */
+  lastTelemetryAt: string | null;
+}
+
+/** A bike in the operator's fleet view. */
+export interface FleetVehicle extends ListedVehicle {
   hubName: string | null;
+  /** The name of the hub the bike reports when it is not the one it is docked at (RIA-1135). */
+  reportedHubName: string | null;
 }
 
 export interface Vehicle {
