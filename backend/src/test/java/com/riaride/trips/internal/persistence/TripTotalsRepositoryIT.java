@@ -99,7 +99,7 @@ class TripTotalsRepositoryIT {
   // started after it. A trip that failed to start moved no bike.
   @Test
   void shouldListTheTripsAroundAPeriodWithTheirHubsInTheOrderTheyStarted() {
-    var other = TestRows.vehicle(jdbc, "EB-KPI2", "AVAILABLE", praia);
+    final var other = TestRows.vehicle(jdbc, "EB-KPI2", "AVAILABLE", praia);
     trip(centro, praia, "2026-10-01T10:00:00Z", "2026-10-01T11:00:00Z");
     trip(praia, centro, "2026-10-20T10:00:00Z", "2026-10-20T11:00:00Z");
     trip(centro, praia, "2026-10-31T23:00:00Z", "2026-11-01T01:00:00Z");
