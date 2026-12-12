@@ -143,7 +143,9 @@ riaride:
 # the frontend.
 management:
   server:
-    port: ${MANAGEMENT_PORT:8081}
+    # 9081, not 8081: the "app" profile publishes the frontend on host port 8081, which a backend
+    # run from the IDE would clash with (review of #227).
+    port: ${MANAGEMENT_PORT:9081}
   endpoints:
     web:
       exposure:
@@ -187,6 +189,6 @@ info:
     name: ${spring.application.name}
 
 # Logs are plain text here, for the IDE and the test output. The containers set
-# LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs (infra/compose.yaml, infra/compose.deploy.yaml): one JSON
-# object per line in the Elastic Common Schema, with the traceId of the request, which Alloy sends
+# LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs in infra/compose.yaml, which the deployed stacks also use,
+# with infra/compose.deploy.yaml on top: one JSON object per line in the Elastic Common Schema, with the traceId of the request, which Alloy sends
 # to Loki (RIA-175).

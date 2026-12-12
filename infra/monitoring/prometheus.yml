@@ -1,6 +1,6 @@
 # Scrapes the backend's Micrometer metrics (RIA-123, RIA-175). The backend runs either in the
 # Compose "app" profile or from the IDE on the host (host.docker.internal); the target that is not
-# running just shows as down. Both serve Actuator on the management port, 8081, which Compose does
+# running just shows as down. Both serve Actuator on the management port, 9081, which Compose does
 # not publish (RIA-175).
 global:
   scrape_interval: 5s
@@ -13,5 +13,5 @@ scrape_configs:
     scrape_timeout: 10s
     static_configs:
       - targets:
-          - backend:8081
-          - host.docker.internal:8081
+          - backend:9081
+          - host.docker.internal:9081

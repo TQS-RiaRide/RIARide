@@ -29,6 +29,6 @@ riaride:
 
 management:
   server:
-    # Actuator's own port, random in the tests that start a server (8081 is the frontend's host
-    # port in Compose). The tests that use MockMvc start no server and see only the public port.
+    # Actuator's own port, random in the tests that start a server, so they never clash with a
+    # running stack. The tests that use MockMvc start no server and see only the public port.
     port: 0
