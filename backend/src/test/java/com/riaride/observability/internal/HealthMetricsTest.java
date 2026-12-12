@@ -2,38 +2,43 @@ package com.riaride.observability.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.health.actuate.endpoint.HealthDescriptor;
 import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
 import org.springframework.boot.health.contributor.Status;
 
-// Unit test (Surefire): the gauge riaride_health_up, one per component (RIA-175).
+// Unit test (Surefire): the gauge riaride_health_up, one per component (RIA-175). The statuses
+// stand in for the health endpoint: its HealthDescriptor is sealed, so it cannot be mocked.
 class HealthMetricsTest {
 
-  private final HealthEndpoint health = mock(HealthEndpoint.class);
   private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
+  // Health path ("" for the overall status) to its status; absent: the component does not exist.
+  private final Map<String, Status> statuses = new HashMap<>();
+  private final Map<String, RuntimeException> failures = new HashMap<>();
   private HealthMetrics metrics;
 
   @BeforeEach
   void bind() {
     @SuppressWarnings("unchecked")
     ObjectProvider<HealthEndpoint> provider = mock(ObjectProvider.class);
-    when(provider.getIfAvailable()).thenReturn(health);
-    metrics = new HealthMetrics(provider, Duration.ofSeconds(10));
+    metrics =
+        new HealthMetrics(provider, Duration.ofSeconds(10)) {
+          @Override
+          Status status(String path) {
+            if (failures.containsKey(path)) {
+              throw failures.get(path);
+            }
+            return statuses.get(path);
+          }
+        };
     metrics.bindTo(registry);
-  }
-
-  private static HealthDescriptor status(Status status) {
-    var descriptor = mock(HealthDescriptor.class);
-    when(descriptor.getStatus()).thenReturn(status);
-    return descriptor;
   }
 
   // As the refresh thread does, then the gauge as Prometheus reads it.
@@ -45,8 +50,7 @@ class HealthMetricsTest {
   @Requirement("RIA-175")
   @Test
   void shouldShowAnUpComponentAsOne() {
-    var up = status(Status.UP);
-    when(health.healthForPath("db")).thenReturn(up);
+    statuses.put("db", Status.UP);
 
     assertThat(gauge("database")).isEqualTo(1);
   }
@@ -54,8 +58,7 @@ class HealthMetricsTest {
   @Requirement("RIA-175")
   @Test
   void shouldShowADownComponentAsZero() {
-    var down = status(Status.DOWN);
-    when(health.healthForPath("keycloak")).thenReturn(down);
+    statuses.put("keycloak", Status.DOWN);
 
     assertThat(gauge("keycloak")).isZero();
   }
@@ -64,8 +67,7 @@ class HealthMetricsTest {
   @Requirement("RIA-175")
   @Test
   void shouldShowTheOverallStatusAsTheBackend() {
-    var down = status(Status.DOWN);
-    when(health.health()).thenReturn(down);
+    statuses.put("", Status.DOWN);
 
     assertThat(gauge("backend")).isZero();
   }
@@ -82,7 +84,7 @@ class HealthMetricsTest {
   @Requirement("RIA-175")
   @Test
   void shouldShowAFailingCheckAsZero() {
-    when(health.healthForPath("db")).thenThrow(new IllegalStateException("synthetic"));
+    failures.put("db", new IllegalStateException("synthetic"));
 
     assertThat(gauge("database")).isZero();
   }
@@ -91,8 +93,6 @@ class HealthMetricsTest {
   @Requirement("RIA-175")
   @Test
   void shouldShowNoValueForAComponentThatDoesNotExist() {
-    when(health.healthForPath("mqtt")).thenReturn(null);
-
     assertThat(gauge("mqtt")).isNaN();
   }
 }

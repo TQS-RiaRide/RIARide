@@ -70,19 +70,26 @@ class HealthMetrics implements MeterBinder, SmartLifecycle {
   // path: the health component, or empty for the overall status.
   private double up(String path) {
     try {
-      var endpoint = health.getIfAvailable();
-      if (endpoint == null) {
-        return Double.NaN;
-      }
-      var status = path.isEmpty() ? endpoint.health() : endpoint.healthForPath(path);
+      var status = status(path);
       if (status == null) {
         return Double.NaN;
       }
-      return Status.UP.equals(status.getStatus()) ? 1 : 0;
+      return Status.UP.equals(status) ? 1 : 0;
     } catch (RuntimeException failure) {
       log.warn("Health of {} could not be read: {}", path, failure.getClass().getSimpleName());
       return 0;
     }
+  }
+
+  // The status from the health endpoint, or null when the component does not exist. The unit test
+  // overrides it: HealthDescriptor is sealed, so Mockito cannot mock it.
+  Status status(String path) {
+    var endpoint = health.getIfAvailable();
+    if (endpoint == null) {
+      return null;
+    }
+    var descriptor = path.isEmpty() ? endpoint.health() : endpoint.healthForPath(path);
+    return descriptor == null ? null : descriptor.getStatus();
   }
 
   @Override
