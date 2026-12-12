@@ -53,6 +53,8 @@ services:
       # added to. Both environments are demonstrations, with no real guests.
       SPRING_PROFILES_ACTIVE: demo
       KEYCLOAK_ISSUER_URI: ${PUBLIC_URL}/auth/realms/riaride
+      # The GBFS feed's links (RIA-1116): behind the proxy the request names the backend's host.
+      GBFS_PUBLIC_URL: ${PUBLIC_URL}
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/auth/realms/riaride/protocol/openid-connect/certs
       KEYCLOAK_ADMIN_URL: http://keycloak:8080/auth
       KEYCLOAK_BACKEND_CLIENT_SECRET: ${KEYCLOAK_BACKEND_CLIENT_SECRET:?set KEYCLOAK_BACKEND_CLIENT_SECRET}
