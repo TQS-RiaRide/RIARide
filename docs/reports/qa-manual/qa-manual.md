@@ -445,6 +445,8 @@ From I3, each member runs one 60-minute session per iteration, guided by a writt
 
 **Evidence (I3).** Task [RIA-142](https://riaride.atlassian.net/browse/RIA-142) holds the [I3 charters](../../exploratory-testing/README.md#i3) and the session notes. Inês's session on pass expiry and overtime ([debrief](../../exploratory-testing/charters/i3-ines-pass-expiry-and-overtime.md)) found two bugs, each fixed with a test that fails before the fix: [RIA-190](https://riaride.atlassian.net/browse/RIA-190), the simulator rejected every unlock command ([PR #103](https://github.com/TQS-RiaRide/RIARide/pull/103)), and [RIA-191](https://riaride.atlassian.net/browse/RIA-191), a Stripe authentication failure shown to the guest as a declined card ([PR #104](https://github.com/TQS-RiaRide/RIARide/pull/104)). It also raised a question the Product Owner answered: a trip refused for lack of a valid pass answers 409, not 403.
 
+**I4 and I5.** The [I4 charters](../../exploratory-testing/README.md#i4) and the [I5 charters](../../exploratory-testing/README.md#i5) are written; their sessions and debriefs are still to run. The I5 charters go to the stories finished this iteration, each explored by a member who did not write it: the bike state from telemetry (RIA-58), suggested routes and a full hub with the keyboard only (RIA-115, RIA-116, BR10; the iteration's keyboard-only session), a whole stay on the deployed staging environment, and account administration while users are logged in (RIA-113).
+
 ## 6. AI and agents in quality engineering
 
 ### 6.1 Team policy for the use of AI
