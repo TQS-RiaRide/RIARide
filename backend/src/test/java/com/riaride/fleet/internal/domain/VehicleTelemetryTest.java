@@ -180,4 +180,61 @@ class VehicleTelemetryTest {
 
     assertThat(vehicle.isBookable(policy)).isTrue();
   }
+
+  // RIA-1135: a docked bike locked at another hub (for example the simulator restarted with its
+  // own fleet file) is sent back to its hub, so its next reading names it and it is offered again.
+  @Requirement("RIA-58")
+  @Test
+  void shouldBeLockedAtAnotherHubWhenALockedReadingNamesAnotherHub() {
+    vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 80, LockState.LOCKED, HUB_B), NOW);
+
+    assertThat(vehicle.isLockedAtAnotherHub()).isTrue();
+  }
+
+  @Requirement("RIA-58")
+  @Test
+  void shouldNotBeLockedAtAnotherHubWhenItReportsItsOwnHubOrNone() {
+    vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 80, LockState.LOCKED, HUB_A), NOW);
+    var atItsHub = vehicle.isLockedAtAnotherHub();
+
+    vehicle.recordTelemetry(
+        reading(MESSAGE_Y, NOW.plusSeconds(5), 80, LockState.LOCKED, null), NOW.plusSeconds(5));
+
+    assertThat(atItsHub).isFalse();
+    assertThat(vehicle.isLockedAtAnotherHub()).isFalse();
+  }
+
+  // An unlocked bike is RIA-1134's case: the trips module locks it at its hub.
+  @Requirement("RIA-58")
+  @Test
+  void shouldNotBeLockedAtAnotherHubWhileItReportsItselfUnlocked() {
+    vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 80, LockState.UNLOCKED, HUB_B), NOW);
+
+    assertThat(vehicle.isLockedAtAnotherHub()).isFalse();
+  }
+
+  // A reserved bike is about to be unlocked for its trip; a LOCK sent now could arrive after the
+  // UNLOCK and lock it under the guest.
+  @Requirement("RIA-58")
+  @Test
+  void shouldNotBeLockedAtAnotherHubWhileReserved() {
+    vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 80, LockState.LOCKED, HUB_A), NOW);
+    vehicle.reserve(new BookingBatteryPolicy(20));
+
+    vehicle.recordTelemetry(
+        reading(MESSAGE_Y, NOW.plusSeconds(5), 80, LockState.LOCKED, HUB_B), NOW.plusSeconds(5));
+
+    assertThat(vehicle.isLockedAtAnotherHub()).isFalse();
+  }
+
+  // A bike in maintenance is still docked at its hub, where the technician looks for it.
+  @Requirement("RIA-58")
+  @Test
+  void shouldBeLockedAtAnotherHubWhileInMaintenance() {
+    vehicle.changeStatusAsOperator(VehicleStatus.MAINTENANCE);
+
+    vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 80, LockState.LOCKED, HUB_B), NOW);
+
+    assertThat(vehicle.isLockedAtAnotherHub()).isTrue();
+  }
 }
