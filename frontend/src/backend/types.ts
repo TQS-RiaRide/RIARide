@@ -38,6 +38,18 @@ export interface Pass {
   stayEndsAt?: string;
 }
 
+export const DEPOSIT_STATUSES = ['HELD', 'REFUNDED', 'WITHHELD', 'REFUND_FAILED'] as const;
+
+/** What happened to the deposit (BR5): held until the pass ends, then settled once. */
+export type DepositStatus = (typeof DEPOSIT_STATUSES)[number];
+
+/** A pass in the guest's history, closed ones included (RIA-1140). */
+export interface PassRecord extends Pass {
+  depositStatus: DepositStatus;
+  /** The amount given back once the deposit is settled; absent while it is held. */
+  depositRefundedCents?: number;
+}
+
 export interface PassPrice {
   passType: PassType;
   priceCents: number;

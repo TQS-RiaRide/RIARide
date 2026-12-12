@@ -10,6 +10,7 @@ import type {
   OpenTicketRequest,
   Pass,
   PassPrice,
+  PassRecord,
   PassType,
   PublishRouteRequest,
   RegisterHubRequest,
@@ -50,6 +51,8 @@ export interface Backend {
    * bought keep theirs. */
   changePassPrice(passType: PassType, priceCents: number): Promise<PassPrice>;
   currentPass(): Promise<Pass | null>;
+  /** Every pass the guest bought, closed ones included, newest first (RIA-1140). */
+  myPasses(): Promise<PassRecord[]>;
   /** Charges the price and the deposit. Retrying with the same key never charges twice, and
    * charges the amount of the first attempt. expectedTotalCents is the total the guest was shown:
    * a first attempt is refused with 409 "Pass price changed" if the price has changed since. */

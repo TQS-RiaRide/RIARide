@@ -292,3 +292,14 @@ describe('demo backend: the fleet dashboard (RIA-120)', () => {
     );
   });
 });
+
+describe('demo backend: passes of the guest', () => {
+  it('lists the pass bought, with its deposit held', async () => {
+    const backend = createDemoBackend({ latencyMs: 0 });
+    expect(await backend.myPasses()).toEqual([]);
+
+    const pass = await backend.buyPass('ONE_DAY', 'pm_card_visa', 'key-1');
+
+    expect(await backend.myPasses()).toEqual([{ ...pass, depositStatus: 'HELD' }]);
+  });
+});

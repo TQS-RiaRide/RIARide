@@ -11,6 +11,7 @@ import type {
   TechMetrics,
   Pass,
   PassPrice,
+  PassRecord,
   PassStatus,
   PassType,
   Reservation,
@@ -28,6 +29,7 @@ import type {
 import {
   ACCOUNT_ROLES,
   OCCUPANCY_LEVELS,
+  DEPOSIT_STATUSES,
   OVERTIME_STATUSES,
   PASS_TYPES,
   VEHICLE_STATUSES,
@@ -108,6 +110,18 @@ export function parsePass(value: unknown): Pass {
     activatedAt: optStr(r, 'activatedAt') ?? undefined,
     expiresAt: optStr(r, 'expiresAt') ?? undefined,
     stayEndsAt: optStr(r, 'stayEndsAt') ?? undefined,
+  };
+}
+
+export function parsePassRecord(value: unknown): PassRecord {
+  const r = object<'PassResponse'>(value, 'pass');
+  const refunded = r.depositRefundedCents;
+  return {
+    ...parsePass(value),
+    depositStatus: oneOf(r, 'depositStatus', DEPOSIT_STATUSES, 'pass'),
+    ...(refunded === undefined || refunded === null
+      ? {}
+      : { depositRefundedCents: num(r, 'depositRefundedCents', 'pass') }),
   };
 }
 

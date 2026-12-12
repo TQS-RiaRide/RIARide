@@ -37,6 +37,7 @@ import {
   type HubVehicle,
   type Pass,
   type PassPrice,
+  type PassRecord,
   type Reservation,
   type Stay,
   type SuggestedRoute,
@@ -198,6 +199,10 @@ export function createDemoBackend({
     },
 
     currentPass: () => settle(() => state.pass),
+
+    // The demo closes no pass, so its history is the pass held now, with the deposit held.
+    myPasses: () =>
+      settle((): PassRecord[] => (state.pass ? [{ ...state.pass, depositStatus: 'HELD' }] : [])),
 
     buyPass(passType) {
       return settle(() => {

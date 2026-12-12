@@ -22,6 +22,7 @@ import type {
 export const keys = {
   prices: ['passes', 'prices'] as const,
   pass: ['passes', 'current'] as const,
+  passHistory: ['passes', 'history'] as const,
   reservation: ['reservations', 'current'] as const,
   hubs: ['hubs'] as const,
   hubVehicles: (hubId: string) => ['hubs', hubId, 'vehicles'] as const,
@@ -75,6 +76,12 @@ export function useChangePassPrice() {
 export function useCurrentPass() {
   const backend = useBackend();
   return useQuery({ queryKey: keys.pass, queryFn: () => backend.currentPass() });
+}
+
+/** Every pass the guest bought, closed ones included (RIA-1140). */
+export function useMyPasses() {
+  const backend = useBackend();
+  return useQuery({ queryKey: keys.passHistory, queryFn: () => backend.myPasses() });
 }
 
 /** The booking that holds a bike for the guest now (RIA-1098); refreshed so a hold that ends shows. */
@@ -259,7 +266,10 @@ export function useBuyPass() {
   return useMutation({
     mutationFn: ({ passType, paymentMethod, idempotencyKey, expectedTotalCents }: BuyPassInput) =>
       backend.buyPass(passType, paymentMethod, idempotencyKey, expectedTotalCents),
-    onSuccess: (pass) => client.setQueryData(keys.pass, pass),
+    onSuccess: (pass) => {
+      client.setQueryData(keys.pass, pass);
+      void client.invalidateQueries({ queryKey: keys.passHistory });
+    },
   });
 }
 
