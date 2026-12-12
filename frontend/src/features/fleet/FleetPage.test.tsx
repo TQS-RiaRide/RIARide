@@ -261,12 +261,12 @@ describe('FleetPage', () => {
   });
 
   it('offers no undo when the lifecycle does not allow going back', async () => {
-    await renderApp({ path: '/fleet?q=EB-514', user: 'operator' });
-    await screen.findByRole('rowheader', { name: 'EB-514' });
+    await renderApp({ path: '/fleet?q=EB-101', user: 'operator' });
+    await screen.findByRole('rowheader', { name: 'EB-101' });
 
-    await chooseStatus('EB-514', 'Available');
+    await chooseStatus('EB-101', 'Retired');
 
-    expect(await screen.findByText('EB-514 is now Available.')).toBeInTheDocument();
+    expect(await screen.findByText('EB-101 is now Retired.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
   });
 
@@ -554,5 +554,41 @@ describe('FleetPage', () => {
     });
 
     expect(await screen.findByRole('dialog', { name: 'Register a hub' })).toBeInTheDocument();
+  });
+});
+
+// RIA-1139: bikes in use and retired bikes are at no hub, and are listed all the same.
+describe('FleetPage: bikes without a hub', () => {
+  requirement('RIA-120');
+
+  it('says a retired bike has no hub', async () => {
+    await renderApp({ path: '/fleet?q=EB-099', user: 'operator' });
+
+    expect(within(await findRow('EB-099')).getByText('No hub')).toBeInTheDocument();
+  });
+
+  it('says in Portuguese that a bike is on a trip or has no hub', async () => {
+    await i18n.changeLanguage('pt');
+    await renderApp({ path: '/fleet?q=EB-514', user: 'operator' });
+
+    expect(within(await findRow('EB-514')).getByText('Numa viagem')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'EB-099' } });
+
+    expect(within(await findRow('EB-099')).getByText('Sem hub')).toBeInTheDocument();
+  });
+
+  it('lets a bike in use get a ticket but no status change', async () => {
+    await renderApp({ path: '/fleet?q=EB-514', user: 'operator' });
+    await screen.findByRole('rowheader', { name: 'EB-514' });
+
+    await openRowMenu('EB-514');
+
+    expect(screen.getByRole('menuitem', { name: 'Change status' })).toHaveAttribute(
+      'data-disabled',
+    );
+    expect(screen.getByRole('menuitem', { name: 'Open a ticket' })).not.toHaveAttribute(
+      'data-disabled',
+    );
   });
 });

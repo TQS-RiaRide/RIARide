@@ -1,6 +1,6 @@
 # 5. API for developers
 
-The API is versioned under `/api/v1` and organized around resources (stays, guests, passes, hubs, vehicles, reservations, trips, tickets, routes, KPIs). Its OpenAPI document is served by the backend at `/v3/api-docs` (YAML at `/v3/api-docs.yaml`), and Swagger UI at `/swagger-ui.html` (locally, `http://localhost:8080/swagger-ui.html`); both are public, and calling an endpoint from Swagger UI needs a Keycloak access token (Authorize), except guest sign-up. `API_DOCS_ENABLED=false` turns both off. `OpenApiDocumentationIT` fails when an endpoint is missing from the document. Errors use RFC 9457 Problem Details, and a 400 names each invalid field in `invalid-params`.
+The API is versioned under `/api/v1` and organized around resources (stays, guests, passes, hubs, vehicles, reservations, trips, tickets, routes, KPIs). Its OpenAPI document is served by the backend at `/v3/api-docs` (YAML at `/v3/api-docs.yaml`), and Swagger UI at `/swagger-ui.html` (locally, `http://localhost:8080/swagger-ui.html`); both are public, and calling an endpoint from Swagger UI needs a Keycloak access token (Authorize), except guest sign-up. `API_DOCS_ENABLED=false` turns both off. `OpenApiDocumentationIT` fails when an endpoint is missing from the document. Errors use RFC 9457 Problem Details, and a 400 names each invalid field in `invalid-params`. Before the check-in day of the guest's stay, sign-up, pass purchase, booking and trip start answer 422 `Stay not started`, with the date in `checkIn` (BR1).
 
 Implemented so far, on `dev`:
 
@@ -13,6 +13,7 @@ Implemented so far, on `dev`:
 | `POST /api/v1/hubs` | Operator, admin | Registers a hub with its capacity | 6.1 (RIA-56) |
 | `POST /api/v1/hubs/{hubId}/vehicles` | Operator, admin | Registers a bike at a hub with a free slot | 6.2 (RIA-57) |
 | `GET /api/v1/hubs/{hubId}/vehicles?type=` | Guest, operator, admin | Lists the vehicles at a hub, optionally of one type, each with its `id`, code, type, state and battery, and marked bookable; the operator changes a vehicle's state by its `id` | 3.1 and 9.2 (RIA-53, RIA-59), RIA-91 |
+| `GET /api/v1/vehicles` | Operator, admin | Lists every registered bike by code, each with its `id`, type, state, battery, whether it is bookable and its `hubId`, which is absent for a bike in use or retired; the fleet dashboard reads it | RIA-120 (RIA-1139) |
 | `PUT /api/v1/hubs/{hubId}/capacity` | Hotel manager, admin | Sets how many bikes a hub takes; a hotel manager changes the hubs of their hotel and the tourist spots, and a capacity below the bikes docked is a 409 | 8.2 (RIA-96) |
 | `GET /api/v1/pass-prices` | Anyone, no login | Lists the base price and deposit of each pass type, the same at every hotel (BR3), shortest pass first | 8.2 (RIA-121) |
 | `PUT /api/v1/pass-prices/{passType}` | Hotel manager, admin | Changes the price of a pass type (0.01 EUR to 500.00 EUR) for new purchases at every hotel; passes already bought keep theirs, and the deposit is not changed. 404 for an unknown pass type | 8.2 (RIA-121) |

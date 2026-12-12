@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DashboardHub, OccupancyLevel } from '../../backend/types';
 import { EmptyState, Panel, Skeleton } from '../../components/ui/ui';
@@ -15,6 +16,8 @@ interface HubOccupancyProps {
   selectedHubId: string | null;
   onSelect: (hubId: string | null) => void;
   onRegisterHub: () => void;
+  /** Shown when the hubs could not be loaded (RIA-1138). */
+  error?: ReactNode;
 }
 
 // How full each hub is, and which bikes to move (RIA-120). A row filters the
@@ -25,12 +28,14 @@ export default function HubOccupancy({
   selectedHubId,
   onSelect,
   onRegisterHub,
+  error,
 }: HubOccupancyProps) {
   const { t } = useTranslation('fleet');
   const suggestion = hubs ? suggestRedistribution(hubs) : null;
 
   return (
     <Panel title={t('hubs.title')} titleId="hubs-title">
+      {error}
       <ul className="occupancy" aria-busy={loading}>
         {loading &&
           [0, 1, 2, 3].map((i) => (
@@ -75,7 +80,7 @@ export default function HubOccupancy({
           );
         })}
       </ul>
-      {hubs && hubs.length === 0 && (
+      {!error && hubs && hubs.length === 0 && (
         <EmptyState
           tone="note"
           title={t('hubs.emptyTitle')}

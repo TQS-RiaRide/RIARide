@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useHubVehicles } from '../../backend/queries';
+import LoadError from '../../components/ui/LoadError';
 import { BatteryMeter, Button, EmptyState, Skeleton } from '../../components/ui/ui';
 import { estimatedRangeKm } from '../../lib/format';
 import Pagination from '../../components/ui/Pagination';
@@ -79,9 +80,10 @@ export default function HubVehicles({
   return (
     <div className="bike-panel sq">
       {vehicles.isError && (
-        <p role="alert" className="form-error bike-error">
-          {t('bikes.loadError')}
-        </p>
+        <LoadError
+          message={t(vehicles.data ? 'bikes.loadError' : 'bikes.loadErrorEmpty')}
+          onRetry={() => void vehicles.refetch()}
+        />
       )}
       <ul className="bike-list" aria-busy={vehicles.isPending || hubsLoading}>
         {(vehicles.isPending || hubsLoading) && <SkeletonRows />}

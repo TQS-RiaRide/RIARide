@@ -58,6 +58,9 @@ class SecurityConfiguration {
                 // follow the fleet.
                 .requestMatchers(HttpMethod.GET, "/api/v1/hubs/*/vehicles")
                 .hasAnyRole("GUEST", "OPERATOR", "ADMIN")
+                // The whole fleet, bikes at no hub included (RIA-1139): operators and admins only.
+                .requestMatchers(HttpMethod.GET, "/api/v1/vehicles")
+                .hasAnyRole("OPERATOR", "ADMIN")
                 // Hub registration (RIA-56): operators and admins only.
                 .requestMatchers(HttpMethod.POST, "/api/v1/hubs")
                 .hasAnyRole("OPERATOR", "ADMIN")

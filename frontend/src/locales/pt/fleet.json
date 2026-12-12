@@ -45,6 +45,7 @@
     "battery": "Bateria",
     "actions": "Ações",
     "onTrip": "Numa viagem",
+    "noHub": "Sem hub",
     "actionsFor": "Ações para {{code}}",
     "changeStatus": "Mudar estado",
     "openTicket": "Abrir um pedido",
@@ -101,5 +102,9 @@
       "taken": "Já existe uma bicicleta com este código.",
       "invalid": "Use letras, algarismos e hífenes, por exemplo EB-701."
     }
+  },
+  "loadError": {
+    "bikes": "Não foi possível carregar as bicicletas.",
+    "hubs": "Não foi possível carregar os pontos."
   }
 }
