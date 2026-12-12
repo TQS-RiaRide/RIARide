@@ -355,7 +355,10 @@ class RoleAccessMatrixIT {
     var response = send(request().auth().oauth2(token(role)), endpoint);
 
     if (endpoint.allowed().contains(role)) {
-      assertThat(response.statusCode()).as("%s may call %s", role, endpoint).isNotIn(401, 403);
+      assertThat(response.statusCode())
+          .as("%s may call %s", role, endpoint)
+          .isNotIn(401, 403)
+          .isLessThan(500);
     } else {
       assertThat(response.statusCode()).as("%s may not call %s", role, endpoint).isEqualTo(403);
       assertThat(response.contentType()).startsWith(PROBLEM_JSON);
