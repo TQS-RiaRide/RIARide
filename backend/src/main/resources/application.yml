@@ -81,6 +81,14 @@ riaride:
       client-id: ${MQTT_CLIENT_ID:riaride-backend}
       username: ${MQTT_USERNAME:}
       password: ${MQTT_PASSWORD:}
+  passes:
+    # A pass purchase still pending after this time is asked about at Stripe, then confirmed or
+    # released (RIA-174). Far longer than a purchase request takes, and than Stripe's search index
+    # lags behind (about a minute).
+    pending-purchase-timeout: 15m
+    # How often StalePurchaseReconciliationJob looks for such purchases; the first look is one
+    # interval after startup.
+    pending-purchase-check-interval: 1m
   fleet:
     # BR12: a vehicle below this battery cannot be booked. Moves to the backoffice usage rule later.
     min-booking-battery-pct: 20
