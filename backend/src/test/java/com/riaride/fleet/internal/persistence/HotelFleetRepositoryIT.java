@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.TestRows;
 import com.riaride.TestcontainersConfiguration;
-import com.riaride.fleet.HotelBike;
+import com.riaride.fleet.FleetBike;
 import com.riaride.fleet.HotelHub;
 import java.time.Instant;
 import java.util.UUID;
@@ -45,8 +45,9 @@ class HotelFleetRepositoryIT {
         .doesNotContain(spot);
   }
 
+  // Every bike of the fleet, wherever it is now, so the KPIs can find where it was (RIA-1130).
   @Test
-  void shouldListTheBikesInTheFleetDockedAtHotelHubsWithWhenTheyWereRegistered() {
+  void shouldListTheBikesInTheFleetWithTheirHubAndWhenTheyWereRegistered() {
     UUID hotelHub = TestRows.hotelHub(jdbc, "Centro KPI", TestRows.MARES_CENTRO);
     UUID spot = TestRows.touristSpot(jdbc, "Farol KPI", 10);
     UUID docked = TestRows.vehicle(jdbc, "EB-KPI3", "AVAILABLE", hotelHub, REGISTERED);
@@ -57,10 +58,17 @@ class HotelFleetRepositoryIT {
     UUID ridden = TestRows.vehicle(jdbc, "EB-KPI6", "IN_USE", null);
     UUID atSpot = TestRows.vehicle(jdbc, "EB-KPI7", "AVAILABLE", spot);
 
-    assertThat(vehicles.findBikesAtHotelHubs())
+    assertThat(vehicles.findFleetBikes())
         .contains(
-            new HotelBike(docked, CENTRO, REGISTERED), new HotelBike(inRepair, CENTRO, REGISTERED))
-        .extracting(HotelBike::vehicleId)
-        .doesNotContain(deactivated, retired, ridden, atSpot);
+            new FleetBike(docked, hotelHub, REGISTERED),
+            new FleetBike(inRepair, hotelHub, REGISTERED))
+        .extracting(FleetBike::vehicleId)
+        .contains(ridden, atSpot)
+        .doesNotContain(deactivated, retired);
+    assertThat(vehicles.findFleetBikes())
+        .filteredOn(bike -> bike.vehicleId().equals(ridden))
+        .singleElement()
+        .extracting(FleetBike::hubId)
+        .isNull();
   }
 }
