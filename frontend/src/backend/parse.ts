@@ -142,6 +142,12 @@ export function parseHubVehicle(value: unknown): HubVehicle {
   };
 }
 
+/** A bike as the whole fleet lists it (GET /api/v1/vehicles); no hubId when it is at no hub. */
+export function parseListedVehicle(value: unknown): HubVehicle & { hubId: string | null } {
+  const r = object<'ListedVehicle'>(value, 'vehicle');
+  return { ...parseHubVehicle(value), hubId: optStr(r, 'hubId') };
+}
+
 export function parseVehicle(value: unknown): Vehicle {
   const r = object<'VehicleResponse'>(value, 'vehicle');
   return {

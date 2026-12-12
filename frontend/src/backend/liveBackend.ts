@@ -7,6 +7,7 @@ import {
   parseHub,
   parseHubCapacity,
   parseHubVehicle,
+  parseListedVehicle,
   parseKpis,
   parseTechMetrics,
   parsePass,
@@ -154,21 +155,14 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
       return list(await call('/api/v1/trips'), parseTrip, 'trips');
     },
 
+    // Every registered bike (RIA-1139): one in use or retired is at no hub.
     async fleet() {
-      const hubs = await listHubs();
-      const known = registry.read().vehicles;
-      const perHub = await Promise.all(
-        // One unreadable hub fails the whole fleet (RIA-1138): a partial list would look complete.
-        hubs.map(async (hub) =>
-          (await hubVehicles(hub.id)).map((vehicle): FleetVehicle => ({
-            ...vehicle,
-            id: vehicle.id ?? known.find((k) => k.code === vehicle.code)?.id ?? null,
-            hubId: hub.id,
-            hubName: hub.name,
-          })),
-        ),
-      );
-      return perHub.flat();
+      const [hubs, vehicles] = await Promise.all([listHubs(), call('/api/v1/vehicles')]);
+      const hubNames = new Map(hubs.map((hub) => [hub.id, hub.name]));
+      return list(vehicles, parseListedVehicle, 'vehicles').map((vehicle): FleetVehicle => ({
+        ...vehicle,
+        hubName: hubNames.get(vehicle.hubId ?? '') ?? null,
+      }));
     },
 
     async changeHubCapacity(hubId, capacity) {
