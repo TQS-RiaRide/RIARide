@@ -1,13 +1,12 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { HOTELS } from '../../backend/hotels';
 import { useRegisterStay } from '../../backend/queries';
-import { useAuth } from '../auth/useAuth';
 import type { Stay } from '../../backend/types';
 import { Button, Icon } from '../../components/ui/ui';
 import { refusedFields, useErrorText } from '../../lib/errors';
 import { formatDay } from '../../lib/format';
+import { useManagedHotels } from './managedHotels';
 
 function isoDate(offsetDays: number): string {
   const date = new Date();
@@ -16,21 +15,18 @@ function isoDate(offsetDays: number): string {
   return local.toISOString().slice(0, 10);
 }
 
-// A manager may only register stays at the hotel they manage (RIA-1092), so the form starts there.
-function initialHotel(managedHotelId: string | null): string {
-  return HOTELS.find((hotel) => hotel.id === managedHotelId)?.id ?? HOTELS[0].id;
-}
-
 // At check-in the hotel registers the stay and gets the code the guest signs up with (RIA-50, BR1).
 export default function RegisterStayForm() {
   const { t, i18n } = useTranslation('hotel');
   const register = useRegisterStay();
   const errorText = useErrorText();
-  const { state } = useAuth();
+  // A manager may only register stays at the hotel they manage (RIA-1092), so the form offers
+  // only that one (RIA-1132); an admin chooses any hotel.
+  const hotels = useManagedHotels();
   const ids = { name: useId(), hotel: useId(), in: useId(), out: useId(), error: useId() };
   const [values, setValues] = useState({
     guestName: '',
-    hotelId: initialHotel(state.status === 'authenticated' ? state.user.hotelId : null),
+    hotelId: hotels.at(0)?.id ?? '',
     checkIn: isoDate(0),
     checkOut: isoDate(3),
   });
@@ -121,7 +117,7 @@ export default function RegisterStayForm() {
             onChange={set('hotelId')}
             {...fieldProps('hotelId')}
           >
-            {HOTELS.map((hotel) => (
+            {hotels.map((hotel) => (
               <option key={hotel.id} value={hotel.id}>
                 {hotel.name}
               </option>
