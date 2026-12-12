@@ -26,3 +26,9 @@ riaride:
     mqtt:
       # No broker by default; the tests that need one start Mosquitto and turn this on.
       enabled: false
+
+management:
+  server:
+    # Actuator's own port, random in the tests that start a server (8081 is the frontend's host
+    # port in Compose). The tests that use MockMvc start no server and see only the public port.
+    port: 0
