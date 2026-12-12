@@ -409,21 +409,6 @@ button.occupancy-row:hover {
   max-width: 160px;
 }
 
-.check {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-height: var(--hit);
-  font-size: var(--text-sm);
-  cursor: pointer;
-}
-
-.check input {
-  width: 20px;
-  height: 20px;
-  accent-color: var(--color-ink);
-}
-
 /* RIA-1135: a hub the bike reports that is not the one it is docked at, and its latest reading. */
 .cell-flag {
   display: flex;

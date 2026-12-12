@@ -69,9 +69,16 @@ class KpiCalculatorTest {
 
     assertThat(kpis.trips()).isZero();
     assertThat(kpis.utilizationPct()).isEqualByComparingTo("0.0");
-    assertThat(kpis.availabilityPct()).isEqualByComparingTo("0.0");
     assertThat(kpis.tripsPerDay()).isEqualByComparingTo("0.0");
     assertThat(kpis.avgHoursToRepair()).isEqualByComparingTo("0.0");
+  }
+
+  // No ticket closed in the month means none missed its deadline (Product Owner, RIA-1131).
+  @Test
+  void shouldGiveFullAvailabilityAgainstTheSlaForAMonthWithNoClosedTickets() {
+    HotelKpis kpis = calculator.calculate(NOVEMBER, tickets());
+
+    assertThat(kpis.availabilityPct()).isEqualByComparingTo("100.0");
   }
 
   @Test

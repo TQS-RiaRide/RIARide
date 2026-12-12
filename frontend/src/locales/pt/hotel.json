@@ -40,7 +40,7 @@
     "seconds": "{{value}} s",
     "unavailableTitle": "Os indicadores ainda não estão disponíveis",
     "unavailableBody": "Aparecem aqui quando a plataforma os calcular.",
-    "availabilityNote": "Disponibilidade face ao SLA: percentagem dos tickets fechados no mês passado dentro do prazo de 24 horas.",
+    "availabilityNote": "Disponibilidade face ao SLA: percentagem dos tickets fechados no mês passado dentro do prazo de 24 horas (100 % se nenhum foi fechado).",
     "loadError": "Não foi possível carregar os indicadores.",
     "techLoadError": "Não foi possível carregar as métricas técnicas."
   },
