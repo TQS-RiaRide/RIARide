@@ -2,6 +2,8 @@ import type {
   Account,
   AccountRole,
   HotelKpis,
+  DashboardHub,
+  FleetDashboard,
   Hub,
   HubCapacity,
   HubVehicle,
@@ -26,6 +28,7 @@ import type {
 } from './types';
 import {
   ACCOUNT_ROLES,
+  OCCUPANCY_LEVELS,
   DEPOSIT_STATUSES,
   OVERTIME_STATUSES,
   PASS_TYPES,
@@ -361,6 +364,27 @@ export function parseUsageRule(value: unknown): UsageRule {
   return {
     maxTripDurationMinutes: num(r, 'maxTripDurationMinutes', 'rules of use'),
     effectiveFrom: str(r, 'effectiveFrom', 'rules of use'),
+  };
+}
+
+function parseDashboardHub(value: unknown): DashboardHub {
+  const r = object<'HubOccupancyResponse'>(value, 'fleet dashboard');
+  return {
+    id: str(r, 'id', 'fleet dashboard'),
+    name: str(r, 'name', 'fleet dashboard'),
+    hotel: optStr(r, 'hotel'),
+    capacity: num(r, 'capacity', 'fleet dashboard'),
+    dockedBikes: num(r, 'dockedBikes', 'fleet dashboard'),
+    freeSlots: num(r, 'freeSlots', 'fleet dashboard'),
+    occupancy: oneOf(r, 'occupancy', OCCUPANCY_LEVELS, 'fleet dashboard'),
+  };
+}
+
+export function parseFleetDashboard(value: unknown): FleetDashboard {
+  const r = object<'FleetDashboardResponse'>(value, 'fleet dashboard');
+  return {
+    hubs: list(r.hubs, parseDashboardHub, 'fleet dashboard'),
+    openTickets: list(r.openTickets, parseTicket, 'fleet dashboard'),
   };
 }
 

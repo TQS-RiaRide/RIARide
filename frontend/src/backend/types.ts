@@ -273,6 +273,28 @@ export interface UsageRule {
   effectiveFrom: string;
 }
 
+/** How full a hub is, as the backend's HubOccupancyRule classifies it (RIA-120). */
+export type OccupancyLevel = 'FULL' | 'ALMOST_EMPTY' | 'NORMAL';
+
+export const OCCUPANCY_LEVELS: readonly OccupancyLevel[] = ['FULL', 'ALMOST_EMPTY', 'NORMAL'];
+
+/** A hub on the operator's fleet dashboard (RIA-120). */
+export interface DashboardHub {
+  id: string;
+  name: string;
+  hotel: string | null;
+  capacity: number;
+  dockedBikes: number;
+  freeSlots: number;
+  occupancy: OccupancyLevel;
+}
+
+/** What the operator's fleet dashboard shows: hub occupancy and the open tickets (RIA-120). */
+export interface FleetDashboard {
+  hubs: DashboardHub[];
+  openTickets: Ticket[];
+}
+
 /** A hub after its capacity changed (RIA-96, BR10). */
 export interface HubCapacity {
   id: string;

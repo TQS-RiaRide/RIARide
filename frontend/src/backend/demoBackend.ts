@@ -32,6 +32,7 @@ import {
   ASSIGNABLE_ROLES,
   type Account,
   type FleetVehicle,
+  type OccupancyLevel,
   type Hub,
   type HubVehicle,
   type Pass,
@@ -146,6 +147,12 @@ export function createDemoBackend({
   const setVehicle = (next: Vehicle, bookable = false) => {
     state.vehicles = replace(state.vehicles, next);
     state.bookable.set(next.code, bookable);
+  };
+
+  // Sample data only: the live backend's HubOccupancyRule decides.
+  const demoOccupancy = (dockedBikes: number, capacity: number): OccupancyLevel => {
+    if (dockedBikes >= capacity) return 'FULL';
+    return dockedBikes * 5 <= capacity ? 'ALMOST_EMPTY' : 'NORMAL';
   };
 
   const toHubVehicle = (vehicle: Vehicle): HubVehicle => ({
@@ -351,6 +358,24 @@ export function createDemoBackend({
     },
 
     tickets: () => settle(() => state.tickets.filter((t) => t.status === 'OPEN')),
+
+    fleetDashboard: () =>
+      settle(() => ({
+        hubs: [...state.hubs]
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map(({ id, name, hotel, capacity, dockedBikes, freeSlots }) => ({
+            id,
+            name,
+            hotel,
+            capacity,
+            dockedBikes,
+            freeSlots,
+            occupancy: demoOccupancy(dockedBikes, capacity),
+          })),
+        openTickets: state.tickets
+          .filter((t) => t.status === 'OPEN')
+          .sort((a, b) => a.slaDueAt.localeCompare(b.slaDueAt)),
+      })),
 
     openTicket(request) {
       return settle(() => {

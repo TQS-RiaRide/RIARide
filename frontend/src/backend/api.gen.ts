@@ -484,6 +484,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fleet-dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["read_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/accounts": {
         parameters: {
             query?: never;
@@ -843,6 +859,24 @@ export interface components {
             /** Format: int32 */
             batteryPct?: number;
             bookable?: boolean;
+        };
+        FleetDashboardResponse: {
+            hubs?: components["schemas"]["HubOccupancyResponse"][];
+            openTickets?: components["schemas"]["AssignedTicketResponse"][];
+        };
+        HubOccupancyResponse: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            hotel?: string;
+            /** Format: int32 */
+            capacity?: number;
+            /** Format: int32 */
+            dockedBikes?: number;
+            /** Format: int32 */
+            freeSlots?: number;
+            /** @enum {string} */
+            occupancy?: "FULL" | "ALMOST_EMPTY" | "NORMAL";
         };
     };
     responses: never;
@@ -1689,6 +1723,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["KpiResponse"];
+                };
+            };
+        };
+    };
+    read_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FleetDashboardResponse"];
                 };
             };
         };

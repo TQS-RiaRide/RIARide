@@ -4,6 +4,7 @@ import { isProblem } from './problem';
 import {
   list,
   parseAccount,
+  parseFleetDashboard,
   parseHub,
   parseHubCapacity,
   parseHubVehicle,
@@ -234,7 +235,12 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
       );
     },
 
-    // The dashboard's open tickets, with their out-of-SLA mark (RIA-95).
+    // The operator dashboard: each hub's occupancy and every open ticket (RIA-120).
+    async fleetDashboard() {
+      return parseFleetDashboard(await call('/api/v1/fleet-dashboard'));
+    },
+
+    // The tickets page's list, with their out-of-SLA mark (RIA-95).
     async tickets() {
       return list(await call('/api/v1/tickets'), parseTicket, 'tickets');
     },

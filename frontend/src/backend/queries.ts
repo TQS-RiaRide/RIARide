@@ -29,6 +29,7 @@ export const keys = {
   trips: ['trips'] as const,
   trip: (id: string) => ['trips', id] as const,
   fleet: ['fleet'] as const,
+  fleetDashboard: ['fleetDashboard'] as const,
   tickets: ['tickets'] as const,
   myTickets: ['tickets', 'mine'] as const,
   technicians: ['technicians'] as const,
@@ -158,6 +159,17 @@ export function useFleet(enabled = true) {
   });
 }
 
+/** Hub occupancy and open tickets for the operator's dashboard (RIA-120). */
+export function useFleetDashboard(enabled = true) {
+  const backend = useBackend();
+  return useQuery({
+    queryKey: keys.fleetDashboard,
+    queryFn: () => backend.fleetDashboard(),
+    refetchInterval: LIVE_REFRESH_MS,
+    enabled,
+  });
+}
+
 export function useTickets(enabled = true) {
   const backend = useBackend();
   return useQuery({
@@ -202,6 +214,7 @@ export function useAssignTicket() {
         current?.map((t) => (t.id === ticket.id ? ticket : t)),
       );
       void client.invalidateQueries({ queryKey: keys.tickets });
+      void client.invalidateQueries({ queryKey: keys.fleetDashboard });
     },
   });
 }
@@ -219,6 +232,7 @@ export function useCloseTicket() {
       void client.invalidateQueries({ queryKey: keys.myTickets });
       void client.invalidateQueries({ queryKey: keys.tickets });
       void client.invalidateQueries({ queryKey: keys.fleet });
+      void client.invalidateQueries({ queryKey: keys.fleetDashboard });
     },
   });
 }
@@ -294,7 +308,10 @@ export function useRegisterHub() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (request: RegisterHubRequest) => backend.registerHub(request),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.hubs }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: keys.hubs });
+      void client.invalidateQueries({ queryKey: keys.fleetDashboard });
+    },
   });
 }
 
@@ -307,6 +324,7 @@ export function useRegisterVehicle() {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: keys.fleet });
       void client.invalidateQueries({ queryKey: keys.hubs });
+      void client.invalidateQueries({ queryKey: keys.fleetDashboard });
     },
   });
 }
@@ -340,6 +358,7 @@ export function useChangeVehicleStatus() {
     onSettled: () => {
       void client.invalidateQueries({ queryKey: keys.fleet });
       void client.invalidateQueries({ queryKey: keys.hubs });
+      void client.invalidateQueries({ queryKey: keys.fleetDashboard });
     },
   });
 }
@@ -352,6 +371,7 @@ export function useOpenTicket() {
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: keys.tickets });
       void client.invalidateQueries({ queryKey: keys.fleet });
+      void client.invalidateQueries({ queryKey: keys.fleetDashboard });
     },
   });
 }
@@ -418,7 +438,10 @@ export function useChangeHubCapacity() {
   return useMutation({
     mutationFn: ({ hubId, capacity }: { hubId: string; capacity: number }) =>
       backend.changeHubCapacity(hubId, capacity),
-    onSuccess: () => client.invalidateQueries({ queryKey: keys.hubs }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: keys.hubs });
+      void client.invalidateQueries({ queryKey: keys.fleetDashboard });
+    },
   });
 }
 

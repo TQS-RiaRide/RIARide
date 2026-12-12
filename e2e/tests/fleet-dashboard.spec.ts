@@ -10,12 +10,7 @@ import {
   vehiclesAt,
   type Hub,
 } from '../support/guests';
-import {
-  expectNoSeriousAccessibilityViolations,
-  logIn,
-  pageListing,
-  switchLanguage,
-} from '../support/pages';
+import { expectNoSeriousAccessibilityViolations, logIn, switchLanguage } from '../support/pages';
 
 // RIA-120: the operator opens the fleet dashboard and sees each hub's occupancy and the open
 // tickets by SLA deadline. Acceptance criterion (Jira): "Given a full hub, an almost empty hub
@@ -64,14 +59,11 @@ test.describe('Fleet dashboard @RIA-120', { annotation: STORY }, () => {
     await expect(hubOccupancy(page, almostEmpty.hub)).toHaveAccessibleName(
       `${almostEmpty.hub.name} Almost empty 1 of 10 slots taken`,
     );
-    // The dashboard shows the four tickets due first; other tests open tickets on the same stack,
-    // so the two new ones are looked for in the full list it links to.
+    // The dashboard lists every open ticket in a scrollable group, so the two new ones are there
+    // even though other tests open tickets on the same stack.
     const tickets = page.getByRole('region', { name: 'Tickets by SLA deadline' });
-    await tickets.getByRole('link', { name: 'All tickets' }).click();
-    const openTickets = page.getByRole('region', { name: 'Open tickets' });
-    // In deadline order, so paging forward finds the ticket opened first and then the second.
-    await expect(await pageListing(openTickets, full.codes[0])).toBeVisible();
-    await expect(await pageListing(openTickets, almostEmpty.codes[0])).toBeVisible();
+    await expect(tickets).toContainText(full.codes[0]);
+    await expect(tickets).toContainText(almostEmpty.codes[0]);
   });
 
   test('the operator registers a hub with 10 slots @BR10', async ({ page }) => {

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Backend } from './Backend';
+import { requirement } from '../test/xray';
 import { createDemoBackend } from './demoBackend';
 import { DEMO_HUBS, DEMO_KPIS, DEMO_TECHNICIAN_ID, HOTELS } from './demoData';
 import { ProblemError } from './problem';
@@ -267,6 +268,28 @@ describe('demo latency', () => {
     await vi.advanceTimersByTimeAsync(200);
 
     expect(await hubs).toHaveLength(DEMO_HUBS.length);
+  });
+});
+
+describe('demo backend: the fleet dashboard (RIA-120)', () => {
+  requirement('RIA-120');
+
+  it('lists the hubs by name with their capacity and free slots', async () => {
+    const { hubs } = await backend.fleetDashboard();
+
+    expect(hubs.map((h) => h.name)).toEqual(
+      [...hubs.map((h) => h.name)].sort((a, b) => a.localeCompare(b)),
+    );
+    expect(hubs).toHaveLength(DEMO_HUBS.length);
+    expect(hubs.every((h) => h.freeSlots === h.capacity - h.dockedBikes)).toBe(true);
+  });
+
+  it('lists the open tickets, as tickets() does, by SLA deadline', async () => {
+    const { openTickets } = await backend.fleetDashboard();
+
+    expect(openTickets.map((t) => t.id).sort()).toEqual(
+      (await backend.tickets()).map((t) => t.id).sort(),
+    );
   });
 });
 

@@ -1,6 +1,7 @@
 import type {
   Account,
   AccountRole,
+  FleetDashboard,
   FleetVehicle,
   Hub,
   HubCapacity,
@@ -76,6 +77,8 @@ export interface Backend {
   myTrips(): Promise<Trip[]>;
 
   fleet(): Promise<FleetVehicle[]>;
+  /** Hub occupancy and the open tickets in one read, for the operator's dashboard (RIA-120). */
+  fleetDashboard(): Promise<FleetDashboard>;
   registerHub(request: RegisterHubRequest): Promise<Hub>;
   /** A hotel manager (their hotel's hubs) or admin sets how many bikes a hub takes (RIA-96). */
   changeHubCapacity(hubId: string, capacity: number): Promise<HubCapacity>;
