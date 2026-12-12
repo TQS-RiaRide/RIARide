@@ -41,7 +41,8 @@ public class ServiceMetrics {
             .register(registry);
     this.requests = Counter.builder("riaride.api.requests").register(registry);
     this.serverErrors = Counter.builder("riaride.api.server.errors").register(registry);
-    Gauge.builder("riaride.telemetry.lag", telemetryLag, ref -> ref.get().toMillis() / 1000.0)
+    Gauge.builder(
+            "riaride.telemetry.lag", this, metrics -> metrics.currentLag().toMillis() / 1000.0)
         .baseUnit("seconds")
         .description(
             "Seconds between the emission and the reception of the latest telemetry reading")
@@ -87,7 +88,13 @@ public class ServiceMetrics {
   }
 
   private BigDecimal lagSeconds() {
-    return BigDecimal.valueOf(telemetryLag.get().toMillis())
+    return BigDecimal.valueOf(currentLag().toMillis())
         .divide(BigDecimal.valueOf(1000), 1, RoundingMode.HALF_UP);
+  }
+
+  // The one calculation of the lag, read by both the gauge and the snapshot, so Grafana and the
+  // metrics page cannot disagree.
+  private Duration currentLag() {
+    return telemetryLag.get();
   }
 }
