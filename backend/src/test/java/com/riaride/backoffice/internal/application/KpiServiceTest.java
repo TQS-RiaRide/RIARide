@@ -137,11 +137,12 @@ class KpiServiceTest {
     ServiceKpis kpis = service.kpis(KpiViewer.managerOf(CENTRO), null);
 
     var centro = kpis.hotels().getFirst().kpis();
-    // 30 trip hours of one bike's 720; the ridden bike's ticket counts for no hotel.
+    // 30 trip hours of one bike's 720; the ridden bike's ticket counts for no hotel, so
+    // Centro closed no ticket and none was late (RIA-1131).
     assertThat(centro.trips()).isEqualTo(30);
     assertThat(centro.utilizationPct()).isEqualByComparingTo("4.2");
     assertThat(centro.tripsPerDay()).isEqualByComparingTo("1.0");
-    assertThat(centro.availabilityPct()).isEqualByComparingTo("0.0");
+    assertThat(centro.availabilityPct()).isEqualByComparingTo("100.0");
     assertThat(centro.avgHoursToRepair()).isEqualByComparingTo("0.0");
   }
 
