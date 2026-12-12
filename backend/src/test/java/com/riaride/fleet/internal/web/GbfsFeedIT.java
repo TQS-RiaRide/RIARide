@@ -32,7 +32,9 @@ import org.springframework.test.web.servlet.MockMvc;
 // GBFS v3.0 JSON schemas (QA Manual T9), copied unchanged into src/test/resources/gbfs/v3.0, and
 // tells the truth about the network: each hub is a station, available bikes are the ones a guest
 // could book now (BR12), the other docked bikes are disabled, and the free docks are the hub's
-// free slots (BR10). The feed is public, so every request here is anonymous.
+// free slots (BR10). The feed is public, so every request here is anonymous. The links at the
+// public address (riaride.gbfs.public-url) are checked by GbfsControllerTest, so this class keeps
+// the shared context of @IntegrationTest (RIA-1110).
 @IntegrationTest
 class GbfsFeedIT {
 
@@ -45,16 +47,17 @@ class GbfsFeedIT {
 
   private UUID hubId;
 
-  // A hub with 5 slots and 4 bikes: 2 bookable, 1 with too little battery (BR12) and 1 in
-  // maintenance. So 2 available, 2 disabled and 1 free dock.
+  // A hub with 6 slots and 5 bikes: 2 bookable, 1 with too little battery (BR12), 1 in
+  // maintenance and 1 reserved by a guest. So 2 available, 3 disabled and 1 free dock.
   @BeforeEach
   void hubWithBikes() {
-    hubId = TestRows.touristSpot(jdbc, HUB, 5);
+    hubId = TestRows.touristSpot(jdbc, HUB, 6);
     TestRows.vehicle(jdbc, "GB-001", "AVAILABLE", hubId);
     TestRows.vehicle(jdbc, "GB-002", "AVAILABLE", hubId);
     var lowBattery = TestRows.vehicle(jdbc, "GB-003", "AVAILABLE", hubId);
     jdbc.update("update vehicle set battery_pct = 19 where id = ?", lowBattery);
     TestRows.vehicle(jdbc, "GB-004", "MAINTENANCE", hubId);
+    TestRows.vehicle(jdbc, "GB-005", "RESERVED", hubId);
   }
 
   @AfterEach
@@ -127,11 +130,16 @@ class GbfsFeedIT {
     var json = read(FEED + "station_information.json");
     var station = "$.data.stations[?(@.station_id == '" + hubId + "')]";
 
-    assertThat(JsonPath.<List<String>>read(json, station + ".name[0].text")).containsExactly(HUB);
-    assertThat(JsonPath.<List<Integer>>read(json, station + ".capacity")).containsExactly(5);
+    // A name in each language system_information declares, as GBFS v3.0 requires.
+    assertThat(JsonPath.<List<String>>read(json, station + ".name[*].language"))
+        .containsExactly("pt", "en");
+    assertThat(JsonPath.<List<String>>read(json, station + ".name[*].text"))
+        .containsExactly(HUB, HUB);
+    assertThat(JsonPath.<List<Integer>>read(json, station + ".capacity")).containsExactly(6);
   }
 
-  // BR12: only a bike a guest could book now is available; BR10: the free docks are free slots.
+  // BR12: only a bike a guest could book now is available, so a reserved one is disabled too; BR10:
+  // the free docks are free slots.
   @Requirement("RIA-1116")
   @Test
   void shouldCountOnlyBookableBikesAsAvailable() throws Exception {
@@ -143,7 +151,7 @@ class GbfsFeedIT {
     assertThat(JsonPath.<List<Integer>>read(json, station + ".vehicle_types_available[0].count"))
         .containsExactly(2);
     assertThat(JsonPath.<List<Integer>>read(json, station + ".num_vehicles_disabled"))
-        .containsExactly(2);
+        .containsExactly(3);
     assertThat(JsonPath.<List<Integer>>read(json, station + ".num_docks_available"))
         .containsExactly(1);
     assertThat(JsonPath.<List<Boolean>>read(json, station + ".is_returning")).containsExactly(true);
@@ -153,7 +161,7 @@ class GbfsFeedIT {
   @Requirement("RIA-1116")
   @Test
   void shouldNotTakeBikesBackAtAFullHub() throws Exception {
-    TestRows.vehicle(jdbc, "GB-005", "AVAILABLE", hubId);
+    TestRows.vehicle(jdbc, "GB-006", "AVAILABLE", hubId);
 
     var json = read(FEED + "station_status.json");
     var station = "$.data.stations[?(@.station_id == '" + hubId + "')]";
