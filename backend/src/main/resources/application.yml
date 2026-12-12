@@ -81,6 +81,11 @@ riaride:
       client-id: ${MQTT_CLIENT_ID:riaride-backend}
       username: ${MQTT_USERNAME:}
       password: ${MQTT_PASSWORD:}
+  gbfs:
+    # The public address of the API, without a trailing slash, for the links in the GBFS feed's
+    # gbfs.json (RIA-1116). Empty: the links use the address of the request, which is right only
+    # when the backend is called directly, not behind the frontend's nginx.
+    public-url: ${GBFS_PUBLIC_URL:}
   passes:
     # A pass purchase still pending after this time is asked about at Stripe, then confirmed or
     # released (RIA-174). Far longer than a purchase request takes, and than Stripe's search index
