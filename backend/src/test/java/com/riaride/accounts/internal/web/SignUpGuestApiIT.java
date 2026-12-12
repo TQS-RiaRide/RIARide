@@ -179,6 +179,31 @@ class SignUpGuestApiIT {
     signUp(body(EMAIL, PASSWORD, ACTIVE_CODE)).andExpect(status().isCreated());
   }
 
+  // BR1, RIA-1141: today is fixed at 30 November 2026, and the stay starts tomorrow.
+  @Requirement("RIA-51")
+  @Test
+  void shouldRefuseStayThatHasNotStartedAndNameItsCheckInDate() throws Exception {
+    givenStay(ACTIVE_CODE, "2026-12-01", "2026-12-05");
+
+    signUp(body(EMAIL, PASSWORD, ACTIVE_CODE))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value("Stay not started"))
+        .andExpect(jsonPath("$.detail").value(containsString("2026-12-01")))
+        .andExpect(jsonPath("$.checkIn").value("2026-12-01"));
+
+    assertThat(guestRows()).isZero();
+    assertThat(TestKeycloak.usersWithEmail(EMAIL)).isEmpty();
+  }
+
+  @Requirement("RIA-51")
+  @Test
+  void shouldAcceptSignUpOnCheckInDay() throws Exception {
+    givenStay(ACTIVE_CODE, "2026-11-30", "2026-12-03");
+
+    signUp(body(EMAIL, PASSWORD, ACTIVE_CODE)).andExpect(status().isCreated());
+  }
+
   @Requirement("RIA-51")
   @Test
   void shouldRefuseUnknownStayCodeWithGenericProblem() throws Exception {

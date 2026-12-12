@@ -70,6 +70,9 @@ class TelemetryAdapterBoundaryTests {
         .orShould()
         .dependOnClassesThat()
         .haveFullyQualifiedName(MQTT_ADAPTER_PACKAGE + ".VehicleCommandMessage")
+        .orShould()
+        .dependOnClassesThat()
+        .haveFullyQualifiedName(MQTT_ADAPTER_PACKAGE + ".VehicleRegistrationMessage")
         .check(CLASSES);
   }
 }

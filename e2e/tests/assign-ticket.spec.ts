@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openTicket, tokenFor } from '../support/api';
 import { OPERATOR, TECHNICIAN } from '../support/env';
-import { newHub, registerBike, unique } from '../support/guests';
+import { newHub, registerBike, unique, uniqueBikeCode } from '../support/guests';
 import { expectNoSeriousAccessibilityViolations, logIn, switchLanguage } from '../support/pages';
 
 // RIA-93: the operator gives an open ticket to a technician in the maintenance workspace, and the
@@ -15,7 +15,7 @@ const TECHNICIAN_NAME = 'Sara Lopes';
 
 async function bikeAtNewHub(operator: string): Promise<string> {
   const hub = await newHub(operator, unique('E2E tickets'), 4);
-  return (await registerBike(operator, hub.id, unique('EB'))).code;
+  return (await registerBike(operator, hub.id, uniqueBikeCode())).code;
 }
 
 async function openTicketInUi(page: Page, code: string): Promise<void> {

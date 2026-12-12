@@ -24,6 +24,8 @@ class Config:
     telemetry_interval_seconds: float = 5.0
     fault_probability: float = 0.001
     command_max_age_seconds: float = 30.0
+    # Registered vehicles whose code starts with one of these are not simulated.
+    ignored_vehicle_prefixes: tuple[str, ...] = ()
     random_seed: int | None = None
     log_level: str = "INFO"
 
@@ -44,6 +46,7 @@ class Config:
             command_max_age_seconds=_float(
                 env, "COMMAND_MAX_AGE_SECONDS", cls.command_max_age_seconds
             ),
+            ignored_vehicle_prefixes=_list(env, "IGNORED_VEHICLE_PREFIXES"),
             random_seed=_int(env, "RANDOM_SEED", None),
             log_level=env.get("LOG_LEVEL", cls.log_level).upper(),
         )
@@ -64,6 +67,10 @@ class Config:
             raise ValueError("FAULT_PROBABILITY must be between 0 and 1")
         if (self.mqtt_username is None) != (self.mqtt_password is None):
             raise ValueError("set both MQTT_USERNAME and MQTT_PASSWORD, or neither")
+
+
+def _list(env: Mapping[str, str], name: str) -> tuple[str, ...]:
+    return tuple(item.strip() for item in env.get(name, "").split(",") if item.strip())
 
 
 def _positive(value: float) -> bool:
