@@ -2,6 +2,7 @@ package com.riaride.backoffice.internal.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -91,7 +92,7 @@ class KpiServiceTest {
                 new FleetBike(BIKE_402, SALINAS_HUB, REGISTERED),
                 new FleetBike(BIKE_403, SALINAS_HUB, REGISTERED),
                 new FleetBike(BIKE_101, CENTRO_HUB, REGISTERED)));
-    when(trips.startedTrips()).thenReturn(List.of());
+    when(trips.startedTripsAround(FROM, TO)).thenReturn(List.of());
     when(trips.tripsStartedByStartHub(FROM, TO))
         .thenReturn(
             List.of(
@@ -160,7 +161,7 @@ class KpiServiceTest {
                 new FleetBike(BIKE_402, SALINAS_HUB, REGISTERED),
                 new FleetBike(BIKE_403, SALINAS_HUB, REGISTERED),
                 new FleetBike(BIKE_101, SALINAS_HUB, REGISTERED)));
-    when(trips.startedTrips())
+    when(trips.startedTripsAround(FROM, TO))
         .thenReturn(
             List.of(
                 new StartedTrip(
@@ -186,7 +187,7 @@ class KpiServiceTest {
   // A bike moved during the month counts for each hotel for the time it spent at its hubs.
   @Test
   void shouldSplitABikesMonthBetweenTheHotelsItWasAt() {
-    when(trips.startedTrips())
+    when(trips.startedTripsAround(FROM, TO))
         .thenReturn(
             List.of(
                 new StartedTrip(
@@ -203,6 +204,19 @@ class KpiServiceTest {
     var salinas = kpis.hotels().get(1).kpis();
     assertThat(centro.utilizationPct()).isEqualByComparingTo("8.3");
     assertThat(salinas.utilizationPct()).isEqualByComparingTo("8.6");
+  }
+
+  // #217 review: only the trips that tell where the bikes were are read, not every trip ever made.
+  // A ticket closed in the month may have been opened before it, so the window starts there.
+  @Test
+  void shouldReadTheTripsFromTheEarliestTicketOfTheMonthOnly() {
+    var openedInOctober = Instant.parse("2026-10-28T09:00:00Z");
+    when(repairs.repairedBetween(FROM, TO))
+        .thenReturn(List.of(repaired(BIKE_401, NOV_3, 2), repaired(BIKE_101, openedInOctober, 90)));
+
+    service.kpis(KpiViewer.admin(), null);
+
+    verify(trips).startedTripsAround(openedInOctober, TO);
   }
 
   @Test
