@@ -27,6 +27,11 @@ class TelemetryMqttConfiguration {
     return new MqttTelemetrySubscriber(properties, handler);
   }
 
+  @Bean
+  MqttHealthIndicator mqttHealthIndicator(MqttTelemetrySubscriber subscriber) {
+    return new MqttHealthIndicator(subscriber);
+  }
+
   // Only one VehicleCommands bean exists at a time (DisabledMqttConfiguration has the opposite
   // condition); @Primary states which one wins, for readers and tools that do not evaluate it.
   @Bean

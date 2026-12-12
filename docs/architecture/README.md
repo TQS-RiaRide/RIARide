@@ -58,6 +58,7 @@ Each requirement of the assignment guidelines (v2026-11-10) that shapes the arch
 | 12 | Diagrams | draw.io stored as `.drawio.svg` | [ADR 0012](adr/0012-drawio-diagrams.md) |
 | 13 | Pricing | One base price per pass type across the hotel chain | [ADR 0013](adr/0013-chain-base-price.md) |
 | 14 | SQA tools | SonarQube Cloud (OSS plan), JaCoCo, Cucumber, Playwright, k6, Xray and per-stack dependency scanning | [ADR 0014](adr/0014-sqa-tools.md) |
+| 15 | Centralized logs | Loki, fed by Grafana Alloy from Docker, JSON logs with a trace id per request, viewed in Grafana | [ADR 0015](adr/0015-loki-logs.md) |
 
 ## 3. System context
 
@@ -107,6 +108,7 @@ Dashboards poll the REST API. A push channel is not justified by the MVP.
 | `passes` | Pass types, base price, usage rules, activation, deposit | `accounts`, `payments`, `maintenance` |
 | `trips` | Reservations, trips, overtime | `passes`, `fleet`, `maintenance`, `telemetry`, `payments` |
 | `backoffice` | Suggested routes, KPIs, technical metrics | `accounts` (`HotelDirectory`), `fleet` (`HotelFleet`), `trips` (`TripStatistics`), `maintenance` (`RepairHistory`): read-only queries |
+| `observability` | The request's trace id (`TraceIds`), added to every problem detail; 503 for a database that cannot be reached; the `riaride_health_up` gauge (RIA-175) | none (`security` uses `TraceIds` for its 401 and 403 answers) |
 
 The Java code of a module reaches another module only through its public API, but some tables keep a database foreign key across modules for integrity: `hub.hotel_id` (fleet) references `hotel.id` (accounts). Changing or dropping a referenced table therefore needs a migration in the referencing module too.
 
@@ -353,7 +355,9 @@ The message formats are the JSON Schemas in [`contracts/mqtt/`](../../contracts/
 | E2E | Playwright against the Compose stack, not on every build |
 | Load | k6 on the book-and-start flow, against the SLOs in the Product Specification report |
 
-Technical metrics follow the QA Manual (section 4.3). Spring Boot Actuator and Micrometer expose them in Prometheus format: API latency and error rate per endpoint, JVM and connection pool health, telemetry lag (`received_at` minus `emitted_at`), active trips and bookings. Prometheus scrapes them, and the `backoffice` module reads the hotel manager's technical metrics (API latency, error rate, telemetry lag) from Prometheus' query API, so the dashboard and the alerts use the same numbers. Grafana holds the dashboards, versioned in `infra/` and provisioned on start, and alert rules on the SLOs, sent by email. nginx serves Grafana under `/grafana`, behind Grafana's own login, so the observability dashboard can be linked from the repository README.
+Technical metrics follow the QA Manual (section 4.3). Spring Boot Actuator and Micrometer expose them in Prometheus format on the management port (8081), which Compose never publishes: API latency and error rate per endpoint, JVM memory, GC, threads, CPU, the Hikari pool, and `riaride_health_up`, the health status of the backend and of each external service it needs (database, Keycloak, MQTT). The public port keeps only `/actuator/health`, with the status and no details, for the container health checks. The `backoffice` module computes the hotel manager's technical metrics from its own Micrometer timers (RIA-123).
+
+The backend logs one JSON object per line in the containers, and Micrometer Tracing gives each request a trace id, which is on every log line and in every problem detail. With the `monitoring` profile of `infra/compose.yaml`, Prometheus scrapes the backend, Grafana Alloy sends the containers' logs to Loki ([ADR 0015](adr/0015-loki-logs.md)), and Grafana shows the "RiaRide deployment" dashboard, provisioned from `infra/monitoring/grafana/` next to the *RiaRide technical metrics* dashboard (RIA-123) (RIA-175, `infra/README.md`). Alert rules on the SLOs and serving Grafana under `/grafana` in the deployed stacks are not done yet.
 
 ## 12. Deployment and delivery
 
@@ -379,7 +383,7 @@ docs/       Reports and this proposal
 | The guidelines list "who may use which vehicles" as a rule of use, which is not modelled | Could be allowed vehicle types per pass type, kept in `usage_rule` | Product Owner |
 | The guidelines list end users reporting problems, which has no flow | Could be a guest-sourced ticket opened through the `maintenance` public API | Product Owner |
 | University VM availability, and public reachability for the teaching staff | Deploys use a self-hosted runner, so inbound access from GitHub is not needed; teaching staff access must still be confirmed | DevOps Master |
-| Memory: each stack, including Prometheus and Grafana, is estimated at about 4 GB, and staging and production share the VM | Keycloak and the JVM may need limits; if both stacks do not fit, monitoring is shared and staging stops between uses | DevOps Master |
+| Memory: each stack, including Prometheus and Grafana, is estimated at about 4 GB, and staging and production share the VM | Keycloak and the JVM may need limits; if both stacks do not fit, monitoring is shared and staging stops between uses. The `monitoring` profile (Prometheus, Loki, Alloy, Grafana) uses about 310 MiB in the local stack ([evidence](../reports/qa-manual/evidence/ria-175-database-down.md)) and is not deployed yet | DevOps Master |
 | Deposit amount is provisional (50 EUR, RIA-52) | Configurable, value needed for seed data | Product Owner |
 | Epic 8 in the team document still mentions per-hotel prices | Contradicts decision 13 | Product Owner |
 | Exact versions of Spring Boot, Spring Modulith and Keycloak | Pinned in the walking skeleton | DevOps Master |
