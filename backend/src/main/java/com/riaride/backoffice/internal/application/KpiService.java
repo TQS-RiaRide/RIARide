@@ -19,6 +19,7 @@ import com.riaride.trips.StartedTrip;
 import com.riaride.trips.TripStatistics;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -105,8 +106,16 @@ public class KpiService {
   private MonthActivity activityOf(ReportingMonth period) {
     Map<UUID, UUID> hotelOfHub =
         fleet.hotelHubs().stream().collect(Collectors.toMap(HotelHub::hubId, HotelHub::hotelId));
+    List<RepairedTicket> repaired = repairs.repairedBetween(period.from(), period.to());
+    // A ticket closed in the month may have been opened before it: where its bike was then counts.
+    Instant since =
+        repaired.stream()
+            .map(RepairedTicket::openedAt)
+            .filter(openedAt -> openedAt.isBefore(period.from()))
+            .min(Comparator.naturalOrder())
+            .orElse(period.from());
     Map<UUID, List<BikeTrip>> tripsOfBike =
-        trips.startedTrips().stream()
+        trips.startedTripsAround(since, period.to()).stream()
             .collect(
                 Collectors.groupingBy(
                     StartedTrip::vehicleId,
@@ -139,7 +148,7 @@ public class KpiService {
             .filter(total -> hotelOfHub.containsKey(total.hubId()))
             .collect(Collectors.groupingBy(total -> hotelOfHub.get(total.hubId())));
     Map<UUID, List<RepairedTicket>> ticketsByHotel = new HashMap<>();
-    for (RepairedTicket ticket : repairs.repairedBetween(period.from(), period.to())) {
+    for (RepairedTicket ticket : repaired) {
       Optional.ofNullable(whereabouts.get(ticket.vehicleId()))
           .flatMap(bike -> bike.hubAt(ticket.openedAt()))
           .map(hotelOfHub::get)

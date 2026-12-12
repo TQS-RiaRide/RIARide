@@ -16,6 +16,9 @@ import java.util.UUID;
  * trip ends, to the hub the trip ended at. While it is ridden it counts for the hub it left from,
  * as its trip does. Before its first trip it was at the hub that trip started from, and a bike that
  * never made a trip is at the hub it is at now.
+ *
+ * <p>No operator action moves a docked bike to another hub today. If one is added, it must be
+ * recorded here too, or the bike's history would put it at the old hub.
  */
 public final class BikeWhereabouts {
 
@@ -68,42 +71,37 @@ public final class BikeWhereabouts {
     if (!start.isBefore(to)) {
       return List.of();
     }
-    var changes = new TreeSet<Instant>();
-    changes.add(start);
+    // The bike only moves when a trip ends, so the period is cut at each end inside it.
+    var bounds = new TreeSet<Instant>();
+    bounds.add(start);
     for (BikeTrip trip : trips) {
-      addIfBetween(changes, trip.startedAt(), start, to);
-      if (trip.endedAt() != null) {
-        addIfBetween(changes, trip.endedAt(), start, to);
+      Instant ended = trip.endedAt();
+      if (ended != null && ended.isAfter(start) && ended.isBefore(to)) {
+        bounds.add(ended);
       }
     }
-    changes.add(to);
+    bounds.add(to);
     var periods = new ArrayList<HubPeriod>();
     Instant periodStart = null;
-    UUID periodHub = null;
-    for (Instant change : changes) {
-      UUID hub = change.equals(to) ? null : hubAt(change).orElse(null);
-      if (periodStart != null && (change.equals(to) || !sameHub(hub, periodHub))) {
-        if (periodHub != null) {
-          periods.add(new HubPeriod(periodHub, periodStart, change));
-        }
-        periodStart = null;
+    for (Instant bound : bounds) {
+      if (periodStart != null) {
+        var spent = periodStart;
+        hubAt(spent).ifPresent(hub -> addOrJoin(periods, new HubPeriod(hub, spent, bound)));
       }
-      if (periodStart == null && !change.equals(to)) {
-        periodStart = change;
-        periodHub = hub;
-      }
+      periodStart = bound;
     }
     return periods;
   }
 
-  private static void addIfBetween(
-      TreeSet<Instant> changes, Instant time, Instant from, Instant to) {
-    if (time.isAfter(from) && time.isBefore(to)) {
-      changes.add(time);
+  // A period at the same hub as the one just before it, a round trip, continues it.
+  private static void addOrJoin(List<HubPeriod> periods, HubPeriod next) {
+    if (!periods.isEmpty()) {
+      HubPeriod last = periods.getLast();
+      if (last.hubId().equals(next.hubId()) && last.to().equals(next.from())) {
+        periods.set(periods.size() - 1, new HubPeriod(last.hubId(), last.from(), next.to()));
+        return;
+      }
     }
-  }
-
-  private static boolean sameHub(UUID a, UUID b) {
-    return a == null ? b == null : a.equals(b);
+    periods.add(next);
   }
 }

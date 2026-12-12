@@ -71,8 +71,10 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
   Optional<TripState> findStateByIdAndGuestId(@Param("id") UUID id, @Param("guestId") UUID guestId);
 
   /**
-   * Returns every trip that started, ended or still in use, in the order it started, for the
-   * service KPIs to find where each bike was (RIA-1130).
+   * Returns the started trips that tell where each bike was in [from, to), in the order they
+   * started, for the service KPIs (RIA-1130): those that overlap the period, and for each bike the
+   * last one that ended before it and the first one that started after it. The other trips change
+   * nothing in the period, so the query stays bounded however many trips there are.
    */
   @Query(
       """
@@ -80,9 +82,14 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
           t.endedAt)
       from Trip t
       where t.startedAt is not null
+        and ((t.startedAt < :to and (t.endedAt is null or t.endedAt >= :from))
+          or t.endedAt = (select max(e.endedAt) from Trip e
+              where e.vehicleId = t.vehicleId and e.endedAt < :from)
+          or t.startedAt = (select min(s.startedAt) from Trip s
+              where s.vehicleId = t.vehicleId and s.startedAt >= :to))
       order by t.startedAt, t.id
       """)
-  List<StartedTrip> findStartedTrips();
+  List<StartedTrip> findStartedTripsAround(@Param("from") Instant from, @Param("to") Instant to);
 
   /**
    * Returns the trips started in [from, to), per start hub, for the service KPIs (RIA-122, Product

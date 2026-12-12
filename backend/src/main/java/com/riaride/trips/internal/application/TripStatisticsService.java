@@ -33,7 +33,7 @@ class TripStatisticsService implements TripStatistics {
 
   @Override
   @Transactional(readOnly = true)
-  public List<StartedTrip> startedTrips() {
-    return trips.findStartedTrips();
+  public List<StartedTrip> startedTripsAround(Instant from, Instant to) {
+    return trips.findStartedTripsAround(from, to);
   }
 }
