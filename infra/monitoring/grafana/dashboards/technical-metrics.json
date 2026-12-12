@@ -87,7 +87,7 @@
       "id": 3,
       "type": "timeseries",
       "title": "Telemetry lag (latest reading)",
-      "description": "Telemetry lag (latest reading). Matches the hotel backoffice's technical metrics (RIA-123).",
+      "description": "Telemetry lag (latest reading). It keeps its last value when readings stop, so it does not show a stopped simulator. Matches the hotel backoffice's technical metrics (RIA-123).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
