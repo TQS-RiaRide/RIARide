@@ -26,7 +26,7 @@ Set `VITE_BACKEND_URL` to point the dev server at another backend.
 
 Screens read the platform through one port, `src/backend/Backend.ts`, with two adapters:
 
-- **live** (default): the REST API. Where the API has no read endpoint yet (hub list, current pass, trip history, KPIs; RIA-107, RIA-117, RIA-118), it lists what this browser created or read and shows an empty state that names the story. Replacing a stopgap with a real endpoint only changes `liveBackend.ts`.
+- **live** (default): the REST API, and nothing else. Every list comes from the API, so what was created on another device or browser shows too; nothing is kept in `localStorage` (RIA-1106). Stay codes are only held in memory, in the query cache (BR1).
 - **demo** (`npm run dev:demo`, which is `vite --mode demo`; or `VITE_DATA_MODE=demo` for the dev server): an in-memory Vila Ria with synthetic hubs, bikes, stays and tickets. It is a store of fixtures, not a second platform (RIA-1107): the data in `demoData.ts` are API bodies typed by the OpenAPI schemas and read through the live parsers, a write only records what was sent, and no business rule is applied, so nothing is refused. The rules are the backend's and are tested there; a screen test that needs a refusal replaces the method with the problem the API answers. The sign-in page offers the synthetic personas instead of Keycloak. Nothing reaches a server. A production build (`npm run build`, the image and the Keycloak theme jar) is always live: demo mode signs anyone in as any role, so Vite leaves the demo modules out of it.
 
 ## Login and roles
@@ -69,4 +69,3 @@ The parsers in `parse.ts` name the schema they read (`api.ts`), and `liveBackend
 ## Next steps
 
 - Route `/auth` in nginx, so the browser reaches Keycloak through the same origin when it is deployed (ADR 0009).
-- Point the live adapter's stopgaps at the read endpoints as they land.

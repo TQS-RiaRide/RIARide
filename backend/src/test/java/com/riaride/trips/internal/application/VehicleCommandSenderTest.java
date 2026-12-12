@@ -55,6 +55,16 @@ class VehicleCommandSenderTest {
     verify(commands).lock("EB-301", "ded64655-0ca3-5c5c-9dd8-c641407a63c5");
   }
 
+  // RIA-1134: a bike that reports itself unlocked with no trip is locked again where it was docked.
+  @Requirement("RIA-55")
+  @Test
+  void shouldLockABikeUnlockedWithNoTripAtItsHub() {
+    sender.on(
+        new UnexpectedUnlock("EB-301", UUID.fromString("ded64655-0ca3-5c5c-9dd8-c641407a63c5")));
+
+    verify(commands).lock("EB-301", "ded64655-0ca3-5c5c-9dd8-c641407a63c5");
+  }
+
   // The command is sent after the trip is stored: a failure there must not turn the guest's 202
   // into a 500 for a trip that exists. The trip then times out (BR13).
   @Requirement("RIA-54")
