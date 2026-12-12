@@ -2,7 +2,7 @@
   "title": "Frota",
   "loading": "A carregar a frota…",
   "refreshing": "A atualizar…",
-  "updated": "Atualizado {{when}}",
+  "updated": "Lista atualizada {{when}}",
   "actions": {
     "registerHub": "Registar hub",
     "registerBike": "Registar bicicleta",
