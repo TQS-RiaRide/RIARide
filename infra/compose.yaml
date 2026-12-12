@@ -152,7 +152,8 @@ services:
       IGNORED_VEHICLE_PREFIXES: "E2E-"
       # Per bike and 5-second round: about 15 faults a day across the 43 demo bikes, so automatic
       # tickets (RIA-97) stay readable on the dashboard. The simulator's own default is 0.001.
-      FAULT_PROBABILITY: "0.00002"
+      # The k6 load test sets it to 0 for its run (infra/loadtest/loadtest-lib.sh).
+      FAULT_PROBABILITY: "${SIMULATOR_FAULT_PROBABILITY:-0.00002}"
     depends_on:
       mosquitto:
         condition: service_healthy
