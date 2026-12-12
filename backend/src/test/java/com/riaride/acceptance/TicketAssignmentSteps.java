@@ -163,6 +163,20 @@ public class TicketAssignmentSteps {
     insertOpenTicket(null, "09:00");
   }
 
+  // Assigned and then closed by that technician through the API (RIA-94).
+  @Given("a ticket that is no longer open")
+  public void aTicketThatIsNoLongerOpen() {
+    anOpenTicketAssignedToTechnician("EB-501", "Bruno Costa");
+    var closed =
+        given()
+            .auth()
+            .oauth2(technician("Bruno Costa").accessToken())
+            .when()
+            .post("/api/v1/tickets/{id}/close", ticketId);
+    assertThat(closed.statusCode()).as("ticket closed").isEqualTo(200);
+    ticketBefore = storedTicket();
+  }
+
   // --- When ----------------------------------------------------------------------------------
 
   @When("an operator assigns the ticket to {string}")
@@ -180,6 +194,11 @@ public class TicketAssignmentSteps {
   public void anOperatorReassignsItTo(String name) {
     anOperatorAssignsTheTicketTo(name);
     assertThat(context.lastResponse().statusCode()).as("reassignment").isEqualTo(200);
+  }
+
+  @When("an operator assigns it to a technician")
+  public void anOperatorAssignsItToATechnician() {
+    anOperatorAssignsTheTicketTo("Carla Dias");
   }
 
   @When("an admin assigns the ticket to {string}")
@@ -346,6 +365,13 @@ public class TicketAssignmentSteps {
   @Then("the ticket does not change")
   public void theTicketDoesNotChange() {
     assertThat(storedTicket()).isEqualTo(ticketBefore);
+  }
+
+  @Then("the ticket's technician does not change")
+  public void theTicketsTechnicianDoesNotChange() {
+    assertThat(storedTicket())
+        .containsEntry("technician_id", technician("Bruno Costa").id())
+        .isEqualTo(ticketBefore);
   }
 
   @Then("the identity provider is not called")

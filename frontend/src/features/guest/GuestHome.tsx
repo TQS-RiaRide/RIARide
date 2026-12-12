@@ -11,6 +11,7 @@ import {
   usePassPrices,
   useBookBike,
   useCurrentReservation,
+  useMyPasses,
   useStartTrip,
 } from '../../backend/queries';
 import LoadError from '../../components/ui/LoadError';
@@ -41,6 +42,7 @@ export default function GuestHome() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const pass = useCurrentPass();
+  const passes = useMyPasses();
   const prices = usePassPrices();
   const hubs = useHubs();
   const trips = useMyTrips();
@@ -59,6 +61,9 @@ export default function GuestHome() {
   const noHubToShow = hubs.isError && !hubId;
   // Without a pass an unlock can only fail, so buying one is the next step (BR1, BR4).
   const needsPass = pass.isSuccess && (!pass.data || pass.data.status === 'CLOSED');
+  // With no open pass, one that closed is shown as ended rather than as none yet (RIA-1140).
+  const endedPass =
+    pass.data === null ? passes.data?.find((p) => p.status === 'CLOSED') : undefined;
   const cheapest = cheapestPrice(prices.data ?? []);
   const fromPrice = cheapest
     ? formatMoney(cheapest.priceCents, cheapest.currency, i18n.language)
@@ -155,8 +160,8 @@ export default function GuestHome() {
         {/* Without an answer, "no pass yet" would offer a guest a second pass. */}
         {!(pass.isError && !pass.data) && (
           <PassCard
-            pass={pass.data}
-            loading={pass.isPending}
+            pass={endedPass ?? pass.data}
+            loading={pass.isPending || (pass.data === null && passes.isPending)}
             onBuy={() => setBuyOpen(true)}
             fromPrice={fromPrice}
           />
