@@ -408,32 +408,30 @@ jqwik stays on 1.9: from 1.10 its licence forbids use by AI coding agents, which
 
 **Mutation testing.** Coverage shows that a line ran, not that a test would notice it change. Section 6.7 warns that AI-written tests can reach the coverage threshold with weak assertions, so [PIT](https://pitest.org/) measures how strong the assertions are. PIT changes the code one small edit at a time (a mutant: a flipped condition, a removed call, a changed return value) and runs the unit tests against each mutant. A mutant the tests fail on is killed; one they still pass is a gap.
 
-PIT runs on demand, not on every build, because it runs the tests once per mutant: `./mvnw -Pmutation test-compile org.pitest:pitest-maven:mutationCoverage` from `backend/` ([RIA-1113](https://riaride.atlassian.net/browse/RIA-1113)). It mutates the domain and application code of the trips, passes and maintenance modules, takes about 30 seconds, and writes its report to `backend/target/pit-reports/`. It runs only the unit tests, so code that only integration tests check counts as not covered.
+PIT runs in the backend CI job, after the integration tests, and **fails the build when fewer than 90 % of the mutants are killed** (`mutationThreshold` in the `mutation` profile of `backend/pom.xml`; the score was 94 % when the gate was set, 91 % in the weakest module). The threshold is never lowered to make a build pass. It also runs locally: `./mvnw -Pmutation test-compile org.pitest:pitest-maven:mutationCoverage` from `backend/` ([RIA-1113](https://riaride.atlassian.net/browse/RIA-1113)). It mutates the domain and application code of the trips, passes and maintenance modules, takes about 30 seconds, and writes its report to `backend/target/pit-reports/`. It runs only the unit tests, so code that only integration tests check counts as not covered.
 
-Results on 10 December 2026:
+Results on 12 December 2026, after the surviving mutants were dealt with:
 
 | Module | Mutants killed | Mutation score | Test strength (killed among mutants that tests reach) |
 |---|---|---|---|
-| trips | 245 / 254 | 96 % | 100 % |
-| passes | 175 / 193 | 91 % | 98 % |
-| maintenance | 82 / 90 | 91 % | 99 % |
+| trips | 254 / 254 | 100 % | 100 % |
+| passes | 194 / 194 | 100 % | 100 % |
+| maintenance | 91 / 91 | 100 % | 100 % |
 
-Before RIA-1113, trips and passes scored 93 % (414 of 447); they now score 94 % (420 of 447). Both runs start from `./mvnw clean`, with `dev` merged in: an earlier run that reused compiled classes counted mutants of code since removed. Three new unit tests killed the mutants that showed real gaps:
+One mutant counts as killed because it made the tests time out (an endless loop), which PIT also counts as detected. Both runs start from `./mvnw clean`, with `dev` merged in: an earlier run that reused compiled classes counted mutants of code since removed.
 
-- **A failed purchase did not have to free the guest's reservation.** No test checked that a purchase whose pass cannot be stored after the payment releases the reservation it made.
-- **A cancelled booking could still start a trip.** No test checked that an unlock confirmed for a booking already cancelled fails the trip.
-- **A deposit could be refunded twice.** No test checked that a refund is not requested again when a concurrent run has already settled the deposit.
+**How the gaps were closed.** The run on 10 December killed 504 of 539 mutants (94 %); 35 were left, 6 that the tests ran without noticing the change and 29 that the unit tests never reached. Each one became a test that states the behaviour:
 
-The five mutants that survive are accepted:
+- **Boundaries.** A refund of 0 cents is valid (the unpaid overtime took the whole deposit) and a negative one is refused; this killed the `<` to `<=` mutant that had been accepted as unreachable.
+- **Persistence state.** A pass, quote, rule, reservation, trip or ticket is new until it is stored or loaded (`isNew`, which tells Spring Data to insert or update); the earlier note that only integration tests exercise it was wrong, since the domain test can call `markNotNew()`.
+- **Error paths.** A recorded purchase without its pass, an ended trip that no longer exists, a missing pass at settlement and a reservation that has gone when its lock is taken each fail loudly or are skipped, with a test for each. A purchase whose release of the reservation also fails keeps the original error, with the release failure attached.
+- **Races.** A pass that is not pending under the purchase key is reserved again, not charged as if it were a retry; a deposit that a concurrent run has settled is not withheld again.
+- **Read services.** `TicketViews` (one call to the fleet per list, none when the list is empty), `RepairHistoryService`, `TripStatisticsService` and `PassBook` have unit tests, so the KPI and purchase code no longer depends on integration tests alone.
+- **A log that must stay silent.** A trip still in use makes the deposit job wait without logging an error; the mutant that returned `null` there had only changed the log, because the job's own error handling caught the failure.
 
-- **`isNew` of `PassQuote` and `MaintenanceTicket`.** It tells Spring Data whether to insert or update, which only the integration tests against PostgreSQL exercise.
-- **The lower bound in `Pass.depositRefunded`.** Changing `< 0` to `<= 0` only refuses a refund of zero, which never happens: nothing left to refund withholds the deposit instead.
-- **The `PENDING` filter in `PurchasePassService`.** A pass found under the key that is not pending has been confirmed, so the purchase is in the ledger and the method has already returned it.
-- **The empty result in `DepositRefundJob`.** Returning `null` instead fails inside the job's own error handling, so the deposit stays held either way; only the log message differs.
+The gate is set at 90 %, below this score, so that code only integration tests exercise does not block a merge by itself; it is not lowered to make a build pass.
 
-The mutants with no coverage are mostly record accessors, `orElseThrow` messages and code that only integration tests reach, such as the ticket read model `TicketViews`.
-
-**Agent-written code (AI5).** The maintenance module holds the code an implementer agent wrote for RIA-93. `AssignTechnicianService`, which its unit tests cover, kills all 5 of its mutants. `TicketViews`, which the agent started and people extended in #157 and #174, has no unit test, so PIT does not reach any of its mutants; its integration tests (`TicketAssignmentApiIT`) cover it instead. The human-written rest of the module scores 98 %. With one agent-generated story, this compares too little code to say that agent-written tests are weaker or stronger; it shows that both kinds reach the same mutation score where they have unit tests.
+**Agent-written code (AI5).** The maintenance module holds the code an implementer agent wrote for RIA-93. `AssignTechnicianService`, which its unit tests cover, kills all 5 of its mutants. `TicketViews`, which the agent started and people extended in #157 and #174, had no unit test until 12 December, so PIT did not reach any of its mutants; it now has one, and kills all of them. Before 12 December the human-written rest of the module scored 98 %; the whole module now scores 100 %. With one agent-generated story, this compares too little code to say that agent-written tests are weaker or stronger; it shows that both kinds reach the same mutation score where they have unit tests.
 
 ### 5.6 Exploratory testing
 

@@ -52,6 +52,12 @@ jobs:
       - name: Integration tests
         run: ./mvnw -B verify -DskipUnitTests=true
 
+      # Last, so that its extra test runs cannot disturb the coverage data written above. About 30
+      # seconds; it fails the build when fewer than 90 % of the mutants in trips, passes and
+      # maintenance are killed (QA Manual 5.5).
+      - name: Mutation tests (PIT)
+        run: ./mvnw -B -Pmutation test-compile org.pitest:pitest-maven:mutationCoverage
+
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -61,6 +67,7 @@ jobs:
             backend/target/surefire-reports/
             backend/target/failsafe-reports/
             backend/target/cucumber-reports/
+            backend/target/pit-reports/
             backend/target/xray-reports/
           if-no-files-found: ignore
 

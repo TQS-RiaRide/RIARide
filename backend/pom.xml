@@ -459,6 +459,9 @@
 								<param>XML</param>
 							</outputFormats>
 							<timestampedReports>false</timestampedReports>
+							<!-- Fails the build when fewer than 90 % of the mutants are killed (94 % on
+							10 December 2026, 91 % in the weakest module). Never lower it to pass. -->
+							<mutationThreshold>90</mutationThreshold>
 							<threads>4</threads>
 						</configuration>
 					</plugin>
