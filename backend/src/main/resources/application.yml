@@ -86,6 +86,14 @@ riaride:
     # gbfs.json (RIA-1116). Empty: the links use the address of the request, which is right only
     # when the backend is called directly, not behind the frontend's nginx.
     public-url: ${GBFS_PUBLIC_URL:}
+  passes:
+    # A pass purchase still pending after this time is asked about at Stripe, then confirmed or
+    # released (RIA-174). Far longer than a purchase request takes, and than Stripe's search index
+    # lags behind (about a minute).
+    pending-purchase-timeout: 15m
+    # How often StalePurchaseReconciliationJob looks for such purchases; the first look is one
+    # interval after startup.
+    pending-purchase-check-interval: 1m
   fleet:
     # BR12: a vehicle below this battery cannot be booked. Moves to the backoffice usage rule later.
     min-booking-battery-pct: 20
@@ -129,7 +137,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health # only health; prometheus comes later
+        include: health,prometheus # nothing else; prometheus is for the Compose network only (RIA-123)
   endpoint:
     health:
       show-details: never # do not expose internal details publicly
