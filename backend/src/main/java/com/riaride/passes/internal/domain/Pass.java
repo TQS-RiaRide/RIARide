@@ -119,6 +119,14 @@ public class Pass implements Persistable<UUID> {
     return new Pass(guestId, price, purchaseKey, stayEndsAt);
   }
 
+  /**
+   * Returns the reference a purchase sends to the payment provider for this pass, an opaque id with
+   * no personal data, by which the payment is found again (RIA-174).
+   */
+  public static String providerReference(UUID passId) {
+    return "pass-" + passId;
+  }
+
   /** Returns the id of the pass a guest-scoped purchase key gives, a name-based UUID. */
   public static UUID idFor(String purchaseKey) {
     return UUID.nameUUIDFromBytes(purchaseKey.getBytes(StandardCharsets.UTF_8));
