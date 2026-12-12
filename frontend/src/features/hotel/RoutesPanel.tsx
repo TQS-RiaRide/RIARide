@@ -2,8 +2,10 @@ import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useHubs, usePublishRoute, useRoutes } from '../../backend/queries';
 import type { Hub, SuggestedRoute } from '../../backend/types';
+import LoadError from '../../components/ui/LoadError';
 import { Button, EmptyState, Icon, Panel } from '../../components/ui/ui';
 import { useErrorText } from '../../lib/errors';
+import { useManagedHotels } from './managedHotels';
 
 // The platform's limits (RIA-115): 3 to 12 stops, so up to 10 between the start and the return.
 const MAX_MIDDLE_STOPS = 10;
@@ -29,6 +31,7 @@ export default function RoutesPanel() {
   const hubs = useHubs();
   const routes = useRoutes();
   const publish = usePublishRoute();
+  const hotelNames: readonly string[] = useManagedHotels().map((hotel) => hotel.name);
   const errorText = useErrorText();
   const ids = { name: useId(), start: useId(), stop: useId(), error: useId() };
   const [name, setName] = useState('');
@@ -38,7 +41,11 @@ export default function RoutesPanel() {
   const [published, setPublished] = useState<SuggestedRoute | null>(null);
 
   const allHubs = hubs.data ?? [];
-  const hotelHubs = allHubs.filter((hub) => hub.kind === 'HOTEL');
+  // The platform refuses a route from another hotel, so only the user's hotels are offered
+  // (RIA-1132).
+  const hotelHubs = allHubs.filter(
+    (hub) => hub.kind === 'HOTEL' && hub.hotel != null && hotelNames.includes(hub.hotel),
+  );
   const nameOf = (id: string) => allHubs.find((hub) => hub.id === id)?.name ?? '';
   const middle = stops.filter(Boolean);
   const preview = start ? [start, ...middle, start].map(nameOf).join(' → ') : null;
@@ -79,6 +86,9 @@ export default function RoutesPanel() {
 
   return (
     <Panel title={t('routes.title')} titleId="routes-title">
+      {hubs.isError && (
+        <LoadError message={t('capacity.errors.load')} onRetry={() => void hubs.refetch()} />
+      )}
       <form className="stay-form route-form" onSubmit={submit} noValidate>
         {published && (
           <p role="status" className="route-published">
@@ -165,6 +175,9 @@ export default function RoutesPanel() {
           {t('routes.publish')}
         </Button>
       </form>
+      {routes.isError && (
+        <LoadError message={t('routes.loadError')} onRetry={() => void routes.refetch()} />
+      )}
       <ul className="stays" aria-label={t('routes.list')} aria-busy={routes.isPending}>
         {routes.isSuccess && routes.data.length === 0 && (
           <li>

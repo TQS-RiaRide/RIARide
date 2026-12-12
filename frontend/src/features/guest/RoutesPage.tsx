@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { PATHS } from '../../app/paths';
 import { useRoutes } from '../../backend/queries';
+import LoadError from '../../components/ui/LoadError';
 import { EmptyState, Icon, Skeleton } from '../../components/ui/ui';
 import { useErrorText } from '../../lib/errors';
 import './guest.css';
@@ -18,9 +19,7 @@ export default function RoutesPage() {
       <h1 className="guest-title display">{t('routes.title')}</h1>
       <p className="route-intro">{t('routes.intro')}</p>
       {routes.isError && (
-        <p role="alert" className="form-error">
-          {errorText(routes.error)}
-        </p>
+        <LoadError message={errorText(routes.error)} onRetry={() => void routes.refetch()} />
       )}
       <ul className="history sq" aria-busy={routes.isPending}>
         {routes.isPending &&

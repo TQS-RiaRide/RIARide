@@ -37,7 +37,7 @@ updates:
     labels: ["dependencies", "javascript", "ai:none"]
     groups:
       playwright:
-        patterns: ["@playwright/test", "@axe-core/playwright", "playwright-bdd"]
+        patterns: ["@playwright/test", "@axe-core/playwright"]
   # Keeps pinned action SHAs (checkout, claude-code-action) up to date.
   - package-ecosystem: github-actions
     directory: /

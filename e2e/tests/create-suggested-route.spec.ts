@@ -135,15 +135,14 @@ test.describe('Create a suggested route @RIA-115', { annotation: STORY }, () => 
     ).toBeVisible();
   });
 
-  test('a manager cannot publish a route from another hotel', async ({ page }) => {
+  // The API refuses a route from another hotel (CucumberIT); the form does not offer one
+  // (RIA-1132).
+  test('a manager is not offered another hotel as the start', async ({ page }) => {
     await logIn(page, MANAGER_PRAIA);
+    const start = routeForm(page).getByLabel('Starts and ends at');
 
-    await fillRoute(page, unique('Other hotel'), salinasHub.name, [spotA]);
-    await publish(page);
-
-    await expect(
-      routeForm(page).getByText('You can only publish routes that start at the hotel you manage.'),
-    ).toBeVisible();
+    await expect(start.getByRole('option', { name: praiaHub.name })).toBeAttached();
+    await expect(start.getByRole('option', { name: salinasHub.name })).toHaveCount(0);
   });
 
   test('a stop can be removed before publishing', async ({ page }) => {

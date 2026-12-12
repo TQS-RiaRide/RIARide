@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { devUserPassword } from './env';
 import type { TestData } from './global-setup';
@@ -76,6 +76,10 @@ export async function switchLanguage(page: Page, language: 'en' | 'pt'): Promise
 
 // A translation key shown instead of its text looks like "namespace.some.key" or "some.key".
 const RAW_KEY = /\b[a-z]+(?:\.[a-zA-Z_]+){1,}\b/;
+// A key that starts with one of the app's namespaces (frontend/src/locales/<language>/) is never
+// real text, so it is looked for in the whole page, lines with digits, emails or links included.
+const NAMESPACED_KEY =
+  /\b(?:admin|auth|command|common|fleet|guest|health|hotel|landing|login|maintenance|shell|ui|workspaces)\.[a-zA-Z_]+(?:\.[a-zA-Z_]+)*\b/;
 
 /** RIA-119: no visible text is a raw translation key. */
 export async function expectNoRawTranslationKeys(page: Page): Promise<void> {
@@ -83,7 +87,9 @@ export async function expectNoRawTranslationKeys(page: Page): Promise<void> {
   const suspects = text
     .split('\n')
     .map((line) => line.trim())
-    .filter((line) => RAW_KEY.test(line) && !/@|\d|https?:/.test(line));
+    .filter(
+      (line) => NAMESPACED_KEY.test(line) || (RAW_KEY.test(line) && !/@|\d|https?:/.test(line)),
+    );
   expect(suspects).toEqual([]);
 }
 
@@ -104,4 +110,22 @@ async function waitForFiniteAnimations(page: Page): Promise<void> {
         .map((animation) => animation.finished.catch(() => undefined)),
     ),
   );
+}
+
+/**
+ * The row of the open tickets list that names the code, paging forward until it is found. The list
+ * pages by deadline, and other tests and runs leave older open tickets before a new one.
+ */
+export async function pageListing(list: Locator, code: string): Promise<Locator> {
+  const next = list.page().getByRole('button', { name: 'Next page' });
+  // The list is busy until the platform answers; only then can a missing row be told apart.
+  await expect(list.getByRole('list')).toHaveAttribute('aria-busy', 'false');
+  for (;;) {
+    const row = list.getByRole('listitem').filter({ hasText: code });
+    if ((await row.count()) > 0) return row;
+    if ((await next.count()) === 0 || (await next.isDisabled())) {
+      throw new Error(`${code} is not on any page of the ticket list`);
+    }
+    await next.click();
+  }
 }

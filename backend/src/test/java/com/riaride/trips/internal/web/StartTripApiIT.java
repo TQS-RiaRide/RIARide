@@ -392,4 +392,20 @@ class StartTripApiIT {
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
         .andExpect(jsonPath("$.title").value("Trip not found"));
   }
+
+  // BR1, RIA-1141: a guest who already has an account and a pass, whose stay starts tomorrow.
+  @Requirement("RIA-54")
+  @Test
+  void shouldRefuseAStartBeforeTheCheckInDayAndLeaveTheBikeAvailable() throws Exception {
+    jdbc.update("update stay set check_in = date '2026-12-01'");
+
+    start(RITA, "EB-201")
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value("Stay not started"))
+        .andExpect(jsonPath("$.checkIn").value("2026-12-01"));
+
+    assertThat(bikeStatus("EB-201")).isEqualTo("AVAILABLE");
+    assertThat(tripsInProgress()).isZero();
+  }
 }

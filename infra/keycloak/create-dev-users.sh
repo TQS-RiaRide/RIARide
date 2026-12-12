@@ -9,7 +9,6 @@ set -euo pipefail
 
 INFRA_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 ENV_FILE="$INFRA_DIR/.env"
-REALM=riaride
 DEV_CLIENT=riaride-dev-cli
 
 if [[ ! -f "$ENV_FILE" ]]; then
@@ -33,30 +32,15 @@ case "$docker_endpoint" in
     ;;
 esac
 
-kcadm() {
-  docker compose -f "$INFRA_DIR/compose.yaml" exec -T keycloak /opt/keycloak/bin/kcadm.sh "$@"
+compose_cmd() {
+  docker compose -f "$INFRA_DIR/compose.yaml" "$@"
 }
-
-# Logs in with the admin credentials from the container's own environment (compose.yaml). The
-# password reaches kcadm through KC_CLI_PASSWORD, never as a process argument (visible with ps):
-# the single quotes keep the host's arguments to the variable names, expanded in the container.
-kcadm_login() {
-  docker compose -f "$INFRA_DIR/compose.yaml" exec -T keycloak sh -c \
-    'KC_CLI_PASSWORD="$KC_BOOTSTRAP_ADMIN_PASSWORD" exec /opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME"'
-}
-
-json_escape() {
-  local value=${1//\\/\\\\}
-  printf '%s' "${value//\"/\\\"}"
-}
+KC_SERVER=http://localhost:8080
+# shellcheck source=infra/keycloak/users-lib.sh
+source "$INFRA_DIR/keycloak/users-lib.sh"
 
 echo "Waiting for Keycloak..."
-for _ in $(seq 1 60); do
-  if kcadm_login >/dev/null 2>&1; then
-    break
-  fi
-  sleep 2
-done
+wait_for_keycloak
 kcadm get "realms/$REALM" --fields realm >/dev/null
 
 # Dev-only public client with the password grant and the same token mappers as the SPA.
@@ -84,74 +68,12 @@ JSON
   echo "Created client $DEV_CLIENT"
 fi
 
-# username;first name;last name;realm role (empty for none);hotel_id (empty when not a hotel manager)
 # newcomer.rodaleve starts with no role: the admin gives them one in the E2E test of RIA-113.
-USERS=(
-  "manager.centro;Joana;Matos;HOTEL_MANAGER;00000000-0000-0000-0000-000000000001"
-  "manager.praia;Rui;Pacheco;HOTEL_MANAGER;00000000-0000-0000-0000-000000000002"
-  "manager.salinas;Marta;Cunha;HOTEL_MANAGER;00000000-0000-0000-0000-000000000003"
-  "operator.rodaleve;Hugo;Simões;OPERATOR;"
-  "technician.rodaleve;Sara;Lopes;TECHNICIAN;"
-  "admin.riaride;Ana;Teixeira;ADMIN;"
-  "guest.demo;Tomás;Ferreira;GUEST;"
-  "newcomer.rodaleve;Bruno;Costa;;"
-)
-
-for entry in "${USERS[@]}"; do
-  IFS=';' read -r username first last role hotel <<<"$entry"
-  if [[ -n "$(kcadm get users -r "$REALM" -q exact=true -q username="$username" --fields id --format csv --noquotes)" ]]; then
-    echo "User $username exists, skipped"
-    continue
-  fi
-  attributes="{}"
-  if [[ -n "$hotel" ]]; then
-    attributes="{\"hotel_id\": [\"$hotel\"]}"
-  fi
-  # The user, password included, goes through stdin, so the password never appears in a
-  # process's arguments (visible with ps). Errors stay on stderr, so a failure shows its reason.
-  kcadm create users -r "$REALM" -i -f - >/dev/null <<JSON
-{
-  "username": "$username",
-  "enabled": true,
-  "email": "$username@example.test",
-  "emailVerified": true,
-  "firstName": "$first",
-  "lastName": "$last",
-  "attributes": $attributes,
-  "credentials": [{"type": "password", "value": "$(json_escape "$DEV_USER_PASSWORD")", "temporary": false}]
-}
-JSON
-  if [[ -n "$role" ]]; then
-    kcadm add-roles -r "$REALM" --uusername "$username" --rolename "$role"
-  fi
-  echo "Created $username (${role:-no role})"
+for entry in "${DEMO_USERS[@]}" "newcomer.rodaleve;Bruno;Costa;;"; do
+  create_user_if_missing "$entry" "$DEV_USER_PASSWORD"
 done
 
-# Demo data (RIA-124): with the backend's `demo` profile, the seed's guest and tickets carry
-# placeholders for Keycloak ids, which only exist once the users above do. Links them to
-# guest.demo and technician.rodaleve. Without the demo data (or before the backend has migrated
-# the database) there is nothing to link.
-user_id() {
-  kcadm get users -r "$REALM" -q exact=true -q username="$1" --fields id --format csv --noquotes
-}
-# The database and its user come from the container's own environment (compose.yaml).
-psql_riaride() {
-  docker compose -f "$INFRA_DIR/compose.yaml" exec -T postgres sh -c \
-    'exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -qtA "$@"' psql "$@"
-}
-if [[ "$(psql_riaride -c "select count(*) from information_schema.tables where table_name = 'guest'")" == "1" ]]; then
-  guest_id="$(user_id guest.demo)"
-  technician_id="$(user_id technician.rodaleve)"
-  # An empty id would overwrite the placeholders, and a later run could not link them any more.
-  if [[ -z "$guest_id" || -z "$technician_id" ]]; then
-    echo "Could not find guest.demo or technician.rodaleve in Keycloak; the demo data is not linked." >&2
-    exit 1
-  fi
-  psql_riaride \
-    -c "update guest set keycloak_id = '$guest_id' where keycloak_id = 'demo-guest'" \
-    -c "update maintenance_ticket set technician_id = '$technician_id' where technician_id = 'demo-technician'"
-  echo "Linked the demo data, if any, to guest.demo and technician.rodaleve"
-fi
+link_demo_data
 
 cat <<EOF2
 

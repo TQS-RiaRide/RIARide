@@ -64,7 +64,8 @@ class VehicleReservationServiceTest {
     when(vehicles.findByCodeForUpdate("EB-999")).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> service.reserve("EB-999"))
-        .isInstanceOf(VehicleNotFoundException.class);
+        .isInstanceOf(VehicleNotFoundException.class)
+        .hasMessage("No bike has this code.");
   }
 
   @Requirement("RIA-54")

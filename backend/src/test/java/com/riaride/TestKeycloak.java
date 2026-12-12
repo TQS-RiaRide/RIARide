@@ -5,6 +5,7 @@ import static io.restassured.RestAssured.given;
 import dasniko.testcontainers.keycloak.KeycloakContainer;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -25,6 +26,7 @@ public final class TestKeycloak {
   // file.
   private static final String LOGIN_CHECK_CLIENT = "riaride-login-check-tests";
   private static final String SPA_CLIENT = "riaride-spa";
+  static final Duration ADMIN_TOKEN_LIFESPAN = Duration.ofHours(1);
 
   private static final KeycloakContainer CONTAINER =
       new KeycloakContainer("quay.io/keycloak/keycloak:26.8.0")
@@ -35,7 +37,7 @@ public final class TestKeycloak {
   public static synchronized KeycloakContainer container() {
     if (!CONTAINER.isRunning()) {
       CONTAINER.start();
-      allowPlainHttpFromTheHost();
+      configureRealmsForTests();
     }
     return CONTAINER;
   }
@@ -45,7 +47,12 @@ public final class TestKeycloak {
   // arrive with a non-local source address, and every login then fails with "HTTPS required".
   // The test container is reached over plain HTTP only, so both realms accept it there. kcadm runs
   // inside the container, where the request is local. The realm file itself is not changed.
-  private static void allowPlainHttpFromTheHost() {
+  //
+  // The tests' admin client logs in to the master realm, whose access tokens last 60 seconds. When
+  // the host sleeps, the Docker VM's clock falls behind and then jumps forward, so a token granted
+  // just before the jump reaches Keycloak already expired, while the client, which counts on the
+  // host's clock, still trusts it: HTTP 401 (RIA-1152). A longer lifespan outlives the jump.
+  private static void configureRealmsForTests() {
     try {
       run(
           "/opt/keycloak/bin/kcadm.sh",
@@ -59,7 +66,14 @@ public final class TestKeycloak {
           CONTAINER.getAdminUsername(),
           "--password",
           CONTAINER.getAdminPassword());
-      run("/opt/keycloak/bin/kcadm.sh", "update", "realms/master", "-s", "sslRequired=NONE");
+      run(
+          "/opt/keycloak/bin/kcadm.sh",
+          "update",
+          "realms/master",
+          "-s",
+          "sslRequired=NONE",
+          "-s",
+          "accessTokenLifespan=" + ADMIN_TOKEN_LIFESPAN.toSeconds());
       run("/opt/keycloak/bin/kcadm.sh", "update", "realms/" + REALM, "-s", "sslRequired=NONE");
     } catch (IOException failure) {
       throw new UncheckedIOException(failure);

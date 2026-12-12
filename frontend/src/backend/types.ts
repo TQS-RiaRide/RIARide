@@ -38,6 +38,18 @@ export interface Pass {
   stayEndsAt?: string;
 }
 
+export const DEPOSIT_STATUSES = ['HELD', 'REFUNDED', 'WITHHELD', 'REFUND_FAILED'] as const;
+
+/** What happened to the deposit (BR5): held until the pass ends, then settled once. */
+export type DepositStatus = (typeof DEPOSIT_STATUSES)[number];
+
+/** A pass in the guest's history, closed ones included (RIA-1140). */
+export interface PassRecord extends Pass {
+  depositStatus: DepositStatus;
+  /** The amount given back once the deposit is settled; absent while it is held. */
+  depositRefundedCents?: number;
+}
+
 export interface PassPrice {
   passType: PassType;
   priceCents: number;
@@ -259,6 +271,28 @@ export interface Reservation {
 export interface UsageRule {
   maxTripDurationMinutes: number;
   effectiveFrom: string;
+}
+
+/** How full a hub is, as the backend's HubOccupancyRule classifies it (RIA-120). */
+export type OccupancyLevel = 'FULL' | 'ALMOST_EMPTY' | 'NORMAL';
+
+export const OCCUPANCY_LEVELS: readonly OccupancyLevel[] = ['FULL', 'ALMOST_EMPTY', 'NORMAL'];
+
+/** A hub on the operator's fleet dashboard (RIA-120). */
+export interface DashboardHub {
+  id: string;
+  name: string;
+  hotel: string | null;
+  capacity: number;
+  dockedBikes: number;
+  freeSlots: number;
+  occupancy: OccupancyLevel;
+}
+
+/** What the operator's fleet dashboard shows: hub occupancy and the open tickets (RIA-120). */
+export interface FleetDashboard {
+  hubs: DashboardHub[];
+  openTickets: Ticket[];
 }
 
 /** A hub after its capacity changed (RIA-96, BR10). */

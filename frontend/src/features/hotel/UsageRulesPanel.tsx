@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useChangeUsageRule, useUsageRule } from '../../backend/queries';
+import LoadError from '../../components/ui/LoadError';
 import { Button, Panel, Skeleton } from '../../components/ui/ui';
 import { useErrorText } from '../../lib/errors';
 import { minutesAsHours, parseHoursToMinutes } from './hours';
@@ -16,9 +17,7 @@ export default function UsageRulesPanel() {
       <p className="prices-intro">{t('rules.intro')}</p>
       {rule.isPending && <Skeleton width={180} height={14} />}
       {rule.isError && (
-        <p role="alert" className="form-error">
-          {t('rules.errors.load')}
-        </p>
+        <LoadError message={t('rules.errors.load')} onRetry={() => void rule.refetch()} />
       )}
       {rule.data && <DurationForm minutes={rule.data.maxTripDurationMinutes} />}
     </Panel>

@@ -29,7 +29,7 @@ class VehicleReservationService implements VehicleReservations {
   @Transactional(propagation = Propagation.MANDATORY)
   public ReservedVehicle reserve(String vehicleCode) {
     var vehicle =
-        vehicles.findByCodeForUpdate(vehicleCode).orElseThrow(VehicleNotFoundException::new);
+        vehicles.findByCodeForUpdate(vehicleCode).orElseThrow(VehicleNotFoundException::withCode);
     vehicle.reserve(policy);
     return new ReservedVehicle(vehicle.getId(), vehicle.getCode(), vehicle.getHubId());
   }

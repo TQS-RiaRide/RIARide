@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.AfterEach;
@@ -294,20 +295,53 @@ class EndTripApiIT {
     verify(vehicleCommands).lock("EB-301", praia.toString());
   }
 
+  // The hub row lock covers both ways of filling a slot: a bike registered there (RIA-57) while
+  // another ends its trip there cannot both take the last one.
+  @Requirement("RIA-55")
+  @Test
+  void onlyOneOfAParallelEndAndRegistrationTakesTheLastFreeSlot() throws Exception {
+    givenDockedBikes(praia, 1);
+
+    var statuses = together(() -> end(RITA, ritasTrip, praia), () -> registerBike(praia, "EB-303"));
+
+    // The end answers 200 and the registration 201; whichever comes second answers 409.
+    assertThat(statuses).containsOnlyOnce(409).containsAnyOf(200, 201);
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from vehicle where hub_id = ?", Integer.class, praia))
+        .isEqualTo(2);
+  }
+
+  private ResultActions registerBike(UUID hubId, String code) throws Exception {
+    return mvc.perform(
+        MockMvcRequestBuilders.post("/api/v1/hubs/{hubId}/vehicles", hubId)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + OPERATOR)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"code\": \"" + code + "\", \"type\": \"E_BIKE\"}"));
+  }
+
   private List<Integer> endTogether(
       String firstToken, UUID firstTrip, String secondToken, UUID secondTrip, UUID hubId)
+      throws Exception {
+    return together(
+        () -> end(firstToken, firstTrip, hubId), () -> end(secondToken, secondTrip, hubId));
+  }
+
+  // Sends both requests at the same moment and returns their statuses, in order.
+  private static List<Integer> together(
+      Callable<ResultActions> firstRequest, Callable<ResultActions> secondRequest)
       throws Exception {
     var go = new CountDownLatch(1);
     try (var threads = Executors.newFixedThreadPool(2)) {
       var first =
           threads.submit(() -> {
             go.await();
-            return end(firstToken, firstTrip, hubId).andReturn().getResponse().getStatus();
+            return firstRequest.call().andReturn().getResponse().getStatus();
           });
       var second =
           threads.submit(() -> {
             go.await();
-            return end(secondToken, secondTrip, hubId).andReturn().getResponse().getStatus();
+            return secondRequest.call().andReturn().getResponse().getStatus();
           });
       go.countDown();
       return List.of(first.get(), second.get());
