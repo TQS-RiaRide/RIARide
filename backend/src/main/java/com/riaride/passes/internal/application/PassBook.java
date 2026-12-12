@@ -1,34 +1,64 @@
 package com.riaride.passes.internal.application;
 
 import com.riaride.passes.internal.domain.Pass;
+import com.riaride.passes.internal.domain.PassQuote;
 import com.riaride.passes.internal.domain.PassStatus;
+import com.riaride.passes.internal.persistence.PassQuoteRepository;
 import com.riaride.passes.internal.persistence.PassRepository;
 import com.riaride.payments.PaymentLedger;
 import com.riaride.payments.PurchaseResult;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-// The database side of a purchase, each step in its own transaction: reserve the pending pass
-// before the charge, then confirm it with its payment, or release it if the payment failed.
+/**
+ * The database side of a purchase, each step in its own transaction.
+ *
+ * <p>It reserves the pending pass before the charge, then confirms it with its payment, or releases
+ * it if the payment failed.
+ */
 @Component
 public class PassBook {
 
   private final PassRepository passes;
+  private final PassQuoteRepository quotes;
   private final PaymentLedger ledger;
 
-  public PassBook(PassRepository passes, PaymentLedger ledger) {
+  /** Creates the book with the pass and quote repositories and the payment ledger. */
+  public PassBook(PassRepository passes, PassQuoteRepository quotes, PaymentLedger ledger) {
     this.passes = passes;
+    this.quotes = quotes;
     this.ledger = ledger;
   }
 
-  // The one-open-pass index (uq_pass_open_per_guest) refuses a concurrent purchase here,
-  // before its card is charged.
+  /**
+   * Stores the pending pass and, for a new purchase key, its quote.
+   *
+   * <p>The one-open-pass index (uq_pass_open_per_guest) refuses a concurrent purchase here, before
+   * its card is charged. A new key's quote is stored with the reservation, and stays when the
+   * reservation is released, so a retry with the key charges the same amounts.
+   *
+   * @throws org.springframework.dao.DataIntegrityViolationException if the database refuses the
+   *     reservation, for example because the guest already holds an open pass
+   */
   @Transactional
-  public void reserve(Pass pass) {
+  public void reserve(Pass pass, PassQuote quote) {
+    if (quote.isNew()) {
+      quotes.saveAndFlush(quote);
+    }
     passes.saveAndFlush(pass);
   }
 
-  // Stores the paid pass and its payment together, so there is never one without the other.
+  /**
+   * Marks the reserved pass paid and records its payment in the same transaction.
+   *
+   * <p>There is thus never a paid pass without its payment, or a payment without its pass. The
+   * given pass is marked paid too.
+   *
+   * @param pass the reserved pass
+   * @param idempotencyKey the guest-scoped idempotency key of the purchase
+   * @param result the payment provider's result of the charge
+   * @throws IllegalStateException if the reservation no longer exists or is no longer pending
+   */
   @Transactional
   public void confirm(Pass pass, String idempotencyKey, PurchaseResult result) {
     var stored =
@@ -41,8 +71,11 @@ public class PassBook {
     ledger.recordPurchase(stored.getId(), idempotencyKey, stored.amountToCharge(), result);
   }
 
-  // Deletes the reservation only while it is still PENDING: never a pass that a concurrent request
-  // with the same key has already confirmed.
+  /**
+   * Deletes the reservation only while it is still PENDING.
+   *
+   * <p>It never deletes a pass that a concurrent request with the same key has already confirmed.
+   */
   @Transactional
   public void releasePending(Pass pass) {
     passes.deleteByIdAndStatus(pass.getId(), PassStatus.PENDING);

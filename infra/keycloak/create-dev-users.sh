@@ -9,7 +9,6 @@ set -euo pipefail
 
 INFRA_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 ENV_FILE="$INFRA_DIR/.env"
-REALM=riaride
 DEV_CLIENT=riaride-dev-cli
 
 if [[ ! -f "$ENV_FILE" ]]; then
@@ -33,30 +32,15 @@ case "$docker_endpoint" in
     ;;
 esac
 
-kcadm() {
-  docker compose -f "$INFRA_DIR/compose.yaml" exec -T keycloak /opt/keycloak/bin/kcadm.sh "$@"
+compose_cmd() {
+  docker compose -f "$INFRA_DIR/compose.yaml" "$@"
 }
-
-# Logs in with the admin credentials from the container's own environment (compose.yaml). The
-# password reaches kcadm through KC_CLI_PASSWORD, never as a process argument (visible with ps):
-# the single quotes keep the host's arguments to the variable names, expanded in the container.
-kcadm_login() {
-  docker compose -f "$INFRA_DIR/compose.yaml" exec -T keycloak sh -c \
-    'KC_CLI_PASSWORD="$KC_BOOTSTRAP_ADMIN_PASSWORD" exec /opt/keycloak/bin/kcadm.sh config credentials --server http://localhost:8080 --realm master --user "$KC_BOOTSTRAP_ADMIN_USERNAME"'
-}
-
-json_escape() {
-  local value=${1//\\/\\\\}
-  printf '%s' "${value//\"/\\\"}"
-}
+KC_SERVER=http://localhost:8080
+# shellcheck source=infra/keycloak/users-lib.sh
+source "$INFRA_DIR/keycloak/users-lib.sh"
 
 echo "Waiting for Keycloak..."
-for _ in $(seq 1 60); do
-  if kcadm_login >/dev/null 2>&1; then
-    break
-  fi
-  sleep 2
-done
+wait_for_keycloak
 kcadm get "realms/$REALM" --fields realm >/dev/null
 
 # Dev-only public client with the password grant and the same token mappers as the SPA.
@@ -84,44 +68,12 @@ JSON
   echo "Created client $DEV_CLIENT"
 fi
 
-# username;first name;last name;realm role;hotel_id (empty when not a hotel manager)
-USERS=(
-  "manager.centro;Joana;Matos;HOTEL_MANAGER;00000000-0000-0000-0000-000000000001"
-  "manager.praia;Rui;Pacheco;HOTEL_MANAGER;00000000-0000-0000-0000-000000000002"
-  "manager.salinas;Marta;Cunha;HOTEL_MANAGER;00000000-0000-0000-0000-000000000003"
-  "operator.rodaleve;Hugo;Simões;OPERATOR;"
-  "technician.rodaleve;Sara;Lopes;TECHNICIAN;"
-  "admin.riaride;Ana;Teixeira;ADMIN;"
-  "guest.demo;Tomás;Ferreira;GUEST;"
-)
-
-for entry in "${USERS[@]}"; do
-  IFS=';' read -r username first last role hotel <<<"$entry"
-  if [[ -n "$(kcadm get users -r "$REALM" -q exact=true -q username="$username" --fields id --format csv --noquotes)" ]]; then
-    echo "User $username exists, skipped"
-    continue
-  fi
-  attributes="{}"
-  if [[ -n "$hotel" ]]; then
-    attributes="{\"hotel_id\": [\"$hotel\"]}"
-  fi
-  # The user, password included, goes through stdin, so the password never appears in a
-  # process's arguments (visible with ps). Errors stay on stderr, so a failure shows its reason.
-  kcadm create users -r "$REALM" -i -f - >/dev/null <<JSON
-{
-  "username": "$username",
-  "enabled": true,
-  "email": "$username@example.test",
-  "emailVerified": true,
-  "firstName": "$first",
-  "lastName": "$last",
-  "attributes": $attributes,
-  "credentials": [{"type": "password", "value": "$(json_escape "$DEV_USER_PASSWORD")", "temporary": false}]
-}
-JSON
-  kcadm add-roles -r "$REALM" --uusername "$username" --rolename "$role"
-  echo "Created $username ($role)"
+# newcomer.rodaleve starts with no role: the admin gives them one in the E2E test of RIA-113.
+for entry in "${DEMO_USERS[@]}" "newcomer.rodaleve;Bruno;Costa;;"; do
+  create_user_if_missing "$entry" "$DEV_USER_PASSWORD"
 done
+
+link_demo_data
 
 cat <<EOF2
 

@@ -8,6 +8,11 @@ updates:
     schedule: { interval: weekly }
     target-branch: dev
     labels: ["dependencies", "java", "ai:none"]
+    ignore:
+      # From 1.10, jqwik's licence forbids use by AI coding agents, which this team uses, and the
+      # engine prints instructions aimed at agents into every test run (RIA-1114). Stay on 1.9.
+      - dependency-name: "net.jqwik:*"
+        versions: [">= 1.10.0"]
   - package-ecosystem: npm
     directory: /frontend
     schedule: { interval: weekly }
@@ -52,3 +57,9 @@ updates:
     schedule: { interval: weekly }
     target-branch: dev
     labels: ["dependencies", "ai:none"]
+  # Images used as they are, such as the edge proxy of the deployed stacks (pinned by digest).
+  - package-ecosystem: docker-compose
+    directory: /infra
+    schedule: { interval: weekly }
+    target-branch: dev
+    labels: ["dependencies", "docker", "ai:none"]

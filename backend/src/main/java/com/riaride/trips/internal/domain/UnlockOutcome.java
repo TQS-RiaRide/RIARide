@@ -1,6 +1,6 @@
 package com.riaride.trips.internal.domain;
 
-// What an UNLOCKED reading does to the bike's latest trip (RIA-54).
+/** What an UNLOCKED reading does to the bike's latest trip (RIA-54). */
 public enum UnlockOutcome {
   // The trip was starting and the unlock came in time: it is now in use.
   STARTED,

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { clearRegistries } from '../../backend/registry';
+import i18n from '../../i18n';
+import { isSupportedLanguage } from '../../i18n/config';
 import { fetchCurrentUser, type CurrentUser } from './api';
 import type { AuthClient } from './authClient';
 import type { DemoAuthClient } from './demoAuth';
@@ -58,7 +60,12 @@ export default function AuthProvider({
   const value = useMemo(
     () => ({
       state,
-      login: () => void client.login(),
+      // The login pages follow the language the app shows now, not the browser's default.
+      login: (options?: { loginHint?: string }) =>
+        void client.login({
+          locale: isSupportedLanguage(i18n.resolvedLanguage) ? i18n.resolvedLanguage : 'en',
+          ...options,
+        }),
       logout: () => {
         forgetLocalData();
         void client.logout();

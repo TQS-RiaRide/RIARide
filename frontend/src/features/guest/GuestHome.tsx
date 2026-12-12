@@ -3,20 +3,26 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { PATHS } from '../../app/paths';
-import { BASE_PASS_PRICES, isActiveTrip } from '../../backend/liveBackend';
+import { isActiveTrip } from '../../backend/liveBackend';
 import {
   useCurrentPass,
   useHubs,
   useMyTrips,
   usePassPrices,
+  useBookBike,
+  useCurrentReservation,
+  useMyPasses,
   useStartTrip,
 } from '../../backend/queries';
+import LoadError from '../../components/ui/LoadError';
 import { Icon } from '../../components/ui/ui';
 import { errorMessageKey, useErrorText } from '../../lib/errors';
+import { stayStartOptions } from '../../lib/stayStart';
 import { formatMoney } from '../../lib/format';
 import { useAuth } from '../auth/useAuth';
 import BikeCodeSheet from './BikeCodeSheet';
 import BuyPassSheet from './BuyPassSheet';
+import HeldBike from './HeldBike';
 import HubVehicles from './HubVehicles';
 import PassCard from './PassCard';
 import { cheapestPrice } from './prices';
@@ -36,10 +42,14 @@ export default function GuestHome() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const pass = useCurrentPass();
+  const passes = useMyPasses();
   const prices = usePassPrices();
   const hubs = useHubs();
   const trips = useMyTrips();
   const start = useStartTrip();
+  const book = useBookBike();
+  const reservation = useCurrentReservation();
+  const held = reservation.data ?? null;
   const errorText = useErrorText();
   const [buyOpen, setBuyOpen] = useState(false);
   const [codeOpen, setCodeOpen] = useState(false);
@@ -47,9 +57,14 @@ export default function GuestHome() {
   const firstName = state.status === 'authenticated' ? (state.user.name ?? '').split(' ')[0] : '';
   const activeTrip = trips.data?.find(isActiveTrip);
   const hubId = params.get('hub') ?? hubs.data?.[0]?.id;
+  // With no hub to read from, the bikes section would claim there are no hubs (RIA-1138).
+  const noHubToShow = hubs.isError && !hubId;
   // Without a pass an unlock can only fail, so buying one is the next step (BR1, BR4).
   const needsPass = pass.isSuccess && (!pass.data || pass.data.status === 'CLOSED');
-  const cheapest = cheapestPrice(prices.data ?? BASE_PASS_PRICES);
+  // With no open pass, one that closed is shown as ended rather than as none yet (RIA-1140).
+  const endedPass =
+    pass.data === null ? passes.data?.find((p) => p.status === 'CLOSED') : undefined;
+  const cheapest = cheapestPrice(prices.data ?? []);
   const fromPrice = cheapest
     ? formatMoney(cheapest.priceCents, cheapest.currency, i18n.language)
     : undefined;
@@ -67,8 +82,9 @@ export default function GuestHome() {
       },
       onError: (error) => {
         const map = {
-          '403:No valid pass': 'guest:start.errors.noPass',
+          '409:No valid pass': 'guest:start.errors.noPass',
           '403': 'guest:start.errors.noStay',
+          '422:Stay not started': 'guest:start.errors.stayNotStarted',
           '404': 'guest:start.errors.notFound',
           '409:Trip already in progress': 'guest:start.errors.oneAtATime',
           '409:Reservation held for another bike': 'guest:start.errors.reservedElsewhere',
@@ -76,7 +92,7 @@ export default function GuestHome() {
         };
         const needsPass = errorMessageKey(error, map) === 'guest:start.errors.noPass';
         toast.error(
-          errorText(error, map),
+          errorText(error, map, stayStartOptions(error, i18n.language)),
           needsPass
             ? { action: { label: t('pass.buy'), onClick: () => setBuyOpen(true) } }
             : undefined,
@@ -84,6 +100,33 @@ export default function GuestHome() {
       },
     });
   };
+
+  // RIA-1098: the bike is held for 15 minutes (BR11); without a pass, buying one comes first.
+  const bookBike = (vehicleCode: string) => {
+    if (needsPass) {
+      setBuyOpen(true);
+      return;
+    }
+    book.mutate(vehicleCode, {
+      onSuccess: (booking) => toast.success(t('booking.booked', { code: booking.vehicleCode })),
+      onError: (error) =>
+        toast.error(
+          errorText(
+            error,
+            {
+              '409:No valid pass': 'guest:start.errors.noPass',
+              '403': 'guest:start.errors.noStay',
+              '422:Stay not started': 'guest:start.errors.stayNotStarted',
+              '404': 'guest:start.errors.notFound',
+              '409:Booking already held': 'guest:booking.errors.alreadyHeld',
+              '409': 'guest:start.errors.unavailable',
+            },
+            stayStartOptions(error, i18n.language),
+          ),
+        ),
+    });
+  };
+  const starting = start.isPending ? start.variables : undefined;
 
   return (
     <div className="guest-home">
@@ -97,6 +140,10 @@ export default function GuestHome() {
           </h1>
         </section>
 
+        {trips.isError && (
+          <LoadError message={t('trips.loadError')} onRetry={() => void trips.refetch()} />
+        )}
+
         {activeTrip && (
           <Link to={PATHS.guestTrip(activeTrip.id)} viewTransition className="trip-banner sq">
             <span className="trip-banner-dot" aria-hidden="true" />
@@ -107,12 +154,18 @@ export default function GuestHome() {
           </Link>
         )}
 
-        <PassCard
-          pass={pass.data}
-          loading={pass.isPending}
-          onBuy={() => setBuyOpen(true)}
-          fromPrice={fromPrice}
-        />
+        {pass.isError && (
+          <LoadError message={t('pass.loadError')} onRetry={() => void pass.refetch()} />
+        )}
+        {/* Without an answer, "no pass yet" would offer a guest a second pass. */}
+        {!(pass.isError && !pass.data) && (
+          <PassCard
+            pass={endedPass ?? pass.data}
+            loading={pass.isPending || (pass.data === null && passes.isPending)}
+            onBuy={() => setBuyOpen(true)}
+            fromPrice={fromPrice}
+          />
+        )}
       </div>
 
       <section className="hub-section" aria-labelledby="hub-heading">
@@ -145,14 +198,29 @@ export default function GuestHome() {
           </div>
         )}
 
-        <HubVehicles
-          hubId={hubId}
-          hubsLoading={hubs.isPending}
-          startingCode={start.isPending ? start.variables : undefined}
-          onStart={startTrip}
-          quiet={needsPass}
-          onUseCode={() => setCodeOpen(true)}
-        />
+        {hubs.isError && (
+          <LoadError message={t('home.hubsError')} onRetry={() => void hubs.refetch()} />
+        )}
+        {reservation.isError && (
+          <LoadError message={t('booking.loadError')} onRetry={() => void reservation.refetch()} />
+        )}
+
+        {held && !activeTrip && (
+          <HeldBike booking={held} starting={starting === held.vehicleCode} onStart={startTrip} />
+        )}
+
+        {!noHubToShow && (
+          <HubVehicles
+            hubId={hubId}
+            hubsLoading={hubs.isPending}
+            startingCode={starting}
+            onStart={startTrip}
+            onBook={held || activeTrip ? undefined : bookBike}
+            bookingCode={book.isPending ? book.variables : undefined}
+            quiet={needsPass}
+            onUseCode={() => setCodeOpen(true)}
+          />
+        )}
       </section>
 
       <BuyPassSheet open={buyOpen} onOpenChange={setBuyOpen} />

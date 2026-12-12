@@ -5,6 +5,7 @@ import { createDemoBackend } from '../../backend/demoBackend';
 import { ProblemError } from '../../backend/problem';
 import i18n from '../../i18n';
 import { renderApp } from '../../testing/renderApp';
+import { requirement } from '../../test/xray';
 
 beforeEach(async () => {
   await i18n.changeLanguage('en');
@@ -43,6 +44,7 @@ describe('GuestHome', () => {
         email: 'g@example.test',
         roles: ['GUEST'],
         workspaces: ['GUEST_DASHBOARD'],
+        hotelId: null,
       },
     });
 
@@ -106,7 +108,7 @@ describe('GuestHome', () => {
     await demo.buyPass('STAY', 'pm_card_visa', 'key-1');
     const backend: Backend = {
       ...demo,
-      startTrip: vi.fn().mockRejectedValue(new ProblemError(403, 'No valid pass', null, [])),
+      startTrip: vi.fn().mockRejectedValue(new ProblemError(409, 'No valid pass', null, [])),
     };
     await renderApp({ path: '/guest', user: 'guest', backend });
 
@@ -119,6 +121,23 @@ describe('GuestHome', () => {
     expect(toastAction).toBeDefined();
     fireEvent.click(toastAction as HTMLElement);
     expect(await screen.findByRole('dialog', { name: 'Choose your pass' })).toBeInTheDocument();
+  });
+
+  // One message for a bike another guest holds or below 20 % battery (Product Owner, RIA-142).
+  it('says the bike is not available when the backend refuses it', async () => {
+    const demo = createDemoBackend({ latencyMs: 0 });
+    await demo.buyPass('STAY', 'pm_card_visa', 'key-1');
+    const backend: Backend = {
+      ...demo,
+      startTrip: vi.fn().mockRejectedValue(new ProblemError(409, 'Bike not available', null, [])),
+    };
+    await renderApp({ path: '/guest', user: 'guest', backend });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Unlock EB-101' }));
+
+    expect(
+      await screen.findByText('This bike is not available now. Choose another bike.'),
+    ).toBeInTheDocument();
   });
 
   it('starts a trip from a bike in the list and opens the trip page', async () => {
@@ -163,9 +182,23 @@ describe('GuestHome', () => {
 
   // BR6: one bike at a time.
   it('links to the running trip and refuses a second bike', async () => {
-    const backend = createDemoBackend({ latencyMs: 0 });
-    await backend.buyPass('STAY', 'pm_card_visa', 'key-1');
-    await backend.startTrip('EB-401');
+    const demo = createDemoBackend({ latencyMs: 0 });
+    await demo.buyPass('STAY', 'pm_card_visa', 'key-1');
+    await demo.startTrip('EB-401');
+    // BR6 is the backend's: this is the problem it answers for a second bike.
+    const backend: Backend = {
+      ...demo,
+      startTrip: vi
+        .fn()
+        .mockRejectedValue(
+          new ProblemError(
+            409,
+            'Trip already in progress',
+            'Your pass already has a bike in use.',
+            [],
+          ),
+        ),
+    };
     await renderApp({ path: '/guest', user: 'guest', backend });
 
     expect(await screen.findByRole('link', { name: /Trip in progress on EB-401/ })).toHaveAttribute(
@@ -203,5 +236,138 @@ describe('GuestHome', () => {
     expect(await screen.findByText('No hubs to show yet')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Bikes' })).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+  });
+});
+
+// RIA-1098: a guest books a bike in advance and it is held for 15 minutes (RIA-90, BR11).
+describe('GuestHome: booking a bike', () => {
+  async function homeWithPass(overrides: Partial<Backend> = {}) {
+    const demo = createDemoBackend({ latencyMs: 0 });
+    await demo.buyPass('STAY', 'pm_card_visa', 'key-1');
+    const backend: Backend = { ...demo, ...overrides };
+    await renderApp({ path: '/guest', user: 'guest', backend });
+    return backend;
+  }
+
+  it('offers to book each available bike next to Unlock', async () => {
+    await homeWithPass();
+
+    expect(await screen.findByRole('button', { name: 'Book EB-101' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Unlock EB-101' })).toBeInTheDocument();
+  });
+
+  it('books a bike and shows it held for 15 minutes with a way to unlock it', async () => {
+    await homeWithPass();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Book EB-101' }));
+
+    const held = await screen.findByRole('region', { name: 'Your booking' });
+    expect(held).toHaveTextContent(/EB-101[\s\S]*15 min/);
+    expect(within(held).getByRole('button', { name: 'Unlock EB-101' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Book / })).not.toBeInTheDocument();
+  });
+
+  it('shows a booking made on another device', async () => {
+    const demo = createDemoBackend({ latencyMs: 0 });
+    await demo.buyPass('STAY', 'pm_card_visa', 'key-1');
+    await demo.bookBike('EB-101');
+    await renderApp({ path: '/guest', user: 'guest', backend: demo });
+
+    const held = await screen.findByRole('region', { name: 'Your booking' });
+    expect(held).toHaveTextContent('EB-101');
+  });
+
+  it('starts a trip on the booked bike from the booking', async () => {
+    await homeWithPass();
+    fireEvent.click(await screen.findByRole('button', { name: 'Book EB-101' }));
+    const held = await screen.findByRole('region', { name: 'Your booking' });
+
+    fireEvent.click(within(held).getByRole('button', { name: 'Unlock EB-101' }));
+
+    expect(await screen.findByText('Unlocking')).toBeInTheDocument();
+  });
+
+  it('opens the pass sheet when a guest without a pass books a bike', async () => {
+    await renderApp({ path: '/guest', user: 'guest' });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Book EB-101' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Choose your pass' })).toBeInTheDocument();
+  });
+
+  // A guest whose pass is no longer valid is refused with 409 (Product Owner answer on RIA-142).
+  it('says to buy a pass when the platform refuses a booking for no valid pass', async () => {
+    await homeWithPass({
+      bookBike: vi.fn().mockRejectedValue(new ProblemError(409, 'No valid pass', null, [])),
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Book EB-101' }));
+
+    expect(await screen.findByText('Buy a pass before your first trip.')).toBeInTheDocument();
+  });
+
+  it('says why a booking was refused', async () => {
+    await homeWithPass({
+      bookBike: vi.fn().mockRejectedValue(new ProblemError(409, 'Bike not available', null, [])),
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Book EB-101' }));
+
+    expect(
+      await screen.findByText('This bike is not available now. Choose another bike.'),
+    ).toBeInTheDocument();
+  });
+
+  // BR1, RIA-1141: a pass gives no bike before the check-in day.
+  it.each(['Unlock EB-101', 'Book EB-101'])(
+    'names the check-in day when "%s" is refused for a stay that has not started',
+    async (action) => {
+      const refusal = new ProblemError(422, 'Stay not started', null, [], {
+        checkIn: '2026-12-30',
+      });
+      await homeWithPass({
+        startTrip: vi.fn().mockRejectedValue(refusal),
+        bookBike: vi.fn().mockRejectedValue(refusal),
+      });
+
+      fireEvent.click(await screen.findByRole('button', { name: action }));
+
+      expect(
+        await screen.findByText(
+          /^Your stay starts on .*Dec 30\. You can book and ride from that day\.$/,
+        ),
+      ).toBeInTheDocument();
+    },
+  );
+});
+
+// Bug RIA-1140: after the pass closes the dashboard said "No pass yet", as if none was bought.
+describe('GuestHome after a pass closed', () => {
+  requirement('RIA-117');
+
+  it('says the pass ended and still offers a new one', async () => {
+    const backend: Backend = {
+      ...createDemoBackend({ latencyMs: 0 }),
+      currentPass: () => Promise.resolve(null),
+      myPasses: () =>
+        Promise.resolve([
+          {
+            id: 'pass-closed',
+            passType: 'ONE_DAY',
+            status: 'CLOSED',
+            priceCents: 1000,
+            depositCents: 5000,
+            currency: 'EUR',
+            depositStatus: 'REFUNDED',
+            depositRefundedCents: 5000,
+          },
+        ]),
+    };
+
+    await renderApp({ path: '/guest', user: 'guest', backend });
+
+    const card = await screen.findByRole('region', { name: 'Pass ended' });
+    expect(screen.queryByRole('heading', { name: 'No pass yet' })).not.toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: /^Buy a pass/ })).toBeInTheDocument();
   });
 });

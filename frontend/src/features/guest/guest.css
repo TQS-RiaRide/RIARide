@@ -129,7 +129,7 @@
   color: var(--color-on-ink-2);
 }
 
-.pass-deposit {
+.pass-row {
   position: relative;
   display: flex;
   justify-content: space-between;
@@ -139,7 +139,7 @@
   color: var(--color-on-ink-3);
 }
 
-.pass-deposit .num {
+.pass-row .num {
   color: var(--color-on-ink);
 }
 
@@ -204,10 +204,6 @@
   overflow: hidden;
 }
 
-.bike-error {
-  margin: var(--space-3);
-}
-
 .bike-row {
   display: flex;
   align-items: center;
@@ -223,6 +219,38 @@
 
 .bike-row-off {
   background: var(--color-surface-sunk);
+}
+
+.bike-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* RIA-1098: the bike booked for the guest, above the hub's list until the hold ends (BR11). */
+.held-bike {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-left: 4px solid var(--color-ok-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.held-bike-title {
+  grid-column: 1 / -1;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-ok-strong);
+}
+
+.held-bike-text {
+  font-size: var(--text-sm);
 }
 
 .bike-main {
@@ -592,4 +620,48 @@
     width: 100%;
     margin: 0 auto;
   }
+}
+
+/* RIA-116: suggested routes. */
+.route-intro {
+  margin: 0 0 var(--space-4);
+  color: var(--color-ink-3);
+}
+
+.route-start {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  margin-bottom: var(--space-5);
+  padding: var(--space-4);
+  border: 1px solid var(--color-line-soft);
+}
+
+.route-bikes {
+  margin: 0;
+  font-weight: 600;
+}
+
+.route-stops {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.route-stop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.route-stop-number {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1px solid var(--color-line-soft);
+  border-radius: 50%;
+  font-size: var(--text-sm);
 }

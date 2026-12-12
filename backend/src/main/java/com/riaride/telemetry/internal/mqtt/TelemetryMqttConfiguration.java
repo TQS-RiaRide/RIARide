@@ -17,7 +17,8 @@ class TelemetryMqttConfiguration {
 
   @Bean
   TelemetryMessageHandler telemetryMessageHandler(JsonMapper json, TelemetryReceiver receiver) {
-    return new TelemetryMessageHandler(new TelemetryMessageMapper(json), receiver);
+    return new TelemetryMessageHandler(
+        new TelemetryMessageMapper(json), new FaultMessageMapper(json), receiver);
   }
 
   @Bean
@@ -33,5 +34,13 @@ class TelemetryMqttConfiguration {
   MqttVehicleCommandPublisher mqttVehicleCommandPublisher(
       TelemetryMqttProperties properties, JsonMapper json, Clock clock) {
     return new MqttVehicleCommandPublisher(properties, json, clock);
+  }
+
+  // The same holds for VehicleRegistrations.
+  @Bean
+  @Primary
+  MqttVehicleRegistrationPublisher mqttVehicleRegistrationPublisher(
+      TelemetryMqttProperties properties, JsonMapper json, Clock clock) {
+    return new MqttVehicleRegistrationPublisher(properties, json, clock);
   }
 }

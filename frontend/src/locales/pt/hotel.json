@@ -21,29 +21,95 @@
   },
   "stays": {
     "title": "Estadias",
-    "emptyTitle": "Ainda sem estadias"
+    "emptyTitle": "Ainda sem estadias",
+    "loadError": "Não foi possível carregar as estadias."
   },
   "kpis": {
     "title": "Indicadores do serviço",
-    "availability": "Disponibilidade contra o SLA",
-    "tripsPerDay": "Viagens por dia",
-    "average": "média {{count}}",
-    "tripsLabel": "Viagens por dia nos últimos {{days}} dias, entre {{min}} e {{max}}.",
+    "hotel": "Hotel",
     "utilization": "Utilização",
-    "repair": "Tempo a reparar",
-    "hours_one": "{{count}} h",
-    "hours_other": "{{count}} h",
-    "passes": "Passes vendidos",
+    "availability": "Disponibilidade face ao SLA",
+    "tripsPerDay": "Viagens por dia",
+    "repair": "Tempo médio de reparação",
+    "hours": "{{value}} h",
+    "noHotelsTitle": "Nenhum hotel para mostrar",
+    "noHotelsBody": "A sua conta não gere nenhum hotel do grupo.",
     "apiP95": "Latência da API, p95",
     "errors": "Taxa de erros",
     "telemetryLag": "Atraso da telemetria",
     "seconds": "{{value}} s",
     "unavailableTitle": "Os indicadores ainda não estão disponíveis",
     "unavailableBody": "Aparecem aqui quando a plataforma os calcular.",
-    "belowSla": "Abaixo do SLA"
+    "availabilityNote": "Disponibilidade face ao SLA: percentagem dos tickets fechados no mês passado dentro do prazo de 24 horas (100 % se nenhum foi fechado).",
+    "loadError": "Não foi possível carregar os indicadores.",
+    "techLoadError": "Não foi possível carregar as métricas técnicas."
   },
   "prices": {
     "title": "Preço base dos passes",
-    "deposit": "Caução (reembolsável)"
+    "intro": "Um preço para os três hotéis. As novas compras usam-no; os passes já comprados mantêm o seu.",
+    "label": "Preço do {{pass}} (€)",
+    "save": "Guardar",
+    "saveLabel": "Guardar o preço do {{pass}}",
+    "changed": "O {{pass}} passa a custar {{price}} nos três hotéis. Os passes já comprados mantêm o seu preço.",
+    "deposit": "Caução (reembolsável)",
+    "errors": {
+      "invalid": "Indique um preço entre 0,01 € e 500,00 €.",
+      "forbidden": "A sua conta não pode alterar os preços.",
+      "load": "Não foi possível carregar os preços. Tente de novo daqui a pouco."
+    }
+  },
+  "rules": {
+    "title": "Regras de utilização",
+    "intro": "Uma regra para os três hotéis. As viagens que começam a partir de agora seguem-na; uma viagem em curso mantém a sua regra.",
+    "maxDuration": "Duração máxima da viagem (horas)",
+    "save": "Guardar",
+    "changed": "As viagens que começam a partir de agora podem durar até {{hours}} h.",
+    "errors": {
+      "invalid": "Indique uma duração de 0,25 a 24 horas.",
+      "forbidden": "A sua conta não pode alterar as regras de utilização.",
+      "concurrent": "Alguém alterou as regras ao mesmo tempo. Recarregue e tente de novo.",
+      "load": "Não foi possível carregar as regras de utilização. Tente daqui a pouco."
+    }
+  },
+  "capacity": {
+    "title": "Capacidade dos hubs",
+    "intro": "Quantas bicicletas cabem em cada hub. Escreva um número e guarde.",
+    "save": "Guardar",
+    "saveLabel": "Guardar a capacidade de {{hub}}",
+    "label": "Capacidade de {{hub}}",
+    "docked_one": "{{count}} bicicleta estacionada agora",
+    "docked_other": "{{count}} bicicletas estacionadas agora",
+    "changed_one": "{{hub}} passa a ter lugar para {{count}} bicicleta.",
+    "changed_other": "{{hub}} passa a ter lugar para {{count}} bicicletas.",
+    "none": "O seu hotel ainda não tem hubs.",
+    "errors": {
+      "invalid": "Indique um número inteiro de bicicletas, pelo menos 1.",
+      "forbidden": "Só pode alterar os hubs do seu hotel.",
+      "belowDocked": "Há mais bicicletas estacionadas lá agora. Retire algumas primeiro.",
+      "load": "Não foi possível carregar os hubs. Tente daqui a pouco."
+    }
+  },
+  "routes": {
+    "title": "Rotas sugeridas",
+    "name": "Nome da rota",
+    "start": "Começa e acaba em",
+    "chooseHotel": "Escolha um hotel",
+    "stop": "Paragem {{number}}",
+    "chooseHub": "Escolha um hub",
+    "addStop": "Adicionar paragem",
+    "removeStop": "Remover paragem {{number}}",
+    "publish": "Publicar rota",
+    "published": "Rota “{{name}}” publicada. Os hóspedes já a podem abrir.",
+    "list": "Rotas publicadas",
+    "emptyTitle": "Ainda não há rotas publicadas",
+    "errors": {
+      "name": "Dê à rota um nome com até 80 caracteres.",
+      "start": "Escolha o hotel onde a rota começa e acaba.",
+      "stops": "Adicione pelo menos uma paragem entre a partida e o regresso.",
+      "repeated": "Duas paragens seguidas não podem ser o mesmo hub.",
+      "refused": "A plataforma recusou esta rota. Confirme que começa e acaba no mesmo hotel.",
+      "otherHotel": "Só pode publicar rotas que começam no hotel que gere."
+    },
+    "loadError": "Não foi possível carregar os percursos."
   }
 }

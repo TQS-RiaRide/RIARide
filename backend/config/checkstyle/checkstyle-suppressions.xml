@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<!DOCTYPE suppressions PUBLIC
+    "-//Checkstyle//DTD SuppressionFilter Configuration 1.2//EN"
+    "https://checkstyle.org/dtds/suppressions_1_2.dtd">
+<!-- Exceptions to google_checks.xml (QA Manual 3.1). Each one names why it is not a violation
+     of the Google Java Style Guide, or why the team does not enforce the rule. -->
+<suppressions>
+  <!-- Test code: the test method's name, or the Gherkin step it implements, documents it; the
+       guide's Javadoc rule (7.3) is applied to the production code. -->
+  <suppress checks="MissingJavadocType|MissingJavadocMethod" files="[\\/]src[\\/]test[\\/]"/>
+
+  <!-- The switch covers every value of the enum, so the guide (4.8.4.3) allows it without
+       default. -->
+  <suppress checks="MissingSwitchDefault" files="(UnlockConfirmationListener|DepositRefundJobTest)\.java$"/>
+</suppressions>

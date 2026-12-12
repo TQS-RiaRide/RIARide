@@ -1,20 +1,43 @@
 import type {
+  Account,
+  AccountRole,
+  HotelKpis,
+  DashboardHub,
+  FleetDashboard,
   Hub,
+  HubCapacity,
   HubVehicle,
+  Kpis,
+  TechMetrics,
   Pass,
+  PassPrice,
+  PassRecord,
   PassStatus,
   PassType,
+  Reservation,
+  ReservationStatus,
   Stay,
+  SuggestedRoute,
   Technician,
   Ticket,
   Trip,
   TripStatus,
+  UsageRule,
   Vehicle,
   VehicleStatus,
 } from './types';
-import { OVERTIME_STATUSES, PASS_TYPES, VEHICLE_STATUSES } from './types';
+import {
+  ACCOUNT_ROLES,
+  OCCUPANCY_LEVELS,
+  DEPOSIT_STATUSES,
+  OVERTIME_STATUSES,
+  PASS_TYPES,
+  VEHICLE_STATUSES,
+} from './types';
+import type { ApiFields, ApiSchemas } from './api';
 
-// Bodies come from outside the app, so each one is checked before the UI uses it.
+// Bodies come from outside the app, so each one is checked before the UI uses it. Each parser
+// names the OpenAPI schema it reads (api.ts), so it can only read fields the API documents.
 
 export class InvalidResponseError extends Error {
   constructor(what: string) {
@@ -23,40 +46,40 @@ export class InvalidResponseError extends Error {
   }
 }
 
-type Json = Record<string, unknown>;
-
-function object(value: unknown, what: string): Json {
+function object<K extends keyof ApiSchemas>(value: unknown, what: string): ApiFields<K> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new InvalidResponseError(what);
   }
-  return value as Json;
+  return value as ApiFields<K>;
 }
 
-function str(record: Json, key: string, what: string): string {
+type Fields = Readonly<Record<string, unknown>>;
+
+function str<R extends Fields>(record: R, key: keyof R & string, what: string): string {
   const value = record[key];
   if (typeof value !== 'string') throw new InvalidResponseError(what);
   return value;
 }
 
-function optStr(record: Json, key: string): string | null {
+function optStr<R extends Fields>(record: R, key: keyof R & string): string | null {
   const value = record[key];
   return typeof value === 'string' ? value : null;
 }
 
-function num(record: Json, key: string, what: string): number {
+function num<R extends Fields>(record: R, key: keyof R & string, what: string): number {
   const value = record[key];
   if (typeof value !== 'number' || !Number.isFinite(value)) throw new InvalidResponseError(what);
   return value;
 }
 
-function optNum(record: Json, key: string): number | null {
+function optNum<R extends Fields>(record: R, key: keyof R & string): number | null {
   const value = record[key];
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-function oneOf<T extends string>(
-  record: Json,
-  key: string,
+function oneOf<T extends string, R extends Fields = Fields>(
+  record: R,
+  key: keyof R & string,
   allowed: readonly T[],
   what: string,
 ): T {
@@ -76,7 +99,7 @@ const PASS_STATUSES: readonly PassStatus[] = ['PENDING', 'INACTIVE', 'ACTIVE', '
 const TRIP_STATUSES: readonly TripStatus[] = ['STARTING', 'IN_USE', 'FAILED', 'ENDED'];
 
 export function parsePass(value: unknown): Pass {
-  const r = object(value, 'pass');
+  const r = object<'PassResponse'>(value, 'pass');
   return {
     id: str(r, 'id', 'pass'),
     passType: oneOf<PassType>(r, 'passType', PASS_TYPES, 'pass'),
@@ -84,11 +107,36 @@ export function parsePass(value: unknown): Pass {
     priceCents: num(r, 'priceCents', 'pass'),
     depositCents: num(r, 'depositCents', 'pass'),
     currency: str(r, 'currency', 'pass'),
+    activatedAt: optStr(r, 'activatedAt') ?? undefined,
+    expiresAt: optStr(r, 'expiresAt') ?? undefined,
+    stayEndsAt: optStr(r, 'stayEndsAt') ?? undefined,
+  };
+}
+
+export function parsePassRecord(value: unknown): PassRecord {
+  const r = object<'PassResponse'>(value, 'pass');
+  const refunded = r.depositRefundedCents;
+  return {
+    ...parsePass(value),
+    depositStatus: oneOf(r, 'depositStatus', DEPOSIT_STATUSES, 'pass'),
+    ...(refunded === undefined || refunded === null
+      ? {}
+      : { depositRefundedCents: num(r, 'depositRefundedCents', 'pass') }),
+  };
+}
+
+export function parsePassPrice(value: unknown): PassPrice {
+  const r = object<'PassPriceResponse'>(value, 'pass price');
+  return {
+    passType: oneOf<PassType>(r, 'passType', PASS_TYPES, 'pass price'),
+    priceCents: num(r, 'priceCents', 'pass price'),
+    depositCents: num(r, 'depositCents', 'pass price'),
+    currency: str(r, 'currency', 'pass price'),
   };
 }
 
 export function parseHub(value: unknown): Hub {
-  const r = object(value, 'hub');
+  const r = object<'HubResponse'>(value, 'hub');
   const capacity = num(r, 'capacity', 'hub');
   return {
     id: str(r, 'id', 'hub'),
@@ -105,8 +153,9 @@ export function parseHub(value: unknown): Hub {
 }
 
 export function parseHubVehicle(value: unknown): HubVehicle {
-  const r = object(value, 'vehicle');
+  const r = object<'HubVehicle'>(value, 'vehicle');
   return {
+    id: optStr(r, 'id'),
     code: str(r, 'code', 'vehicle'),
     type: oneOf(r, 'type', ['E_BIKE'] as const, 'vehicle'),
     status: oneOf<VehicleStatus>(r, 'status', VEHICLE_STATUSES, 'vehicle'),
@@ -115,8 +164,14 @@ export function parseHubVehicle(value: unknown): HubVehicle {
   };
 }
 
+/** A bike as the whole fleet lists it (GET /api/v1/vehicles); no hubId when it is at no hub. */
+export function parseListedVehicle(value: unknown): HubVehicle & { hubId: string | null } {
+  const r = object<'ListedVehicle'>(value, 'vehicle');
+  return { ...parseHubVehicle(value), hubId: optStr(r, 'hubId') };
+}
+
 export function parseVehicle(value: unknown): Vehicle {
-  const r = object(value, 'vehicle');
+  const r = object<'VehicleResponse'>(value, 'vehicle');
   return {
     id: str(r, 'id', 'vehicle'),
     code: str(r, 'code', 'vehicle'),
@@ -128,7 +183,7 @@ export function parseVehicle(value: unknown): Vehicle {
 }
 
 export function parseTrip(value: unknown): Trip {
-  const r = object(value, 'trip');
+  const r = object<'TripResponse'>(value, 'trip');
   return {
     id: str(r, 'id', 'trip'),
     status: oneOf(r, 'status', TRIP_STATUSES, 'trip'),
@@ -142,13 +197,13 @@ export function parseTrip(value: unknown): Trip {
 }
 
 // RIA-88: absent until the trip is in use (the start) or ended (the charge).
-function overtimeOf(r: Json): Pick<Trip, 'overtimeStartsAt' | 'overtime'> {
+function overtimeOf(r: ApiFields<'TripResponse'>): Pick<Trip, 'overtimeStartsAt' | 'overtime'> {
   const startsAt = optStr(r, 'overtimeStartsAt');
   const overtime =
     r.overtime === null || r.overtime === undefined
       ? null
       : (() => {
-          const o = object(r.overtime, 'trip');
+          const o = object<'Overtime'>(r.overtime, 'trip');
           return {
             blocks: num(o, 'blocks', 'trip'),
             amountCents: num(o, 'amountCents', 'trip'),
@@ -161,8 +216,10 @@ function overtimeOf(r: Json): Pick<Trip, 'overtimeStartsAt' | 'overtime'> {
   };
 }
 
+// The list, assignment and close answers (AssignedTicketResponse); opening a ticket answers the
+// same body without the assignment fields (TicketResponse).
 export function parseTicket(value: unknown): Ticket {
-  const r = object(value, 'ticket');
+  const r = object<'AssignedTicketResponse'>(value, 'ticket');
   return {
     id: str(r, 'id', 'ticket'),
     vehicleCode: str(r, 'vehicleCode', 'ticket'),
@@ -174,29 +231,79 @@ export function parseTicket(value: unknown): Ticket {
     maintenancePending: r.maintenancePending === true,
     ...assignmentOf(r),
     ...resolutionOf(r),
+    ...slaBreachOf(r),
   };
 }
 
 // The technician and the time of the assignment come together, or not at all (RIA-93).
-function assignmentOf(r: Json): Pick<Ticket, 'technicianId' | 'assignedAt'> {
+function assignmentOf(
+  r: ApiFields<'AssignedTicketResponse'>,
+): Pick<Ticket, 'technicianId' | 'assignedAt'> {
   const technicianId = optStr(r, 'technicianId');
   const assignedAt = optStr(r, 'assignedAt');
   return technicianId && assignedAt ? { technicianId, assignedAt } : {};
 }
 
 // Set once the technician closed the ticket (RIA-94).
-function resolutionOf(r: Json): Pick<Ticket, 'resolvedAt'> {
+function resolutionOf(r: ApiFields<'AssignedTicketResponse'>): Pick<Ticket, 'resolvedAt'> {
   const resolvedAt = optStr(r, 'resolvedAt');
   return resolvedAt ? { resolvedAt } : {};
 }
 
+// The out-of-SLA mark the platform stored (RIA-95); a ticket without it is within its deadline.
+function slaBreachOf(
+  r: ApiFields<'AssignedTicketResponse'>,
+): Pick<Ticket, 'outOfSla' | 'outOfSlaAt'> {
+  const outOfSlaAt = optStr(r, 'outOfSlaAt');
+  return { outOfSla: r.outOfSla === true, ...(outOfSlaAt ? { outOfSlaAt } : {}) };
+}
+
+function isAccountRole(value: unknown): value is AccountRole {
+  return typeof value === 'string' && (ACCOUNT_ROLES as readonly string[]).includes(value);
+}
+
+// A role this version of the app does not know is left out instead of failing the whole list.
+export function parseAccount(value: unknown): Account {
+  const r = object<'AccountResponse'>(value, 'account');
+  const { active, roles } = r;
+  if (typeof active !== 'boolean' || !Array.isArray(roles))
+    throw new InvalidResponseError('account');
+  return {
+    id: str(r, 'id', 'account'),
+    username: str(r, 'username', 'account'),
+    name: str(r, 'name', 'account'),
+    email: optStr(r, 'email'),
+    active,
+    roles: roles.filter(isAccountRole),
+  };
+}
+
 export function parseTechnician(value: unknown): Technician {
-  const r = object(value, 'technician');
+  const r = object<'TechnicianResponse'>(value, 'technician');
   return { id: str(r, 'id', 'technician'), name: str(r, 'name', 'technician') };
 }
 
+export function parseRoute(value: unknown): SuggestedRoute {
+  const r = object<'RouteResponse'>(value, 'route');
+  return {
+    id: str(r, 'id', 'route'),
+    name: str(r, 'name', 'route'),
+    hotelId: str(r, 'hotelId', 'route'),
+    publishedAt: str(r, 'publishedAt', 'route'),
+    stops: list(
+      r.stops,
+      (stop) => {
+        const s = object<'Stop'>(stop, 'route stop');
+        return { hubId: str(s, 'hubId', 'route stop'), name: str(s, 'name', 'route stop') };
+      },
+      'route',
+    ),
+    bookableBikesAtStart: num(r, 'bookableBikesAtStart', 'route'),
+  };
+}
+
 export function parseStay(value: unknown): Stay {
-  const r = object(value, 'stay');
+  const r = object<'StayResponse'>(value, 'stay');
   return {
     id: str(r, 'id', 'stay'),
     hotelId: str(r, 'hotelId', 'stay'),
@@ -205,5 +312,89 @@ export function parseStay(value: unknown): Stay {
     checkIn: str(r, 'checkIn', 'stay'),
     checkOut: str(r, 'checkOut', 'stay'),
     status: oneOf(r, 'status', ['ACTIVE', 'CHECKED_OUT'] as const, 'stay'),
+  };
+}
+
+function parseHotelKpis(value: unknown): HotelKpis {
+  const r = object<'HotelKpiResponse'>(value, 'hotel KPIs');
+  return {
+    hotelId: str(r, 'hotelId', 'hotel KPIs'),
+    hotelName: str(r, 'hotelName', 'hotel KPIs'),
+    trips: num(r, 'trips', 'hotel KPIs'),
+    utilizationPct: num(r, 'utilizationPct', 'hotel KPIs'),
+    availabilityPct: num(r, 'availabilityPct', 'hotel KPIs'),
+    tripsPerDay: num(r, 'tripsPerDay', 'hotel KPIs'),
+    avgHoursToRepair: num(r, 'avgHoursToRepair', 'hotel KPIs'),
+  };
+}
+
+export function parseKpis(value: unknown): Kpis {
+  const r = object<'KpiResponse'>(value, 'KPIs');
+  return {
+    month: str(r, 'month', 'KPIs'),
+    hotels: list(r.hotels, parseHotelKpis, 'KPIs'),
+  };
+}
+
+export function parseTechMetrics(value: unknown): TechMetrics {
+  const r = object<'TechMetrics'>(value, 'technical metrics');
+  return {
+    apiP95Ms: num(r, 'apiP95Ms', 'technical metrics'),
+    errorRatePct: num(r, 'errorRatePct', 'technical metrics'),
+    telemetryLagSeconds: num(r, 'telemetryLagSeconds', 'technical metrics'),
+  };
+}
+
+const RESERVATION_STATUSES: readonly ReservationStatus[] = ['ACTIVE', 'USED', 'EXPIRED'];
+
+export function parseReservation(value: unknown): Reservation {
+  const r = object<'ReservationResponse'>(value, 'booking');
+  return {
+    id: str(r, 'id', 'booking'),
+    status: oneOf<ReservationStatus>(r, 'status', RESERVATION_STATUSES, 'booking'),
+    vehicleCode: str(r, 'vehicleCode', 'booking'),
+    hubId: str(r, 'hubId', 'booking'),
+    createdAt: str(r, 'createdAt', 'booking'),
+    expiresAt: str(r, 'expiresAt', 'booking'),
+  };
+}
+
+export function parseUsageRule(value: unknown): UsageRule {
+  const r = object<'UsageRuleResponse'>(value, 'rules of use');
+  return {
+    maxTripDurationMinutes: num(r, 'maxTripDurationMinutes', 'rules of use'),
+    effectiveFrom: str(r, 'effectiveFrom', 'rules of use'),
+  };
+}
+
+function parseDashboardHub(value: unknown): DashboardHub {
+  const r = object<'HubOccupancyResponse'>(value, 'fleet dashboard');
+  return {
+    id: str(r, 'id', 'fleet dashboard'),
+    name: str(r, 'name', 'fleet dashboard'),
+    hotel: optStr(r, 'hotel'),
+    capacity: num(r, 'capacity', 'fleet dashboard'),
+    dockedBikes: num(r, 'dockedBikes', 'fleet dashboard'),
+    freeSlots: num(r, 'freeSlots', 'fleet dashboard'),
+    occupancy: oneOf(r, 'occupancy', OCCUPANCY_LEVELS, 'fleet dashboard'),
+  };
+}
+
+export function parseFleetDashboard(value: unknown): FleetDashboard {
+  const r = object<'FleetDashboardResponse'>(value, 'fleet dashboard');
+  return {
+    hubs: list(r.hubs, parseDashboardHub, 'fleet dashboard'),
+    openTickets: list(r.openTickets, parseTicket, 'fleet dashboard'),
+  };
+}
+
+export function parseHubCapacity(value: unknown): HubCapacity {
+  const r = object<'HubCapacityResponse'>(value, 'hub capacity');
+  return {
+    id: str(r, 'id', 'hub capacity'),
+    name: str(r, 'name', 'hub capacity'),
+    capacity: num(r, 'capacity', 'hub capacity'),
+    dockedBikes: num(r, 'dockedBikes', 'hub capacity'),
+    freeSlots: num(r, 'freeSlots', 'hub capacity'),
   };
 }

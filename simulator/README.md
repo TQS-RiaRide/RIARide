@@ -6,6 +6,7 @@ A minimal Python service that stands in for the e-bikes ([ADR 0006](../docs/arch
 
 - Every `TELEMETRY_INTERVAL_SECONDS`, publishes each vehicle's battery, lock state, hub and position.
 - A docked, locked bike charges; an unlocked bike drains its battery and moves.
+- Simulates the vehicles of its fleet file and every vehicle the platform announces on `riaride/vehicles/{vehicleId}/registration` (RIA-1143), such as a bike an operator has just registered. A new vehicle starts with a full battery, locked at its hub, or unlocked if the platform reports it as being ridden, and answers commands like any other. A vehicle it already knows keeps its state. Registrations are retained, so one published while the simulator was down is not lost; battery levels and rides are not kept across a restart.
 - Raises random faults (brakes, flat tyre, battery, lock, lights) with probability `FAULT_PROBABILITY` per vehicle and tick.
 - Reacts to `UNLOCK` and `LOCK` commands, and answers each one at once with the vehicle's telemetry, which is how the platform confirms an unlock (BR13). Repeated commands (same `messageId`) are applied once; invalid ones, and commands older than `COMMAND_MAX_AGE_SECONDS`, are logged and ignored. The broker keeps the simulator's session while it is down, so without that limit an UNLOCK the platform gave up on (BR13) could be applied after a restart.
 - Publishes `ONLINE` on `riaride/simulator/status` (retained) each time it connects, including reconnects, leaves `OFFLINE` as its last will, and publishes `OFFLINE` itself when it stops.
@@ -19,6 +20,7 @@ All messages use QoS 1. Their formats are the JSON Schemas in [`contracts/mqtt/`
 | `riaride/vehicles/{vehicleId}/telemetry` | Simulator to platform | `telemetry.schema.json` |
 | `riaride/vehicles/{vehicleId}/events` | Simulator to platform | `fault-event.schema.json` |
 | `riaride/vehicles/{vehicleId}/commands` | Platform to simulator | `command.schema.json` |
+| `riaride/vehicles/{vehicleId}/registration` | Platform to simulator (retained) | `vehicle-registration.schema.json` |
 | `riaride/simulator/status` | Simulator to platform | `simulator-status.schema.json` |
 
 `{vehicleId}` is the vehicle code (for example `EB-101`). `hubId` is the platform's hub id, so the demo fleet in [`fleet.json`](src/riaride_simulator/fleet.json) must use the same hub ids as the platform's seed data.
@@ -60,7 +62,8 @@ docker compose -f simulator/compose.yaml exec mosquitto mosquitto_sub -t 'riarid
 | `MQTT_HOST`, `MQTT_PORT` | `localhost`, `1883` | Broker address |
 | `MQTT_KEEPALIVE_SECONDS` | `30` | MQTT keepalive; a dead connection is noticed after about twice this |
 | `MQTT_USERNAME`, `MQTT_PASSWORD` | none | Broker credentials; set both or neither |
-| `FLEET_FILE` | bundled `fleet.json` | Hubs and vehicles to simulate |
+| `FLEET_FILE` | bundled `fleet.json` | Hubs and vehicles to simulate from the start |
+| `IGNORED_VEHICLE_PREFIXES` | none | Comma-separated code prefixes of registered vehicles not to simulate; the local stack sets `E2E-`, the prefix of the bikes the end-to-end tests stand in for |
 | `TELEMETRY_INTERVAL_SECONDS` | `5` | Time between telemetry rounds |
 | `FAULT_PROBABILITY` | `0.001` | Chance of a fault per vehicle and round |
 | `COMMAND_MAX_AGE_SECONDS` | `30` | Commands older than this are ignored (BR13) |

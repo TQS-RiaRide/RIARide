@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { requirement } from '../test/xray';
 import {
   InvalidResponseError,
   list,
   parseHub,
+  parseFleetDashboard,
   parseHubVehicle,
   parsePass,
+  parsePassRecord,
+  parseReservation,
   parseStay,
   parseTicket,
   parseTrip,
@@ -61,6 +65,27 @@ describe('parsePass', () => {
     expect(parsePass(PASS)).toEqual(PASS);
   });
 
+  describe('validity dates (RIA-117)', () => {
+    requirement('RIA-117');
+
+    // RIA-117: activatedAt and expiresAt are null until the first trip (BR4).
+    it('reads when the pass was activated, when it expires and when the stay ends', () => {
+      const active = {
+        ...PASS,
+        status: 'ACTIVE',
+        activatedAt: '2026-11-25T10:00:00Z',
+        expiresAt: '2026-11-26T10:00:00Z',
+        stayEndsAt: '2026-11-29T00:00:00Z',
+      };
+
+      expect(parsePass(active)).toEqual(active);
+      expect(parsePass({ ...PASS, activatedAt: null, expiresAt: null })).toMatchObject({
+        activatedAt: undefined,
+        expiresAt: undefined,
+      });
+    });
+  });
+
   it.each([
     ['a null body', null],
     ['an array', [PASS]],
@@ -75,6 +100,29 @@ describe('parsePass', () => {
 
   it('names what was invalid', () => {
     expect(() => parsePass(null)).toThrow('The backend returned an invalid pass');
+  });
+});
+
+// Bug RIA-1140: a pass in the guest's history says what happened to its deposit (BR5).
+describe('parsePassRecord', () => {
+  requirement('RIA-118');
+
+  const record = {
+    id: 'p-1',
+    passType: 'ONE_DAY',
+    status: 'CLOSED',
+    priceCents: 1000,
+    depositCents: 5000,
+    currency: 'EUR',
+  };
+
+  it.each(['HELD', 'REFUNDED', 'WITHHELD', 'REFUND_FAILED'])('reads a %s deposit', (status) => {
+    expect(parsePassRecord({ ...record, depositStatus: status }).depositStatus).toBe(status);
+  });
+
+  it('rejects a deposit state it does not know, or none', () => {
+    expect(() => parsePassRecord({ ...record, depositStatus: 'LOST' })).toThrow('invalid pass');
+    expect(() => parsePassRecord(record)).toThrow('invalid pass');
   });
 });
 
@@ -98,6 +146,7 @@ describe('parseHubVehicle', () => {
   it('reads a bookable bike', () => {
     expect(
       parseHubVehicle({
+        id: 'v-1',
         code: 'EB-1',
         type: 'E_BIKE',
         status: 'AVAILABLE',
@@ -105,6 +154,7 @@ describe('parseHubVehicle', () => {
         bookable: true,
       }),
     ).toEqual({
+      id: 'v-1',
       code: 'EB-1',
       type: 'E_BIKE',
       status: 'AVAILABLE',
@@ -116,6 +166,7 @@ describe('parseHubVehicle', () => {
   it('treats a missing battery as unknown and a missing flag as not bookable', () => {
     const vehicle = parseHubVehicle({ code: 'EB-1', type: 'E_BIKE', status: 'AVAILABLE' });
 
+    expect(vehicle.id).toBeNull();
     expect(vehicle.batteryPct).toBeNull();
     expect(vehicle.bookable).toBe(false);
   });
@@ -191,7 +242,7 @@ describe('parseTrip', () => {
 
 describe('parseTicket', () => {
   it('reads a ticket and defaults maintenancePending to false', () => {
-    expect(parseTicket(TICKET)).toEqual({ ...TICKET, maintenancePending: false });
+    expect(parseTicket(TICKET)).toEqual({ ...TICKET, maintenancePending: false, outOfSla: false });
   });
 
   it('keeps a pending maintenance flag', () => {
@@ -247,5 +298,104 @@ describe('list', () => {
     expect(() => list({ items: [] }, parsePass, 'passes')).toThrow(
       'The backend returned an invalid passes',
     );
+  });
+});
+
+// RIA-1098: a booking holds a bike for the guest for 15 minutes (BR11).
+describe('parseReservation', () => {
+  const BOOKING = {
+    id: 'r-1',
+    status: 'ACTIVE',
+    vehicleCode: 'EB-701',
+    hubId: 'h-1',
+    createdAt: '2026-11-30T10:00:00Z',
+    expiresAt: '2026-11-30T10:15:00Z',
+  };
+
+  it('reads a booking', () => {
+    expect(parseReservation(BOOKING)).toEqual(BOOKING);
+  });
+
+  it('rejects an unknown status', () => {
+    expect(() => parseReservation({ ...BOOKING, status: 'PAUSED' })).toThrow(InvalidResponseError);
+  });
+
+  it('rejects a booking without an expiry', () => {
+    expect(() => parseReservation({ ...BOOKING, expiresAt: undefined })).toThrow(
+      InvalidResponseError,
+    );
+  });
+});
+
+describe('parseTicket: out of SLA (RIA-95)', () => {
+  requirement('RIA-95');
+
+  it('keeps the out-of-SLA mark and when it was set', () => {
+    expect(
+      parseTicket({ ...TICKET, outOfSla: true, outOfSlaAt: '2026-11-26T10:00:30Z' }),
+    ).toMatchObject({ outOfSla: true, outOfSlaAt: '2026-11-26T10:00:30Z' });
+  });
+
+  it('reads a ticket without the mark as within its deadline', () => {
+    const ticket = parseTicket(TICKET);
+
+    expect(ticket.outOfSla).toBe(false);
+    expect(ticket).not.toHaveProperty('outOfSlaAt');
+  });
+
+  it('reads a null mark time as within its deadline', () => {
+    const ticket = parseTicket({ ...TICKET, outOfSla: false, outOfSlaAt: null });
+
+    expect(ticket.outOfSla).toBe(false);
+    expect(ticket).not.toHaveProperty('outOfSlaAt');
+  });
+});
+
+describe('parseFleetDashboard (RIA-120)', () => {
+  requirement('RIA-120');
+
+  const DASHBOARD_HUB = {
+    id: 'h-1',
+    name: 'Marés Centro',
+    hotel: 'Marés Centro',
+    capacity: 10,
+    dockedBikes: 10,
+    freeSlots: 0,
+    occupancy: 'FULL',
+  };
+
+  it('parses the fleet dashboard', () => {
+    expect(parseFleetDashboard({ hubs: [DASHBOARD_HUB], openTickets: [TICKET] })).toEqual({
+      hubs: [DASHBOARD_HUB],
+      openTickets: [{ ...TICKET, maintenancePending: false, outOfSla: false }],
+    });
+  });
+
+  it('reads a hub without a hotel as a null hotel', () => {
+    const { hubs } = parseFleetDashboard({
+      hubs: [{ ...DASHBOARD_HUB, hotel: null }],
+      openTickets: [],
+    });
+
+    expect(hubs[0]?.hotel).toBeNull();
+  });
+
+  it('rejects a hub with an unknown occupancy level', () => {
+    expect(() =>
+      parseFleetDashboard({ hubs: [{ ...DASHBOARD_HUB, occupancy: 'EMPTY' }], openTickets: [] }),
+    ).toThrow(InvalidResponseError);
+  });
+
+  it('rejects a hub without a capacity', () => {
+    expect(() =>
+      parseFleetDashboard({
+        hubs: [{ ...DASHBOARD_HUB, capacity: undefined }],
+        openTickets: [],
+      }),
+    ).toThrow(InvalidResponseError);
+  });
+
+  it('rejects a dashboard without its tickets', () => {
+    expect(() => parseFleetDashboard({ hubs: [DASHBOARD_HUB] })).toThrow(InvalidResponseError);
   });
 });

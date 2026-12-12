@@ -146,6 +146,7 @@ describe('loadDemoUser', () => {
       email: 'rui@rodaleve.test',
       roles: ['OPERATOR'],
       workspaces: ['OPERATOR_DASHBOARD', 'MAINTENANCE_TICKETS'],
+      hotelId: null,
     });
   });
 

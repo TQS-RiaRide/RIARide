@@ -10,29 +10,49 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// Reads tickets with the state of their bikes (RIA-93): the ticket just assigned, and a
-// technician's open tickets, earliest deadline first. The bikes are read in one call to the fleet
-// module, whatever the number of tickets.
+/**
+ * Reads tickets with the state of their bikes (RIA-93): the ticket just assigned, and a
+ * technician's open tickets, earliest deadline first.
+ *
+ * <p>The bikes are read in one call to the fleet module, whatever the number of tickets.
+ */
 @Service
 public class TicketViews {
 
   private final MaintenanceTicketRepository tickets;
   private final VehicleMaintenance fleet;
 
+  /** Creates the service with its collaborators. */
   public TicketViews(MaintenanceTicketRepository tickets, VehicleMaintenance fleet) {
     this.tickets = tickets;
     this.fleet = fleet;
   }
 
+  /** Returns the ticket with the current code and state of its bike. */
   @Transactional(readOnly = true)
   public TicketView of(MaintenanceTicket ticket) {
     return withVehicles(List.of(ticket)).getFirst();
   }
 
-  // The caller's own open tickets: the id is the token's subject, so no one reads another's list.
+  /**
+   * Returns the caller's own open tickets, earliest SLA deadline first, then by id.
+   *
+   * <p>The id is the token's subject, so no one reads another's list.
+   */
   @Transactional(readOnly = true)
   public List<TicketView> openTicketsAssignedTo(String technicianId) {
     return withVehicles(tickets.findOpenByTechnicianId(technicianId));
+  }
+
+  /**
+   * Lists every open ticket, earliest SLA deadline first, for the tickets page (RIA-95) and the
+   * fleet dashboard (RIA-120).
+   *
+   * @return the open tickets with their bikes and out-of-SLA marks
+   */
+  @Transactional(readOnly = true)
+  public List<TicketView> openTickets() {
+    return withVehicles(tickets.findOpen());
   }
 
   private List<TicketView> withVehicles(List<MaintenanceTicket> found) {

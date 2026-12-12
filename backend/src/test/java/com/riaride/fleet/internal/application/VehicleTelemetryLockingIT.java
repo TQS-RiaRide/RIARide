@@ -5,7 +5,7 @@ import static org.awaitility.Awaitility.await;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.FixedClockConfiguration;
-import com.riaride.TestcontainersConfiguration;
+import com.riaride.IntegrationTest;
 import com.riaride.fleet.VehicleReservations;
 import com.riaride.telemetry.VehicleTelemetryReceived;
 import java.time.Duration;
@@ -17,8 +17,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -27,8 +25,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 // back the status it read and undo the reservation that committed in between: the trip would then
 // be starting on a bike listed as available. The telemetry listener locks the row, so the start
 // waits and reserves the bike with its new battery.
-@SpringBootTest
-@Import({TestcontainersConfiguration.class, FixedClockConfiguration.class})
+@IntegrationTest
 class VehicleTelemetryLockingIT {
 
   @Autowired private VehicleTelemetryListener telemetry;
@@ -45,7 +42,8 @@ class VehicleTelemetryLockingIT {
     jdbc.update(
         """
         insert into hub (id, name, kind, hotel_id, latitude, longitude, capacity)
-        values (?, 'Marés Centro', 'HOTEL', '00000000-0000-0000-0000-000000000001'::uuid, 40.6405, -8.6538, 10)
+        values (?, 'Marés Centro', 'HOTEL', '00000000-0000-0000-0000-000000000001'::uuid, 40.6405,
+          -8.6538, 10)
         """,
         hubId);
     jdbc.update(
@@ -75,7 +73,9 @@ class VehicleTelemetryLockingIT {
             FixedClockConfiguration.NOW,
             70,
             null,
-            "LOCKED");
+            "LOCKED",
+            40.6405,
+            -8.6538);
 
     var storeReading =
         CompletableFuture.runAsync(() ->

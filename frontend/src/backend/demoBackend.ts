@@ -1,34 +1,75 @@
 import type { Backend } from './Backend';
 import {
+  demoAccounts,
+  demoBookable,
   DEMO_HUBS,
   DEMO_KPIS,
-  HOTELS,
-  demoStays,
+  DEMO_PASS_PRICES,
+  DEMO_TECH_METRICS,
   DEMO_TECHNICIAN_ID,
   DEMO_TECHNICIANS,
+  demoRoutes,
+  demoStays,
   demoTickets,
   demoTrips,
   demoVehicles,
+  HOTELS,
 } from './demoData';
-import { BASE_PASS_PRICES } from './liveBackend';
-import { ProblemError, type NearbyHub } from './problem';
 import {
-  MIN_BOOKABLE_BATTERY,
+  parseAccount,
+  parseHub,
+  parsePassPrice,
+  parseRoute,
+  parseStay,
+  parseTechMetrics,
+  parseTechnician,
+  parseTicket,
+  parseTrip,
+  parseVehicle,
+} from './parse';
+import { ProblemError } from './problem';
+import {
+  ASSIGNABLE_ROLES,
+  type Account,
   type FleetVehicle,
+  type OccupancyLevel,
   type Hub,
   type HubVehicle,
   type Pass,
+  type PassPrice,
+  type PassRecord,
+  type Reservation,
   type Stay,
+  type SuggestedRoute,
   type Ticket,
   type Trip,
+  type UsageRule,
   type Vehicle,
 } from './types';
 
-// An in-memory Vila Ria that follows the business rules closely enough to try every screen with
-// no backend: BR6 one bike at a time, BR10 free slot to end, BR12 20 % battery, idempotent purchase.
+// An in-memory Vila Ria, so every screen can be tried with no backend (npm run dev:demo) and the
+// screen tests have data to show. It is a store of fixtures, not a second platform (RIA-1107):
+// the data comes from demoData.ts, typed by the OpenAPI schemas and read through the live
+// parsers, and a write only records what was sent. It applies no business rule and refuses
+// nothing: BR6, BR10, BR11, BR12, prices, the ticket and account rules are the backend's, tested
+// there (unit, integration and Cucumber tests). A screen test that needs a refusal overrides the
+// method with the problem the API answers.
 
-const UNLOCK_SECONDS = 2;
-const SLA_HOURS = 24;
+// The fixed values the API would return, not rules: a booking holds its bike 15 minutes (BR11)
+// and a new ticket's deadline is 24 hours later (the SLA).
+const HOLD_MS = 15 * 60_000;
+const SLA_MS = 24 * 3_600_000;
+const DEFAULT_TRIP_MINUTES = 180;
+
+// The backend's StayCode format: 8 characters from an alphabet with no 0, 1, I or O.
+const STAY_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function stayCode(): string {
+  return Array.from(
+    { length: 8 },
+    () => STAY_CODE_ALPHABET[Math.floor(Math.random() * STAY_CODE_ALPHABET.length)],
+  ).join('');
+}
 
 export interface DemoBackendOptions {
   /** Delay before each answer, so loading states can be seen (0 in tests). */
@@ -39,70 +80,46 @@ export interface DemoBackendOptions {
 interface DemoState {
   hubs: Hub[];
   vehicles: Vehicle[];
+  bookable: Map<string, boolean>;
+  prices: PassPrice[];
   pass: Pass | null;
+  reservation: Reservation | null;
+  usageRule: UsageRule;
   trips: Trip[];
   tickets: Ticket[];
   stays: Stay[];
-  purchases: Map<string, Pass>;
+  accounts: Account[];
+  routes: SuggestedRoute[];
 }
 
-function problem(
-  status: number,
-  title: string,
-  detail: string,
-  fields: string[] = [],
-): ProblemError {
-  return new ProblemError(
-    status,
-    title,
-    detail,
-    fields.map((name) => ({ name, reason: null })),
-  );
+function notFound(what: string): ProblemError {
+  return new ProblemError(404, `${what} not found`, `No ${what.toLowerCase()} has this id.`, []);
 }
 
-const MAX_SUGGESTIONS = 3;
-const EARTH_RADIUS_METERS = 6_371_000;
-
-/** Straight-line distance between two hubs, rounded to the metre, like the backend (RIA-55). */
-function distanceMeters(a: Hub, b: Hub): number {
-  const rad = (deg: number) => (deg * Math.PI) / 180;
-  const dLat = rad(b.latitude - a.latitude);
-  const dLon = rad(b.longitude - a.longitude);
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(rad(a.latitude)) * Math.cos(rad(b.latitude)) * Math.sin(dLon / 2) ** 2;
-  return Math.round(2 * EARTH_RADIUS_METERS * Math.asin(Math.sqrt(h)));
+function find<T extends { id: string | null }>(items: readonly T[], id: string, what: string): T {
+  const found = items.find((item) => item.id === id);
+  if (!found) throw notFound(what);
+  return found;
 }
-
-function stayCode(hotelName: string, random: () => number): string {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const tail = Array.from(
-    { length: 4 },
-    () => alphabet[Math.floor(random() * alphabet.length)],
-  ).join('');
-  const prefix = hotelName
-    .replace(/^Marés\s+/u, '')
-    .toUpperCase()
-    .normalize('NFD')
-    .replace(/[^A-Z]/g, '');
-  return `${prefix}-${tail}`;
-}
-
-// Stripe's test card that is always declined; the demo answers like Stripe test mode would.
-const DECLINED_TEST_CARD = 'pm_card_chargeDeclined';
 
 export function createDemoBackend({
   latencyMs = 380,
   now = Date.now,
 }: DemoBackendOptions = {}): Backend {
+  const at = (offsetMs = 0) => new Date(now() + offsetMs).toISOString();
   const state: DemoState = {
-    hubs: DEMO_HUBS.map((hub) => ({ ...hub })),
-    vehicles: demoVehicles(),
+    hubs: DEMO_HUBS.map(parseHub),
+    vehicles: demoVehicles().map(parseVehicle),
+    bookable: demoBookable(),
+    prices: DEMO_PASS_PRICES.map(parsePassPrice),
     pass: null,
-    trips: demoTrips(now()),
-    tickets: demoTickets(now()),
-    stays: demoStays(now()),
-    purchases: new Map(),
+    reservation: null,
+    usageRule: { maxTripDurationMinutes: DEFAULT_TRIP_MINUTES, effectiveFrom: at() },
+    trips: demoTrips(now()).map(parseTrip),
+    tickets: demoTickets(now()).map(parseTicket),
+    stays: demoStays(now()).map(parseStay),
+    accounts: demoAccounts().map(parseAccount),
+    routes: demoRoutes(now()).map(parseRoute),
   };
 
   const settle = <T>(value: () => T): Promise<T> =>
@@ -118,145 +135,132 @@ export function createDemoBackend({
       else setTimeout(run, latencyMs * (0.6 + Math.random() * 0.8));
     });
 
-  const docked = (hubId: string) =>
-    state.vehicles.filter(
-      (v) => v.hubId === hubId && v.status !== 'IN_USE' && v.status !== 'RETIRED',
-    );
+  const replace = <T extends { id: string | null }>(items: T[], next: T): T[] =>
+    items.map((item) => (item.id === next.id ? next : item));
 
-  const hubWithOccupancy = (hub: Hub): Hub => {
-    const count = docked(hub.id).length;
-    return { ...hub, dockedBikes: count, freeSlots: Math.max(hub.capacity - count, 0) };
+  const vehicleByCode = (code: string): Vehicle => {
+    const found = state.vehicles.find((v) => v.code === code.trim().toUpperCase());
+    if (!found) throw notFound('Bike');
+    return found;
   };
 
-  const nearbyHubs = (full: Hub): NearbyHub[] =>
-    state.hubs
-      .filter((hub) => hub.id !== full.id)
-      .map(hubWithOccupancy)
-      .filter((hub) => hub.freeSlots > 0)
-      .map((hub) => ({
-        hubId: hub.id,
-        name: hub.name,
-        freeSlots: hub.freeSlots,
-        distanceMeters: distanceMeters(full, hub),
-      }))
-      .sort((a, b) => a.distanceMeters - b.distanceMeters)
-      .slice(0, MAX_SUGGESTIONS);
+  const setVehicle = (next: Vehicle, bookable = false) => {
+    state.vehicles = replace(state.vehicles, next);
+    state.bookable.set(next.code, bookable);
+  };
 
-  const bookable = (vehicle: Vehicle) =>
-    vehicle.status === 'AVAILABLE' && (vehicle.batteryPct ?? 0) >= MIN_BOOKABLE_BATTERY;
+  // Sample data only: the live backend's HubOccupancyRule decides.
+  const demoOccupancy = (dockedBikes: number, capacity: number): OccupancyLevel => {
+    if (dockedBikes >= capacity) return 'FULL';
+    return dockedBikes * 5 <= capacity ? 'ALMOST_EMPTY' : 'NORMAL';
+  };
 
   const toHubVehicle = (vehicle: Vehicle): HubVehicle => ({
+    id: vehicle.id,
     code: vehicle.code,
     type: vehicle.type,
     status: vehicle.status,
     batteryPct: vehicle.batteryPct,
-    bookable: bookable(vehicle),
+    bookable: state.bookable.get(vehicle.code) ?? false,
   });
 
-  const replaceVehicle = (next: Vehicle) => {
-    state.vehicles = state.vehicles.map((v) => (v.id === next.id ? next : v));
-  };
-
-  // A trip is confirmed by telemetry a moment after it is requested.
-  const withTelemetry = (trip: Trip): Trip => {
+  // The unlock is confirmed when the trip is next read (the trip page polls it), as if telemetry
+  // answered at once; the first trip activates the pass (BR4), which then ends with the stay.
+  const confirmed = (trip: Trip): Trip => {
     if (trip.status !== 'STARTING') return trip;
-    const elapsed = (now() - Date.parse(trip.requestedAt)) / 1000;
-    if (elapsed < UNLOCK_SECONDS) return trip;
-    const started: Trip = {
-      ...trip,
-      status: 'IN_USE',
-      startedAt: new Date(Date.parse(trip.requestedAt) + UNLOCK_SECONDS * 1000).toISOString(),
-    };
-    state.trips = state.trips.map((t) => (t.id === trip.id ? started : t));
-    if (state.pass?.status === 'INACTIVE') state.pass = { ...state.pass, status: 'ACTIVE' };
+    const started: Trip = { ...trip, status: 'IN_USE', startedAt: at() };
+    state.trips = replace(state.trips, started);
+    if (state.pass?.status === 'INACTIVE') {
+      state.pass = {
+        ...state.pass,
+        status: 'ACTIVE',
+        activatedAt: started.startedAt ?? undefined,
+        expiresAt: state.pass.stayEndsAt,
+      };
+    }
     return started;
-  };
-
-  const findTrip = (id: string) => {
-    const trip = state.trips.find((t) => t.id === id);
-    if (!trip) throw problem(404, 'Trip not found', 'No trip has this id.');
-    return withTelemetry(trip);
   };
 
   return {
     mode: 'demo',
 
-    signUpGuest(request) {
+    signUpGuest: () => settle(() => undefined),
+
+    passPrices: () => settle(() => [...state.prices]),
+
+    changePassPrice(passType, priceCents) {
       return settle(() => {
-        const known = state.stays.some((s) => s.stayCode === request.stayCode.trim().toUpperCase());
-        if (!known)
-          throw problem(422, 'Invalid stay code', 'No active stay has this code.', ['stayCode']);
+        const current = state.prices.find((p) => p.passType === passType);
+        if (!current) throw notFound('Pass type');
+        const changed = { ...current, priceCents };
+        state.prices = state.prices.map((p) => (p.passType === passType ? changed : p));
+        return changed;
       });
     },
 
-    passPrices: () => settle(() => [...BASE_PASS_PRICES]),
-
     currentPass: () => settle(() => state.pass),
 
-    buyPass(passType, paymentMethod, idempotencyKey) {
+    // The demo closes no pass, so its history is the pass held now, with the deposit held.
+    myPasses: () =>
+      settle((): PassRecord[] => (state.pass ? [{ ...state.pass, depositStatus: 'HELD' }] : [])),
+
+    buyPass(passType) {
       return settle(() => {
-        const earlier = state.purchases.get(idempotencyKey);
-        if (earlier) return earlier;
-        if (paymentMethod === DECLINED_TEST_CARD) {
-          throw problem(402, 'Payment declined', 'The card was declined. Nothing was charged.');
-        }
-        if (state.pass && state.pass.status !== 'CLOSED') {
-          throw problem(409, 'Pass already open', 'You already have a pass that has not ended.');
-        }
-        const price = BASE_PASS_PRICES.find((p) => p.passType === passType) ?? BASE_PASS_PRICES[0];
-        const pass: Pass = {
+        const price = state.prices.find((p) => p.passType === passType) ?? state.prices[0];
+        const checkOut = state.stays[0]?.checkOut;
+        state.pass = {
           id: crypto.randomUUID(),
           passType,
           status: 'INACTIVE',
           priceCents: price.priceCents,
           depositCents: price.depositCents,
           currency: price.currency,
+          // The demo guest is the first demo stay's (Sophie Laurent at Marés Praia).
+          stayEndsAt: checkOut ? `${checkOut}T23:00:00Z` : undefined,
         };
-        state.purchases.set(idempotencyKey, pass);
-        state.pass = pass;
-        return pass;
+        return state.pass;
       });
     },
 
-    hubs: () => settle(() => state.hubs.map(hubWithOccupancy)),
+    hubs: () => settle(() => [...state.hubs]),
 
     hubVehicles(hubId) {
       return settle(() => {
-        if (!state.hubs.some((h) => h.id === hubId))
-          throw problem(404, 'Hub not found', 'No hub has this id.');
+        find(state.hubs, hubId, 'Hub');
         return state.vehicles
           .filter((v) => v.hubId === hubId && v.status !== 'RETIRED')
-          .map(toHubVehicle)
-          .sort(
-            (a, b) =>
-              Number(b.bookable) - Number(a.bookable) || (b.batteryPct ?? 0) - (a.batteryPct ?? 0),
-          );
+          .map(toHubVehicle);
       });
     },
 
+    bookBike(vehicleCode) {
+      return settle(() => {
+        const vehicle = vehicleByCode(vehicleCode);
+        setVehicle({ ...vehicle, status: 'RESERVED' });
+        state.reservation = {
+          id: crypto.randomUUID(),
+          status: 'ACTIVE',
+          vehicleCode: vehicle.code,
+          hubId: vehicle.hubId ?? '',
+          createdAt: at(),
+          expiresAt: at(HOLD_MS),
+        };
+        return state.reservation;
+      });
+    },
+
+    currentReservation: () => settle(() => state.reservation),
+
     startTrip(vehicleCode) {
       return settle(() => {
-        if (!state.pass || state.pass.status === 'CLOSED') {
-          throw problem(403, 'No valid pass', 'Buy a pass before starting a trip.');
-        }
-        if (
-          state.trips.some((t) => {
-            const status = withTelemetry(t).status;
-            return status === 'STARTING' || status === 'IN_USE';
-          })
-        ) {
-          throw problem(409, 'Trip already in progress', 'Your pass already has a bike in use.');
-        }
-        const vehicle = state.vehicles.find((v) => v.code === vehicleCode.trim().toUpperCase());
-        if (!vehicle) throw problem(404, 'Bike not found', 'No bike has this code.');
-        if (!bookable(vehicle))
-          throw problem(409, 'Bike not available', 'This bike cannot be used now.');
-        replaceVehicle({ ...vehicle, status: 'IN_USE', hubId: null });
+        const vehicle = vehicleByCode(vehicleCode);
+        state.reservation = null;
+        setVehicle({ ...vehicle, status: 'IN_USE', hubId: null });
         const trip: Trip = {
           id: crypto.randomUUID(),
           status: 'STARTING',
           vehicleCode: vehicle.code,
-          requestedAt: new Date(now()).toISOString(),
+          requestedAt: at(),
           startedAt: null,
           endedAt: null,
           endHubId: null,
@@ -266,63 +270,55 @@ export function createDemoBackend({
       });
     },
 
-    trip: (id) => settle(() => findTrip(id)),
+    trip: (id) => settle(() => confirmed(find(state.trips, id, 'Trip'))),
 
     endTrip(id, hubId) {
       return settle(() => {
-        const trip = findTrip(id);
-        if (trip.status !== 'IN_USE')
-          throw problem(409, 'Trip not in progress', 'This trip is not in progress.');
-        const hub = state.hubs.find((h) => h.id === hubId);
-        if (!hub) throw problem(404, 'Hub not found', 'No hub has this id.');
-        if (hubWithOccupancy(hub).freeSlots === 0) {
-          throw new ProblemError(
-            409,
-            'Hub full',
-            'The hub has no free slot. Choose another hub or free a slot first.',
-            [],
-            { nearbyHubs: nearbyHubs(hub) },
-          );
-        }
+        const trip = find(state.trips, id, 'Trip');
+        find(state.hubs, hubId, 'Hub');
         const vehicle = state.vehicles.find((v) => v.code === trip.vehicleCode);
-        if (vehicle) replaceVehicle({ ...vehicle, status: 'AVAILABLE', hubId });
-        const ended: Trip = {
-          ...trip,
-          status: 'ENDED',
-          endedAt: new Date(now()).toISOString(),
-          endHubId: hubId,
-        };
-        state.trips = state.trips.map((t) => (t.id === id ? ended : t));
+        if (vehicle) setVehicle({ ...vehicle, status: 'AVAILABLE', hubId }, true);
+        const ended: Trip = { ...trip, status: 'ENDED', endedAt: at(), endHubId: hubId };
+        state.trips = replace(state.trips, ended);
         return ended;
       });
     },
 
-    myTrips: () => settle(() => state.trips.map(withTelemetry)),
+    myTrips: () => settle(() => [...state.trips]),
 
     fleet() {
       return settle(() =>
         state.vehicles.map((v): FleetVehicle => ({
           ...toHubVehicle(v),
-          id: v.id,
           hubId: v.hubId,
           hubName: state.hubs.find((h) => h.id === v.hubId)?.name ?? null,
         })),
       );
     },
 
+    changeHubCapacity(hubId, capacity) {
+      return settle(() => {
+        const hub = { ...find(state.hubs, hubId, 'Hub'), capacity };
+        hub.freeSlots = Math.max(capacity - hub.dockedBikes, 0);
+        state.hubs = replace(state.hubs, hub);
+        const { id, name, dockedBikes, freeSlots } = hub;
+        return { id, name, capacity, dockedBikes, freeSlots };
+      });
+    },
+
+    usageRule: () => settle(() => state.usageRule),
+
+    changeUsageRule(maxTripDurationMinutes) {
+      return settle(() => {
+        state.usageRule = { maxTripDurationMinutes, effectiveFrom: at() };
+        return state.usageRule;
+      });
+    },
+
     registerHub(request) {
       return settle(() => {
-        const name = request.name.trim();
-        if (!name) throw problem(400, 'Invalid hub', 'The hub needs a name.', ['name']);
-        if (!Number.isInteger(request.capacity) || request.capacity < 1) {
-          throw problem(400, 'Invalid hub', 'The capacity must be at least 1.', ['capacity']);
-        }
-        if (state.hubs.some((h) => h.name.toLowerCase() === name.toLowerCase())) {
-          throw problem(409, 'Hub name already in use', 'Another hub has this name.');
-        }
         const hub: Hub = {
           ...request,
-          name,
           id: crypto.randomUUID(),
           dockedBikes: 0,
           freeSlots: request.capacity,
@@ -334,151 +330,130 @@ export function createDemoBackend({
 
     registerVehicle(hubId, code) {
       return settle(() => {
-        const normalized = code.trim().toUpperCase();
-        if (!/^[A-Z0-9-]{2,32}$/.test(normalized)) {
-          throw problem(400, 'Invalid vehicle', 'The vehicle details are not valid.', ['code']);
-        }
-        const hub = state.hubs.find((h) => h.id === hubId);
-        if (!hub) throw problem(404, 'Hub not found', 'No hub has this id.');
-        if (state.vehicles.some((v) => v.code === normalized)) {
-          throw problem(409, 'Vehicle code already in use', 'Another bike has this code.', [
-            'code',
-          ]);
-        }
-        if (hubWithOccupancy(hub).freeSlots === 0)
-          throw problem(409, 'Hub full', 'This hub has no free slot.');
         const vehicle: Vehicle = {
           id: crypto.randomUUID(),
-          code: normalized,
+          code: code.trim().toUpperCase(),
           type: 'E_BIKE',
           status: 'AVAILABLE',
           hubId,
           batteryPct: 100,
         };
         state.vehicles = [...state.vehicles, vehicle];
+        state.bookable.set(vehicle.code, true);
         return vehicle;
       });
     },
 
     changeVehicleStatus(vehicleId, status) {
       return settle(() => {
-        const vehicle = state.vehicles.find((v) => v.id === vehicleId);
-        if (!vehicle) throw problem(404, 'Vehicle not found', 'No bike has this id.');
-        if (vehicle.status === 'RETIRED' || (vehicle.status === 'IN_USE' && status === 'RETIRED')) {
-          throw problem(409, 'Status change refused', 'The lifecycle does not allow this change.');
-        }
+        const vehicle = find(state.vehicles, vehicleId, 'Vehicle');
         const next: Vehicle = {
           ...vehicle,
           status,
           hubId: status === 'RETIRED' ? null : vehicle.hubId,
         };
-        replaceVehicle(next);
+        setVehicle(next, status === 'AVAILABLE');
         return next;
       });
     },
 
-    tickets: () =>
-      settle(() =>
-        state.tickets
+    tickets: () => settle(() => state.tickets.filter((t) => t.status === 'OPEN')),
+
+    fleetDashboard: () =>
+      settle(() => ({
+        hubs: [...state.hubs]
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map(({ id, name, hotel, capacity, dockedBikes, freeSlots }) => ({
+            id,
+            name,
+            hotel,
+            capacity,
+            dockedBikes,
+            freeSlots,
+            occupancy: demoOccupancy(dockedBikes, capacity),
+          })),
+        openTickets: state.tickets
           .filter((t) => t.status === 'OPEN')
           .sort((a, b) => a.slaDueAt.localeCompare(b.slaDueAt)),
-      ),
+      })),
 
     openTicket(request) {
       return settle(() => {
-        const fields = [
-          ...(request.vehicleCode.trim() ? [] : ['vehicleCode']),
-          ...(request.description.trim() && request.description.length <= 500
-            ? []
-            : ['description']),
-        ];
-        if (fields.length > 0)
-          throw problem(400, 'Invalid ticket', 'The ticket has an invalid field.', fields);
-        const vehicle = state.vehicles.find(
-          (v) => v.code === request.vehicleCode.trim().toUpperCase(),
-        );
-        if (!vehicle) throw problem(404, 'Vehicle not found', 'No bike has this code.');
-        if (vehicle.status === 'RETIRED')
-          throw problem(409, 'Ticket refused', 'This bike is retired.');
-        const pending = vehicle.status === 'IN_USE';
-        if (!pending) replaceVehicle({ ...vehicle, status: 'MAINTENANCE' });
-        const opened = now();
+        const vehicle = vehicleByCode(request.vehicleCode);
+        setVehicle({ ...vehicle, status: 'MAINTENANCE' });
         const ticket: Ticket = {
           id: crypto.randomUUID(),
           vehicleCode: vehicle.code,
           status: 'OPEN',
           description: request.description.trim(),
-          openedAt: new Date(opened).toISOString(),
-          slaDueAt: new Date(opened + SLA_HOURS * 3_600_000).toISOString(),
-          vehicleStatus: pending ? 'IN_USE' : 'MAINTENANCE',
-          maintenancePending: pending,
+          openedAt: at(),
+          slaDueAt: at(SLA_MS),
+          vehicleStatus: 'MAINTENANCE',
+          maintenancePending: false,
+          outOfSla: false,
         };
         state.tickets = [...state.tickets, ticket];
         return ticket;
       });
     },
 
-    technicians: () => settle(() => [...DEMO_TECHNICIANS]),
+    technicians: () => settle(() => DEMO_TECHNICIANS.map(parseTechnician)),
 
     assignTicket(ticketId, technicianId) {
       return settle(() => {
-        const current = state.tickets.find((t) => t.id === ticketId);
-        if (!current) throw problem(404, 'Ticket not found', 'No ticket has this id.');
-        if (!DEMO_TECHNICIANS.some((t) => t.id === technicianId)) {
-          throw problem(422, 'Not a technician', 'This user cannot be given tickets.', [
-            'technicianId',
-          ]);
-        }
-        // The same technician keeps the time of the first assignment (RIA-93).
-        const assignedAt =
-          current.technicianId === technicianId && current.assignedAt
-            ? current.assignedAt
-            : new Date(now()).toISOString();
-        const assigned: Ticket = { ...current, technicianId, assignedAt };
-        state.tickets = state.tickets.map((t) => (t.id === ticketId ? assigned : t));
+        const assigned: Ticket = {
+          ...find(state.tickets, ticketId, 'Ticket'),
+          technicianId,
+          assignedAt: at(),
+        };
+        state.tickets = replace(state.tickets, assigned);
         return assigned;
       });
     },
 
     myTickets: () =>
       settle(() =>
-        state.tickets
-          .filter((t) => t.status === 'OPEN' && t.technicianId === DEMO_TECHNICIAN_ID)
-          .sort((a, b) => a.slaDueAt.localeCompare(b.slaDueAt)),
+        state.tickets.filter((t) => t.status === 'OPEN' && t.technicianId === DEMO_TECHNICIAN_ID),
       ),
 
-    // The same rules as the platform (RIA-94): only the demo technician's own open ticket, and the
-    // bike returns to service once none of its tickets is open.
     closeTicket(ticketId) {
       return settle(() => {
-        const current = state.tickets.find((t) => t.id === ticketId);
-        if (!current) throw problem(404, 'Ticket not found', 'No ticket has this id.');
-        if (current.technicianId !== DEMO_TECHNICIAN_ID)
-          throw problem(
-            403,
-            'Close refused',
-            'Only the technician assigned to the ticket can close it.',
-          );
-        if (current.status !== 'OPEN')
-          throw problem(409, 'Close refused', 'Only an open ticket can be closed.');
-        const othersOpen = state.tickets.some(
-          (t) => t.id !== ticketId && t.status === 'OPEN' && t.vehicleCode === current.vehicleCode,
-        );
+        const current = find(state.tickets, ticketId, 'Ticket');
         const vehicle = state.vehicles.find((v) => v.code === current.vehicleCode);
-        if (vehicle && !othersOpen && vehicle.status === 'MAINTENANCE') {
-          replaceVehicle({ ...vehicle, status: 'AVAILABLE' });
-        }
+        if (vehicle) setVehicle({ ...vehicle, status: 'AVAILABLE' }, true);
         const closed: Ticket = {
           ...current,
           status: 'CLOSED',
-          resolvedAt: new Date(now()).toISOString(),
-          vehicleStatus:
-            state.vehicles.find((v) => v.code === current.vehicleCode)?.status ??
-            current.vehicleStatus,
+          resolvedAt: at(),
+          vehicleStatus: 'AVAILABLE',
           maintenancePending: false,
         };
-        state.tickets = state.tickets.map((t) => (t.id === ticketId ? closed : t));
+        state.tickets = replace(state.tickets, closed);
         return closed;
+      });
+    },
+
+    routes: () => settle(() => [...state.routes]),
+
+    route: (id) => settle(() => find(state.routes, id, 'Route')),
+
+    publishRoute(request) {
+      return settle(() => {
+        const stops = request.hubIds.map((hubId) => ({
+          hubId,
+          name: state.hubs.find((hub) => hub.id === hubId)?.name ?? '',
+        }));
+        const hotel = state.hubs.find((hub) => hub.id === request.hubIds[0])?.hotel;
+        const route: SuggestedRoute = {
+          id: crypto.randomUUID(),
+          name: request.name.trim(),
+          hotelId: HOTELS.find((h) => h.name === hotel)?.id ?? '',
+          publishedAt: at(),
+          stops,
+          bookableBikesAtStart: 0,
+        };
+        state.routes = [...state.routes, route];
+        return route;
       });
     },
 
@@ -486,20 +461,11 @@ export function createDemoBackend({
 
     registerStay(request) {
       return settle(() => {
-        const hotel = HOTELS.find((h) => h.id === request.hotelId);
-        if (!hotel) throw problem(404, 'Hotel not found', 'No hotel of the group has this id.');
-        if (!request.guestName.trim())
-          throw problem(400, 'Invalid stay', 'The guest name is required.', ['guestName']);
-        if (request.checkOut <= request.checkIn) {
-          throw problem(422, 'Invalid stay dates', 'The check-out must be after the check-in.', [
-            'checkOut',
-          ]);
-        }
         const stay: Stay = {
           id: crypto.randomUUID(),
-          hotelId: hotel.id,
+          hotelId: request.hotelId,
           guestName: request.guestName.trim(),
-          stayCode: stayCode(hotel.name, Math.random),
+          stayCode: stayCode(),
           checkIn: request.checkIn,
           checkOut: request.checkOut,
           status: 'ACTIVE',
@@ -509,6 +475,35 @@ export function createDemoBackend({
       });
     },
 
+    accounts(search) {
+      return settle(() => {
+        const needle = search.trim().toLowerCase();
+        return state.accounts.filter((a) =>
+          [a.username, a.name, a.email ?? ''].some((text) => text.toLowerCase().includes(needle)),
+        );
+      });
+    },
+
+    // A PUT of the staff roles: the roles that are not staff roles stay as they were.
+    changeAccountRoles(accountId, roles) {
+      return settle(() => {
+        const current = find(state.accounts, accountId, 'Account');
+        const kept = current.roles.filter((role) => !ASSIGNABLE_ROLES.includes(role));
+        const changed = { ...current, roles: [...kept, ...roles] };
+        state.accounts = replace(state.accounts, changed);
+        return changed;
+      });
+    },
+
+    changeAccountStatus(accountId, active) {
+      return settle(() => {
+        const changed = { ...find(state.accounts, accountId, 'Account'), active };
+        state.accounts = replace(state.accounts, changed);
+        return changed;
+      });
+    },
+
     kpis: () => settle(() => DEMO_KPIS),
+    techMetrics: () => settle(() => parseTechMetrics(DEMO_TECH_METRICS)),
   };
 }

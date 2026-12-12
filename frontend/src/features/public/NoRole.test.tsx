@@ -18,7 +18,14 @@ requirement('RIA-86');
 describe('NoRole', () => {
   it('tells a user with no workspace to ask for a role and lets them log out', async () => {
     const { client } = await renderApp({
-      user: { id: 'u-1', name: 'Nuno Reis', email: 'nuno@example.test', roles: [], workspaces: [] },
+      user: {
+        id: 'u-1',
+        name: 'Nuno Reis',
+        email: 'nuno@example.test',
+        roles: [],
+        workspaces: [],
+        hotelId: null,
+      },
     });
 
     expect(screen.getByRole('status')).toHaveTextContent(

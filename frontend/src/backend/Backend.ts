@@ -1,19 +1,29 @@
 import type {
+  Account,
+  AccountRole,
+  FleetDashboard,
   FleetVehicle,
   Hub,
+  HubCapacity,
   HubVehicle,
   Kpis,
   OpenTicketRequest,
   Pass,
   PassPrice,
+  PassRecord,
   PassType,
+  PublishRouteRequest,
   RegisterHubRequest,
   RegisterStayRequest,
+  Reservation,
   SignUpRequest,
   Stay,
+  SuggestedRoute,
+  TechMetrics,
   Technician,
   Ticket,
   Trip,
+  UsageRule,
   Vehicle,
   VehicleStatus,
 } from './types';
@@ -24,7 +34,7 @@ export type DataMode = 'live' | 'demo';
  * Everything the screens need from the platform: one port, two adapters.
  *
  * - live: the real REST API. Where the API has no read endpoint yet (trip
- *   history, ticket list, KPIs: RIA-118, RIA-120, RIA-122), it lists what this
+ *   history, technical metrics: RIA-118, RIA-123), it lists what this
  *   browser created or read, and returns null where nothing can be known.
  * - demo: an in-memory Vila Ria with synthetic data, so the UI runs with no backend.
  *
@@ -35,13 +45,31 @@ export interface Backend {
 
   signUpGuest(request: SignUpRequest): Promise<void>;
 
+  /** The base price and deposit of each pass type, the same at every hotel (BR3). No login needed. */
   passPrices(): Promise<PassPrice[]>;
+  /** A hotel manager or admin changes a base price (RIA-121): new purchases use it, passes already
+   * bought keep theirs. */
+  changePassPrice(passType: PassType, priceCents: number): Promise<PassPrice>;
   currentPass(): Promise<Pass | null>;
-  /** Charges the price and the deposit. Retrying with the same key never charges twice. */
-  buyPass(passType: PassType, paymentMethod: string, idempotencyKey: string): Promise<Pass>;
+  /** Every pass the guest bought, closed ones included, newest first (RIA-1140). */
+  myPasses(): Promise<PassRecord[]>;
+  /** Charges the price and the deposit. Retrying with the same key never charges twice, and
+   * charges the amount of the first attempt. expectedTotalCents is the total the guest was shown:
+   * a first attempt is refused with 409 "Pass price changed" if the price has changed since. */
+  buyPass(
+    passType: PassType,
+    paymentMethod: string,
+    idempotencyKey: string,
+    expectedTotalCents?: number,
+  ): Promise<Pass>;
 
   hubs(): Promise<Hub[]>;
   hubVehicles(hubId: string): Promise<HubVehicle[]>;
+
+  /** Books a bike in advance; it is held for the guest for 15 minutes (RIA-90, BR11). */
+  bookBike(vehicleCode: string): Promise<Reservation>;
+  /** The booking that holds a bike for the guest now, or null (RIA-1098). */
+  currentReservation(): Promise<Reservation | null>;
 
   startTrip(vehicleCode: string): Promise<Trip>;
   trip(id: string): Promise<Trip>;
@@ -49,7 +77,15 @@ export interface Backend {
   myTrips(): Promise<Trip[]>;
 
   fleet(): Promise<FleetVehicle[]>;
+  /** Hub occupancy and the open tickets in one read, for the operator's dashboard (RIA-120). */
+  fleetDashboard(): Promise<FleetDashboard>;
   registerHub(request: RegisterHubRequest): Promise<Hub>;
+  /** A hotel manager (their hotel's hubs) or admin sets how many bikes a hub takes (RIA-96). */
+  changeHubCapacity(hubId: string, capacity: number): Promise<HubCapacity>;
+  /** The rules of use of the hotel group (RIA-96): the maximum trip duration (BR7). */
+  usageRule(): Promise<UsageRule>;
+  /** Applies to trips that start from now on; a trip in progress keeps its rule. */
+  changeUsageRule(maxTripDurationMinutes: number): Promise<UsageRule>;
   registerVehicle(hubId: string, code: string): Promise<Vehicle>;
   changeVehicleStatus(vehicleId: string, status: VehicleStatus): Promise<Vehicle>;
 
@@ -65,9 +101,25 @@ export interface Backend {
    * unless another ticket keeps it out (RIA-94). */
   closeTicket(ticketId: string): Promise<Ticket>;
 
+  /** The suggested routes; for a guest, those from their hotel first (RIA-116). */
+  routes(): Promise<SuggestedRoute[]>;
+  route(id: string): Promise<SuggestedRoute>;
+  /** A hotel manager, from their own hotel, or an admin publishes a route (RIA-115). */
+  publishRoute(request: PublishRouteRequest): Promise<SuggestedRoute>;
+
   stays(): Promise<Stay[]>;
   registerStay(request: RegisterStayRequest): Promise<Stay>;
 
-  /** Null when the platform cannot compute them yet. */
+  /** The accounts whose username, name or email contains the search; all when it is blank
+   * (RIA-113, admins only). */
+  accounts(search: string): Promise<Account[]>;
+  /** Sets the staff roles the account has; the roles that are not given here are kept (RIA-113). */
+  changeAccountRoles(accountId: string, roles: AccountRole[]): Promise<Account>;
+  /** Deactivates or reactivates an account; a deactivated account cannot log in (RIA-113). */
+  changeAccountStatus(accountId: string, active: boolean): Promise<Account>;
+
+  /** Last month's service KPIs per hotel the caller sees (RIA-122); null when unavailable. */
   kpis(): Promise<Kpis | null>;
+  /** Null when the platform cannot report them yet (RIA-123). */
+  techMetrics(): Promise<TechMetrics | null>;
 }

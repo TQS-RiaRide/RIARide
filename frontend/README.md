@@ -26,8 +26,8 @@ Set `VITE_BACKEND_URL` to point the dev server at another backend.
 
 Screens read the platform through one port, `src/backend/Backend.ts`, with two adapters:
 
-- **live** (default): the REST API. Where the API has no read endpoint yet (hub list, current pass, trip history, ticket list, KPIs; RIA-107, RIA-117, RIA-118, RIA-120), it lists what this browser created or read and shows an empty state that names the story. Replacing a stopgap with a real endpoint only changes `liveBackend.ts`.
-- **demo** (`npm run dev:demo`, which is `vite --mode demo`; or `VITE_DATA_MODE=demo` for the dev server): an in-memory Vila Ria with synthetic hubs, bikes, stays and tickets that follows BR6, BR10, BR12 and BR13. The sign-in page offers the synthetic personas instead of Keycloak. Nothing reaches a server. A production build (`npm run build`, the image and the Keycloak theme jar) is always live: demo mode signs anyone in as any role, so Vite leaves the demo modules out of it.
+- **live** (default): the REST API. Where the API has no read endpoint yet (hub list, current pass, trip history, KPIs; RIA-107, RIA-117, RIA-118), it lists what this browser created or read and shows an empty state that names the story. Replacing a stopgap with a real endpoint only changes `liveBackend.ts`.
+- **demo** (`npm run dev:demo`, which is `vite --mode demo`; or `VITE_DATA_MODE=demo` for the dev server): an in-memory Vila Ria with synthetic hubs, bikes, stays and tickets. It is a store of fixtures, not a second platform (RIA-1107): the data in `demoData.ts` are API bodies typed by the OpenAPI schemas and read through the live parsers, a write only records what was sent, and no business rule is applied, so nothing is refused. The rules are the backend's and are tested there; a screen test that needs a refusal replaces the method with the problem the API answers. The sign-in page offers the synthetic personas instead of Keycloak. Nothing reaches a server. A production build (`npm run build`, the image and the Keycloak theme jar) is always live: demo mode signs anyone in as any role, so Vite leaves the demo modules out of it.
 
 ## Login and roles
 
@@ -55,10 +55,18 @@ Code: `src/features/auth` (Keycloak client, session provider, log in and log out
 
 ## Backend contract
 
+The API types in `src/backend/api.gen.ts` are generated from the OpenAPI document the backend serves, committed in [`contracts/openapi/riaride-api.json`](../contracts/openapi/riaride-api.json) and checked against the backend by `OpenApiContractIT` (RIA-1107). Never edit the generated file:
+
+```sh
+npm run api:types         # regenerate after the contract changes
+npm run api:types:check   # fails when the committed types differ from the contract (run in CI)
+```
+
+The parsers in `parse.ts` name the schema they read (`api.ts`), and `liveBackend.ts` checks each request body with `requestBody('<Schema>', body)`, so a field the API renames or removes fails `npm run build`. After a deliberate API change, rewrite the contract from `backend/` with `./mvnw verify -DskipUnitTests=true -Dit.test=OpenApiContractIT -Dopenapi.update=true`, then run `npm run api:types`.
+
 `GET /api/v1/health` is mapped to `GET /actuator/health` on the backend, in `vite.config.ts` for development and in `nginx.conf` in the container. The backend needs `spring-boot-starter-actuator`. Other `/api/v1/*` calls are forwarded unchanged to `backend:8080`.
 
 ## Next steps
 
-- Generate the API client from the backend's OpenAPI document.
 - Route `/auth` in nginx, so the browser reaches Keycloak through the same origin when it is deployed (ADR 0009).
 - Point the live adapter's stopgaps at the read endpoints as they land.

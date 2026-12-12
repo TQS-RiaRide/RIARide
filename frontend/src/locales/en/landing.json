@@ -10,6 +10,7 @@
       "title": "Sign up with your stay code"
     },
     "pass": {
+      "titleWithoutPrice": "Passes",
       "title": "Passes from {{price}}",
       "body": "One day, three days or your whole stay."
     },
@@ -35,7 +36,7 @@
   "signUpForm": {
     "title": "Create your account",
     "stayCode": "Stay code",
-    "stayCodeHint": "On your key card, e.g. PRAIA-7K4Q",
+    "stayCodeHint": "On your key card, e.g. Q7K4MPRA",
     "email": "Email",
     "password": "Password",
     "passwordHint_one": "At least {{count}} character.",
@@ -49,8 +50,9 @@
       "email": "Enter a valid email address.",
       "password": "The password needs at least 8 characters.",
       "stayCode": "Enter the stay code from the front desk.",
-      "stayCodeUnknown": "This stay code is not valid. Check it with the front desk.",
+      "stayCodeUnknown": "This stay code is not valid. Check it with the front desk. If you already created an account with this code, log in.",
       "stayEnded": "This stay has already ended, so its code no longer works. Ask the front desk.",
+      "stayNotStarted": "Your stay starts on {{date}}. You can create your account from that day.",
       "taken": "There is already an account with this email. Log in instead.",
       "invalid": "Check the fields and try again."
     }

@@ -2,8 +2,11 @@ package com.riaride.passes.internal.application;
 
 import com.riaride.accounts.GuestDirectory;
 import com.riaride.passes.internal.domain.Pass;
+import com.riaride.passes.internal.domain.PassPrice;
+import com.riaride.passes.internal.domain.PassQuote;
 import com.riaride.passes.internal.domain.PassStatus;
 import com.riaride.passes.internal.persistence.PassPriceRepository;
+import com.riaride.passes.internal.persistence.PassQuoteRepository;
 import com.riaride.passes.internal.persistence.PassRepository;
 import com.riaride.payments.PaymentException;
 import com.riaride.payments.PaymentGateway;
@@ -14,23 +17,32 @@ import com.riaride.payments.RefundRequest;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
-// Buys a pass for a guest with an active stay (BR1): charges its base price and deposit once
-// (BR3, BR5) and stores it as inactive until the first trip (BR4).
-//
-// No charge is ever left without a pass:
-// - the pass is reserved (PENDING) before the charge, so the one-open-pass index refuses a
-//   concurrent purchase before its card is charged;
-// - a failed payment releases the reservation;
-// - if the pass cannot be stored after the charge, the charge is refunded.
-// The idempotency key is scoped by guest, and the pass id is derived from it, so a retry with the
-// same key sends the provider the same parameters and gets its cached result, and a recorded
-// purchase is returned instead of charging again.
+/**
+ * Buys a pass for a guest with an active stay (BR1): charges its base price and deposit once (BR3,
+ * BR5) and stores it as inactive until the first trip (BR4).
+ *
+ * <p>No charge is ever left without a pass:
+ *
+ * <ul>
+ *   <li>the pass is reserved (PENDING) before the charge, so the one-open-pass index refuses a
+ *       concurrent purchase before its card is charged;
+ *   <li>a failed payment releases the reservation;
+ *   <li>if the pass cannot be stored after the charge, the charge is refunded.
+ * </ul>
+ *
+ * <p>The idempotency key is scoped by guest, and the pass id is derived from it, so a retry with
+ * the same key sends the provider the same parameters and gets its cached result, and a recorded
+ * purchase is returned instead of charging again. The amounts are the same too: the first use of a
+ * key stores its quote, and a retry charges the quote (or the pending pass), not the current price,
+ * so a price change between the two never makes the provider refuse the key (review of #128).
+ */
 @Service
 public class PurchasePassService {
 
@@ -38,15 +50,18 @@ public class PurchasePassService {
 
   private final GuestDirectory guests;
   private final PassPriceRepository prices;
+  private final PassQuoteRepository quotes;
   private final PassRepository passes;
   private final PaymentGateway gateway;
   private final PaymentLedger ledger;
   private final PassBook book;
   private final Clock clock;
 
+  /** Creates the service with its repositories, the payment gateway and ledger, and the clock. */
   public PurchasePassService(
       GuestDirectory guests,
       PassPriceRepository prices,
+      PassQuoteRepository quotes,
       PassRepository passes,
       PaymentGateway gateway,
       PaymentLedger ledger,
@@ -54,6 +69,7 @@ public class PurchasePassService {
       Clock clock) {
     this.guests = guests;
     this.prices = prices;
+    this.quotes = quotes;
     this.passes = passes;
     this.gateway = gateway;
     this.ledger = ledger;
@@ -61,6 +77,21 @@ public class PurchasePassService {
     this.clock = clock;
   }
 
+  /**
+   * Buys a pass, or returns the pass that an earlier purchase with the same idempotency key bought.
+   *
+   * <p>The pass lasts no later than the end of the guest's check-out day in Vila Ria (RIA-87).
+   *
+   * @return the paid pass, inactive until its first trip
+   * @throws NoActiveStayException if the user is not a guest with an active stay
+   * @throws IdempotencyKeyReusedException if the key was already used for another pass type
+   * @throws PassPriceNotSetException if the pass type has no base price
+   * @throws PassPriceChangedException if the guest was shown a total that is no longer the price
+   * @throws PassAlreadyOpenException if the guest already holds an open pass
+   * @throws PaymentException if the payment fails; a reservation made by this call is released
+   * @throws PassNotCreatedException if the pass could not be stored after the charge, which is then
+   *     refunded
+   */
   public Pass purchase(PurchasePassCommand command) {
     var guestId = guests.findGuestId(command.keycloakId()).orElseThrow(NoActiveStayException::new);
     var key = guestId + ":" + command.idempotencyKey();
@@ -77,19 +108,19 @@ public class PurchasePassService {
     }
     var guest =
         guests.findActiveGuest(command.keycloakId()).orElseThrow(NoActiveStayException::new);
-    var price = prices.findById(command.passType()).orElseThrow(PassPriceNotSetException::new);
-    var pass = Pass.purchase(guestId, price, key, endOfStay(guest.checkOut()));
-    var retryOfPendingPurchase =
+    var pending =
         passes
-            .findById(pass.getId())
-            .filter(existing -> existing.getStatus() == PassStatus.PENDING)
-            .isPresent();
-    // Only the request that created the reservation may release it: a retry that arrives while
-    // the first request is still running finds the reservation and leaves it alone.
-    var reservedHere = !retryOfPendingPurchase;
-    if (reservedHere) {
-      reserve(pass, guestId);
+            .findById(Pass.idFor(key))
+            .filter(existing -> existing.getStatus() == PassStatus.PENDING);
+    if (pending.isPresent() && pending.get().getPassType() != command.passType()) {
+      throw new IdempotencyKeyReusedException();
     }
+    // Only the request that created the reservation may release it: a retry that arrives while
+    // the first request is still running (or after it died) finds the reservation, leaves it
+    // alone, and charges the amounts stored on it.
+    var reservedHere = pending.isEmpty();
+    var pass =
+        pending.orElseGet(() -> reserveNew(guestId, key, command, endOfStay(guest.checkOut())));
     var paid = charge(pass, command, key, reservedHere);
     try {
       book.confirm(pass, key, paid);
@@ -113,12 +144,42 @@ public class PurchasePassService {
     return checkOut.plusDays(1).atStartOfDay(clock.getZone()).toInstant();
   }
 
-  private void reserve(Pass pass, UUID guestId) {
+  private Pass reserveNew(
+      UUID guestId, String key, PurchasePassCommand command, Instant stayEndsAt) {
+    var quoted = quotedBefore(key, command);
+    var price = quoted.map(PassQuote::price).orElseGet(() -> currentPrice(command));
+    var pass = Pass.purchase(guestId, price, key, stayEndsAt);
+    reserve(pass, quoted.orElseGet(() -> PassQuote.of(pass, clock.instant())), guestId);
+    return pass;
+  }
+
+  // A key used before keeps the amounts it was quoted, whatever the price is now, so a retry sends
+  // the provider the same amount with the same key (review of #128).
+  private Optional<PassQuote> quotedBefore(String key, PurchasePassCommand command) {
+    var quoted = quotes.findById(Pass.idFor(key));
+    if (quoted.isPresent() && quoted.get().getPassType() != command.passType()) {
+      throw new IdempotencyKeyReusedException();
+    }
+    return quoted;
+  }
+
+  // A new key is quoted the current price, and refused if the guest was shown another total.
+  private PassPrice currentPrice(PurchasePassCommand command) {
+    var price = prices.findById(command.passType()).orElseThrow(PassPriceNotSetException::new);
+    var total = (long) price.getPriceCents() + price.getDepositCents();
+    var shown = command.expectedTotalCents();
+    if (shown != null && shown != total) {
+      throw new PassPriceChangedException();
+    }
+    return price;
+  }
+
+  private void reserve(Pass pass, PassQuote quote, UUID guestId) {
     if (passes.existsByGuestIdAndStatusIn(guestId, PassStatus.OPEN)) {
       throw new PassAlreadyOpenException();
     }
     try {
-      book.reserve(pass);
+      book.reserve(pass, quote);
     } catch (DataIntegrityViolationException concurrentPurchase) {
       throw new PassAlreadyOpenException();
     }

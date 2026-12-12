@@ -1,0 +1,53 @@
+{
+  "intro": "Atribua ou retire os perfis da equipa e desative contas. Uma alteração de perfil aplica-se no próximo início de sessão do utilizador.",
+  "search": "Pesquisar contas",
+  "searchPlaceholder": "Nome, utilizador ou email",
+  "table": "Contas",
+  "columns": {
+    "account": "Conta",
+    "roles": "Perfis da equipa",
+    "otherRoles": "Outros perfis",
+    "status": "Estado"
+  },
+  "rolesOf": "Perfis de {{name}}",
+  "you": "Você",
+  "noEmail": "Sem email",
+  "roles": {
+    "GUEST": "Hóspede",
+    "OPERATOR": "Operador",
+    "TECHNICIAN": "Técnico",
+    "HOTEL_MANAGER": "Gestor de hotel",
+    "ADMIN": "Administrador"
+  },
+  "status": {
+    "active": "Ativa",
+    "inactive": "Desativada"
+  },
+  "actions": {
+    "deactivate": "Desativar",
+    "confirmDeactivate": "Confirmar desativação",
+    "cancel": "Cancelar",
+    "reactivate": "Reativar"
+  },
+  "saved": {
+    "roles": "Perfis de {{name}} guardados. Aplicam-se no próximo início de sessão.",
+    "deactivated": "{{name}} já não pode iniciar sessão.",
+    "reactivated": "{{name}} pode voltar a iniciar sessão."
+  },
+  "empty": {
+    "title": "Nenhuma conta corresponde a esta pesquisa",
+    "body": "Experimente parte do nome, do utilizador ou do email."
+  },
+  "unavailable": {
+    "title": "Não é possível ler as contas agora",
+    "body": "Tente novamente daqui a pouco."
+  },
+  "errors": {
+    "selfLockout": "Um administrador não pode retirar o próprio perfil de administrador nem desativar a própria conta.",
+    "notFound": "Esta conta já não existe. A lista foi atualizada.",
+    "notAssignable": "Este perfil não pode ser atribuído aqui.",
+    "unavailable": "Não é possível alterar as contas agora. Tente novamente daqui a pouco.",
+    "sessionExpired": "A sua sessão expirou. Inicie sessão novamente.",
+    "unexpected": "Não foi possível guardar a alteração. Tente novamente."
+  }
+}

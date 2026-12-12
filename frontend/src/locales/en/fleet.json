@@ -45,6 +45,7 @@
     "battery": "Battery",
     "actions": "Actions",
     "onTrip": "On a trip",
+    "noHub": "No hub",
     "actionsFor": "Actions for {{code}}",
     "changeStatus": "Change status",
     "openTicket": "Open a ticket",
@@ -101,5 +102,9 @@
       "taken": "Another bike already has this code.",
       "invalid": "Use letters, digits and hyphens, for example EB-701."
     }
+  },
+  "loadError": {
+    "bikes": "We could not load the bikes.",
+    "hubs": "We could not load the hubs."
   }
 }

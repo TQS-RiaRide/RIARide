@@ -57,16 +57,6 @@ public class TripSteps {
     this.unlockTimeoutJob = unlockTimeoutJob;
   }
 
-  // Before the vehicles (7000) and passes (8000) are removed, since trips and reservations
-  // reference them. After each scenario too, ahead of FleetSteps' vehicle cleanup: After hooks with
-  // a higher order run first.
-  @Before(order = 6500)
-  @After(order = 11000)
-  public void deleteTripsAndReservations() {
-    jdbc.update("delete from trip");
-    jdbc.update("delete from reservation");
-  }
-
   @Before
   public void resetClock() {
     clock.reset();
@@ -87,10 +77,10 @@ public class TripSteps {
         .isZero();
   }
 
-  // Only a trip that is starting can be set up through the API alone.
-  @Given("the guest has a {string} trip with bike {string}")
-  public void theGuestHasATripWithBike(String status, String code) {
-    assertThat(status).isEqualTo("starting");
+  // Only a trip that is starting can be set up through the API alone, so "starting" is part of
+  // the step's text, not an argument: any other status matches no step instead of failing here.
+  @Given("the guest has a \"starting\" trip with bike {string}")
+  public void theGuestHasAStartingTripWithBike(String code) {
     startedTrip(code);
   }
 
@@ -197,7 +187,8 @@ public class TripSteps {
     var reservation =
         jdbc.queryForMap(
             """
-            select r.status, r.expires_at, t.requested_at from reservation r join trip t on t.reservation_id = r.id
+            select r.status, r.expires_at, t.requested_at from reservation r join trip t on
+              t.reservation_id = r.id
             where t.id = ?::uuid
             """,
             tripId());
@@ -268,7 +259,8 @@ public class TripSteps {
   private Map<String, Object> passOfTheTrip() {
     return jdbc.queryForMap(
         """
-        select p.status, p.activated_at, p.expires_at from pass p join trip t on t.pass_id = p.id where t.id = ?::uuid
+        select p.status, p.activated_at, p.expires_at from pass p join trip t on t.pass_id = p.id
+          where t.id = ?::uuid
         """,
         tripId());
   }

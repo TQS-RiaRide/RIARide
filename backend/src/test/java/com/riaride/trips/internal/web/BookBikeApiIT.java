@@ -10,7 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.FixedClockConfiguration;
-import com.riaride.TestcontainersConfiguration;
+import com.riaride.IntegrationTest;
 import com.riaride.telemetry.VehicleCommands;
 import com.riaride.telemetry.VehicleUnlocked;
 import com.riaride.trips.internal.application.ReservationExpiryJob;
@@ -22,18 +22,16 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -43,9 +41,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 // JwtDecoder and the MQTT commands are replaced. A booking holds the bike for 15 minutes, a trip
 // started on the same bike uses it, and a pass holds one bike at a time (BR6), also when two
 // bookings run at the same moment. Today is fixed at 30 November 2026, 10:00 in Vila Ria.
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, FixedClockConfiguration.class})
+@IntegrationTest
 class BookBikeApiIT {
 
   private static final String RESERVATIONS = "/api/v1/reservations";
@@ -67,9 +63,9 @@ class BookBikeApiIT {
 
   @Autowired private ReservationExpiryJob expiryJob;
 
-  @MockitoBean private JwtDecoder jwtDecoder;
+  @Autowired private JwtDecoder jwtDecoder;
 
-  @MockitoBean private VehicleCommands vehicleCommands;
+  @Autowired private VehicleCommands vehicleCommands;
 
   private UUID hubId;
 
@@ -231,7 +227,8 @@ class BookBikeApiIT {
     read(TOMAS, location)
         .andExpect(status().isNotFound())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
-        .andExpect(jsonPath("$.title").value("Booking not found"));
+        .andExpect(jsonPath("$.title").value("Booking not found"))
+        .andExpect(jsonPath("$.detail").value("No booking of yours has this id."));
   }
 
   // The guest follows the booking to USED: telemetry confirms the unlock of the trip started on it,
@@ -348,6 +345,49 @@ class BookBikeApiIT {
     assertThat(bikeStatus("EB-701")).isEqualTo("RESERVED");
   }
 
+  // BR6 and BR11 across operations: one guest books a bike while another starts a trip on it at
+  // the same moment. Exactly one of them gets the bike and the other is refused with a problem.
+  // A started trip keeps its own hold on the bike (an active reservation of the same pass), so the
+  // check counts the passes holding the bike, not the rows. Repeated to try several interleavings.
+  @Requirement("RIA-90")
+  @RepeatedTest(10)
+  void onlyOneOfABookingAndAStartForTheSameBikeSucceeds() throws Exception {
+    var go = new CountDownLatch(1);
+    MockHttpServletResponse booking;
+    MockHttpServletResponse start;
+    try (var threads = Executors.newFixedThreadPool(2)) {
+      var booked =
+          threads.submit(() -> {
+            go.await();
+            return book(RITA, "EB-701").andReturn().getResponse();
+          });
+      var started =
+          threads.submit(() -> {
+            go.await();
+            return startTrip(TOMAS, "EB-701").andReturn().getResponse();
+          });
+      go.countDown();
+      booking = booked.get();
+      start = started.get();
+    }
+
+    assertThat(List.of(booking.getStatus(), start.getStatus()))
+        .isIn(List.of(201, 409), List.of(409, 202));
+    var refused = booking.getStatus() == 409 ? booking : start;
+    assertThat(refused.getContentType()).startsWith(PROBLEM_JSON);
+    assertThat(bikeStatus("EB-701")).isEqualTo("RESERVED");
+    assertThat(
+            jdbc.queryForObject(
+                """
+                select count(distinct pass_id) from (
+                  select pass_id from reservation where status = 'ACTIVE'
+                  union all
+                  select pass_id from trip where status in ('STARTING', 'IN_USE')) holders
+                """,
+                Integer.class))
+        .isEqualTo(1);
+  }
+
   private List<Integer> bookTogether(
       String firstToken, String firstBike, String secondToken, String secondBike) throws Exception {
     var go = new CountDownLatch(1);
@@ -389,9 +429,9 @@ class BookBikeApiIT {
 
   @Requirement("RIA-90")
   @Test
-  void shouldReturn403ProblemWithoutValidPass() throws Exception {
+  void shouldReturn409ProblemWithoutValidPass() throws Exception {
     book(NO_PASS, "EB-701")
-        .andExpect(status().isForbidden())
+        .andExpect(status().isConflict())
         .andExpect(jsonPath("$.title").value("No valid pass"));
 
     assertThat(bikeStatus("EB-701")).isEqualTo("AVAILABLE");
@@ -413,5 +453,85 @@ class BookBikeApiIT {
     book(RITA, " ")
         .andExpect(status().isBadRequest())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON));
+  }
+
+  // --- The guest's current booking (RIA-1098) -------------------------------------------------
+
+  private ResultActions current(String token) throws Exception {
+    return read(token, RESERVATIONS + "/current");
+  }
+
+  // The web app shows the held bike on any device, also after a reload, so the guest can unlock it.
+  @Requirement("RIA-90")
+  @Test
+  void shouldGiveTheGuestTheirCurrentBooking() throws Exception {
+    book(RITA, "EB-701").andExpect(status().isCreated());
+
+    current(RITA)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("ACTIVE"))
+        .andExpect(jsonPath("$.vehicleCode").value("EB-701"))
+        .andExpect(jsonPath("$.hubId").value(hubId.toString()))
+        .andExpect(jsonPath("$.expiresAt").value("2026-11-30T10:15:00Z"));
+  }
+
+  @Requirement("RIA-90")
+  @Test
+  void shouldAnswer404WhenTheGuestHoldsNoBooking() throws Exception {
+    book(RITA, "EB-701").andExpect(status().isCreated());
+
+    // The request names no id, so the detail does not mention one (RIA-1137).
+    current(TOMAS)
+        .andExpect(status().isNotFound())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value("Booking not found"))
+        .andExpect(jsonPath("$.detail").value("You have no active booking."));
+    current(NO_PASS).andExpect(status().isNotFound());
+  }
+
+  // A booking a trip used, or one whose hold is over, is no longer the current one.
+  @Requirement("RIA-90")
+  @Test
+  void shouldNotGiveABookingThatATripUsed() throws Exception {
+    book(RITA, "EB-701").andExpect(status().isCreated());
+    startTrip(RITA, "EB-701").andExpect(status().isAccepted());
+    events.publishEvent(
+        new VehicleUnlocked(
+            "EB-701", UUID.randomUUID().toString(), FixedClockConfiguration.NOW.plusSeconds(5)));
+
+    current(RITA).andExpect(status().isNotFound());
+  }
+
+  @Requirement("RIA-90")
+  @Test
+  void shouldNotGiveABookingWhoseHoldIsOver() throws Exception {
+    book(RITA, "EB-701").andExpect(status().isCreated());
+    jdbc.update("update reservation set expires_at = ?::timestamptz", "2026-11-30T10:00:00Z");
+
+    current(RITA).andExpect(status().isNotFound());
+  }
+
+  @Requirement("RIA-90")
+  @Test
+  void shouldRefuseTheCurrentBookingToAnOperatorWith403() throws Exception {
+    current(OPERATOR)
+        .andExpect(status().isForbidden())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON));
+  }
+
+  // BR1, RIA-1141: a guest who already has an account and a pass, whose stay starts tomorrow.
+  @Requirement("RIA-90")
+  @Test
+  void shouldRefuseABookingBeforeTheCheckInDayAndLeaveTheBikeAvailable() throws Exception {
+    jdbc.update("update stay set check_in = date '2026-12-01'");
+
+    book(RITA, "EB-701")
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value("Stay not started"))
+        .andExpect(jsonPath("$.checkIn").value("2026-12-01"));
+
+    assertThat(bikeStatus("EB-701")).isEqualTo("AVAILABLE");
+    assertThat(activeBookings()).isZero();
   }
 }

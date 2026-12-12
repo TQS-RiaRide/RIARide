@@ -30,6 +30,24 @@ export interface Pass {
   priceCents: number;
   depositCents: number;
   currency: string;
+  /** When the first trip activated the pass (BR4); absent until then. */
+  activatedAt?: string;
+  /** When an active pass ends: its type's duration after activation, never past the stay (BR2). */
+  expiresAt?: string;
+  /** When the stay ends, midnight after the check-out day (BR9); an unused pass is valid until then. */
+  stayEndsAt?: string;
+}
+
+export const DEPOSIT_STATUSES = ['HELD', 'REFUNDED', 'WITHHELD', 'REFUND_FAILED'] as const;
+
+/** What happened to the deposit (BR5): held until the pass ends, then settled once. */
+export type DepositStatus = (typeof DEPOSIT_STATUSES)[number];
+
+/** A pass in the guest's history, closed ones included (RIA-1140). */
+export interface PassRecord extends Pass {
+  depositStatus: DepositStatus;
+  /** The amount given back once the deposit is settled; absent while it is held. */
+  depositRefundedCents?: number;
 }
 
 export interface PassPrice {
@@ -37,6 +55,29 @@ export interface PassPrice {
   priceCents: number;
   depositCents: number;
   currency: string;
+}
+
+/** A stop of a suggested route, in the order the route visits it (RIA-115). */
+export interface RouteStop {
+  hubId: string;
+  name: string;
+}
+
+/** A route the hotel group suggests (RIA-115, RIA-116): it starts at a hotel's hub and comes back
+ * to the same hotel. bookableBikesAtStart counts the bikes a guest can book at the first hub now. */
+export interface SuggestedRoute {
+  id: string;
+  name: string;
+  hotelId: string;
+  publishedAt: string;
+  stops: RouteStop[];
+  bookableBikesAtStart: number;
+}
+
+export interface PublishRouteRequest {
+  name: string;
+  /** Every stop in order, the return to the hotel included. */
+  hubIds: string[];
 }
 
 export interface Hub {
@@ -52,7 +93,9 @@ export interface Hub {
 }
 
 /** A bike as a hub lists it (GET /api/v1/hubs/{id}/vehicles). */
+/** A bike at a hub; id is null only when an older backend does not report it. */
 export interface HubVehicle {
+  id: string | null;
   code: string;
   type: VehicleType;
   status: VehicleStatus;
@@ -60,9 +103,8 @@ export interface HubVehicle {
   bookable: boolean;
 }
 
-/** A bike in the operator's fleet view; id is null when this app does not know it yet. */
+/** A bike in the operator's fleet view. */
 export interface FleetVehicle extends HubVehicle {
-  id: string | null;
   hubId: string | null;
   hubName: string | null;
 }
@@ -116,6 +158,28 @@ export interface Ticket {
   assignedAt?: string;
   /** When the technician closed the ticket (RIA-94); absent while it is open. */
   resolvedAt?: string;
+  /** Whether the ticket went past its SLA deadline, as the platform marked it (RIA-95). */
+  outOfSla: boolean;
+  /** When the platform marked it out of SLA; absent while it is within its deadline. */
+  outOfSlaAt?: string;
+}
+
+/** The platform roles, in the order the backend lists them (RIA-86). */
+export const ACCOUNT_ROLES = ['GUEST', 'OPERATOR', 'TECHNICIAN', 'HOTEL_MANAGER', 'ADMIN'] as const;
+export type AccountRole = (typeof ACCOUNT_ROLES)[number];
+
+/** The staff roles an admin gives or takes away (RIA-113); guest comes with a stay and hotel
+ * manager with a hotel, so they are only shown. */
+export const ASSIGNABLE_ROLES: readonly AccountRole[] = ['OPERATOR', 'TECHNICIAN', 'ADMIN'];
+
+/** A user account as the admin sees it (RIA-113): its Keycloak id, platform roles and state. */
+export interface Account {
+  id: string;
+  username: string;
+  name: string;
+  email: string | null;
+  active: boolean;
+  roles: AccountRole[];
 }
 
 /** A technician a ticket can be given to (RIA-93): their Keycloak user id and name. */
@@ -134,18 +198,29 @@ export interface Stay {
   status: 'ACTIVE' | 'CHECKED_OUT';
 }
 
-export interface HotelKpi {
-  hotel: string;
+/**
+ * A hotel's four service indicators for a month, each to one decimal, and the trips that started
+ * at its hubs (RIA-122). Availability against the SLA is the share of the tickets closed in the
+ * month within their deadline.
+ */
+export interface HotelKpis {
+  hotelId: string;
+  hotelName: string;
+  trips: number;
+  utilizationPct: number;
   availabilityPct: number;
+  tripsPerDay: number;
+  avgHoursToRepair: number;
 }
 
+/** The service KPIs of a month (YYYY-MM) for the hotels the caller sees (RIA-122). */
 export interface Kpis {
-  slaTargetPct: number;
-  availability: HotelKpi[];
-  tripsPerDay: number[];
-  utilizationPct: number;
-  hoursToRepair: number;
-  passesSold: number;
+  month: string;
+  hotels: HotelKpis[];
+}
+
+/** Technical metrics of the platform (RIA-123). */
+export interface TechMetrics {
   apiP95Ms: number;
   errorRatePct: number;
   telemetryLagSeconds: number;
@@ -177,4 +252,54 @@ export interface SignUpRequest {
 export interface OpenTicketRequest {
   vehicleCode: string;
   description: string;
+}
+
+export type ReservationStatus = 'ACTIVE' | 'USED' | 'EXPIRED';
+
+/** A bike booked in advance and held for the guest until expiresAt (RIA-90, BR11). */
+export interface Reservation {
+  id: string;
+  status: ReservationStatus;
+  vehicleCode: string;
+  hubId: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+/** The rules of use of the hotel group (RIA-96): one maximum trip duration for every hotel (BR7).
+ * effectiveFrom is when it took effect; trips that start from then on follow it. */
+export interface UsageRule {
+  maxTripDurationMinutes: number;
+  effectiveFrom: string;
+}
+
+/** How full a hub is, as the backend's HubOccupancyRule classifies it (RIA-120). */
+export type OccupancyLevel = 'FULL' | 'ALMOST_EMPTY' | 'NORMAL';
+
+export const OCCUPANCY_LEVELS: readonly OccupancyLevel[] = ['FULL', 'ALMOST_EMPTY', 'NORMAL'];
+
+/** A hub on the operator's fleet dashboard (RIA-120). */
+export interface DashboardHub {
+  id: string;
+  name: string;
+  hotel: string | null;
+  capacity: number;
+  dockedBikes: number;
+  freeSlots: number;
+  occupancy: OccupancyLevel;
+}
+
+/** What the operator's fleet dashboard shows: hub occupancy and the open tickets (RIA-120). */
+export interface FleetDashboard {
+  hubs: DashboardHub[];
+  openTickets: Ticket[];
+}
+
+/** A hub after its capacity changed (RIA-96, BR10). */
+export interface HubCapacity {
+  id: string;
+  name: string;
+  capacity: number;
+  dockedBikes: number;
+  freeSlots: number;
 }

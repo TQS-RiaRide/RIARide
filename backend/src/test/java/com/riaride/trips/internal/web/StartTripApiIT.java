@@ -13,7 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.jayway.jsonpath.JsonPath;
 import com.riaride.FixedClockConfiguration;
-import com.riaride.TestcontainersConfiguration;
+import com.riaride.IntegrationTest;
 import com.riaride.telemetry.VehicleCommands;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -26,15 +26,11 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -44,9 +40,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 // MQTT commands are replaced, so the tests choose the caller and see the UNLOCK sent after commit.
 // Concurrent starts are settled by the database: one pass gets one trip in progress (BR6), and one
 // bike goes to one guest. Today is fixed at 30 November 2026, 10:00 in Vila Ria.
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, FixedClockConfiguration.class})
+@IntegrationTest
 class StartTripApiIT {
 
   private static final String TRIPS = "/api/v1/trips";
@@ -64,9 +58,9 @@ class StartTripApiIT {
 
   @Autowired private JdbcTemplate jdbc;
 
-  @MockitoBean private JwtDecoder jwtDecoder;
+  @Autowired private JwtDecoder jwtDecoder;
 
-  @MockitoBean private VehicleCommands vehicleCommands;
+  @Autowired private VehicleCommands vehicleCommands;
 
   @BeforeEach
   void guestsAndBikes() {
@@ -138,7 +132,8 @@ class StartTripApiIT {
   private void givenPass(UUID guestId) {
     jdbc.update(
         """
-        insert into pass (id, guest_id, pass_type, status, price_cents, deposit_cents, deposit_status, stay_ends_at)
+        insert into pass (id, guest_id, pass_type, status, price_cents, deposit_cents,
+          deposit_status, stay_ends_at)
         values (?, ?, 'STAY', 'INACTIVE', 4000, 5000, 'HELD', timestamptz '2026-12-03 00:00:00+00')
         """,
         UUID.randomUUID(),
@@ -355,12 +350,13 @@ class StartTripApiIT {
   @Test
   void shouldRefuseANeverUsedPassOnceItsStayHasEnded() throws Exception {
     jdbc.update(
-        "update pass set stay_ends_at = ? where guest_id = (select id from guest where keycloak_id = ?)",
+        "update pass set stay_ends_at = ? where guest_id = (select id from guest where keycloak_id "
+            + "= ?)",
         Timestamp.from(FixedClockConfiguration.NOW),
         RITA_SUBJECT);
 
     start(RITA, "EB-201")
-        .andExpect(status().isForbidden())
+        .andExpect(status().isConflict())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
         .andExpect(jsonPath("$.title").value("No valid pass"));
 
@@ -369,9 +365,9 @@ class StartTripApiIT {
 
   @Requirement("RIA-54")
   @Test
-  void shouldReturn403ProblemWithoutValidPass() throws Exception {
+  void shouldReturn409ProblemWithoutValidPass() throws Exception {
     start(NO_PASS, "EB-201")
-        .andExpect(status().isForbidden())
+        .andExpect(status().isConflict())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
         .andExpect(jsonPath("$.title").value("No valid pass"));
 
@@ -395,5 +391,21 @@ class StartTripApiIT {
         .andExpect(status().isNotFound())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
         .andExpect(jsonPath("$.title").value("Trip not found"));
+  }
+
+  // BR1, RIA-1141: a guest who already has an account and a pass, whose stay starts tomorrow.
+  @Requirement("RIA-54")
+  @Test
+  void shouldRefuseAStartBeforeTheCheckInDayAndLeaveTheBikeAvailable() throws Exception {
+    jdbc.update("update stay set check_in = date '2026-12-01'");
+
+    start(RITA, "EB-201")
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value("Stay not started"))
+        .andExpect(jsonPath("$.checkIn").value("2026-12-01"));
+
+    assertThat(bikeStatus("EB-201")).isEqualTo("AVAILABLE");
+    assertThat(tripsInProgress()).isZero();
   }
 }

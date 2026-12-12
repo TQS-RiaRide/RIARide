@@ -15,8 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.jayway.jsonpath.JsonPath;
-import com.riaride.FixedClockConfiguration;
-import com.riaride.TestcontainersConfiguration;
+import com.riaride.IntegrationTest;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,15 +28,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -47,9 +42,7 @@ import org.springframework.test.web.servlet.ResultActions;
 // every other role gets 403. A name already used by another hub (exact match) gets 409.
 // Invalid input is a 400 problem detail that names each invalid field in "invalid-params"
 // (RFC 9457, section 3: [{"name": <field>, "reason": <text>}]), and no hub is stored.
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, FixedClockConfiguration.class})
+@IntegrationTest
 class RegisterHubApiIT {
 
   private static final String HUBS = "/api/v1/hubs";
@@ -69,7 +62,7 @@ class RegisterHubApiIT {
 
   @Autowired private JdbcTemplate jdbc;
 
-  @MockitoBean private JwtDecoder jwtDecoder;
+  @Autowired private JwtDecoder jwtDecoder;
 
   @BeforeEach
   void setUp() {
@@ -201,7 +194,8 @@ class RegisterHubApiIT {
     postHub(
             OPERATOR,
             """
-            {"name": "Miradouro das Salinas", "kind": "TOURIST_SPOT", "latitude": 40.6425, "longitude": -8.7479, "capacity": 6}
+            {"name": "Miradouro das Salinas", "kind": "TOURIST_SPOT", "latitude": 40.6425,
+              "longitude": -8.7479, "capacity": 6}
             """)
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.kind").value("TOURIST_SPOT"))
@@ -388,7 +382,8 @@ class RegisterHubApiIT {
     postHub(
             OPERATOR,
             """
-            {"name": "Miradouro das Salinas", "kind": "TOURIST_SPOT", "latitude": 40.6425, "longitude": -8.7479, "capacity": 6}
+            {"name": "Miradouro das Salinas", "kind": "TOURIST_SPOT", "latitude": 40.6425,
+              "longitude": -8.7479, "capacity": 6}
             """)
         .andExpect(status().isCreated());
 

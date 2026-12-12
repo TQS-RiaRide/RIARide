@@ -93,7 +93,15 @@ describe('RegisterBikeSheet', () => {
   });
 
   it('says another bike has the code when the backend refuses it', async () => {
-    const sheet = await openSheet();
+    const sheet = await openSheet('/fleet', {
+      ...createDemoBackend({ latencyMs: 0 }),
+      registerVehicle: () =>
+        Promise.reject(
+          new ProblemError(409, 'Vehicle code already in use', 'Another bike has this code.', [
+            { name: 'code', reason: null },
+          ]),
+        ),
+    });
     await typeCode(sheet, 'EB-101');
 
     await submit(sheet);
@@ -105,7 +113,15 @@ describe('RegisterBikeSheet', () => {
   });
 
   it('explains the code format when the backend finds it invalid', async () => {
-    const sheet = await openSheet();
+    const sheet = await openSheet('/fleet', {
+      ...createDemoBackend({ latencyMs: 0 }),
+      registerVehicle: () =>
+        Promise.reject(
+          new ProblemError(400, 'Invalid vehicle', 'The vehicle details are not valid.', [
+            { name: 'code', reason: null },
+          ]),
+        ),
+    });
     await typeCode(sheet, 'E');
 
     await submit(sheet);

@@ -324,6 +324,13 @@ kbd {
   color: var(--color-ink-3);
 }
 
+/* The message under a field the form refused: the same colour as the invalid border. */
+.field-error {
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--color-danger-strong);
+}
+
 .input {
   width: 100%;
   min-height: var(--hit);
@@ -371,6 +378,21 @@ textarea.input {
   background: var(--color-action-soft);
   color: var(--color-danger-strong);
   font-size: var(--text-sm);
+}
+
+/* A failed load (RIA-1138): the message and its retry, inset when it sits straight in a card. */
+.load-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.panel > .load-error,
+.bike-panel > .load-error,
+.cmd > .load-error {
+  margin: var(--space-3) var(--space-5);
 }
 
 .form-success {

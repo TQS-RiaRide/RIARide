@@ -2,6 +2,7 @@ package com.riaride.accounts.internal.web;
 
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -9,8 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
-import com.riaride.FixedClockConfiguration;
-import com.riaride.TestcontainersConfiguration;
+import com.riaride.IntegrationTest;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -18,14 +18,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -33,9 +29,7 @@ import org.springframework.test.web.servlet.ResultActions;
 // The web app calls it after login to learn who the user is and which workspaces to show in the
 // menu. Only the JwtDecoder is replaced, so the tests choose the claims of the token; the token
 // validation against Keycloak itself is covered by RoleAccessMatrixIT.
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, FixedClockConfiguration.class})
+@IntegrationTest
 class CurrentUserApiIT {
 
   private static final String ME = "/api/v1/me";
@@ -44,9 +38,15 @@ class CurrentUserApiIT {
 
   @Autowired private MockMvc mvc;
 
-  @MockitoBean private JwtDecoder jwtDecoder;
+  @Autowired private JwtDecoder jwtDecoder;
+
+  private static final String HOTEL_PRAIA = "00000000-0000-0000-0000-000000000002";
 
   private static Jwt token(List<String> realmRoles) {
+    return token(realmRoles, Map.of());
+  }
+
+  private static Jwt token(List<String> realmRoles, Map<String, Object> extraClaims) {
     return Jwt.withTokenValue(TOKEN)
         .header("alg", "RS256")
         .subject(SUBJECT)
@@ -55,6 +55,7 @@ class CurrentUserApiIT {
         .claim("name", "Rui Almeida")
         .claim("email", "rui.almeida@example.test")
         .claim("realm_access", Map.of("roles", realmRoles))
+        .claims(claims -> claims.putAll(extraClaims))
         .build();
   }
 
@@ -93,6 +94,37 @@ class CurrentUserApiIT {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.roles", contains(role)))
         .andExpect(jsonPath("$.workspaces", contains(workspaces.split(","))));
+  }
+
+  // RIA-1092: the stay form starts at the hotel the manager manages.
+  @Requirement("RIA-50")
+  @Test
+  void shouldReturnTheHotelAManagerManages() throws Exception {
+    when(jwtDecoder.decode(TOKEN))
+        .thenReturn(token(List.of("HOTEL_MANAGER"), Map.of("hotel_id", HOTEL_PRAIA)));
+
+    mvc.perform(get(ME).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.hotelId").value(HOTEL_PRAIA));
+  }
+
+  @Requirement("RIA-50")
+  @Test
+  void shouldReturnNoHotelWhenTheClaimIsNotAUuid() throws Exception {
+    when(jwtDecoder.decode(TOKEN))
+        .thenReturn(token(List.of("HOTEL_MANAGER"), Map.of("hotel_id", "not-a-uuid")));
+
+    mvc.perform(get(ME).header(HttpHeaders.AUTHORIZATION, "Bearer " + TOKEN))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.hotelId").value(nullValue()));
+  }
+
+  @Requirement("RIA-50")
+  @Test
+  void shouldReturnNoHotelForAUserWithoutTheClaim() throws Exception {
+    getMe(List.of("OPERATOR"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.hotelId").value(nullValue()));
   }
 
   @Requirement("RIA-86")

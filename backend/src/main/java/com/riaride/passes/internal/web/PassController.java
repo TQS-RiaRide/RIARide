@@ -6,6 +6,7 @@ import com.riaride.passes.internal.application.PurchasePassService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -19,7 +20,8 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 // Buying a pass (RIA-52). The client sends an Idempotency-Key header per purchase attempt and
 // repeats it on a retry, so a retried request returns the same pass instead of charging twice.
-// The guest reads their current pass for the dashboard (RIA-107).
+// The guest reads their current pass for the dashboard (RIA-107), and every pass they bought,
+// closed ones included, for the charges (bug RIA-1140).
 @RestController
 @RequestMapping("/api/v1/passes")
 class PassController {
@@ -30,6 +32,13 @@ class PassController {
   PassController(PurchasePassService purchasePass, PassQueryService passes) {
     this.purchasePass = purchasePass;
     this.passes = passes;
+  }
+
+  // Named so its OpenAPI operationId does not renumber the other list operations.
+  @GetMapping
+  @PreAuthorize("hasRole('GUEST')")
+  List<PassResponse> history(JwtAuthenticationToken authentication) {
+    return passes.passes(authentication.getName()).stream().map(PassResponse::from).toList();
   }
 
   @GetMapping("/current")
@@ -55,7 +64,8 @@ class PassController {
                 authentication.getName(),
                 request.passType(),
                 request.paymentMethod(),
-                idempotencyKey));
+                idempotencyKey,
+                request.expectedTotalCents()));
     var location =
         ServletUriComponentsBuilder.fromCurrentRequest()
             .path("/{id}")
