@@ -515,4 +515,20 @@ class BookBikeApiIT {
         .andExpect(status().isForbidden())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON));
   }
+
+  // BR1, RIA-1141: a guest who already has an account and a pass, whose stay starts tomorrow.
+  @Requirement("RIA-90")
+  @Test
+  void shouldRefuseABookingBeforeTheCheckInDayAndLeaveTheBikeAvailable() throws Exception {
+    jdbc.update("update stay set check_in = date '2026-12-01'");
+
+    book(RITA, "EB-701")
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value("Stay not started"))
+        .andExpect(jsonPath("$.checkIn").value("2026-12-01"));
+
+    assertThat(bikeStatus("EB-701")).isEqualTo("AVAILABLE");
+    assertThat(activeBookings()).isZero();
+  }
 }

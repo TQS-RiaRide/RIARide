@@ -3,6 +3,7 @@ import type { Technician, Ticket } from '../../backend/types';
 import { EmptyState, Skeleton } from '../../components/ui/ui';
 import { formatDateTime, formatDuration } from '../../lib/format';
 import { useNow } from '../../lib/hooks';
+import LoadError from '../../components/ui/LoadError';
 import Pagination from '../../components/ui/Pagination';
 import { usePagination } from '../../lib/pagination';
 
@@ -37,6 +38,8 @@ interface TicketListProps {
   closing?: TicketClosing;
   emptyTitle?: string;
   emptyBody?: string;
+  /** Given when the tickets could not be loaded (RIA-1138). */
+  retryLoad?: () => void;
 }
 
 export function slaTone(dueAt: string, now: number): 'overdue' | 'urgent' | 'ok' {
@@ -55,15 +58,17 @@ export default function TicketList({
   closing,
   emptyTitle,
   emptyBody,
+  retryLoad,
 }: TicketListProps) {
   const { t, i18n } = useTranslation('maintenance');
   const now = useNow(30_000);
   const sorted = [...(tickets ?? [])].sort((a, b) => a.slaDueAt.localeCompare(b.slaDueAt));
-  // The dashboard's compact list is already cut to the nearest deadlines; the full list pages.
+  // The dashboard's compact list shows every open ticket in a scrolling box; the full list pages.
   const page = usePagination(sorted, compact ? Math.max(sorted.length, 1) : TICKETS_PAGE_SIZE);
 
   return (
     <>
+      {retryLoad && <LoadError message={t('list.loadError')} onRetry={retryLoad} />}
       <ul className={`tickets ${compact ? 'tickets-compact' : ''}`} aria-busy={loading}>
         {loading &&
           [0, 1, 2].map((i) => (
@@ -73,7 +78,7 @@ export default function TicketList({
               <Skeleton width={70} height={12} />
             </li>
           ))}
-        {!loading && sorted.length === 0 && (
+        {!loading && !retryLoad && sorted.length === 0 && (
           <li>
             <EmptyState title={emptyTitle ?? t('list.emptyTitle')}>
               {emptyBody ?? t('list.emptyBody')}
