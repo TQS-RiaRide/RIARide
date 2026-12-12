@@ -64,7 +64,7 @@ describe('KpiPanel', () => {
     expect(await within(panel).findByRole('table')).toBeInTheDocument();
     expect(
       within(panel).getByText(
-        'Availability against the SLA: share of the tickets closed last month within their 24-hour deadline.',
+        'Availability against the SLA: share of the tickets closed last month within their 24-hour deadline (100 % if none was closed).',
       ),
     ).toBeInTheDocument();
     expect(within(panel).queryByText(/Below the SLA/)).not.toBeInTheDocument();
