@@ -46,6 +46,7 @@ type Reads =
   | 'currentPass'
   | 'currentReservation'
   | 'fleet'
+  | 'fleetDashboard'
   | 'hubs'
   | 'kpis'
   | 'myTickets'
