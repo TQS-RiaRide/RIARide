@@ -14,12 +14,13 @@ import java.util.List;
  *   <li>Utilization: trip time of the trips started at the hotel's hubs over the time bikes of the
  *       fleet spent at its hubs during the month (BikeWhereabouts, RIA-1130).
  *   <li>Availability against the SLA: the share of the tickets closed in the month that were closed
- *       by their deadline.
+ *       by their deadline, and 100 % when none was closed, since none was late (RIA-1131).
  *   <li>Trips per day: the trips started at the hotel's hubs over the days of the month.
  *   <li>Time to repair: the mean time from opening to closing of the tickets closed in the month.
  * </ul>
  *
- * <p>A month with nothing in it gives zero, never an error.
+ * <p>A month with nothing in it gives zero, never an error, except for the availability against the
+ * SLA, which is then full.
  */
 public final class KpiCalculator {
 
@@ -50,6 +51,9 @@ public final class KpiCalculator {
   }
 
   private static BigDecimal availability(List<ClosedTicket> tickets) {
+    if (tickets.isEmpty()) {
+      return HUNDRED;
+    }
     long onTime = tickets.stream().filter(ClosedTicket::isWithinSla).count();
     return percent(BigDecimal.valueOf(onTime), BigDecimal.valueOf(tickets.size()));
   }

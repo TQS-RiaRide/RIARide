@@ -184,20 +184,20 @@ class KpiApiIT {
         .andExpect(jsonPath("$.hotels.length()").value(3))
         .andExpect(jsonPath("$.hotels[0].hotelName").value("Marés Centro"))
         .andExpect(jsonPath("$.hotels[0].trips").value(0))
-        .andExpect(jsonPath("$.hotels[0].availabilityPct").value(0.0))
+        .andExpect(jsonPath("$.hotels[0].availabilityPct").value(100.0))
         .andExpect(jsonPath("$.hotels[0].tripsPerDay").value(0.0))
         .andExpect(jsonPath("$.hotels[1].hotelName").value("Marés Praia"))
-        .andExpect(jsonPath("$.hotels[1].availabilityPct").value(0.0));
+        .andExpect(jsonPath("$.hotels[1].availabilityPct").value(100.0));
   }
 
   @Test
-  void shouldGiveZeroForAMonthWithNoActivity() throws Exception {
+  void shouldGiveZeroAndFullAvailabilityForAMonthWithNoActivity() throws Exception {
     getKpis(SALINAS_MANAGER, "?month=2026-09")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.month").value("2026-09"))
         .andExpect(jsonPath("$.hotels[0].utilizationPct").value(0.0))
         .andExpect(jsonPath("$.hotels[0].trips").value(0))
-        .andExpect(jsonPath("$.hotels[0].availabilityPct").value(0.0))
+        .andExpect(jsonPath("$.hotels[0].availabilityPct").value(100.0))
         .andExpect(jsonPath("$.hotels[0].tripsPerDay").value(0.0))
         .andExpect(jsonPath("$.hotels[0].avgHoursToRepair").value(0.0));
   }
