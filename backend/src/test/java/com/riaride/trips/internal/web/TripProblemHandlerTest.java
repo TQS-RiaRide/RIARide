@@ -6,6 +6,7 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.fleet.HubWithoutFreeSlotException;
 import com.riaride.fleet.NearbyHub;
 import com.riaride.fleet.UnknownHubException;
+import com.riaride.fleet.VehicleBatteryTooLowException;
 import com.riaride.fleet.VehicleNotBookableException;
 import com.riaride.fleet.VehicleNotFoundException;
 import com.riaride.trips.internal.application.NoActiveStayException;
@@ -149,6 +150,16 @@ class TripProblemHandlerTest {
   void shouldAnswerBookingNotFound() {
     assertProblem(
         handler.reservationNotFound(new ReservationNotFoundException()), 404, "Booking not found");
+  }
+
+  @Requirement("RIA-59")
+  @Test
+  void shouldAnswerBatteryTooLowNamingTheMinimum() {
+    var problem = handler.batteryTooLow(new VehicleBatteryTooLowException(20));
+
+    assertProblem(problem, 409, "Battery too low");
+    assertThat(problem.getDetail())
+        .isEqualTo("This bike's battery is too low to ride (below 20 %). Choose another bike.");
   }
 
   @Requirement("RIA-54")

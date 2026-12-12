@@ -87,7 +87,8 @@
       "notFound": "No bike has this code. Check the code on the frame.",
       "oneAtATime": "You already have a bike. End that trip first.",
       "reservedElsewhere": "You have a booking for another bike.",
-      "unavailable": "This bike is not available now. Choose another bike."
+      "unavailable": "This bike is not available now. Choose another bike.",
+      "lowBattery": "This bike's battery is too low to ride (below 20 %). Choose another bike."
     }
   },
   "bikes": {

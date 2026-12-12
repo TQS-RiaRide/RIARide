@@ -93,8 +93,9 @@ test.describe('Start a trip now @RIA-54', { annotation: START }, () => {
     await dialog.getByLabel('Bike code').fill(codes[0]);
     await dialog.getByRole('button', { name: 'Unlock' }).click();
 
+    // The refusal names the battery (RIA-1156).
     await expect(
-      page.getByText('This bike is not available now. Choose another bike.'),
+      page.getByText("This bike's battery is too low to ride (below 20 %). Choose another bike."),
     ).toBeVisible();
     expect(bikes.commands.map((c) => c.code)).not.toContain(codes[0]);
   });
