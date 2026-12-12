@@ -744,6 +744,27 @@
         "security" : [ ]
       }
     },
+    "/api/v1/vehicles" : {
+      "get" : {
+        "tags" : [ "list-vehicles-controller" ],
+        "operationId" : "listFleet",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ListedVehicle"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/trips/{id}" : {
       "get" : {
         "tags" : [ "trip-controller" ],
@@ -1729,6 +1750,37 @@
           },
           "locale" : {
             "type" : "string"
+          }
+        }
+      },
+      "ListedVehicle" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "E_BIKE" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "AVAILABLE", "RESERVED", "IN_USE", "MAINTENANCE", "RETIRED" ]
+          },
+          "batteryPct" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "bookable" : {
+            "type" : "boolean"
+          },
+          "hubId" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         }
       },

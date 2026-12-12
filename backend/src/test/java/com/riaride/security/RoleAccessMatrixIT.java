@@ -159,6 +159,9 @@ class RoleAccessMatrixIT {
           new Endpoint("GET", "/api/v1/passes", "/api/v1/passes", Set.of(Role.GUEST)),
           new Endpoint(
               "GET", "/api/v1/passes/current", "/api/v1/passes/current", Set.of(Role.GUEST)),
+          // Every registered bike, for the fleet dashboard (RIA-1139).
+          new Endpoint(
+              "GET", "/api/v1/vehicles", "/api/v1/vehicles", Set.of(Role.OPERATOR, Role.ADMIN)),
           new Endpoint(
               "PUT",
               "/api/v1/vehicles/{id}/status",
