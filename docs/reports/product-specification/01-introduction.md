@@ -19,9 +19,9 @@ This is the iteration I4 version. The following questions are still open with th
 
 At the end of I4, these parts of the MVP are not delivered yet; they are planned for I5:
 
-- The fleet dashboard of the operator (6.4, RIA-120) and the Prometheus and Grafana side of the technical metrics (8.4, RIA-123) are in review.
+- The fleet dashboard of the operator (6.4, RIA-120) and the Prometheus and Grafana side of the technical metrics (8.4, RIA-123) were merged on 12 December, in I5.
 - The platform is not deployed yet: the deployment workflows are merged (RIA-98), but the university VM's runner is not running, so there is no staging or production environment for the teaching staff.
-- No SLO has been measured (section 4.2): the k6 load test of booking and starting a trip (RIA-126) is not written, and monitoring with SLO alerts (RIA-143) runs only in the local stack.
+- No SLO has been measured (section 4.2): the k6 load test of booking and starting a trip (RIA-126) is not written, and the SLO alerts (RIA-143) are not written yet; Prometheus and Grafana for the technical metrics run only in the local stack (RIA-123).
 - A deposit is not kept for damage, since the technician cannot attribute damage to a guest's trip yet (the `@wip` scenario of RIA-114).
 
 This section will be reviewed at the end of the project to list features that were planned but not delivered.

@@ -26,13 +26,13 @@ The SLOs cover what a guest notices first (booking speed and failures), what the
 | SLO3 | Telemetry is processed promptly | p95 of the telemetry lag (`received_at` minus `emitted_at`) < 5 s with the simulator emitting 10 readings per second | Simulator run at that rate on staging, read from the Micrometer telemetry lag metric; Grafana alert in production |
 | SLO4 | The service is available | 99 % of health checks succeed per week | Prometheus probing `/actuator/health` on staging and production; Grafana uptime panel and alert |
 
-The alert rules for each SLO are in the QA Manual, section 4.3. SLO4 is measurable from the first deployment, which moved from I3 to I4 with the rest of continuous delivery; SLO1 to SLO3 need the k6 scripts and the simulator, so they are first measured in I4.
+The alert rules for each SLO are in the QA Manual, section 4.3. SLO4 is measurable from the first deployment, which moved from I3 to I4 with the rest of continuous delivery; SLO1 to SLO3 need the k6 scripts and the simulator, so they could not be measured before those were written.
 
 **Results at the end of I4.** None of the four SLOs has been measured yet, and they are carried to I5:
 
 | ID | Status at the end of I4 |
 |---|---|
-| SLO1 | Not measured: the k6 scenario of booking and starting a trip (RIA-126) is not written. A first k6 script loads the public price list at the same 50 virtual users, to check that the technical metrics match k6's numbers (RIA-123, in review); it is not SLO1's flow |
+| SLO1 | Not measured: the k6 scenario of booking and starting a trip (RIA-126) is not written. A first k6 script loads the public price list at the same 50 virtual users, to check that the technical metrics match k6's numbers (RIA-123, merged on 12 December); it is not SLO1's flow |
 | SLO2 | Not measured: it is checked in the same run as SLO1 |
 | SLO3 | Not measured: the telemetry lag is now a metric (RIA-123), but the simulator has not run at 10 readings per second against a deployed stack |
 | SLO4 | Not measured: there is no deployment yet, so nothing is probed |
@@ -74,7 +74,7 @@ The backend is a modular monolith ([ADR 0001](../../architecture/adr/0001-modula
 
 Requests enter through the REST controllers, protected by Spring Security, and reach the business modules. Modules reach PostgreSQL through JPA repositories, and Keycloak, Mosquitto and Stripe only through their adapters. Inside, every module has the same layers: controller, service, domain and repository; only its top-level package is public.
 
-## 4.4 Module interactions
+### Module interactions
 
 A module calls another module's public API for queries and for commands whose result it needs now. For side effects elsewhere, it publishes an event, handled after commit. Spring Modulith stores each event in PostgreSQL until its listener succeeds, so a crash does not lose a refund or an overtime charge. A pass that ends during a trip closes only when that trip ends; one that ends with no trip in progress is closed by a scheduled job. Its deposit is refunded only when no trip is waiting for its overtime and no maintenance ticket linked to it is open.
 
@@ -94,13 +94,16 @@ The sign-up request is `POST /api/v1/guests`.
 
 **Faults.** `maintenance` opens one ticket per fault. `fleet` takes the vehicle out of service, or flags it `maintenancePending` while a trip is in progress. `trips` cancels the vehicle's reservation, or attaches the trip to the ticket so that damage can be charged against the deposit. The deposit stays held until the ticket is resolved. Fault events are deduplicated by `messageId` but never dropped as stale, because MQTT does not order messages across topics.
 
-## 4.5 Deployment
+### Integration contracts
 
-![Deployment](../../architecture/diagrams/09-deployment.drawio.svg)
+#### External integrations
 
-A merge to `main` builds and tests in GitHub Actions, pushes versioned images to GHCR and deploys them to a staging Compose stack on the university VM, through a self-hosted runner. An iteration tag promotes the same images to production after a manual approval ([ADR 0011](../../architecture/adr/0011-deployment.md)). The only public port is 443. Secrets come from GitHub Secrets and a host-only `.env` file. The local development stack ([`infra/compose.yaml`](../../../infra/compose.yaml)) already runs PostgreSQL, Keycloak, Mosquitto and the simulator.
-
-## 4.6 Integration contracts
+| Integration | Interface (port) | Protocol | Adapter | How it is tested |
+|---|---|---|---|---|
+| Fleet simulator | `TelemetryReceiver`, `VehicleCommands` | MQTT through Mosquitto, QoS 1, JSON messages | MQTT adapter in `telemetry` | Integration tests against Mosquitto in Testcontainers; message formats checked against JSON Schemas by the simulator's and the backend's tests |
+| Payment sandbox | `PaymentGateway` | HTTPS to the Stripe API in test mode, with an idempotency key per operation | Stripe adapter in `payments` | Integration tests against a WireMock stub of the Stripe API, including transient and permanent failures |
+| Identity provider | Keycloak | OIDC (Authorization Code with PKCE); Admin API over HTTPS for guest registration | Keycloak adapter in `accounts` | Integration tests against a Keycloak container |
+| GBFS feed | Public GBFS v3.0 feed (RIA-1116) | — | — | The feed is validated against the official GBFS v3.0 JSON schemas by `GbfsFeedIT`; merged on 12 December, in I5 |
 
 **MQTT** ([ADR 0006](../../architecture/adr/0006-mqtt-integration.md)). Both directions use QoS 1, and the consumer ignores repeated or out-of-order messages.
 
@@ -117,3 +120,11 @@ The message formats are JSON Schemas in [`contracts/mqtt/`](../../../contracts/m
 **Payments** ([ADR 0008](../../architecture/adr/0008-stripe-test-mode.md)). `PaymentGateway` offers charges and refunds, each with an idempotency key. The purchase saves the payment method in Stripe, and overtime is charged to it off-session.
 
 **REST.** Versioned under `/api/v1` and documented with OpenAPI. Errors use RFC 9457 Problem Details.
+
+## 4.4 Deployment view
+
+![Deployment](../../architecture/diagrams/09-deployment.drawio.svg)
+
+A merge to `main` builds and tests in GitHub Actions, pushes versioned images to GHCR and deploys them to a staging Compose stack on the university VM, through a self-hosted runner. An iteration tag promotes the same images to production after a manual approval ([ADR 0011](../../architecture/adr/0011-deployment.md)). The only public port is 443. Secrets come from GitHub Secrets and a host-only `.env` file. The local development stack ([`infra/compose.yaml`](../../../infra/compose.yaml)) already runs PostgreSQL, Keycloak, Mosquitto and the simulator.
+
+The deployment workflows are in place (RIA-98), but the university VM's runner is not running yet, so neither environment is deployed at the end of I4. This view will be completed with the hosts and ports once the first deployment runs, in I5.
