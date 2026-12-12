@@ -123,7 +123,7 @@ describe('GuestHome', () => {
     expect(await screen.findByRole('dialog', { name: 'Choose your pass' })).toBeInTheDocument();
   });
 
-  // One message for a bike another guest holds or below 20 % battery (Product Owner, RIA-142).
+  // A bike another guest holds or out of service (Product Owner, RIA-142).
   it('says the bike is not available when the backend refuses it', async () => {
     const demo = createDemoBackend({ latencyMs: 0 });
     await demo.buyPass('STAY', 'pm_card_visa', 'key-1');
@@ -137,6 +137,25 @@ describe('GuestHome', () => {
 
     expect(
       await screen.findByText('This bike is not available now. Choose another bike.'),
+    ).toBeInTheDocument();
+  });
+
+  // A bike refused for its battery says so (Product Owner, RIA-1156).
+  it('says the battery is too low when the backend refuses the bike for it', async () => {
+    const demo = createDemoBackend({ latencyMs: 0 });
+    await demo.buyPass('STAY', 'pm_card_visa', 'key-1');
+    const backend: Backend = {
+      ...demo,
+      startTrip: vi.fn().mockRejectedValue(new ProblemError(409, 'Battery too low', null, [])),
+    };
+    await renderApp({ path: '/guest', user: 'guest', backend });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Unlock EB-101' }));
+
+    expect(
+      await screen.findByText(
+        "This bike's battery is too low to ride (below 20 %). Choose another bike.",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -315,6 +334,20 @@ describe('GuestHome: booking a bike', () => {
 
     expect(
       await screen.findByText('This bike is not available now. Choose another bike.'),
+    ).toBeInTheDocument();
+  });
+
+  it('says the battery is too low when a booking is refused for it', async () => {
+    await homeWithPass({
+      bookBike: vi.fn().mockRejectedValue(new ProblemError(409, 'Battery too low', null, [])),
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Book EB-101' }));
+
+    expect(
+      await screen.findByText(
+        "This bike's battery is too low to ride (below 20 %). Choose another bike.",
+      ),
     ).toBeInTheDocument();
   });
 

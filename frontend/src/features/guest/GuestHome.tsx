@@ -88,6 +88,7 @@ export default function GuestHome() {
           '404': 'guest:start.errors.notFound',
           '409:Trip already in progress': 'guest:start.errors.oneAtATime',
           '409:Reservation held for another bike': 'guest:start.errors.reservedElsewhere',
+          '409:Battery too low': 'guest:start.errors.lowBattery',
           '409': 'guest:start.errors.unavailable',
         };
         const needsPass = errorMessageKey(error, map) === 'guest:start.errors.noPass';
@@ -119,6 +120,7 @@ export default function GuestHome() {
               '422:Stay not started': 'guest:start.errors.stayNotStarted',
               '404': 'guest:start.errors.notFound',
               '409:Booking already held': 'guest:booking.errors.alreadyHeld',
+              '409:Battery too low': 'guest:start.errors.lowBattery',
               '409': 'guest:start.errors.unavailable',
             },
             stayStartOptions(error, i18n.language),
