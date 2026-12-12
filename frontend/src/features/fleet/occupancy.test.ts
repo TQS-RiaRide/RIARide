@@ -1,47 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { Hub } from '../../backend/types';
-import { ALMOST_EMPTY_RATIO, occupancyLevel, suggestRedistribution } from './occupancy';
+import type { DashboardHub, OccupancyLevel } from '../../backend/types';
+import { suggestRedistribution } from './occupancy';
 
-function hub(id: string, capacity: number, dockedBikes: number, freeSlots?: number): Hub {
-  return {
-    id,
-    name: `Hub ${id}`,
-    kind: 'TOURIST_SPOT',
-    hotel: null,
-    latitude: 40.64,
-    longitude: -8.65,
-    capacity,
-    dockedBikes,
-    freeSlots: freeSlots ?? Math.max(capacity - dockedBikes, 0),
-  };
+function hub(id: string, capacity: number, dockedBikes: number, freeSlots?: number): DashboardHub {
+  const free = freeSlots ?? Math.max(capacity - dockedBikes, 0);
+  let occupancy: OccupancyLevel = 'NORMAL';
+  if (capacity > 0 && free === 0) occupancy = 'FULL';
+  else if (capacity > 0 && dockedBikes / capacity <= 0.2) occupancy = 'ALMOST_EMPTY';
+  return { id, name: `Hub ${id}`, hotel: null, capacity, dockedBikes, freeSlots: free, occupancy };
 }
-
-describe('occupancyLevel', () => {
-  it('treats a hub without capacity as ok', () => {
-    expect(occupancyLevel(hub('a', 0, 0))).toBe('ok');
-  });
-
-  it('marks a hub with no free slot as full', () => {
-    expect(occupancyLevel(hub('a', 10, 10))).toBe('full');
-  });
-
-  it('marks a hub at exactly the almost empty ratio as low', () => {
-    expect(ALMOST_EMPTY_RATIO).toBe(0.2);
-    expect(occupancyLevel(hub('a', 10, 2))).toBe('low');
-  });
-
-  it('marks an empty hub as low', () => {
-    expect(occupancyLevel(hub('a', 10, 0))).toBe('low');
-  });
-
-  it('marks a hub just above the almost empty ratio as ok', () => {
-    expect(occupancyLevel(hub('a', 100, 21))).toBe('ok');
-  });
-
-  it('marks a hub with one free slot as ok', () => {
-    expect(occupancyLevel(hub('a', 10, 9))).toBe('ok');
-  });
-});
 
 describe('suggestRedistribution', () => {
   it('suggests nothing with fewer than two hubs with capacity', () => {

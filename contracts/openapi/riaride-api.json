@@ -558,6 +558,25 @@
       }
     },
     "/api/v1/passes" : {
+      "get" : {
+        "tags" : [ "pass-controller" ],
+        "operationId" : "history",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PassResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
       "post" : {
         "tags" : [ "pass-controller" ],
         "operationId" : "purchase",
@@ -742,6 +761,27 @@
           }
         },
         "security" : [ ]
+      }
+    },
+    "/api/v1/vehicles" : {
+      "get" : {
+        "tags" : [ "list-vehicles-controller" ],
+        "operationId" : "listFleet",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ListedVehicle"
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/trips/{id}" : {
@@ -979,6 +1019,24 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/KpiResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/fleet-dashboard" : {
+      "get" : {
+        "tags" : [ "fleet-dashboard-controller" ],
+        "operationId" : "read_2",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FleetDashboardResponse"
                 }
               }
             }
@@ -1598,6 +1656,14 @@
           "stayEndsAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "depositStatus" : {
+            "type" : "string",
+            "enum" : [ "HELD", "REFUNDED", "WITHHELD", "REFUND_FAILED" ]
+          },
+          "depositRefundedCents" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -1721,6 +1787,37 @@
           },
           "locale" : {
             "type" : "string"
+          }
+        }
+      },
+      "ListedVehicle" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "E_BIKE" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "AVAILABLE", "RESERVED", "IN_USE", "MAINTENANCE", "RETIRED" ]
+          },
+          "batteryPct" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "bookable" : {
+            "type" : "boolean"
+          },
+          "hubId" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         }
       },
@@ -1852,6 +1949,54 @@
           },
           "bookable" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "FleetDashboardResponse" : {
+        "type" : "object",
+        "properties" : {
+          "hubs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HubOccupancyResponse"
+            }
+          },
+          "openTickets" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AssignedTicketResponse"
+            }
+          }
+        }
+      },
+      "HubOccupancyResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "hotel" : {
+            "type" : "string"
+          },
+          "capacity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "dockedBikes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "freeSlots" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "occupancy" : {
+            "type" : "string",
+            "enum" : [ "FULL", "ALMOST_EMPTY", "NORMAL" ]
           }
         }
       }

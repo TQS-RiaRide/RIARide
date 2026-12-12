@@ -235,7 +235,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["history"];
         put?: never;
         post: operations["purchase"];
         delete?: never;
@@ -286,6 +286,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["signUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vehicles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listFleet"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -460,6 +476,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["kpis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fleet-dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["read_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -713,6 +745,10 @@ export interface components {
             expiresAt?: string;
             /** Format: date-time */
             stayEndsAt?: string;
+            /** @enum {string} */
+            depositStatus?: "HELD" | "REFUNDED" | "WITHHELD" | "REFUND_FAILED";
+            /** Format: int32 */
+            depositRefundedCents?: number;
         };
         RegisterHubRequest: {
             name?: string;
@@ -762,6 +798,20 @@ export interface components {
             email?: string;
             locale?: string;
         };
+        ListedVehicle: {
+            /** Format: uuid */
+            id?: string;
+            code?: string;
+            /** @enum {string} */
+            type?: "E_BIKE";
+            /** @enum {string} */
+            status?: "AVAILABLE" | "RESERVED" | "IN_USE" | "MAINTENANCE" | "RETIRED";
+            /** Format: int32 */
+            batteryPct?: number;
+            bookable?: boolean;
+            /** Format: uuid */
+            hubId?: string;
+        };
         TechnicianResponse: {
             id?: string;
             name?: string;
@@ -809,6 +859,24 @@ export interface components {
             /** Format: int32 */
             batteryPct?: number;
             bookable?: boolean;
+        };
+        FleetDashboardResponse: {
+            hubs?: components["schemas"]["HubOccupancyResponse"][];
+            openTickets?: components["schemas"]["AssignedTicketResponse"][];
+        };
+        HubOccupancyResponse: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            hotel?: string;
+            /** Format: int32 */
+            capacity?: number;
+            /** Format: int32 */
+            dockedBikes?: number;
+            /** Format: int32 */
+            freeSlots?: number;
+            /** @enum {string} */
+            occupancy?: "FULL" | "ALMOST_EMPTY" | "NORMAL";
         };
     };
     responses: never;
@@ -1267,6 +1335,26 @@ export interface operations {
             };
         };
     };
+    history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PassResponse"][];
+                };
+            };
+        };
+    };
     purchase: {
         parameters: {
             query?: never;
@@ -1407,6 +1495,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["GuestResponse"];
+                };
+            };
+        };
+    };
+    listFleet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ListedVehicle"][];
                 };
             };
         };
@@ -1635,6 +1743,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["KpiResponse"];
+                };
+            };
+        };
+    };
+    read_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FleetDashboardResponse"];
                 };
             };
         };

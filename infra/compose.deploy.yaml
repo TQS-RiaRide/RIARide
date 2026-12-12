@@ -8,6 +8,7 @@
 # - no service publishes a port except the edge proxy, which serves HTTPS on HTTPS_PORT and
 #   routes /auth/ to Keycloak and everything else to the frontend (which forwards /api/v1);
 # - Keycloak runs in production mode under /auth, behind the proxy, with PUBLIC_URL as hostname.
+# - the backend runs with the `demo` profile;
 # - heaps are capped, so both stacks fit the VM (3.7 GB, ADR 0011): without a cap each JVM sizes
 #   its heap from the host's memory, not the container's;
 # Every value comes from the process environment: the Deploy workflow maps the GitHub
@@ -48,6 +49,9 @@ services:
     image: ${IMAGE_REGISTRY:-ghcr.io/tqs-riaride}/riaride-backend:${IMAGE_TAG:?set IMAGE_TAG}
     pull_policy: always
     environment:
+      # Representative synthetic data (RIA-124, RIA-1144): loaded into an empty database, then only
+      # added to. Both environments are demonstrations, with no real guests.
+      SPRING_PROFILES_ACTIVE: demo
       KEYCLOAK_ISSUER_URI: ${PUBLIC_URL}/auth/realms/riaride
       SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/auth/realms/riaride/protocol/openid-connect/certs
       KEYCLOAK_ADMIN_URL: http://keycloak:8080/auth

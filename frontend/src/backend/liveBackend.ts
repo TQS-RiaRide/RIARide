@@ -4,12 +4,15 @@ import { isProblem } from './problem';
 import {
   list,
   parseAccount,
+  parseFleetDashboard,
   parseHub,
   parseHubCapacity,
   parseHubVehicle,
+  parseListedVehicle,
   parseKpis,
   parseTechMetrics,
   parsePass,
+  parsePassRecord,
   parseReservation,
   parsePassPrice,
   parseRoute,
@@ -90,6 +93,11 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       }
     },
 
+    // RIA-1140: the history keeps the passes that closed, with their deposit state.
+    async myPasses() {
+      return list(await call('/api/v1/passes'), parsePassRecord, 'passes');
+    },
+
     async buyPass(passType, paymentMethod, idempotencyKey, expectedTotalCents) {
       return parsePass(
         await call('/api/v1/passes', {
@@ -150,20 +158,14 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       return list(await call('/api/v1/trips'), parseTrip, 'trips');
     },
 
+    // Every registered bike (RIA-1139): one in use or retired is at no hub.
     async fleet() {
-      const hubs = await listHubs();
-      const perHub = await Promise.all(
-        // One unreadable hub fails the whole fleet (RIA-1138): a partial list would look complete.
-        hubs.map(async (hub) =>
-          (await hubVehicles(hub.id)).map((vehicle): FleetVehicle => ({
-            ...vehicle,
-            id: vehicle.id,
-            hubId: hub.id,
-            hubName: hub.name,
-          })),
-        ),
-      );
-      return perHub.flat();
+      const [hubs, vehicles] = await Promise.all([listHubs(), call('/api/v1/vehicles')]);
+      const hubNames = new Map(hubs.map((hub) => [hub.id, hub.name]));
+      return list(vehicles, parseListedVehicle, 'vehicles').map((vehicle): FleetVehicle => ({
+        ...vehicle,
+        hubName: hubNames.get(vehicle.hubId ?? '') ?? null,
+      }));
     },
 
     async changeHubCapacity(hubId, capacity) {
@@ -215,7 +217,12 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       );
     },
 
-    // The dashboard's open tickets, with their out-of-SLA mark (RIA-95).
+    // The operator dashboard: each hub's occupancy and every open ticket (RIA-120).
+    async fleetDashboard() {
+      return parseFleetDashboard(await call('/api/v1/fleet-dashboard'));
+    },
+
+    // The tickets page's list, with their out-of-SLA mark (RIA-95).
     async tickets() {
       return list(await call('/api/v1/tickets'), parseTicket, 'tickets');
     },

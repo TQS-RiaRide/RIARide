@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Deploys one environment on the VM: pulls the images tagged IMAGE_TAG from GHCR, recreates the
-# stack, waits until every service is healthy, points the realm at the public address, checks
-# the public path end to end and removes this project's images no container uses any more.
+# stack, waits until every service is healthy, points the realm at the public address, creates the
+# demo users and links the demo data to them, checks the public path end to end and removes this
+# project's images no container uses any more.
 # Run by the Deploy workflow on the self-hosted runner, with the environment's secrets and
 # variables in the process environment (infra/deploy/README.md). Images must already be in
 # GHCR, and docker logged in to ghcr.io if they are private.
@@ -23,6 +24,7 @@ echo "Deploying $IMAGE_TAG to $ENV_NAME"
 stack pull --quiet --ignore-buildable
 stack up -d --remove-orphans --wait --wait-timeout "$WAIT_TIMEOUT_SECONDS"
 "$DEPLOY_DIR/configure-realm.sh" "$ENV_NAME"
+"$DEPLOY_DIR/create-demo-users.sh" "$ENV_NAME"
 
 # Smoke test through the edge proxy, as a browser reaches the stack: the backend's health
 # through the frontend's nginx, and Keycloak's realm under /auth. -k: self-signed certificate.
