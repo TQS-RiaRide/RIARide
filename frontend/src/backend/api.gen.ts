@@ -235,7 +235,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["history"];
         put?: never;
         post: operations["purchase"];
         delete?: never;
@@ -729,6 +729,10 @@ export interface components {
             expiresAt?: string;
             /** Format: date-time */
             stayEndsAt?: string;
+            /** @enum {string} */
+            depositStatus?: "HELD" | "REFUNDED" | "WITHHELD" | "REFUND_FAILED";
+            /** Format: int32 */
+            depositRefundedCents?: number;
         };
         RegisterHubRequest: {
             name?: string;
@@ -1273,6 +1277,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ReservationResponse"];
+                };
+            };
+        };
+    };
+    history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PassResponse"][];
                 };
             };
         };

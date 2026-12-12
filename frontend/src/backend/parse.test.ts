@@ -6,6 +6,7 @@ import {
   parseHub,
   parseHubVehicle,
   parsePass,
+  parsePassRecord,
   parseReservation,
   parseStay,
   parseTicket,
@@ -98,6 +99,29 @@ describe('parsePass', () => {
 
   it('names what was invalid', () => {
     expect(() => parsePass(null)).toThrow('The backend returned an invalid pass');
+  });
+});
+
+// Bug RIA-1140: a pass in the guest's history says what happened to its deposit (BR5).
+describe('parsePassRecord', () => {
+  requirement('RIA-118');
+
+  const record = {
+    id: 'p-1',
+    passType: 'ONE_DAY',
+    status: 'CLOSED',
+    priceCents: 1000,
+    depositCents: 5000,
+    currency: 'EUR',
+  };
+
+  it.each(['HELD', 'REFUNDED', 'WITHHELD', 'REFUND_FAILED'])('reads a %s deposit', (status) => {
+    expect(parsePassRecord({ ...record, depositStatus: status }).depositStatus).toBe(status);
+  });
+
+  it('rejects a deposit state it does not know, or none', () => {
+    expect(() => parsePassRecord({ ...record, depositStatus: 'LOST' })).toThrow('invalid pass');
+    expect(() => parsePassRecord(record)).toThrow('invalid pass');
   });
 });
 
