@@ -35,8 +35,13 @@ The tests open the frontend container at `http://localhost:8081`, the only addre
 | `npm test`                                | Runs every test: first `npm run test:core`, then `npm run test:global-settings`, even if the first fails    |
 | `npx playwright test -g "retired"`        | Runs the tests whose title matches                                                                          |
 | `npm run test:global-settings`            | Runs only the tests of group-wide settings (base prices, rules of use), which must not run alongside others |
+| `npm run lighthouse`                      | Measures the guest pages with Lighthouse (below)                                                            |
 | `npm run typecheck`                       | Type checks the tests                                                                                       |
 | `npm run format` / `npm run format:check` | Formats / checks formatting (Prettier)                                                                      |
+
+## Lighthouse
+
+`npm run lighthouse` measures the guest pages with Lighthouse's mobile settings (RIA-1117, QA Manual 5.4): the landing page, the Keycloak login page, the guest home (bikes and the pass) and the trips page, logged in as `guest.demo`. Run it against the same stack as the tests, with `DEV_USER_PASSWORD` set. Each page must score at least 95 for accessibility and 80 for performance (`lighthouse/run.ts`); it exits with an error if one misses a budget. The HTML reports and a summary go to `lighthouse-report/` (not committed). The E2E workflow runs it after the tests; a missed budget does not fail the job.
 
 ## Tests
 
@@ -68,7 +73,7 @@ Each spec names its story in the `requirements` annotation; stories that are not
 | `tests/manage-account-roles.spec.ts`     | RIA-113                  | The admin gives a role to a user with none, who sees the new menu after logging in again; a deactivated account cannot log in; operator refused; axe                           |
 | `tests/log-out.spec.ts`                  | RIA-86                   | Log out and back on the landing page; axe on the log-in page (Keycloak theme) in English and Portuguese                                                                        |
 | `tests/switch-language.spec.ts`          | RIA-119                  | A Portuguese browser switched to English on the home page, axe in both languages; the main screens in Portuguese and back in English, no raw translation keys, the choice kept |
-| `tests/service-kpis.spec.ts`             | RIA-122, RIA-123         | The four service indicators per hotel and the technical metrics; axe                                                                                                           |
+| `tests/service-kpis.spec.ts`             | RIA-122, RIA-123         | The four service indicators per hotel and the technical metrics; the public site does not serve the Prometheus metrics; axe                                                    |
 | `tests/view-kpis.spec.ts`                | RIA-122                  | A hotel manager sees last month's four indicators for their hotel only                                                                                                         |
 | `tests/set-base-pass-prices.spec.ts`     | RIA-121                  | A new price for new purchases at every hotel, bought passes keep theirs, invalid prices; operator refused; axe                                                                 |
 | `tests/usage-rules.spec.ts`              | RIA-96                   | The manager sets the maximum trip duration and a hub's capacity in the backoffice                                                                                              |

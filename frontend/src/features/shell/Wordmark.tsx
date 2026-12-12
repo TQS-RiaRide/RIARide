@@ -1,3 +1,5 @@
+import './wordmark.css';
+
 // The RiaRide wordmark: "ria" in the ink, "ride" in buoy orange.
 export default function Wordmark({
   size = 'md',

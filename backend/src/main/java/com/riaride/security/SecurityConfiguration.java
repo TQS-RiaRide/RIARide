@@ -39,6 +39,13 @@ class SecurityConfiguration {
             requests
                 .requestMatchers("/actuator/health", "/actuator/health/**")
                 .permitAll()
+                // Metrics for Prometheus (RIA-123): anonymous, because the scraper has no token.
+                // They are not reachable from outside the host: the frontend's nginx does not
+                // forward /actuator, and the backend port is bound to 127.0.0.1 in Compose. A
+                // backend run with ./mvnw spring-boot:run binds 0.0.0.0, so on a developer machine
+                // it is also reachable from the local network.
+                .requestMatchers(HttpMethod.GET, "/actuator/prometheus")
+                .permitAll()
                 // The API documentation (RIA-107) is public: it lists the endpoints and their
                 // roles, never data. Calling an endpoint from Swagger UI still needs a token.
                 .requestMatchers(
@@ -53,6 +60,9 @@ class SecurityConfiguration {
                 .permitAll()
                 // Stay registration (RIA-50): hotel managers and admins only.
                 .requestMatchers(HttpMethod.POST, "/api/v1/stays")
+                .hasAnyRole("HOTEL_MANAGER", "ADMIN")
+                // The stays that have not ended (RIA-1106), for the backoffice.
+                .requestMatchers(HttpMethod.GET, "/api/v1/stays")
                 .hasAnyRole("HOTEL_MANAGER", "ADMIN")
                 // Vehicles at a hub (RIA-53, RIA-59): guests choose a bike, operators and admins
                 // follow the fleet.
