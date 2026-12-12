@@ -46,8 +46,10 @@ type Reads =
   | 'currentPass'
   | 'currentReservation'
   | 'fleet'
+  | 'fleetDashboard'
   | 'hubs'
   | 'kpis'
+  | 'myPasses'
   | 'myTickets'
   | 'myTrips'
   | 'route'
@@ -122,7 +124,7 @@ const SCREENS: ScreenCase[] = [
     name: 'fleet tickets',
     path: '/fleet',
     user: 'operator',
-    reads: ['tickets'],
+    reads: ['fleetDashboard'],
     message: 'We could not load the tickets.',
     never: 'No open tickets',
   },
@@ -184,7 +186,7 @@ const SCREENS: ScreenCase[] = [
     name: 'charges',
     path: '/guest/trips',
     user: 'guest',
-    reads: ['currentPass'],
+    reads: ['myPasses'],
     message: 'We could not load your charges.',
     never: 'No charges',
   },

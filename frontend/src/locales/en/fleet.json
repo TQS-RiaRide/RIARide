@@ -45,6 +45,7 @@
     "battery": "Battery",
     "actions": "Actions",
     "onTrip": "On a trip",
+    "noHub": "No hub",
     "actionsFor": "Actions for {{code}}",
     "changeStatus": "Change status",
     "openTicket": "Open a ticket",

@@ -1,6 +1,8 @@
 package com.riaride.trips.internal.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
@@ -68,5 +70,9 @@ class ReservationCancellationListenerTest {
         .thenReturn(Optional.empty());
 
     listener.on(ticketFor(VEHICLE));
+
+    // Only looked up: nothing is saved, deleted or searched for otherwise.
+    verify(reservations).findByVehicleIdAndStatus(VEHICLE, ReservationStatus.ACTIVE);
+    verifyNoMoreInteractions(reservations);
   }
 }

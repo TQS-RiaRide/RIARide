@@ -1,11 +1,17 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Hub } from '../../backend/types';
+import type { DashboardHub, OccupancyLevel } from '../../backend/types';
 import { EmptyState, Panel, Skeleton } from '../../components/ui/ui';
-import { occupancyLevel, suggestRedistribution } from './occupancy';
+import { suggestRedistribution } from './occupancy';
+
+const CLASS: Record<OccupancyLevel, 'full' | 'low' | 'ok'> = {
+  FULL: 'full',
+  ALMOST_EMPTY: 'low',
+  NORMAL: 'ok',
+};
 
 interface HubOccupancyProps {
-  hubs: Hub[] | undefined;
+  hubs: DashboardHub[] | undefined;
   loading: boolean;
   selectedHubId: string | null;
   onSelect: (hubId: string | null) => void;
@@ -40,7 +46,7 @@ export default function HubOccupancy({
             </li>
           ))}
         {hubs?.map((hub) => {
-          const level = occupancyLevel(hub);
+          const level = CLASS[hub.occupancy];
           const pct = hub.capacity > 0 ? Math.min(hub.dockedBikes / hub.capacity, 1) : 0;
           const selected = hub.id === selectedHubId;
           return (
