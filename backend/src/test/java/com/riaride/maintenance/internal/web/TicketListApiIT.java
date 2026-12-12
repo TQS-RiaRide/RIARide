@@ -37,7 +37,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-// Integration test (Failsafe): GET /api/v1/tickets, the dashboard's list of open tickets (RIA-95),
+// Integration test (Failsafe): GET /api/v1/tickets, the tickets page's list of open tickets
+// (RIA-95),
 // through the real security filter chain, with PostgreSQL in Testcontainers and the fixed clock.
 // Only the JwtDecoder is replaced. The out-of-SLA mark SlaBreachJob stores is returned as outOfSla
 // and outOfSlaAt, on this list and on the other ticket answers. The database is shared with other

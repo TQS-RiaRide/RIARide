@@ -45,8 +45,8 @@ public class TicketViews {
   }
 
   /**
-   * Lists every open ticket, earliest SLA deadline first, for the dashboard (RIA-95; RIA-120
-   * extends it).
+   * Lists every open ticket, earliest SLA deadline first, for the tickets page (RIA-95) and the
+   * fleet dashboard (RIA-120).
    *
    * @return the open tickets with their bikes and out-of-SLA marks
    */
