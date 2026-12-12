@@ -292,6 +292,11 @@ export function createDemoBackend({
           ...toHubVehicle(v),
           hubId: v.hubId,
           hubName: state.hubs.find((h) => h.id === v.hubId)?.name ?? null,
+          // The demo bikes report where they are docked, a minute ago (RIA-1135).
+          lockState: v.status === 'IN_USE' ? 'UNLOCKED' : v.hubId ? 'LOCKED' : null,
+          reportedHubId: v.hubId,
+          lastTelemetryAt: v.batteryPct === null ? null : at(-60_000),
+          reportedHubName: null,
         })),
       );
     },

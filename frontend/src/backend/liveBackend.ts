@@ -165,6 +165,11 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       return list(vehicles, parseListedVehicle, 'vehicles').map((vehicle): FleetVehicle => ({
         ...vehicle,
         hubName: hubNames.get(vehicle.hubId ?? '') ?? null,
+        // RIA-1135: a hub the bike reports that is not the one it is docked at.
+        reportedHubName:
+          vehicle.reportedHubId && vehicle.reportedHubId !== vehicle.hubId
+            ? (hubNames.get(vehicle.reportedHubId) ?? vehicle.reportedHubId)
+            : null,
       }));
     },
 
