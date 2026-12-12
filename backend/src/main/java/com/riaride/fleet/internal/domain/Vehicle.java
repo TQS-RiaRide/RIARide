@@ -171,6 +171,22 @@ public class Vehicle implements Persistable<UUID> {
   }
 
   /**
+   * Tells whether the vehicle is docked and locked, as its latest reading says, at a hub other than
+   * the one the platform has it at (RIA-1135): then it is not offered, and it is sent back to its
+   * hub. A reserved bike is left alone, as it is about to be unlocked for its trip; an unlocked one
+   * is locked by the trips module instead (RIA-1134).
+   *
+   * @return true when available or in maintenance, locked, and reporting another hub
+   */
+  public boolean isLockedAtAnotherHub() {
+    return (status == VehicleStatus.AVAILABLE || status == VehicleStatus.MAINTENANCE)
+        && hubId != null
+        && lockState == LockState.LOCKED
+        && reportedHubId != null
+        && !reportedHubId.equals(hubId);
+  }
+
+  /**
    * Reserves the vehicle for a trip that is starting (RIA-54); the same rule as booking applies.
    *
    * @throws VehicleNotBookableException when the vehicle is not bookable under the policy (BR12): a
