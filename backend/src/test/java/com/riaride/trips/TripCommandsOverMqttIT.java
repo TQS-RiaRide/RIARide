@@ -162,10 +162,35 @@ class TripCommandsOverMqttIT {
     }
   }
 
+  // RIA-1135: the simulator restarted with its own fleet file and docked the bike at another hub.
+  // The platform sends it LOCK at its own hub, and once its reading names that hub it is offered
+  // again there.
+  @Requirement("RIA-58")
+  @Test
+  void shouldSendABikeLockedAtAnotherHubBackToItsHubAndOfferItOnceItReportsIt() throws Exception {
+    var now = FixedClockConfiguration.NOW;
+
+    try (var recorder = TestMosquitto.recordCommands()) {
+      TestMosquitto.publishTelemetry(BIKE, 80, endHub.toString(), "LOCKED", now);
+
+      var lock = awaitCommand(recorder, "LOCK");
+      assertThat(MqttContracts.commandViolations(lock.payload())).isEmpty();
+      assertThat(JsonPath.<String>read(lock.payload(), "$.hubId")).isEqualTo(startHub.toString());
+      await().atMost(MQTT_DELIVERY).until(() -> !bookableAt(startHub));
+
+      TestMosquitto.publishTelemetry(BIKE, 80, startHub.toString(), "LOCKED", now.plusSeconds(5));
+      await().atMost(MQTT_DELIVERY).until(() -> bookableAt(startHub));
+    }
+  }
+
   private boolean bookableAtEndHub() throws Exception {
+    return bookableAt(endHub);
+  }
+
+  private boolean bookableAt(UUID hub) throws Exception {
     var body =
         mvc.perform(
-                get("/api/v1/hubs/{hubId}/vehicles", endHub)
+                get("/api/v1/hubs/{hubId}/vehicles", hub)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + GUEST))
             .andExpect(status().isOk())
             .andReturn()
