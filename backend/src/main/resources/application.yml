@@ -81,6 +81,11 @@ riaride:
       client-id: ${MQTT_CLIENT_ID:riaride-backend}
       username: ${MQTT_USERNAME:}
       password: ${MQTT_PASSWORD:}
+  gbfs:
+    # The public address of the API, without a trailing slash, for the links in the GBFS feed's
+    # gbfs.json (RIA-1116). Empty: the links use the address of the request, which is right only
+    # when the backend is called directly, not behind the frontend's nginx.
+    public-url: ${GBFS_PUBLIC_URL:}
   fleet:
     # BR12: a vehicle below this battery cannot be booked. Moves to the backoffice usage rule later.
     min-booking-battery-pct: 20

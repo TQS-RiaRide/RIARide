@@ -76,6 +76,9 @@ class SecurityConfiguration {
                 .permitAll()
                 .requestMatchers(HttpMethod.PUT, "/api/v1/pass-prices/*")
                 .hasAnyRole("HOTEL_MANAGER", "ADMIN")
+                // The GBFS feed (RIA-1116): public, as GBFS feeds are, with no personal data.
+                .requestMatchers(HttpMethod.GET, "/api/v1/gbfs/*.json")
+                .permitAll()
                 // Service KPIs (RIA-122): hotel managers see their hotel's, admins every hotel's.
                 .requestMatchers(HttpMethod.GET, "/api/v1/kpis")
                 .hasAnyRole("HOTEL_MANAGER", "ADMIN")

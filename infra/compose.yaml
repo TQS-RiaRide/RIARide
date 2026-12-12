@@ -102,6 +102,9 @@ services:
       MQTT_URL: tcp://mosquitto:1883
       # SPRING_PROFILES_ACTIVE=demo in .env loads the representative demo data (RIA-124).
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
+      # The GBFS feed's links (RIA-1116) name the address the browser uses, the frontend's nginx,
+      # not the backend's host in the Compose network.
+      GBFS_PUBLIC_URL: ${GBFS_PUBLIC_URL:-http://localhost:${FRONTEND_PORT:-8081}}
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
     depends_on:
