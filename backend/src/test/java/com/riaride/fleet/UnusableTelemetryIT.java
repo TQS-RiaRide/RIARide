@@ -118,9 +118,12 @@ class UnusableTelemetryIT {
     assertThat(battery("EB-801")).isEqualTo(80);
   }
 
+  // Valid apart from the field each case breaks: hubId and position are there, so a reading with a
+  // usable format reaches the fleet's time rules (RIA-58 made the adapter require them).
   private static String reading(Object emittedAt, String batteryPct, String lockState) {
     return """
-    {"messageId": "%s", "emittedAt": "%s", "batteryPct": %s%s}
+    {"messageId": "%s", "emittedAt": "%s", "batteryPct": %s, "hubId": null,
+     "position": {"lat": 40.64, "lon": -8.75}%s}
     """
         .formatted(
             UUID.randomUUID(),

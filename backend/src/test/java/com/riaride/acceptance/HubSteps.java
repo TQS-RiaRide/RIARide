@@ -3,7 +3,6 @@ package com.riaride.acceptance;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -29,14 +28,6 @@ public class HubSteps {
     this.context = context;
     this.users = users;
     this.jdbc = jdbc;
-  }
-
-  // Scenarios share one database, so each starts without hubs. Cleanups run from the lowest
-  // order up, children first: passes and payments (8000), guests (9000), hubs (9500), stays
-  // (10000). Tables that reference hubs, such as bikes (RIA-57), need an order below 9500.
-  @Before(order = 9500)
-  public void removeHubs() {
-    jdbc.update("delete from hub");
   }
 
   // Also used by RIA-57 (register a bike).

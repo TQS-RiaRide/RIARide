@@ -30,3 +30,22 @@ Feature: Guest sign-up with a stay code
     Then the response is a problem detail with status 422
     And the problem detail says the stay has already ended
     And no account exists for "rita.almeida@example.test"
+
+  # RIA-1141. BR1: a stay is not active before its check-in day in Vila Ria.
+  @RIA-51 @BR1
+  Scenario: A guest cannot sign up before the check-in day
+    Given a stay at "Marés Centro" for guest "Rita Almeida" from "2026-12-30" to "2027-01-03"
+    And today is "2026-11-30"
+    When a guest signs up with email "rita.almeida@example.test", password "Sunny-Ria-2026" and that stay code
+    Then the response is a problem detail with status 422
+    And the problem detail says the stay starts on "2026-12-30"
+    And no account exists for "rita.almeida@example.test"
+
+  # RIA-1141. BR1: the check-in day itself is active.
+  @RIA-51 @BR1
+  Scenario: A guest can sign up on the check-in day
+    Given a stay at "Marés Centro" for guest "Rita Almeida" from "2026-11-30" to "2026-12-02"
+    And today is "2026-11-30"
+    When a guest signs up with email "rita.almeida@example.test", password "Sunny-Ria-2026" and that stay code
+    Then the response status is 201
+    And an account exists for "rita.almeida@example.test" linked to that stay

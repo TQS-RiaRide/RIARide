@@ -130,12 +130,32 @@ describe('TicketsPage', () => {
     expect(await within(panel).findByText('Chain slips.')).toBeInTheDocument();
   });
 
+  // The refusals are the backend's (RIA-92): each row is the problem it answers.
   it.each([
-    ['', '', 'Enter the code of the bike.'],
-    ['EB-000', 'Bell.', 'No bike has this code.'],
-    ['EB-099', 'Bell.', 'This bike is retired, so it cannot get a ticket.'],
-  ])('refuses code %j with %j: %s', async (code, description, message) => {
-    await renderApp({ path: '/maintenance', user: 'operator' });
+    [
+      '',
+      '',
+      new ProblemError(400, 'Invalid ticket', 'The ticket has an invalid field.', [
+        { name: 'vehicleCode', reason: null },
+        { name: 'description', reason: null },
+      ]),
+      'Enter the code of the bike.',
+    ],
+    [
+      'EB-000',
+      'Bell.',
+      new ProblemError(404, 'Vehicle not found', 'No bike has this code.', []),
+      'No bike has this code.',
+    ],
+    [
+      'EB-099',
+      'Bell.',
+      new ProblemError(409, 'Ticket refused', 'This bike is retired.', []),
+      'This bike is retired, so it cannot get a ticket.',
+    ],
+  ])('refuses code %j with %j: %s', async (code, description, refusal, message) => {
+    const backend = demoWith({ openTicket: () => Promise.reject(refusal) });
+    await renderApp({ path: '/maintenance', user: 'operator', backend });
     await ticketList();
 
     await openTicket(code, description);

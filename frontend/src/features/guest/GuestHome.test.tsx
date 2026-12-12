@@ -5,6 +5,7 @@ import { createDemoBackend } from '../../backend/demoBackend';
 import { ProblemError } from '../../backend/problem';
 import i18n from '../../i18n';
 import { renderApp } from '../../testing/renderApp';
+import { requirement } from '../../test/xray';
 
 beforeEach(async () => {
   await i18n.changeLanguage('en');
@@ -181,9 +182,23 @@ describe('GuestHome', () => {
 
   // BR6: one bike at a time.
   it('links to the running trip and refuses a second bike', async () => {
-    const backend = createDemoBackend({ latencyMs: 0 });
-    await backend.buyPass('STAY', 'pm_card_visa', 'key-1');
-    await backend.startTrip('EB-401');
+    const demo = createDemoBackend({ latencyMs: 0 });
+    await demo.buyPass('STAY', 'pm_card_visa', 'key-1');
+    await demo.startTrip('EB-401');
+    // BR6 is the backend's: this is the problem it answers for a second bike.
+    const backend: Backend = {
+      ...demo,
+      startTrip: vi
+        .fn()
+        .mockRejectedValue(
+          new ProblemError(
+            409,
+            'Trip already in progress',
+            'Your pass already has a bike in use.',
+            [],
+          ),
+        ),
+    };
     await renderApp({ path: '/guest', user: 'guest', backend });
 
     expect(await screen.findByRole('link', { name: /Trip in progress on EB-401/ })).toHaveAttribute(
@@ -301,5 +316,58 @@ describe('GuestHome: booking a bike', () => {
     expect(
       await screen.findByText('This bike is not available now. Choose another bike.'),
     ).toBeInTheDocument();
+  });
+
+  // BR1, RIA-1141: a pass gives no bike before the check-in day.
+  it.each(['Unlock EB-101', 'Book EB-101'])(
+    'names the check-in day when "%s" is refused for a stay that has not started',
+    async (action) => {
+      const refusal = new ProblemError(422, 'Stay not started', null, [], {
+        checkIn: '2026-12-30',
+      });
+      await homeWithPass({
+        startTrip: vi.fn().mockRejectedValue(refusal),
+        bookBike: vi.fn().mockRejectedValue(refusal),
+      });
+
+      fireEvent.click(await screen.findByRole('button', { name: action }));
+
+      expect(
+        await screen.findByText(
+          /^Your stay starts on .*Dec 30\. You can book and ride from that day\.$/,
+        ),
+      ).toBeInTheDocument();
+    },
+  );
+});
+
+// Bug RIA-1140: after the pass closes the dashboard said "No pass yet", as if none was bought.
+describe('GuestHome after a pass closed', () => {
+  requirement('RIA-117');
+
+  it('says the pass ended and still offers a new one', async () => {
+    const backend: Backend = {
+      ...createDemoBackend({ latencyMs: 0 }),
+      currentPass: () => Promise.resolve(null),
+      myPasses: () =>
+        Promise.resolve([
+          {
+            id: 'pass-closed',
+            passType: 'ONE_DAY',
+            status: 'CLOSED',
+            priceCents: 1000,
+            depositCents: 5000,
+            currency: 'EUR',
+            depositStatus: 'REFUNDED',
+            depositRefundedCents: 5000,
+          },
+        ]),
+    };
+
+    await renderApp({ path: '/guest', user: 'guest', backend });
+
+    const card = await screen.findByRole('region', { name: 'Pass ended' });
+    expect(screen.queryByRole('heading', { name: 'No pass yet' })).not.toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: /^Buy a pass/ })).toBeInTheDocument();
   });
 });

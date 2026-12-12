@@ -10,7 +10,7 @@ import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 
 from riaride_simulator import messages
-from tests.conftest import HUB_SALINAS, command
+from tests.conftest import HUB_SALINAS, command, registration
 
 
 def validate(schema: dict, payload: dict) -> None:
@@ -18,7 +18,13 @@ def validate(schema: dict, payload: dict) -> None:
 
 
 def test_schemas_are_valid_json_schemas(schemas):
-    assert set(schemas) == {"telemetry", "fault-event", "command", "simulator-status"}
+    assert set(schemas) == {
+        "telemetry",
+        "fault-event",
+        "command",
+        "simulator-status",
+        "vehicle-registration",
+    }
     for schema in schemas.values():
         Draft202012Validator.check_schema(schema)
 
@@ -36,6 +42,17 @@ def test_every_published_message_matches_its_schema(simulator, publisher, schema
         kind = topic.rsplit("/", 1)[-1]
         schema = {"telemetry": "telemetry", "events": "fault-event", "status": "simulator-status"}
         validate(schemas[schema[kind]], payload)
+
+
+@pytest.mark.parametrize("hub_id", [None, HUB_SALINAS])
+def test_registrations_built_like_the_platform_match_the_schema_and_are_parsed(schemas, hub_id):
+    import json
+
+    payload = json.loads(registration(hub_id))
+
+    validate(schemas["vehicle-registration"], payload)
+    parsed = messages.parse_registration(payload)
+    assert (parsed.hub_id, parsed.position.lat) == (hub_id, 40.6405)
 
 
 def test_offline_last_will_matches_the_status_schema(schemas):

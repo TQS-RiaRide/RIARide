@@ -38,18 +38,20 @@ function ridingTrip(startedMsAgo: number): Trip {
 describe('TripPage', () => {
   // BR13: the page waits for telemetry to confirm the unlock, then shows the running clock (BR7).
   it('shows the unlock in progress, then the ride once telemetry confirms it', async () => {
-    let offsetMs = 0;
-    const backend = createDemoBackend({ latencyMs: 0, now: () => Date.now() + offsetMs });
-    await backend.buyPass('STAY', 'pm_card_visa', 'key-1');
-    const trip = await backend.startTrip('EB-401');
-    await renderApp({ path: `/guest/trips/${trip.id}`, user: 'guest', backend });
+    const starting: Trip = { ...ridingTrip(0), status: 'STARTING', startedAt: null };
+    let telemetry: Trip = starting;
+    await renderApp({
+      path: '/guest/trips/trip-1',
+      user: 'guest',
+      backend: { ...createDemoBackend({ latencyMs: 0 }), trip: () => Promise.resolve(telemetry) },
+    });
 
     expect(await screen.findByRole('heading', { level: 1, name: /Unlocking/ })).toBeInTheDocument();
     expect(screen.getByText('Unlocking…')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'End trip' })).not.toBeInTheDocument();
 
     act(() => {
-      offsetMs = 3000;
+      telemetry = ridingTrip(0);
     });
 
     expect(

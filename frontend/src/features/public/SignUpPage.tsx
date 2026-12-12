@@ -8,6 +8,7 @@ import { Button } from '../../components/ui/ui';
 import { isSupportedLanguage } from '../../i18n/config';
 import { ProblemError } from '../../backend/problem';
 import { refusedFields, useErrorText } from '../../lib/errors';
+import { stayStartOptions } from '../../lib/stayStart';
 import { useAuth } from '../auth/useAuth';
 import Wordmark from '../shell/Wordmark';
 import './public.css';
@@ -26,7 +27,7 @@ function normalizeStayCode(value: string): string {
 }
 
 // Refusals of the code itself, which the backend answers without naming a field.
-const STAY_CODE_REFUSALS = new Set(['Invalid stay code', 'Stay already ended']);
+const STAY_CODE_REFUSALS = new Set(['Invalid stay code', 'Stay already ended', 'Stay not started']);
 
 /**
  * Something before an @, and after it a domain with a dot that is neither first nor last; no
@@ -112,16 +113,21 @@ export default function SignUpPage() {
       setInvalid(refused);
       focusFirst(refused);
       setError(
-        errorText(failure, {
-          '422:Invalid stay code': 'landing:signUpForm.errors.stayCodeUnknown',
-          '422:Stay already ended': 'landing:signUpForm.errors.stayEnded',
-          '422:Account details rejected': 'landing:signUpForm.errors.invalid',
-          '409': 'landing:signUpForm.errors.taken',
-          '422': 'landing:signUpForm.errors.stayCodeUnknown',
-          '400': refused[0]
-            ? `landing:signUpForm.errors.${refused[0]}`
-            : 'landing:signUpForm.errors.invalid',
-        }),
+        errorText(
+          failure,
+          {
+            '422:Invalid stay code': 'landing:signUpForm.errors.stayCodeUnknown',
+            '422:Stay already ended': 'landing:signUpForm.errors.stayEnded',
+            '422:Stay not started': 'landing:signUpForm.errors.stayNotStarted',
+            '422:Account details rejected': 'landing:signUpForm.errors.invalid',
+            '409': 'landing:signUpForm.errors.taken',
+            '422': 'landing:signUpForm.errors.stayCodeUnknown',
+            '400': refused[0]
+              ? `landing:signUpForm.errors.${refused[0]}`
+              : 'landing:signUpForm.errors.invalid',
+          },
+          stayStartOptions(failure, i18n.language),
+        ),
       );
     } finally {
       setSending(false);

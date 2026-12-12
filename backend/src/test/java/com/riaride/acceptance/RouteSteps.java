@@ -3,7 +3,6 @@ package com.riaride.acceptance;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -27,13 +26,6 @@ public class RouteSteps {
     this.context = context;
     this.users = users;
     this.jdbc = jdbc;
-  }
-
-  // Before the vehicles (7000) and hubs (HubSteps) are removed: route stops reference hubs.
-  @Before(order = 6000)
-  public void removeRoutes() {
-    jdbc.update("delete from route_stop");
-    jdbc.update("delete from suggested_route");
   }
 
   @Given("a tourist spot hub {string}")

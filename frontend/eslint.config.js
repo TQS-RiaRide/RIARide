@@ -7,7 +7,14 @@ import prettier from 'eslint-config-prettier';
 // QA Manual, section 3.1: typescript-eslint strict rules, react-hooks rules,
 // formatting left to Prettier.
 export default defineConfig([
-  globalIgnores(['dist', 'dist_keycloak', 'coverage', 'public/keycloakify-dev-resources']),
+  globalIgnores([
+    'dist',
+    'dist_keycloak',
+    'coverage',
+    'public/keycloakify-dev-resources',
+    // Generated from the OpenAPI document (npm run api:types).
+    'src/backend/api.gen.ts',
+  ]),
   js.configs.recommended,
   tseslint.configs.strict,
   {

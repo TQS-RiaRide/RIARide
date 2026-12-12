@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 // An operator opens a ticket for a faulty bike (RIA-92): POST /api/v1/tickets.
 // SecurityConfiguration
 // also restricts it to these roles, so another role gets 403 before the body is read. Reading a
-// ticket back comes with the ticket list (RIA-93, RIA-120), so the response has no Location yet.
+// ticket back comes with the ticket list (RIA-93, RIA-95), so the response has no Location yet.
 @RestController
 class OpenTicketController {
 

@@ -100,6 +100,7 @@ A merge to `main` builds and tests in GitHub Actions, pushes versioned images to
 | `riaride/vehicles/{id}/telemetry` | Simulator to platform | Battery, position or hub, lock state |
 | `riaride/vehicles/{id}/events` | Simulator to platform | Fault events |
 | `riaride/vehicles/{id}/commands` | Platform to simulator | `UNLOCK`, `LOCK` |
+| `riaride/vehicles/{id}/registration` | Platform to simulator | Retained: the vehicles that exist and where each one is |
 | `riaride/simulator/status` | Simulator to platform | Retained status and last will |
 
 The message formats are JSON Schemas in [`contracts/mqtt/`](../../../contracts/mqtt/), shared by the simulator and the backend adapter. `{id}` in the topics is the vehicle code (for example, `EB-101`), not the platform's vehicle id. `hubId` is the platform's hub id, so the simulator's demo fleet uses the same hub ids as the seed data. `hubId` is optional on `LOCK`: without it, the vehicle locks where it is. Every command carries `emittedAt`, and the simulator ignores a command older than 30 s (BR13), so an `UNLOCK` the platform already gave up on is not applied when the simulator reconnects.

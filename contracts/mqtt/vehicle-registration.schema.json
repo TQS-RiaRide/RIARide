@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://riaride.example/contracts/mqtt/vehicle-registration.schema.json",
+  "title": "Vehicle registration",
+  "description": "Published retained by the platform on riaride/vehicles/{vehicleId}/registration, QoS 1, when a vehicle is registered and again on every connection to the broker for the vehicles it holds, so a simulator that starts later still learns of them. hubId is the hub the vehicle is docked at, or null while it is ridden; position is that hub's, or the vehicle's last known one. A simulator that already knows the vehicle ignores the message.",
+  "type": "object",
+  "required": ["messageId", "emittedAt", "hubId", "position"],
+  "additionalProperties": false,
+  "properties": {
+    "messageId": { "type": "string", "format": "uuid" },
+    "emittedAt": { "type": "string", "format": "date-time" },
+    "hubId": { "type": ["string", "null"], "minLength": 1 },
+    "position": {
+      "type": "object",
+      "required": ["lat", "lon"],
+      "additionalProperties": false,
+      "properties": {
+        "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+        "lon": { "type": "number", "minimum": -180, "maximum": 180 }
+      }
+    }
+  }
+}

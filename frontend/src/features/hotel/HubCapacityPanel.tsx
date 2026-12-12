@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { HOTELS } from '../../backend/hotels';
 import { useChangeHubCapacity, useHubs } from '../../backend/queries';
 import type { Hub } from '../../backend/types';
+import LoadError from '../../components/ui/LoadError';
 import { Button, Panel, Skeleton } from '../../components/ui/ui';
 import { useErrorText } from '../../lib/errors';
 import { useAuth } from '../auth/useAuth';
@@ -45,9 +46,7 @@ export default function HubCapacityPanel() {
       )}
       {hubs.isPending && <Skeleton width={180} height={14} />}
       {hubs.isError && (
-        <p role="alert" className="form-error">
-          {t('capacity.errors.load')}
-        </p>
+        <LoadError message={t('capacity.errors.load')} onRetry={() => void hubs.refetch()} />
       )}
       {hubs.isSuccess && editable.length === 0 && (
         <p className="prices-intro">{t('capacity.none')}</p>

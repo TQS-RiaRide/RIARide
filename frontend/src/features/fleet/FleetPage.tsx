@@ -3,8 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { PATHS } from '../../app/paths';
-import { useChangeVehicleStatus, useFleet, useHubs, useTickets } from '../../backend/queries';
+import {
+  useChangeVehicleStatus,
+  useFleet,
+  useFleetDashboard,
+  useHubs,
+} from '../../backend/queries';
 import type { FleetVehicle, VehicleStatus } from '../../backend/types';
+import LoadError from '../../components/ui/LoadError';
 import { Button } from '../../components/ui/ui';
 import { useErrorText } from '../../lib/errors';
 import { formatRelative } from '../../lib/format';
@@ -43,7 +49,7 @@ export default function FleetPage() {
   const [params, setParams] = useSearchParams();
   const fleet = useFleet();
   const hubs = useHubs();
-  const tickets = useTickets();
+  const dashboard = useFleetDashboard();
   const changeStatus = useChangeVehicleStatus();
   const now = useNow(5000);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -159,7 +165,9 @@ export default function FleetPage() {
                 ? t('refreshing')
                 : updatedAt
                   ? t('updated', { when: formatRelative(updatedAt, now, i18n.language) })
-                  : t('loading')}
+                  : fleet.isError
+                    ? null
+                    : t('loading')}
             </span>
           </p>
         </div>
@@ -176,11 +184,19 @@ export default function FleetPage() {
       <div className="page-grid">
         <div className="page-grid-2">
           <HubOccupancy
-            hubs={hubs.data}
-            loading={hubs.isPending}
+            hubs={dashboard.data?.hubs}
+            loading={dashboard.isPending}
             selectedHubId={hubId}
             onSelect={(id) => setParam('hub', id)}
             onRegisterHub={() => setHubOpen(true)}
+            error={
+              (dashboard.isError || hubs.isError) && (
+                <LoadError
+                  message={t('loadError.hubs')}
+                  onRetry={() => void (dashboard.isError ? dashboard.refetch() : hubs.refetch())}
+                />
+              )
+            }
           />
           <section aria-labelledby="sla-title" className="panel sq">
             <header className="panel-head">
@@ -195,13 +211,25 @@ export default function FleetPage() {
                 </div>
               )}
             </header>
-            <TicketList tickets={tickets.data?.slice(0, 4)} loading={tickets.isPending} compact />
+            <div className="ticket-scroll" role="group" aria-labelledby="sla-title" tabIndex={0}>
+              <TicketList
+                tickets={dashboard.data?.openTickets}
+                loading={dashboard.isPending}
+                retryLoad={dashboard.isError ? () => void dashboard.refetch() : undefined}
+                compact
+              />
+            </div>
           </section>
         </div>
 
         <VehiclesTable
           vehicles={fleet.data}
           loading={fleet.isPending}
+          error={
+            fleet.isError && (
+              <LoadError message={t('loadError.bikes')} onRetry={() => void fleet.refetch()} />
+            )
+          }
           query={query}
           status={status}
           hub={hub}

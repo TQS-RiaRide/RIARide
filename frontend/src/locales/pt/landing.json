@@ -52,6 +52,7 @@
       "stayCode": "Indique o código de estadia da receção.",
       "stayCodeUnknown": "Este código de estadia não é válido. Confirme-o na receção. Se já criou conta com este código, inicie sessão.",
       "stayEnded": "Esta estadia já terminou, por isso o código deixou de funcionar. Fale com a receção.",
+      "stayNotStarted": "A sua estadia começa a {{date}}. Pode criar a conta a partir desse dia.",
       "taken": "Já existe uma conta com este email. Entre com ela.",
       "invalid": "Verifique os campos e tente novamente."
     }
