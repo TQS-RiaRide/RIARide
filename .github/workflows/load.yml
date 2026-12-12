@@ -1,0 +1,208 @@
+name: Load
+
+# The k6 book-and-start load test (T5; QA Manual 5.4) against staging, on demand. It runs the smoke
+# scenario, then the chosen one (load or peak) unless that is smoke, and keeps the summaries as an
+# artifact for 90 days. Thresholds: SLO1 and SLO2 of the Product Specification (load/README.md).
+#
+# - seed: on the VM, resets the loadtest data (infra/loadtest/) and restarts the backend and the
+#   simulator, so the simulator answers the loadtest bikes. It runs on the self-hosted runner
+#   because the database and Keycloak's admin API are not reachable from outside the VM.
+# - k6: the load generator, by default on a GitHub-hosted runner, so it does not take the VM's CPU
+#   from the stack it measures. If staging refuses connections from outside the university, run
+#   with generator "vm" (QA Manual 5.4 allows it); run-info.txt records which one ran.
+# - cleanup: on the VM, always, removes the loadtest data, so its hubs, bikes and guests never stay
+#   on staging's dashboards.
+#
+# The whole run holds the deploy-staging concurrency group, the one the Deploy job takes for
+# staging: a run waits for a deploy in progress, and a deploy waits for the run.
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Scenario run after the smoke test
+        required: true
+        type: choice
+        options: [load, peak, smoke]
+        default: load
+      generator:
+        description: Where k6 runs (vm only if staging cannot be reached from GitHub)
+        required: true
+        type: choice
+        options: [github-hosted, vm]
+        default: github-hosted
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+env:
+  K6_IMAGE: grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e
+
+jobs:
+  seed:
+    name: Seed the loadtest data on staging
+    runs-on: [self-hosted, riaride-deploy]
+    timeout-minutes: 15
+    environment: staging
+    outputs:
+      image_tag: ${{ steps.image.outputs.image_tag }}
+    env:
+      # The same settings as the Deploy job (deploy.yml): lib.sh requires them all.
+      PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+      HTTPS_PORT: ${{ vars.HTTPS_PORT }}
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      KEYCLOAK_DB_PASSWORD: ${{ secrets.KEYCLOAK_DB_PASSWORD }}
+      KEYCLOAK_ADMIN_PASSWORD: ${{ secrets.KEYCLOAK_ADMIN_PASSWORD }}
+      KEYCLOAK_BACKEND_CLIENT_SECRET: ${{ secrets.KEYCLOAK_BACKEND_CLIENT_SECRET }}
+      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+      DEMO_ADMIN_PASSWORD: ${{ secrets.DEMO_ADMIN_PASSWORD }}
+      DEMO_OPERATOR_PASSWORD: ${{ secrets.DEMO_OPERATOR_PASSWORD }}
+      DEMO_TECHNICIAN_PASSWORD: ${{ secrets.DEMO_TECHNICIAN_PASSWORD }}
+      DEMO_MANAGER_PASSWORD: ${{ secrets.DEMO_MANAGER_PASSWORD }}
+      DEMO_GUEST_PASSWORD: ${{ secrets.DEMO_GUEST_PASSWORD }}
+      # The password of the Keycloak users loadtest.001 to loadtest.050, set when they are created.
+      LOADTEST_GUEST_PASSWORD: ${{ secrets.LOADTEST_GUEST_PASSWORD }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: infra
+          fetch-depth: 0
+
+      # The scripts run with staging's secrets, so they must come from reviewed history.
+      - name: Check that the infra/ commit is on main
+        run: |
+          # Fully qualified, so a tag named origin/main cannot stand in for the branch.
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
+            echo "::error::$(git rev-parse HEAD) is not a commit of main; nothing is seeded."
+            exit 1
+          fi
+
+      - name: Read the image tag staging runs
+        id: image
+        run: |
+          image="$(docker inspect riaride-staging-backend-1 --format '{{.Config.Image}}')"
+          echo "image_tag=${image##*:}" >> "$GITHUB_OUTPUT"
+
+      - name: Seed
+        env:
+          IMAGE_TAG: ${{ steps.image.outputs.image_tag }}
+        run: infra/deploy/loadtest-data.sh staging seed
+
+  k6:
+    name: k6 (${{ inputs.scenario }}, ${{ inputs.generator }})
+    needs: seed
+    runs-on: ${{ inputs.generator == 'vm' && fromJSON('["self-hosted","riaride-deploy"]') || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    environment: staging
+    env:
+      SCENARIO: ${{ inputs.scenario }}
+      GENERATOR: ${{ inputs.generator }}
+      IMAGE_TAG: ${{ needs.seed.outputs.image_tag }}
+      PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+      LOADTEST_GUEST_PASSWORD: ${{ secrets.LOADTEST_GUEST_PASSWORD }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: load
+
+      - name: Record the run
+        run: |
+          mkdir -p load/results
+          {
+            echo "date (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "commit: $GITHUB_SHA"
+            echo "staging image tag: $IMAGE_TAG"
+            echo "generator: $GENERATOR ($RUNNER_NAME)"
+            echo "scenario: $SCENARIO"
+          } | tee load/results/run-info.txt
+
+      # BASE_URL is the public address: the frontend's nginx forwards /api/v1 to the backend.
+      # Keycloak is under /auth, and riaride-spa redirects to PUBLIC_URL (configure-realm.sh).
+      # Staging's certificate is self-signed.
+      - name: Smoke
+        run: |
+          set -o pipefail
+          # On a GitHub-hosted runner, k6 runs as the runner's user so it can write load/results.
+          # The VM's Docker is rootless: there the container's root is the runner's user already.
+          user_args=()
+          if [ "$GENERATOR" != vm ]; then user_args=(--user "$(id -u):$(id -g)"); fi
+          docker run --rm "${user_args[@]}" --network host \
+            -e SCENARIO=smoke -e BASE_URL="$PUBLIC_URL" -e KEYCLOAK_URL="$PUBLIC_URL/auth" \
+            -e REDIRECT_URI="$PUBLIC_URL/" -e K6_INSECURE_SKIP_TLS_VERIFY=true \
+            -e LOADTEST_GUEST_PASSWORD -e K6_NO_COLOR=true \
+            -v "$PWD/load:/load:ro" -v "$PWD/load/results:/load/results" \
+            "$K6_IMAGE" run --quiet --summary-export /load/results/smoke-summary.json \
+            /load/book-and-start.js | tee load/results/smoke.txt
+
+      - name: ${{ inputs.scenario }}
+        if: inputs.scenario != 'smoke'
+        run: |
+          set -o pipefail
+          # On a GitHub-hosted runner, k6 runs as the runner's user so it can write load/results.
+          # The VM's Docker is rootless: there the container's root is the runner's user already.
+          user_args=()
+          if [ "$GENERATOR" != vm ]; then user_args=(--user "$(id -u):$(id -g)"); fi
+          docker run --rm "${user_args[@]}" --network host \
+            -e SCENARIO -e BASE_URL="$PUBLIC_URL" -e KEYCLOAK_URL="$PUBLIC_URL/auth" \
+            -e REDIRECT_URI="$PUBLIC_URL/" -e K6_INSECURE_SKIP_TLS_VERIFY=true \
+            -e LOADTEST_GUEST_PASSWORD -e K6_NO_COLOR=true \
+            -v "$PWD/load:/load:ro" -v "$PWD/load/results:/load/results" \
+            "$K6_IMAGE" run --quiet --summary-export "/load/results/$SCENARIO-summary.json" \
+            /load/book-and-start.js | tee "load/results/$SCENARIO.txt"
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: k6-${{ inputs.scenario }}-${{ github.run_id }}
+          path: load/results/
+          if-no-files-found: warn
+          retention-days: 90
+
+  cleanup:
+    name: Remove the loadtest data from staging
+    needs: [seed, k6]
+    if: always() && needs.seed.result != 'skipped'
+    runs-on: [self-hosted, riaride-deploy]
+    timeout-minutes: 15
+    environment: staging
+    env:
+      PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+      HTTPS_PORT: ${{ vars.HTTPS_PORT }}
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      KEYCLOAK_DB_PASSWORD: ${{ secrets.KEYCLOAK_DB_PASSWORD }}
+      KEYCLOAK_ADMIN_PASSWORD: ${{ secrets.KEYCLOAK_ADMIN_PASSWORD }}
+      KEYCLOAK_BACKEND_CLIENT_SECRET: ${{ secrets.KEYCLOAK_BACKEND_CLIENT_SECRET }}
+      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+      DEMO_ADMIN_PASSWORD: ${{ secrets.DEMO_ADMIN_PASSWORD }}
+      DEMO_OPERATOR_PASSWORD: ${{ secrets.DEMO_OPERATOR_PASSWORD }}
+      DEMO_TECHNICIAN_PASSWORD: ${{ secrets.DEMO_TECHNICIAN_PASSWORD }}
+      DEMO_MANAGER_PASSWORD: ${{ secrets.DEMO_MANAGER_PASSWORD }}
+      DEMO_GUEST_PASSWORD: ${{ secrets.DEMO_GUEST_PASSWORD }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: infra
+          fetch-depth: 0
+
+      - name: Check that the infra/ commit is on main
+        run: |
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
+            echo "::error::$(git rev-parse HEAD) is not a commit of main; nothing is removed."
+            exit 1
+          fi
+
+      # The tag the seed job read; loadtest-data.sh reads it again if the seed failed before that.
+      - name: Remove
+        env:
+          IMAGE_TAG: ${{ needs.seed.outputs.image_tag }}
+        run: infra/deploy/loadtest-data.sh staging remove

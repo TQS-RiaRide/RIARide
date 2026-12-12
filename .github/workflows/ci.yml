@@ -294,6 +294,25 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # Unit tests of the k6 load test's pure helpers (login, workload model, scenarios). The load
+  # test itself runs on demand against staging (load.yml), not on every build.
+  load-scripts:
+    name: Load test helpers
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: load
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      # No dependencies: node:test only.
+      - run: npm test
+
   # SonarQube Cloud analysis of the backend, frontend and simulator, with
   # JaCoCo, Vitest LCOV and coverage.py coverage (QA Manual, section 3.3).
   # It runs after the build jobs, from their compiled classes and coverage
@@ -391,7 +410,7 @@ jobs:
 
   result:
     name: CI result
-    needs: [backend, backend-dependencies, frontend, simulator, tools, sonar]
+    needs: [backend, backend-dependencies, frontend, simulator, tools, load-scripts, sonar]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -413,16 +432,17 @@ jobs:
           FRONTEND: ${{ needs.frontend.result }}
           SIMULATOR: ${{ needs.simulator.result }}
           TOOLS: ${{ needs.tools.result }}
+          LOAD_SCRIPTS: ${{ needs.load-scripts.result }}
           SONAR: ${{ needs.sonar.result }}
           SCAN_MAY_SKIP: ${{ github.event_name == 'push' && github.ref != 'refs/heads/dev' && github.ref != 'refs/heads/main' }}
         run: |
-          echo "backend=$BACKEND backend-dependencies=$BACKEND_DEPENDENCIES frontend=$FRONTEND simulator=$SIMULATOR tools=$TOOLS sonar=$SONAR"
+          echo "backend=$BACKEND backend-dependencies=$BACKEND_DEPENDENCIES frontend=$FRONTEND simulator=$SIMULATOR tools=$TOOLS load-scripts=$LOAD_SCRIPTS sonar=$SONAR"
           if [ "$BACKEND_DEPENDENCIES" = "skipped" ] && [ "$SCAN_MAY_SKIP" = "true" ]; then
             echo "::notice::Backend dependency scan skipped (push to a branch other than dev or main): the pull request run scans the dependencies."
           elif [ "$BACKEND_DEPENDENCIES" != "success" ]; then
             exit 1
           fi
-          if [ "$BACKEND" != "success" ] || [ "$FRONTEND" != "success" ] || [ "$SIMULATOR" != "success" ] || [ "$TOOLS" != "success" ]; then
+          if [ "$BACKEND" != "success" ] || [ "$FRONTEND" != "success" ] || [ "$SIMULATOR" != "success" ] || [ "$TOOLS" != "success" ] || [ "$LOAD_SCRIPTS" != "success" ]; then
             exit 1
           fi
           if [ "$SONAR" = "skipped" ]; then
