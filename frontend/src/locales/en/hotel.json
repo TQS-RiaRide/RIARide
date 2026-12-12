@@ -83,7 +83,7 @@
     "changed_other": "{{hub}} now takes {{count}} bikes.",
     "none": "There are no hubs at your hotel yet.",
     "errors": {
-      "invalid": "Enter a whole number of bikes, at least 1.",
+      "invalid": "Enter a whole number of bikes, from 1 to 50.",
       "forbidden": "You can only change the hubs of your hotel.",
       "belowDocked": "More bikes are docked there now. Move some first.",
       "load": "The hubs could not be loaded. Try again in a moment."

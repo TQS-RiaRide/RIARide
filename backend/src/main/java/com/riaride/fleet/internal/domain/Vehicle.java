@@ -2,6 +2,7 @@ package com.riaride.fleet.internal.domain;
 
 import com.riaride.fleet.FaultHandling;
 import com.riaride.fleet.ServiceReturn;
+import com.riaride.fleet.VehicleBatteryTooLowException;
 import com.riaride.fleet.VehicleNotBookableException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -158,19 +159,29 @@ public class Vehicle implements Persistable<UUID> {
   }
 
   /**
-   * Tells whether the vehicle can be booked: only when available and the battery is at or above the
-   * policy's minimum (BR12).
+   * Tells whether the vehicle can be booked: only when available, not reporting itself unlocked
+   * (RIA-1134: then it may no longer be at its hub), and the battery is at or above the policy's
+   * minimum (BR12).
    */
   public boolean isBookable(BookingBatteryPolicy policy) {
-    return status == VehicleStatus.AVAILABLE && policy.allowsBooking(battery());
+    return status == VehicleStatus.AVAILABLE
+        && lockState != LockState.UNLOCKED
+        && policy.allowsBooking(battery());
   }
 
   /**
    * Reserves the vehicle for a trip that is starting (RIA-54); the same rule as booking applies.
    *
-   * @throws VehicleNotBookableException when the vehicle is not bookable under the policy (BR12)
+   * @throws VehicleNotBookableException when the vehicle is not bookable under the policy (BR12): a
+   *     {@link VehicleBatteryTooLowException} when it is available but its battery reading is below
+   *     the minimum (RIA-1156)
    */
   public void reserve(BookingBatteryPolicy policy) {
+    if (status == VehicleStatus.AVAILABLE
+        && battery() != null
+        && !policy.allowsBooking(battery())) {
+      throw new VehicleBatteryTooLowException(policy.minimumPercent());
+    }
     if (!isBookable(policy)) {
       throw new VehicleNotBookableException();
     }
@@ -242,8 +253,8 @@ public class Vehicle implements Persistable<UUID> {
    * Docks the vehicle at the hub where its trip ended (RIA-55, BR10).
    *
    * <p>The vehicle can then be booked again, unless a fault was reported during the trip (RIA-92):
-   * then it is in maintenance. Whether the hub has a free slot needs the other vehicles, so
-   * VehicleDockingService checks it.
+   * then it is in maintenance. Its lock state is unknown until its next reading. Whether the hub
+   * has a free slot needs the other vehicles, so VehicleDockingService checks it.
    *
    * @throws IllegalArgumentException when the hub id is null
    * @throws IllegalStateException when the vehicle is not in use
@@ -258,6 +269,9 @@ public class Vehicle implements Persistable<UUID> {
     this.status = maintenancePending ? VehicleStatus.MAINTENANCE : VehicleStatus.AVAILABLE;
     this.maintenancePending = false;
     this.hubId = hubId;
+    // The ride's readings said UNLOCKED; the bike is sent LOCK at this hub, so the lock state is
+    // unknown until it reports again (RIA-1134).
+    this.lockState = null;
   }
 
   /**
