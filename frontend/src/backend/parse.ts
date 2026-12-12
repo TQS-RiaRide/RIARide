@@ -7,6 +7,7 @@ import type {
   Hub,
   HubCapacity,
   HubVehicle,
+  ListedVehicle,
   Kpis,
   TechMetrics,
   Pass,
@@ -161,16 +162,19 @@ export function parseHubVehicle(value: unknown): HubVehicle {
     status: oneOf<VehicleStatus>(r, 'status', VEHICLE_STATUSES, 'vehicle'),
     batteryPct: optNum(r, 'batteryPct'),
     bookable: r.bookable === true,
-    lockState: r.lockState === 'LOCKED' || r.lockState === 'UNLOCKED' ? r.lockState : null,
-    reportedHubId: optStr(r, 'reportedHubId'),
-    lastTelemetryAt: optStr(r, 'lastTelemetryAt'),
   };
 }
 
 /** A bike as the whole fleet lists it (GET /api/v1/vehicles); no hubId when it is at no hub. */
-export function parseListedVehicle(value: unknown): HubVehicle & { hubId: string | null } {
+export function parseListedVehicle(value: unknown): ListedVehicle {
   const r = object<'ListedVehicle'>(value, 'vehicle');
-  return { ...parseHubVehicle(value), hubId: optStr(r, 'hubId') };
+  return {
+    ...parseHubVehicle(value),
+    hubId: optStr(r, 'hubId'),
+    lockState: r.lockState === 'LOCKED' || r.lockState === 'UNLOCKED' ? r.lockState : null,
+    reportedHubId: optStr(r, 'reportedHubId'),
+    lastTelemetryAt: optStr(r, 'lastTelemetryAt'),
+  };
 }
 
 export function parseVehicle(value: unknown): Vehicle {

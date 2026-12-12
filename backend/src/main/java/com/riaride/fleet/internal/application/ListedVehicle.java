@@ -1,8 +1,10 @@
 package com.riaride.fleet.internal.application;
 
+import com.riaride.fleet.internal.domain.LockState;
 import com.riaride.fleet.internal.domain.Vehicle;
 import com.riaride.fleet.internal.domain.VehicleStatus;
 import com.riaride.fleet.internal.domain.VehicleType;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -16,6 +18,9 @@ import java.util.UUID;
  *     reading
  * @param bookable whether a guest can book the vehicle now (BR12)
  * @param hubId the hub the vehicle is docked at, or null for a vehicle in use or retired
+ * @param lockState the lock state of the latest reading, or null when unknown (RIA-1135)
+ * @param reportedHubId the hub the latest reading named, or null when it named none
+ * @param lastTelemetryAt when the latest reading was taken, or null before the first one
  */
 public record ListedVehicle(
     UUID id,
@@ -24,7 +29,10 @@ public record ListedVehicle(
     VehicleStatus status,
     Integer batteryPct,
     boolean bookable,
-    UUID hubId) {
+    UUID hubId,
+    LockState lockState,
+    UUID reportedHubId,
+    Instant lastTelemetryAt) {
 
   static ListedVehicle of(Vehicle vehicle, boolean bookable) {
     var battery = vehicle.battery();
@@ -35,6 +43,9 @@ public record ListedVehicle(
         vehicle.getStatus(),
         battery == null ? null : battery.percent(),
         bookable,
-        vehicle.getHubId());
+        vehicle.getHubId(),
+        vehicle.getLockState(),
+        vehicle.getReportedHubId(),
+        vehicle.getLastTelemetryAt());
   }
 }

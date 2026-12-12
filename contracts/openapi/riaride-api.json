@@ -1799,6 +1799,18 @@
           "hubId" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "lockState" : {
+            "type" : "string",
+            "enum" : [ "LOCKED", "UNLOCKED" ]
+          },
+          "reportedHubId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "lastTelemetryAt" : {
+            "type" : "string",
+            "format" : "date-time"
           }
         }
       },
@@ -1930,18 +1942,6 @@
           },
           "bookable" : {
             "type" : "boolean"
-          },
-          "lockState" : {
-            "type" : "string",
-            "enum" : [ "LOCKED", "UNLOCKED" ]
-          },
-          "reportedHubId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "lastTelemetryAt" : {
-            "type" : "string",
-            "format" : "date-time"
           }
         }
       },
