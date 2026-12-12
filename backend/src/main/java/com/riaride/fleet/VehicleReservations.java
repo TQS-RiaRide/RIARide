@@ -20,6 +20,14 @@ public interface VehicleReservations {
   ReservedVehicle reserve(String vehicleCode);
 
   /**
+   * Checks that a held bike still has enough battery to be ridden (BR12, RIA-1155). The refusal
+   * does not roll back the caller's transaction, so the caller can end the hold.
+   *
+   * @throws VehicleBatteryTooLowException when its latest battery reading is below the minimum
+   */
+  void requireBatteryToRide(UUID vehicleId);
+
+  /**
    * Tells whether a held reservation's bike is still reserved (RIA-92).
    *
    * @return false for an unknown bike or one that left RESERVED, for example once a ticket took it

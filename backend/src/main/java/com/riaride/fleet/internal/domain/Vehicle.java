@@ -2,6 +2,7 @@ package com.riaride.fleet.internal.domain;
 
 import com.riaride.fleet.FaultHandling;
 import com.riaride.fleet.ServiceReturn;
+import com.riaride.fleet.VehicleBatteryTooLowException;
 import com.riaride.fleet.VehicleNotBookableException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -168,13 +169,31 @@ public class Vehicle implements Persistable<UUID> {
   /**
    * Reserves the vehicle for a trip that is starting (RIA-54); the same rule as booking applies.
    *
-   * @throws VehicleNotBookableException when the vehicle is not bookable under the policy (BR12)
+   * @throws VehicleNotBookableException when the vehicle is not bookable under the policy (BR12): a
+   *     {@link VehicleBatteryTooLowException} when it is available but its battery reading is below
+   *     the minimum (RIA-1156)
    */
   public void reserve(BookingBatteryPolicy policy) {
+    if (status == VehicleStatus.AVAILABLE) {
+      requireBatteryToRide(policy);
+    }
     if (!isBookable(policy)) {
       throw new VehicleNotBookableException();
     }
     this.status = VehicleStatus.RESERVED;
+  }
+
+  /**
+   * Checks the battery again before a held bike is ridden: it may have fallen while the bike was
+   * held (BR12, RIA-1155). A bike with no reading yet is left to the other checks.
+   *
+   * @throws VehicleBatteryTooLowException when the latest battery reading is below the minimum
+   */
+  public void requireBatteryToRide(BookingBatteryPolicy policy) {
+    var level = battery();
+    if (level != null && !policy.allowsBooking(level)) {
+      throw new VehicleBatteryTooLowException(policy.minimumPercent());
+    }
   }
 
   /**

@@ -289,6 +289,29 @@ class StartTripApiIT {
     assertThat(bikeStatus("EB-202")).isEqualTo("AVAILABLE");
   }
 
+  // BR12 is checked again when a held bike is started (Product Owner, RIA-1155): its battery fell
+  // below 20 % while it was held, so the start is refused, the hold ends and the bike is available
+  // again, and the pass can take another bike at once.
+  @Requirement("RIA-59")
+  @Test
+  void shouldRefuseAHeldBikeWhoseBatteryFellBelow20PercentAndEndItsHold() throws Exception {
+    start(RITA, "EB-201").andExpect(status().isAccepted());
+    jdbc.update(
+        "update trip set status = 'FAILED', failed_at = requested_at + interval '30 seconds'");
+    jdbc.update("update vehicle set battery_pct = 19 where code = 'EB-201'");
+
+    start(RITA, "EB-201")
+        .andExpect(status().isConflict())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value("Battery too low"));
+
+    assertThat(jdbc.queryForObject("select status from reservation", String.class))
+        .isEqualTo("CANCELLED");
+    assertThat(bikeStatus("EB-201")).isEqualTo("AVAILABLE");
+    assertThat(tripsInProgress()).isZero();
+    start(RITA, "EB-202").andExpect(status().isAccepted());
+  }
+
   // Codes are unique regardless of case (V6): the code as the guest types it finds the bike, and a
   // retry in other casing reuses the held reservation instead of a 409.
   @Requirement("RIA-54")
