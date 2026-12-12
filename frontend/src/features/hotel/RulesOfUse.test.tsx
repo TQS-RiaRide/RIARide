@@ -144,14 +144,15 @@ describe('Hub capacity', () => {
     );
   });
 
-  it('refuses a capacity that is not a whole number of at least 1', async () => {
+  // At most 50 slots (Product Owner, RIA-1154).
+  it.each(['0', '51', '1000'])('refuses a capacity of %s, outside 1 to 50', async (capacity) => {
     const changeHubCapacity = vi.fn();
     const panel = await hubCapacity('admin', {
       ...createDemoBackend({ latencyMs: 0 }),
       changeHubCapacity,
     });
     const field = await within(panel).findByLabelText('Capacity of Marés Centro');
-    await type(field, '0');
+    await type(field, capacity);
 
     await act(async () => {
       fireEvent.click(
@@ -159,7 +160,7 @@ describe('Hub capacity', () => {
       );
     });
 
-    expect(field).toHaveAccessibleDescription('Enter a whole number of bikes, at least 1.');
+    expect(field).toHaveAccessibleDescription('Enter a whole number of bikes, from 1 to 50.');
     expect(changeHubCapacity).not.toHaveBeenCalled();
   });
 });
