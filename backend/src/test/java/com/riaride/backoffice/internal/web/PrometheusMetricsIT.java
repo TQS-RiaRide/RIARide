@@ -80,7 +80,14 @@ class PrometheusMetricsIT {
   private void publishReadingTwoSecondsOld() {
     events.publishEvent(
         new VehicleTelemetryReceived(
-            "EB-PROM", "msg-prom", clock.instant().minusSeconds(2), 80, null, "LOCKED"));
+            "EB-PROM",
+            "msg-prom",
+            clock.instant().minusSeconds(2),
+            80,
+            null,
+            "LOCKED",
+            40.6405,
+            -8.7538));
   }
 
   // The number on the line of this series, whose name is followed by a space or a brace, never a
