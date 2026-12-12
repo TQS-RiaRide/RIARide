@@ -2,7 +2,7 @@
   "title": "Fleet",
   "loading": "Loading the fleet…",
   "refreshing": "Updating…",
-  "updated": "Updated {{when}}",
+  "updated": "List refreshed {{when}}",
   "actions": {
     "registerHub": "Register hub",
     "registerBike": "Register bike",
