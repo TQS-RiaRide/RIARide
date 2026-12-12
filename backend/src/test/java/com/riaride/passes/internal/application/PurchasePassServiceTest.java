@@ -556,20 +556,21 @@ class PurchasePassServiceTest {
     verifyNoInteractions(gateway, book);
   }
 
-  // Only a PENDING pass under the key is a reservation to retry; a pass the key already turned into
-  // something else is not charged again as if it were pending.
+  // A pass under the key that is no longer pending is not charged again as if it were a retry: the
+  // guest holds an open pass, so the purchase is refused before the gateway is called.
   @Requirement("RIA-52")
   @Test
-  void shouldReserveAgainWhenThePassUnderTheKeyIsNoLongerPending() {
+  void shouldRefuseWithoutChargingWhenThePassUnderTheKeyIsNoLongerPending() {
     givenGuestCanBuy(PassType.STAY, 2500, 5000);
     var paid = quotedPass(2500, 5000);
     paid.confirmPayment();
     when(passes.findById(paid.getId())).thenReturn(Optional.of(paid));
-    when(gateway.purchase(any())).thenReturn(PAID);
+    when(passes.existsByGuestIdAndStatusIn(GUEST, PassStatus.OPEN)).thenReturn(true);
+    var command = buy(PassType.STAY);
 
-    service.purchase(buy(PassType.STAY));
-
-    verify(book).reserve(any(Pass.class), any());
+    assertThatThrownBy(() -> service.purchase(command))
+        .isInstanceOf(PassAlreadyOpenException.class);
+    verifyNoInteractions(gateway);
   }
 
   @Requirement("RIA-52")

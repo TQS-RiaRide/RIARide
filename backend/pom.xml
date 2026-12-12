@@ -426,6 +426,10 @@
 		-->
 		<profile>
 			<id>mutation</id>
+			<properties>
+				<!-- The JaCoCo agent would be attached to every PIT minion JVM for nothing. -->
+				<jacoco.skip>true</jacoco.skip>
+			</properties>
 			<build>
 				<plugins>
 					<plugin>
@@ -462,6 +466,13 @@
 							<!-- Fails the build when fewer than 90 % of the mutants are killed (94 % on
 							10 December 2026, 91 % in the weakest module). Never lower it to pass. -->
 							<mutationThreshold>90</mutationThreshold>
+							<!-- Test strength ignores mutants no test reaches, so it measures the
+							assertions: the score cannot slip by dozens of mutants unnoticed. -->
+							<testStrengthThreshold>95</testStrengthThreshold>
+							<!-- Without this every mutant run would write its own Xray JUnit report into
+							target/xray-reports, with a failing test for each killed mutant, and
+							xray-import.yml would import them. -->
+							<argLine>-Djunit.platform.execution.listeners.deactivate=app.getxray.*</argLine>
 							<threads>4</threads>
 						</configuration>
 					</plugin>
