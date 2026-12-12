@@ -2,6 +2,7 @@ package com.riaride.backoffice.internal.application;
 
 import com.riaride.telemetry.VehicleTelemetryReceived;
 import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.math.BigDecimal;
@@ -16,10 +17,11 @@ import org.springframework.stereotype.Component;
 
 /**
  * Observes the platform for the technical metrics (RIA-123): the latency and outcome of each API
- * request, and the lag of each telemetry reading. The latency percentile covers Micrometer's recent
- * window, so it follows the platform's current state; the error rate covers the time since startup.
- * The telemetry lag is the latest reading's, until more than {@link #QUIET_LIMIT} passes with no
- * reading: then the feed has stopped, and the lag is the age of the latest reading (RIA-1136).
+ * request, and the lag of each telemetry reading. The three are Micrometer meters, exposed in
+ * Prometheus format. The latency percentile covers Micrometer's recent window, so it follows the
+ * platform's current state; the error rate covers the time since startup. The telemetry lag is the
+ * latest reading's, until more than {@link #QUIET_LIMIT} passes with no reading: then the feed has
+ * stopped, and the lag is the age of the latest reading (RIA-1136).
  */
 @Component
 public class ServiceMetrics {
@@ -45,6 +47,13 @@ public class ServiceMetrics {
             .register(registry);
     this.requests = Counter.builder("riaride.api.requests").register(registry);
     this.serverErrors = Counter.builder("riaride.api.server.errors").register(registry);
+    Gauge.builder(
+            "riaride.telemetry.lag", this, metrics -> metrics.currentLag().toMillis() / 1000.0)
+        .baseUnit("seconds")
+        .description(
+            "Seconds between the emission and the reception of the latest telemetry reading, or"
+                + " its age once telemetry has stopped")
+        .register(registry);
   }
 
   /** Records one answered API request. */
@@ -85,15 +94,21 @@ public class ServiceMetrics {
   }
 
   private BigDecimal lagSeconds() {
-    var latest = latestReading.get();
-    var lag = Duration.ZERO;
-    if (latest != null) {
-      var now = clock.instant();
-      var quiet = Duration.between(latest.receivedAt(), now).compareTo(QUIET_LIMIT) > 0;
-      lag = Duration.between(latest.emittedAt(), quiet ? now : latest.receivedAt());
-    }
-    return BigDecimal.valueOf((lag.isNegative() ? Duration.ZERO : lag).toMillis())
+    return BigDecimal.valueOf(currentLag().toMillis())
         .divide(BigDecimal.valueOf(1000), 1, RoundingMode.HALF_UP);
+  }
+
+  // The one calculation of the lag, read by both the gauge and the snapshot, so Grafana and the
+  // metrics page cannot disagree.
+  private Duration currentLag() {
+    var latest = latestReading.get();
+    if (latest == null) {
+      return Duration.ZERO;
+    }
+    var now = clock.instant();
+    var quiet = Duration.between(latest.receivedAt(), now).compareTo(QUIET_LIMIT) > 0;
+    var lag = Duration.between(latest.emittedAt(), quiet ? now : latest.receivedAt());
+    return lag.isNegative() ? Duration.ZERO : lag;
   }
 
   private record LatestReading(Instant emittedAt, Instant receivedAt) {}

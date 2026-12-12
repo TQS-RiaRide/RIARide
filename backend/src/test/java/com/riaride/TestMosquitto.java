@@ -24,6 +24,7 @@ import org.testcontainers.containers.wait.strategy.Wait;
 public final class TestMosquitto {
 
   private static final int MQTT_PORT = 1883;
+  private static final long DISCONNECT_WAIT_MILLIS = 1_000;
 
   // Just after the tests' fixed clock: the platform ignores readings more than a minute ahead of
   // its clock, so the timestamp follows FixedClockConfiguration.NOW instead of a literal.
@@ -121,6 +122,13 @@ public final class TestMosquitto {
     publish("riaride/vehicles/" + vehicleCode + "/events", payload);
   }
 
+  // Disconnects on the calling thread. MqttClient.disconnect() finishes on a Paho thread that can
+  // still be notifying the client's callback when the close that follows clears it, which threw a
+  // NullPointerException from that thread and failed whichever test was running (RIA-1152).
+  private static void disconnect(MqttClient client) throws MqttException {
+    client.disconnectForcibly(DISCONNECT_WAIT_MILLIS, DISCONNECT_WAIT_MILLIS);
+  }
+
   // Publishes any payload, valid or not, at QoS 1 and returns once the broker has acknowledged it,
   // so messages published one after the other reach the platform in that order.
   public static void publish(String topic, String payload) {
@@ -129,7 +137,7 @@ public final class TestMosquitto {
             url(), "riaride-simulator-test-" + UUID.randomUUID(), new MemoryPersistence())) {
       client.connect();
       client.publish(topic, payload.getBytes(StandardCharsets.UTF_8), 1, false);
-      client.disconnect();
+      disconnect(client);
     } catch (MqttException failed) {
       throw new IllegalStateException("Could not publish to the test broker", failed);
     }
@@ -156,7 +164,7 @@ public final class TestMosquitto {
       } catch (TimeoutException none) {
         return Optional.empty();
       } finally {
-        client.disconnect();
+        disconnect(client);
       }
     } catch (MqttException | ExecutionException failed) {
       throw new IllegalStateException("Could not read from the test broker", failed);
@@ -173,7 +181,7 @@ public final class TestMosquitto {
             url(), "riaride-simulator-test-" + UUID.randomUUID(), new MemoryPersistence())) {
       client.connect();
       client.publish(topic, new byte[0], 1, true);
-      client.disconnect();
+      disconnect(client);
     } catch (MqttException failed) {
       throw new IllegalStateException("Could not publish to the test broker", failed);
     }
@@ -230,7 +238,7 @@ public final class TestMosquitto {
     @Override
     public void close() {
       try {
-        client.disconnect();
+        disconnect(client);
         client.close();
       } catch (MqttException ignored) {
         // The broker only lives for the build.
