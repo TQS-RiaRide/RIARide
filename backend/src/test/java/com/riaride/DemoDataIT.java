@@ -1,6 +1,7 @@
 package com.riaride;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -11,6 +12,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -19,7 +21,9 @@ import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -30,7 +34,9 @@ import tools.jackson.databind.json.JsonMapper;
 // maintenance with a ticket or an operator's decision; routes from and back to a hotel; trips
 // within their pass, one at a time per bike and per pass; overtime and deposits as the jobs would
 // record them), gives every hotel last month's KPIs, applying it again changes nothing, and it
-// stays in step with the simulator's fleet, whose telemetry must reach these bikes.
+// stays in step with the simulator's fleet, whose telemetry must reach these bikes. Weeks later,
+// the refresh of a running stack (RIA-1144) keeps the stays and guest.demo's pass going and adds
+// each month that ends.
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class DemoDataIT {
 
@@ -375,6 +381,94 @@ class DemoDataIT {
         Flyway.configure().dataSource(dataSource).locations("classpath:db/migration").load();
 
     assertThat(withoutDemo.validateWithResult().validationSuccessful).isFalse();
+  }
+
+  // Hotel managers read stays through the domain, which refuses a code outside its alphabet.
+  @Test
+  void shouldGiveEveryStayAValidCode() {
+    assertThat(jdbc.queryForList("select stay_code from stay", String.class))
+        .allSatisfy(code -> assertThat(code).matches("[A-HJ-NP-Z2-9]{8}"));
+  }
+
+  // RIA-1144: two weeks after loading, the demo stays and guest.demo's stay pass would be over.
+  @Test
+  void shouldKeepTheDemoStaysAndPassGoingWhenRefreshedWeeksLater() {
+    rollingBack(() -> {
+      jdbc.update(
+          """
+          update stay set check_in = current_date - 20, check_out = current_date - 1
+          where status = 'ACTIVE'
+          """);
+      jdbc.update(
+          """
+          update pass set expires_at = now() - interval '1 day',
+                          stay_ends_at = now() - interval '1 day'
+          where status = 'ACTIVE'
+          """);
+
+      new DemoDataRefresher(jdbc).refresh();
+
+      assertThat(
+              count(
+                  """
+                  select count(*) from stay
+                  where status = 'ACTIVE' and check_out > current_date + 7
+                  """))
+          .isEqualTo(4);
+      assertThat(
+              count(
+                  """
+                  select count(*) from pass p
+                  join guest g on g.id = p.guest_id join stay s on s.id = g.stay_id
+                  where g.keycloak_id = 'demo-guest' and p.status = 'ACTIVE'
+                    and p.expires_at > now() and p.expires_at = p.stay_ends_at
+                    and p.stay_ends_at =
+                        (s.check_out + 1)::timestamp at time zone 'Europe/Lisbon'
+                  """))
+          .isEqualTo(1);
+    });
+  }
+
+  // RIA-1144, RIA-122: once a month is over, it is the one the KPI page shows.
+  @Test
+  void shouldAddTheMonthThatEndedWhenTheMonthRollsOver() {
+    rollingBack(() -> {
+      jdbc.update(
+          """
+          update maintenance_ticket set technician_id = 'linked-technician'
+          where technician_id = 'demo-technician'
+          """);
+      jdbc.queryForObject(
+          "select set_config('riaride.demo_now', (now() + interval '1 month')::text, true)",
+          String.class);
+
+      new DemoDataRefresher(jdbc).refresh();
+      Map<String, Integer> afterRollOver = rowCounts();
+      new DemoDataRefresher(jdbc).refresh();
+
+      assertThat(rowCounts()).isEqualTo(afterRollOver);
+      assertThat(afterRollOver).containsEntry("pass", 91).containsEntry("trip", 272);
+      assertThat(count("select count(*) from maintenance_ticket where status = 'CLOSED'"))
+          .isEqualTo(42);
+      assertThat(
+              count(
+                  """
+                  select count(*) from maintenance_ticket
+                  where technician_id = 'demo-technician'
+                  """))
+          .isZero();
+      assertThat(jdbc.queryForList("select stay_code from stay", String.class))
+          .allSatisfy(code -> assertThat(code).matches("[A-HJ-NP-Z2-9]{8}"));
+    });
+  }
+
+  // Runs the steps in a transaction that is rolled back, so the other tests see the loaded data.
+  private void rollingBack(ThrowingCallable steps) {
+    new TransactionTemplate(new DataSourceTransactionManager(dataSource))
+        .executeWithoutResult(transaction -> {
+          transaction.setRollbackOnly();
+          assertThatCode(steps).doesNotThrowAnyException();
+        });
   }
 
   // The simulator reports telemetry for the bikes in its fleet.json (simulator/README.md): every

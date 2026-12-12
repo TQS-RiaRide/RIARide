@@ -1,12 +1,11 @@
-@RIA-120 @wip
+@RIA-120
 Feature: Fleet dashboard
   As an operator, I want to see the fleet status and the open tickets,
   so that I know where bikes are missing and what needs repair.
 
-  The scenarios have no step definitions yet (@wip, excluded from CI); RIA-120 adds them. A hub's
-  occupancy is its docked bikes against its capacity (BR10). A bike with an open ticket stays
-  docked, in maintenance, so it still takes its slot. The dashboard lists only the open tickets;
-  a closed ticket (RIA-94) leaves it.
+  A hub's occupancy is its docked bikes against its capacity (BR10). A bike with an open ticket
+  stays docked, in maintenance, so it still takes its slot. The dashboard lists only the open
+  tickets; a closed ticket (RIA-94) leaves it.
 
   Background:
     Given a hub "Marés Centro" with capacity 10 and 10 bikes docked
