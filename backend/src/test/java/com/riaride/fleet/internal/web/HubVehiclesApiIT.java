@@ -136,6 +136,23 @@ class HubVehiclesApiIT {
         .andExpect(jsonPath("$[3].lastTelemetryAt").doesNotExist());
   }
 
+  // #221 review: the latest reading is operator data; a guest only needs to know what is bookable.
+  @Requirement("RIA-58")
+  @Test
+  void shouldNotShowTheLatestReadingToAGuest() throws Exception {
+    jdbc.update(
+        "update vehicle set lock_state = 'LOCKED', reported_hub_id = ? where code = 'EB-601'", HUB);
+
+    mvc.perform(
+            get("/api/v1/hubs/{hubId}/vehicles", HUB)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer GUEST"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].code").value("EB-601"))
+        .andExpect(jsonPath("$[0].lockState").doesNotExist())
+        .andExpect(jsonPath("$[0].reportedHubId").doesNotExist())
+        .andExpect(jsonPath("$[0].lastTelemetryAt").doesNotExist());
+  }
+
   @Requirement("RIA-59")
   @ParameterizedTest
   @ValueSource(strings = {"OPERATOR", "ADMIN"})
