@@ -193,7 +193,8 @@ export default function VehiclesTable(props: VehiclesTableProps) {
                   {vehicle.code}
                 </th>
                 <td>
-                  {vehicle.hubName ?? (vehicle.status === 'IN_USE' ? t('table.onTrip') : '—')}
+                  {vehicle.hubName ??
+                    t(vehicle.status === 'IN_USE' ? 'table.onTrip' : 'table.noHub')}
                   {vehicle.reportedHubName && (
                     <span className="cell-flag">
                       <Icon name="hub" size={14} />

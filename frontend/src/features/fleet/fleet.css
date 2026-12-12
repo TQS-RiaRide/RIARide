@@ -25,6 +25,12 @@
   font-weight: 500;
 }
 
+/* About four compact ticket rows; the rest scrolls (the box is focusable, see FleetPage). */
+.ticket-scroll {
+  max-height: 15rem;
+  overflow-y: auto;
+}
+
 /* Hub occupancy */
 .occupancy {
   display: grid;

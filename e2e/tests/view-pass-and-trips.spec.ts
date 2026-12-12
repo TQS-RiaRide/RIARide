@@ -113,6 +113,10 @@ test.describe('View trips and charges @RIA-118', { annotation: TRIPS }, () => {
     await expect(charges).toContainText('Stay pass');
     await expect(charges).toContainText(euros(rider.pass.priceCents));
     await expect(charges).toContainText(euros(rider.pass.depositCents));
+    // RIA-1140: the charges come from the guest's pass history, with the state of the deposit
+    // (BR5). A closed pass needs the stay to end, which this stack cannot be moved to: the
+    // Cucumber scenario of RIA-118 covers it with a fixed clock.
+    await expect(charges).toContainText('Held');
   });
 
   test("a guest never sees another guest's trips", async ({ page }) => {

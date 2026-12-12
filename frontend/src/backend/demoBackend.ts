@@ -32,10 +32,12 @@ import {
   ASSIGNABLE_ROLES,
   type Account,
   type FleetVehicle,
+  type OccupancyLevel,
   type Hub,
   type HubVehicle,
   type Pass,
   type PassPrice,
+  type PassRecord,
   type Reservation,
   type Stay,
   type SuggestedRoute,
@@ -147,6 +149,12 @@ export function createDemoBackend({
     state.bookable.set(next.code, bookable);
   };
 
+  // Sample data only: the live backend's HubOccupancyRule decides.
+  const demoOccupancy = (dockedBikes: number, capacity: number): OccupancyLevel => {
+    if (dockedBikes >= capacity) return 'FULL';
+    return dockedBikes * 5 <= capacity ? 'ALMOST_EMPTY' : 'NORMAL';
+  };
+
   const toHubVehicle = (vehicle: Vehicle): HubVehicle => ({
     id: vehicle.id,
     code: vehicle.code,
@@ -195,6 +203,10 @@ export function createDemoBackend({
     },
 
     currentPass: () => settle(() => state.pass),
+
+    // The demo closes no pass, so its history is the pass held now, with the deposit held.
+    myPasses: () =>
+      settle((): PassRecord[] => (state.pass ? [{ ...state.pass, depositStatus: 'HELD' }] : [])),
 
     buyPass(passType) {
       return settle(() => {
@@ -351,6 +363,24 @@ export function createDemoBackend({
     },
 
     tickets: () => settle(() => state.tickets.filter((t) => t.status === 'OPEN')),
+
+    fleetDashboard: () =>
+      settle(() => ({
+        hubs: [...state.hubs]
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map(({ id, name, hotel, capacity, dockedBikes, freeSlots }) => ({
+            id,
+            name,
+            hotel,
+            capacity,
+            dockedBikes,
+            freeSlots,
+            occupancy: demoOccupancy(dockedBikes, capacity),
+          })),
+        openTickets: state.tickets
+          .filter((t) => t.status === 'OPEN')
+          .sort((a, b) => a.slaDueAt.localeCompare(b.slaDueAt)),
+      })),
 
     openTicket(request) {
       return settle(() => {

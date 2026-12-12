@@ -4,8 +4,10 @@ import {
   InvalidResponseError,
   list,
   parseHub,
+  parseFleetDashboard,
   parseHubVehicle,
   parsePass,
+  parsePassRecord,
   parseReservation,
   parseStay,
   parseTicket,
@@ -98,6 +100,29 @@ describe('parsePass', () => {
 
   it('names what was invalid', () => {
     expect(() => parsePass(null)).toThrow('The backend returned an invalid pass');
+  });
+});
+
+// Bug RIA-1140: a pass in the guest's history says what happened to its deposit (BR5).
+describe('parsePassRecord', () => {
+  requirement('RIA-118');
+
+  const record = {
+    id: 'p-1',
+    passType: 'ONE_DAY',
+    status: 'CLOSED',
+    priceCents: 1000,
+    depositCents: 5000,
+    currency: 'EUR',
+  };
+
+  it.each(['HELD', 'REFUNDED', 'WITHHELD', 'REFUND_FAILED'])('reads a %s deposit', (status) => {
+    expect(parsePassRecord({ ...record, depositStatus: status }).depositStatus).toBe(status);
+  });
+
+  it('rejects a deposit state it does not know, or none', () => {
+    expect(() => parsePassRecord({ ...record, depositStatus: 'LOST' })).toThrow('invalid pass');
+    expect(() => parsePassRecord(record)).toThrow('invalid pass');
   });
 });
 
@@ -355,5 +380,54 @@ describe('parseTicket: out of SLA (RIA-95)', () => {
 
     expect(ticket.outOfSla).toBe(false);
     expect(ticket).not.toHaveProperty('outOfSlaAt');
+  });
+});
+
+describe('parseFleetDashboard (RIA-120)', () => {
+  requirement('RIA-120');
+
+  const DASHBOARD_HUB = {
+    id: 'h-1',
+    name: 'Marés Centro',
+    hotel: 'Marés Centro',
+    capacity: 10,
+    dockedBikes: 10,
+    freeSlots: 0,
+    occupancy: 'FULL',
+  };
+
+  it('parses the fleet dashboard', () => {
+    expect(parseFleetDashboard({ hubs: [DASHBOARD_HUB], openTickets: [TICKET] })).toEqual({
+      hubs: [DASHBOARD_HUB],
+      openTickets: [{ ...TICKET, maintenancePending: false, outOfSla: false }],
+    });
+  });
+
+  it('reads a hub without a hotel as a null hotel', () => {
+    const { hubs } = parseFleetDashboard({
+      hubs: [{ ...DASHBOARD_HUB, hotel: null }],
+      openTickets: [],
+    });
+
+    expect(hubs[0]?.hotel).toBeNull();
+  });
+
+  it('rejects a hub with an unknown occupancy level', () => {
+    expect(() =>
+      parseFleetDashboard({ hubs: [{ ...DASHBOARD_HUB, occupancy: 'EMPTY' }], openTickets: [] }),
+    ).toThrow(InvalidResponseError);
+  });
+
+  it('rejects a hub without a capacity', () => {
+    expect(() =>
+      parseFleetDashboard({
+        hubs: [{ ...DASHBOARD_HUB, capacity: undefined }],
+        openTickets: [],
+      }),
+    ).toThrow(InvalidResponseError);
+  });
+
+  it('rejects a dashboard without its tickets', () => {
+    expect(() => parseFleetDashboard({ hubs: [DASHBOARD_HUB] })).toThrow(InvalidResponseError);
   });
 });

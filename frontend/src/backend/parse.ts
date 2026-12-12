@@ -2,6 +2,8 @@ import type {
   Account,
   AccountRole,
   HotelKpis,
+  DashboardHub,
+  FleetDashboard,
   Hub,
   HubCapacity,
   HubVehicle,
@@ -9,6 +11,7 @@ import type {
   TechMetrics,
   Pass,
   PassPrice,
+  PassRecord,
   PassStatus,
   PassType,
   Reservation,
@@ -23,7 +26,14 @@ import type {
   Vehicle,
   VehicleStatus,
 } from './types';
-import { ACCOUNT_ROLES, OVERTIME_STATUSES, PASS_TYPES, VEHICLE_STATUSES } from './types';
+import {
+  ACCOUNT_ROLES,
+  OCCUPANCY_LEVELS,
+  DEPOSIT_STATUSES,
+  OVERTIME_STATUSES,
+  PASS_TYPES,
+  VEHICLE_STATUSES,
+} from './types';
 import type { ApiFields, ApiSchemas } from './api';
 
 // Bodies come from outside the app, so each one is checked before the UI uses it. Each parser
@@ -103,6 +113,18 @@ export function parsePass(value: unknown): Pass {
   };
 }
 
+export function parsePassRecord(value: unknown): PassRecord {
+  const r = object<'PassResponse'>(value, 'pass');
+  const refunded = r.depositRefundedCents;
+  return {
+    ...parsePass(value),
+    depositStatus: oneOf(r, 'depositStatus', DEPOSIT_STATUSES, 'pass'),
+    ...(refunded === undefined || refunded === null
+      ? {}
+      : { depositRefundedCents: num(r, 'depositRefundedCents', 'pass') }),
+  };
+}
+
 export function parsePassPrice(value: unknown): PassPrice {
   const r = object<'PassPriceResponse'>(value, 'pass price');
   return {
@@ -143,6 +165,12 @@ export function parseHubVehicle(value: unknown): HubVehicle {
     reportedHubId: optStr(r, 'reportedHubId'),
     lastTelemetryAt: optStr(r, 'lastTelemetryAt'),
   };
+}
+
+/** A bike as the whole fleet lists it (GET /api/v1/vehicles); no hubId when it is at no hub. */
+export function parseListedVehicle(value: unknown): HubVehicle & { hubId: string | null } {
+  const r = object<'ListedVehicle'>(value, 'vehicle');
+  return { ...parseHubVehicle(value), hubId: optStr(r, 'hubId') };
 }
 
 export function parseVehicle(value: unknown): Vehicle {
@@ -339,6 +367,27 @@ export function parseUsageRule(value: unknown): UsageRule {
   return {
     maxTripDurationMinutes: num(r, 'maxTripDurationMinutes', 'rules of use'),
     effectiveFrom: str(r, 'effectiveFrom', 'rules of use'),
+  };
+}
+
+function parseDashboardHub(value: unknown): DashboardHub {
+  const r = object<'HubOccupancyResponse'>(value, 'fleet dashboard');
+  return {
+    id: str(r, 'id', 'fleet dashboard'),
+    name: str(r, 'name', 'fleet dashboard'),
+    hotel: optStr(r, 'hotel'),
+    capacity: num(r, 'capacity', 'fleet dashboard'),
+    dockedBikes: num(r, 'dockedBikes', 'fleet dashboard'),
+    freeSlots: num(r, 'freeSlots', 'fleet dashboard'),
+    occupancy: oneOf(r, 'occupancy', OCCUPANCY_LEVELS, 'fleet dashboard'),
+  };
+}
+
+export function parseFleetDashboard(value: unknown): FleetDashboard {
+  const r = object<'FleetDashboardResponse'>(value, 'fleet dashboard');
+  return {
+    hubs: list(r.hubs, parseDashboardHub, 'fleet dashboard'),
+    openTickets: list(r.openTickets, parseTicket, 'fleet dashboard'),
   };
 }
 

@@ -68,6 +68,10 @@ public class Pass implements Persistable<UUID> {
   @Column(name = "stay_ends_at", nullable = false, updatable = false)
   private Instant stayEndsAt;
 
+  // Set by the database when the purchase reserves the pass; only read, to order the history.
+  @Column(name = "created_at", insertable = false, updatable = false)
+  private Instant createdAt;
+
   // The id is assigned in the domain, so JPA cannot tell a new pass from an existing one.
   @Transient private boolean isNew;
 
