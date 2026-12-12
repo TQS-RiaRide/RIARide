@@ -18,7 +18,7 @@ class HubCapacityTest {
 
   @Requirement("RIA-96")
   @ParameterizedTest(name = "a hub for 10 bikes can take {0}")
-  @ValueSource(ints = {1, 8, 10, 25})
+  @ValueSource(ints = {1, 8, 10, 25, 50})
   void shouldTakeTheNewCapacity(int capacity) {
     var hub = hubWithRoomFor(10);
 
@@ -29,8 +29,8 @@ class HubCapacityTest {
 
   @Requirement("RIA-96")
   @ParameterizedTest(name = "a capacity of {0} is refused")
-  @ValueSource(ints = {0, -1, Integer.MIN_VALUE})
-  void shouldRefuseACapacityWithNoRoomForABike(int capacity) {
+  @ValueSource(ints = {0, -1, Integer.MIN_VALUE, 51, 1_000_000, Integer.MAX_VALUE})
+  void shouldRefuseACapacityWithNoRoomForABikeOrAbove50(int capacity) {
     var hub = hubWithRoomFor(10);
 
     assertThatThrownBy(() -> hub.changeCapacity(capacity))

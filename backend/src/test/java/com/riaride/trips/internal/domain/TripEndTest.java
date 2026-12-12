@@ -112,6 +112,22 @@ class TripEndTest {
     assertThat(trip.getStatus()).isEqualTo(TripStatus.ENDED);
   }
 
+  // RIA-1134: a reading sent during the ride is emitted before the end, give or take the bike's
+  // clock skew (one minute). One emitted later says the bike was unlocked with no trip.
+  @Requirement("RIA-55")
+  @Test
+  void shouldTellAnUnlockEmittedWellAfterTheEndFromOneSentDuringTheRide() {
+    var trip = tripInUse();
+    trip.end(END_HUB, ENDED);
+
+    var atTheSkew = trip.confirmUnlock(ENDED.plusSeconds(60), ENDED.plusSeconds(61), TIMEOUT);
+    var afterIt = trip.confirmUnlock(ENDED.plusSeconds(61), ENDED.plusSeconds(62), TIMEOUT);
+
+    assertThat(atTheSkew).isEqualTo(UnlockOutcome.ALREADY_ENDED);
+    assertThat(afterIt).isEqualTo(UnlockOutcome.UNLOCKED_AFTER_END);
+    assertThat(trip.getStatus()).isEqualTo(TripStatus.ENDED);
+  }
+
   // #131 review: the overtime is fixed when the trip ends, so a later change to the overtime
   // settings changes neither its charge nor the deposit refund.
   @Requirement("RIA-114")

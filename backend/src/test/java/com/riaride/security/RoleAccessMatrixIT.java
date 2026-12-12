@@ -96,6 +96,9 @@ class RoleAccessMatrixIT {
           new Endpoint("GET", "/api/v1/me", "/api/v1/me", EVERY_ROLE),
           new Endpoint(
               "POST", "/api/v1/stays", "/api/v1/stays", Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
+          // The stays that have not ended (RIA-1106): a manager without a hotel sees none.
+          new Endpoint(
+              "GET", "/api/v1/stays", "/api/v1/stays", Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
           new Endpoint("POST", "/api/v1/hubs", "/api/v1/hubs", Set.of(Role.OPERATOR, Role.ADMIN)),
           new Endpoint(
               "GET",
