@@ -5,6 +5,7 @@ import type { Hub, SuggestedRoute } from '../../backend/types';
 import LoadError from '../../components/ui/LoadError';
 import { Button, EmptyState, Icon, Panel } from '../../components/ui/ui';
 import { useErrorText } from '../../lib/errors';
+import { useManagedHotels } from './managedHotels';
 
 // The platform's limits (RIA-115): 3 to 12 stops, so up to 10 between the start and the return.
 const MAX_MIDDLE_STOPS = 10;
@@ -30,6 +31,7 @@ export default function RoutesPanel() {
   const hubs = useHubs();
   const routes = useRoutes();
   const publish = usePublishRoute();
+  const hotelNames: readonly string[] = useManagedHotels().map((hotel) => hotel.name);
   const errorText = useErrorText();
   const ids = { name: useId(), start: useId(), stop: useId(), error: useId() };
   const [name, setName] = useState('');
@@ -39,7 +41,11 @@ export default function RoutesPanel() {
   const [published, setPublished] = useState<SuggestedRoute | null>(null);
 
   const allHubs = hubs.data ?? [];
-  const hotelHubs = allHubs.filter((hub) => hub.kind === 'HOTEL');
+  // The platform refuses a route from another hotel, so only the user's hotels are offered
+  // (RIA-1132).
+  const hotelHubs = allHubs.filter(
+    (hub) => hub.kind === 'HOTEL' && hub.hotel != null && hotelNames.includes(hub.hotel),
+  );
   const nameOf = (id: string) => allHubs.find((hub) => hub.id === id)?.name ?? '';
   const middle = stops.filter(Boolean);
   const preview = start ? [start, ...middle, start].map(nameOf).join(' → ') : null;

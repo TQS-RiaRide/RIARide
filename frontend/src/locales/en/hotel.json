@@ -40,7 +40,7 @@
     "seconds": "{{value}} s",
     "unavailableTitle": "The indicators are not available yet",
     "unavailableBody": "They appear here once the platform computes them.",
-    "availabilityNote": "Availability against the SLA: share of the tickets closed last month within their 24-hour deadline.",
+    "availabilityNote": "Availability against the SLA: share of the tickets closed last month within their 24-hour deadline (100 % if none was closed).",
     "loadError": "We could not load the indicators.",
     "techLoadError": "We could not load the technical metrics."
   },

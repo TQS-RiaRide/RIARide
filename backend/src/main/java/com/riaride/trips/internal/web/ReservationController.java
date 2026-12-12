@@ -53,7 +53,7 @@ class ReservationController {
     return reservations
         .currentForGuest(authentication.getName())
         .map(ReservationResponse::from)
-        .orElseThrow(ReservationNotFoundException::new);
+        .orElseThrow(ReservationNotFoundException::noCurrentBooking);
   }
 
   @GetMapping("/{id}")

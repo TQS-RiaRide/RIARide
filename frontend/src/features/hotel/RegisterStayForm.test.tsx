@@ -77,6 +77,34 @@ describe('RegisterStayForm', () => {
     expect(within(form).getByLabelText('Hotel')).toHaveDisplayValue('Marés Centro');
   });
 
+  // RIA-1132: the platform refuses a stay at another hotel, so the form does not offer one.
+  it('offers a manager only the hotel they manage', async () => {
+    await renderApp({
+      path: '/hotel',
+      user: { ...personaUser('manager'), hotelId: HOTELS[1].id },
+    });
+    const form = await screen.findByRole('region', { name: 'Register a stay' });
+
+    const hotel = within(form).getByLabelText('Hotel');
+    expect(
+      within(hotel)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Marés Praia']);
+  });
+
+  it('offers an admin every hotel', async () => {
+    await renderApp({ path: '/hotel', user: { ...personaUser('admin'), hotelId: null } });
+    const form = await screen.findByRole('region', { name: 'Register a stay' });
+
+    const hotel = within(form).getByLabelText('Hotel');
+    expect(
+      within(hotel)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Marés Centro', 'Marés Praia', 'Marés Salinas']);
+  });
+
   it('asks for the guest name before sending', async () => {
     const form = await stayForm();
     await fill(form, { 'Guest name': '   ' });
