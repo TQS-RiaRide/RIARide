@@ -92,10 +92,14 @@ Run from `e2e/` against the Compose stack started with the `app` profile, after 
 
 ### Load tests
 
-Run from the repository root with Docker, against a running backend (`BASE_URL`, default `http://localhost:8080`). Details and the comparison with the technical metrics in [`load/README.md`](load/README.md). `load/api-metrics.js` loads the public `pass-prices` endpoint; it is not yet the book-and-start load test.
+Run from the repository root with Docker, against a running backend (`BASE_URL`, default `http://localhost:8080`). Details and the comparison with the technical metrics in [`load/README.md`](load/README.md). `load/book-and-start.js` is the SLO1/SLO2 test of book, start and end (scenarios `smoke`, `load`, `peak`); it needs the stack with the `app` and `sim` profiles and the loadtest data (`infra/loadtest/`), and `LOADTEST_GUEST_PASSWORD` (any value locally) in the environment. `load/api-metrics.js` loads the public `pass-prices` endpoint.
 
 | Task | Command |
 |---|---|
+| Seed / remove the loadtest data on the local stack (seed again before each run) | `infra/loadtest/loadtest-data-local.sh seed` / `infra/loadtest/loadtest-data-local.sh remove` |
+| k6 book-and-start, `smoke` (1 VU, 1 min), `load` (50 VUs, 10 min) or `peak` (15 → 50 → 15 VUs, 9 min) | `docker run --rm --user "$(id -u):$(id -g)" --network host -e SCENARIO=smoke -e LOADTEST_GUEST_PASSWORD -v "$PWD/load:/load:ro" -v "$PWD/load/results:/load/results" grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e run --summary-export /load/results/smoke-summary.json /load/book-and-start.js` |
+| Unit tests of the k6 helpers (Node 24, no dependencies; also in CI) | `cd load && npm test` |
+| Against staging (seed, smoke, the chosen scenario and cleanup; results as an artifact) | `gh workflow run load.yml -f scenario=load -f generator=github-hosted` (once on `main`; needs the `LOADTEST_GUEST_PASSWORD` secret of `staging`) |
 | k6 at 50 virtual users on `pass-prices` (summary in `load/results/`, git-ignored) | `docker run --rm --user "$(id -u):$(id -g)" --network host -e BASE_URL=http://localhost:8080 -v "$PWD/load:/load:ro" -v "$PWD/load/results:/load/results" grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e run --summary-export /load/results/api-metrics-summary.json /load/api-metrics.js` |
 
 ### Simulator commands
