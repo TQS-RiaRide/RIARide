@@ -3,9 +3,10 @@ import { requirement } from '../test/xray';
 import {
   InvalidResponseError,
   list,
-  parseHub,
   parseFleetDashboard,
+  parseHub,
   parseHubVehicle,
+  parseListedVehicle,
   parsePass,
   parsePassRecord,
   parseReservation,
@@ -142,6 +143,39 @@ describe('parseHub', () => {
   });
 });
 
+// RIA-1135: the operator's fleet list carries each bike's latest reading.
+describe('parseListedVehicle', () => {
+  it('reads the lock state, the reported hub and the time of the latest reading', () => {
+    const vehicle = parseListedVehicle({
+      code: 'EB-1',
+      type: 'E_BIKE',
+      status: 'AVAILABLE',
+      hubId: 'h-praia',
+      lockState: 'LOCKED',
+      reportedHubId: 'h-centro',
+      lastTelemetryAt: '2026-12-11T10:00:00Z',
+    });
+
+    expect(vehicle).toMatchObject({
+      hubId: 'h-praia',
+      lockState: 'LOCKED',
+      reportedHubId: 'h-centro',
+      lastTelemetryAt: '2026-12-11T10:00:00Z',
+    });
+  });
+
+  it('treats a missing or unknown reading as unknown', () => {
+    const vehicle = parseListedVehicle({
+      code: 'EB-1',
+      type: 'E_BIKE',
+      status: 'AVAILABLE',
+      lockState: 'JAMMED',
+    });
+
+    expect(vehicle).toMatchObject({ lockState: null, reportedHubId: null, lastTelemetryAt: null });
+  });
+});
+
 describe('parseHubVehicle', () => {
   it('reads a bookable bike', () => {
     expect(
@@ -160,9 +194,6 @@ describe('parseHubVehicle', () => {
       status: 'AVAILABLE',
       batteryPct: 80,
       bookable: true,
-      lockState: null,
-      reportedHubId: null,
-      lastTelemetryAt: null,
     });
   });
 
@@ -172,35 +203,6 @@ describe('parseHubVehicle', () => {
     expect(vehicle.id).toBeNull();
     expect(vehicle.batteryPct).toBeNull();
     expect(vehicle.bookable).toBe(false);
-  });
-
-  // RIA-1135: the operator sees the latest reading of each bike.
-  it('reads the lock state, the reported hub and the time of the latest reading', () => {
-    const vehicle = parseHubVehicle({
-      code: 'EB-1',
-      type: 'E_BIKE',
-      status: 'AVAILABLE',
-      lockState: 'LOCKED',
-      reportedHubId: 'h-centro',
-      lastTelemetryAt: '2026-12-11T10:00:00Z',
-    });
-
-    expect(vehicle).toMatchObject({
-      lockState: 'LOCKED',
-      reportedHubId: 'h-centro',
-      lastTelemetryAt: '2026-12-11T10:00:00Z',
-    });
-  });
-
-  it('treats an unknown lock state as unknown', () => {
-    const vehicle = parseHubVehicle({
-      code: 'EB-1',
-      type: 'E_BIKE',
-      status: 'AVAILABLE',
-      lockState: 'JAMMED',
-    });
-
-    expect(vehicle.lockState).toBeNull();
   });
 
   it('rejects an unknown vehicle type', () => {

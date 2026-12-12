@@ -581,10 +581,39 @@ describe('live backend: hubs and fleet', () => {
       route('GET', '/api/v1/hubs', json([HUB]));
       route('GET', '/api/v1/vehicles', json([docked, riding, retired]));
 
+      const noReading = {
+        lockState: null,
+        reportedHubId: null,
+        lastTelemetryAt: null,
+        reportedHubName: null,
+      };
       expect(await backend.fleet()).toEqual([
-        { ...docked, hubName: HUB.name },
-        { ...riding, hubId: null, hubName: null },
-        { ...retired, batteryPct: null, hubId: null, hubName: null },
+        { ...docked, hubName: HUB.name, ...noReading },
+        { ...riding, hubId: null, hubName: null, ...noReading },
+        { ...retired, batteryPct: null, hubId: null, hubName: null, ...noReading },
+      ]);
+    });
+
+    // RIA-1135: a bike that reports another hub is flagged with that hub's name.
+    it('names the hub a bike reports when it is not the hub it is docked at', async () => {
+      const bike = { type: 'E_BIKE', status: 'AVAILABLE', hubId: 'h-farol' };
+      route('GET', '/api/v1/hubs', json([HUB, { ...HUB, id: 'h-centro', name: 'Marés Centro' }]));
+      route(
+        'GET',
+        '/api/v1/vehicles',
+        json([
+          { ...bike, id: 'v-1', code: 'EB-1', reportedHubId: 'h-farol' },
+          { ...bike, id: 'v-2', code: 'EB-2', reportedHubId: 'h-centro' },
+          { ...bike, id: 'v-3', code: 'EB-3' },
+        ]),
+      );
+
+      const fleet = await backend.fleet();
+
+      expect(fleet.map((vehicle) => [vehicle.code, vehicle.reportedHubName])).toEqual([
+        ['EB-1', null],
+        ['EB-2', 'Marés Centro'],
+        ['EB-3', null],
       ]);
     });
   });

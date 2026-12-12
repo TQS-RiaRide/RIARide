@@ -105,6 +105,29 @@ class ListVehiclesApiIT {
         .andExpect(jsonPath("$[2].batteryPct").doesNotExist());
   }
 
+  // RIA-1135: the operator sees each bike's lock state, the hub it reports and when it last
+  // reported. #221 review: this list is for operators and admins only, so guests never get it.
+  @Requirement("RIA-58")
+  @Test
+  void shouldShowTheLatestReadingOfEachVehicle() throws Exception {
+    var elsewhere = UUID.fromString("00000000-0000-0000-0000-00000000c135");
+    jdbc.update(
+        "update vehicle set lock_state = 'LOCKED', reported_hub_id = ? where code = 'EB-1139-A'",
+        elsewhere);
+    jdbc.update("update vehicle set lock_state = 'UNLOCKED' where code = 'EB-1139-B'");
+
+    mvc.perform(get("/api/v1/vehicles").header(HttpHeaders.AUTHORIZATION, "Bearer OPERATOR"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].lockState").value("LOCKED"))
+        .andExpect(jsonPath("$[0].reportedHubId").value(elsewhere.toString()))
+        .andExpect(jsonPath("$[0].lastTelemetryAt").value("2026-11-30T10:00:00Z"))
+        .andExpect(jsonPath("$[0].bookable").value(false))
+        .andExpect(jsonPath("$[1].lockState").value("UNLOCKED"))
+        .andExpect(jsonPath("$[1].reportedHubId").doesNotExist())
+        .andExpect(jsonPath("$[2].lockState").doesNotExist())
+        .andExpect(jsonPath("$[2].lastTelemetryAt").doesNotExist());
+  }
+
   @Requirement("RIA-120")
   @Test
   void shouldRefuseAGuest() throws Exception {

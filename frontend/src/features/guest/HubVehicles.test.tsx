@@ -29,9 +29,6 @@ function bike(code: string, overrides: Partial<HubVehicle> = {}): HubVehicle {
     status: 'AVAILABLE',
     batteryPct: 80,
     bookable: true,
-    lockState: 'LOCKED',
-    reportedHubId: null,
-    lastTelemetryAt: null,
     ...overrides,
   };
 }

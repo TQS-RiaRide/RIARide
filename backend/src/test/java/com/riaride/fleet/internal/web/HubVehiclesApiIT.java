@@ -111,11 +111,10 @@ class HubVehiclesApiIT {
         .andExpect(jsonPath("$[3].bookable").value(false));
   }
 
-  // RIA-1135: the operator sees the bike's lock state, the hub it reports and when it last
-  // reported; a bike that reports another hub is not where the guest would look for it.
+  // RIA-1135: a bike that reports another hub is not where the guest would look for it.
   @Requirement("RIA-58")
   @Test
-  void shouldShowTheLatestReadingAndNotOfferABikeThatReportsAnotherHub() throws Exception {
+  void shouldNotOfferABikeThatReportsAnotherHub() throws Exception {
     var elsewhere = UUID.fromString("00000000-0000-0000-0000-00000000c135");
     jdbc.update(
         "update vehicle set lock_state = 'LOCKED', reported_hub_id = ? where code = 'EB-601'", HUB);
@@ -125,18 +124,12 @@ class HubVehiclesApiIT {
 
     mvc.perform(
             get("/api/v1/hubs/{hubId}/vehicles", HUB)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer OPERATOR"))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer GUEST"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$[0].lockState").value("LOCKED"))
-        .andExpect(jsonPath("$[0].reportedHubId").value(HUB.toString()))
-        .andExpect(jsonPath("$[0].lastTelemetryAt").value("2026-11-30T10:00:00Z"))
-        .andExpect(jsonPath("$[1].reportedHubId").value(elsewhere.toString()))
-        .andExpect(jsonPath("$[1].bookable").value(false))
-        .andExpect(jsonPath("$[3].lockState").doesNotExist())
-        .andExpect(jsonPath("$[3].lastTelemetryAt").doesNotExist());
+        .andExpect(jsonPath("$[1].code").value("EB-602"))
+        .andExpect(jsonPath("$[1].bookable").value(false));
   }
 
-  // #221 review: the latest reading is operator data; a guest only needs to know what is bookable.
   @Requirement("RIA-58")
   @Test
   void shouldNotShowTheLatestReadingToAGuest() throws Exception {
