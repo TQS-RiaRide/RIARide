@@ -43,6 +43,36 @@ public class GbfsFeedService {
   }
 
   /**
+   * Returns now, to the second: the time of the files that list no hub.
+   *
+   * @return the current instant, to the second
+   */
+  public Instant now() {
+    return clock.instant().truncatedTo(ChronoUnit.SECONDS);
+  }
+
+  /**
+   * Returns every hub, ordered by name, without reading its bikes: the stations' fixed details.
+   *
+   * @return the hubs as GBFS station places, and when they were read, to the second
+   */
+  @Transactional(readOnly = true)
+  public Places places() {
+    var places =
+        hubs.findAll().stream()
+            .sorted(Comparator.comparing(Hub::getName))
+            .map(hub ->
+                new Place(
+                    hub.getId(),
+                    hub.getName(),
+                    hub.getLatitude(),
+                    hub.getLongitude(),
+                    hub.getCapacity()))
+            .toList();
+    return new Places(now(), places);
+  }
+
+  /**
    * Returns every hub with its bikes now, ordered by name.
    *
    * @return the hubs as GBFS stations, and when they were read, to the second
@@ -60,7 +90,7 @@ public class GbfsFeedService {
             .sorted(Comparator.comparing(Hub::getName))
             .map(hub -> station(hub, docked.getOrDefault(hub.getId(), List.of())))
             .toList();
-    return new Snapshot(clock.instant().truncatedTo(ChronoUnit.SECONDS), stations);
+    return new Snapshot(now(), stations);
   }
 
   private Station station(Hub hub, List<Vehicle> bikes) {
@@ -75,6 +105,25 @@ public class GbfsFeedService {
         bikes.size() - available,
         Math.max(0, hub.getCapacity() - bikes.size()));
   }
+
+  /**
+   * The hubs' fixed details at one moment.
+   *
+   * @param readAt when they were read, to the second
+   * @param places the hubs, ordered by name
+   */
+  public record Places(Instant readAt, List<Place> places) {}
+
+  /**
+   * One hub's fixed details as a GBFS station: no bikes.
+   *
+   * @param id the hub's id, the station id
+   * @param name the hub's name
+   * @param latitude the hub's latitude
+   * @param longitude the hub's longitude
+   * @param capacity the hub's slots
+   */
+  public record Place(UUID id, String name, double latitude, double longitude, int capacity) {}
 
   /**
    * The hubs as GBFS stations at one moment.

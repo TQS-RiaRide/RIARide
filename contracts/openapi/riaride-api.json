@@ -1007,6 +1007,101 @@
         }
       }
     },
+    "/api/v1/gbfs/vehicle_types.json" : {
+      "get" : {
+        "tags" : [ "gbfs-controller" ],
+        "operationId" : "vehicleTypes",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DocumentVehicleTypes"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ ]
+      }
+    },
+    "/api/v1/gbfs/system_information.json" : {
+      "get" : {
+        "tags" : [ "gbfs-controller" ],
+        "operationId" : "systemInformation",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DocumentSystemInformation"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ ]
+      }
+    },
+    "/api/v1/gbfs/station_status.json" : {
+      "get" : {
+        "tags" : [ "gbfs-controller" ],
+        "operationId" : "stationStatus",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DocumentStationsStationStatus"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ ]
+      }
+    },
+    "/api/v1/gbfs/station_information.json" : {
+      "get" : {
+        "tags" : [ "gbfs-controller" ],
+        "operationId" : "stationInformation",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DocumentStationsStationInformation"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ ]
+      }
+    },
+    "/api/v1/gbfs/gbfs.json" : {
+      "get" : {
+        "tags" : [ "gbfs-controller" ],
+        "operationId" : "discovery",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DocumentDiscovery"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ ]
+      }
+    },
     "/api/v1/fleet-dashboard" : {
       "get" : {
         "tags" : [ "fleet-dashboard-controller" ],
@@ -1930,6 +2025,297 @@
           },
           "bookable" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "DocumentVehicleTypes" : {
+        "type" : "object",
+        "properties" : {
+          "last_updated" : {
+            "type" : "string"
+          },
+          "ttl" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "version" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/VehicleTypes"
+          }
+        }
+      },
+      "Text" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string"
+          },
+          "language" : {
+            "type" : "string"
+          }
+        }
+      },
+      "VehicleType" : {
+        "type" : "object",
+        "properties" : {
+          "vehicle_type_id" : {
+            "type" : "string"
+          },
+          "form_factor" : {
+            "type" : "string"
+          },
+          "propulsion_type" : {
+            "type" : "string"
+          },
+          "max_range_meters" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Text"
+            }
+          }
+        }
+      },
+      "VehicleTypes" : {
+        "type" : "object",
+        "properties" : {
+          "vehicle_types" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/VehicleType"
+            }
+          }
+        }
+      },
+      "DocumentSystemInformation" : {
+        "type" : "object",
+        "properties" : {
+          "last_updated" : {
+            "type" : "string"
+          },
+          "ttl" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "version" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/SystemInformation"
+          }
+        }
+      },
+      "SystemInformation" : {
+        "type" : "object",
+        "properties" : {
+          "system_id" : {
+            "type" : "string"
+          },
+          "languages" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "name" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Text"
+            }
+          },
+          "operator" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Text"
+            }
+          },
+          "opening_hours" : {
+            "type" : "string"
+          },
+          "feed_contact_email" : {
+            "type" : "string"
+          },
+          "timezone" : {
+            "type" : "string"
+          }
+        }
+      },
+      "DocumentStationsStationStatus" : {
+        "type" : "object",
+        "properties" : {
+          "last_updated" : {
+            "type" : "string"
+          },
+          "ttl" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "version" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/StationsStationStatus"
+          }
+        }
+      },
+      "StationStatus" : {
+        "type" : "object",
+        "properties" : {
+          "station_id" : {
+            "type" : "string"
+          },
+          "num_vehicles_available" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "vehicle_types_available" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TypeCount"
+            }
+          },
+          "num_vehicles_disabled" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "num_docks_available" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "is_installed" : {
+            "type" : "boolean"
+          },
+          "is_renting" : {
+            "type" : "boolean"
+          },
+          "is_returning" : {
+            "type" : "boolean"
+          },
+          "last_reported" : {
+            "type" : "string"
+          }
+        }
+      },
+      "StationsStationStatus" : {
+        "type" : "object",
+        "properties" : {
+          "stations" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StationStatus"
+            }
+          }
+        }
+      },
+      "TypeCount" : {
+        "type" : "object",
+        "properties" : {
+          "vehicle_type_id" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "DocumentStationsStationInformation" : {
+        "type" : "object",
+        "properties" : {
+          "last_updated" : {
+            "type" : "string"
+          },
+          "ttl" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "version" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/StationsStationInformation"
+          }
+        }
+      },
+      "StationInformation" : {
+        "type" : "object",
+        "properties" : {
+          "station_id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Text"
+            }
+          },
+          "lat" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "lon" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "capacity" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "StationsStationInformation" : {
+        "type" : "object",
+        "properties" : {
+          "stations" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StationInformation"
+            }
+          }
+        }
+      },
+      "Discovery" : {
+        "type" : "object",
+        "properties" : {
+          "feeds" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Feed"
+            }
+          }
+        }
+      },
+      "DocumentDiscovery" : {
+        "type" : "object",
+        "properties" : {
+          "last_updated" : {
+            "type" : "string"
+          },
+          "ttl" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "version" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Discovery"
+          }
+        }
+      },
+      "Feed" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "url" : {
+            "type" : "string"
           }
         }
       },

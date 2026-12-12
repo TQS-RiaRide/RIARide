@@ -2,8 +2,10 @@ package com.riaride.fleet.internal.web;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.riaride.fleet.internal.application.GbfsFeedService;
-import com.riaride.fleet.internal.application.GbfsFeedService.Snapshot;
+import com.riaride.fleet.internal.application.GbfsFeedService.Place;
 import com.riaride.fleet.internal.application.GbfsFeedService.Station;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import java.time.Instant;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -15,7 +17,9 @@ import org.springframework.web.util.UriComponentsBuilder;
 // The public GBFS v3.0 feed of the network (RIA-1116): hubs as stations, with their bikes and free
 // docks, for trip planners and other mobility apps. It needs no login (SecurityConfiguration), as
 // GBFS feeds are public, and it holds no personal data. GbfsFeedIT validates every file against
-// the official GBFS v3.0 JSON schemas (QA Manual T9).
+// the official GBFS v3.0 JSON schemas (QA Manual T9). The empty @SecurityRequirements tells the
+// OpenAPI document (RIA-107) that no token is needed, overriding the global bearer token.
+@SecurityRequirements
 @RestController
 @RequestMapping("/api/v1/gbfs")
 class GbfsController {
@@ -40,9 +44,10 @@ class GbfsController {
   private final String publicUrl;
 
   // publicUrl: the address the public reaches the API at, such as https://riaride.example (no
-  // trailing slash). Behind the frontend's nginx the request names the backend's internal host,
-  // so the feed's links would be wrong; when it is empty, the links use the request's address,
-  // which is right when the backend is called directly.
+  // trailing slash), from GBFS_PUBLIC_URL, which both Compose files set. Behind the frontend's
+  // nginx the request names the backend's internal host, so the feed's links would be wrong; when
+  // it is empty, the links use the request's address, which is right when the backend is called
+  // directly.
   GbfsController(GbfsFeedService feed, @Value("${riaride.gbfs.public-url:}") String publicUrl) {
     this.feed = feed;
     this.publicUrl = publicUrl;
@@ -59,13 +64,13 @@ class GbfsController {
         FEEDS.stream()
             .map(name -> new Feed(name, base.cloneBuilder().path(name + ".json").toUriString()))
             .toList();
-    return document(feed.snapshot(), TTL, new Discovery(feeds));
+    return document(feed.now(), TTL, new Discovery(feeds));
   }
 
   @GetMapping("/system_information.json")
   Document<SystemInformation> systemInformation() {
     return document(
-        feed.snapshot(),
+        feed.now(),
         TTL,
         new SystemInformation(
             "riaride-vila-ria",
@@ -83,7 +88,7 @@ class GbfsController {
   @GetMapping("/vehicle_types.json")
   Document<VehicleTypes> vehicleTypes() {
     return document(
-        feed.snapshot(),
+        feed.now(),
         TTL,
         new VehicleTypes(
             List.of(
@@ -97,11 +102,12 @@ class GbfsController {
 
   @GetMapping("/station_information.json")
   Document<Stations<StationInformation>> stationInformation() {
-    var snapshot = feed.snapshot();
+    // The stations' fixed details only, so the bikes are not read.
+    var places = feed.places();
     return document(
-        snapshot,
+        places.readAt(),
         TTL,
-        new Stations<>(snapshot.stations().stream().map(GbfsController::information).toList()));
+        new Stations<>(places.places().stream().map(GbfsController::information).toList()));
   }
 
   @GetMapping("/station_status.json")
@@ -109,24 +115,25 @@ class GbfsController {
     var snapshot = feed.snapshot();
     var reportedAt = snapshot.readAt().toString();
     return document(
-        snapshot,
+        snapshot.readAt(),
         STATUS_TTL,
         new Stations<>(
             snapshot.stations().stream().map(station -> status(station, reportedAt)).toList()));
   }
 
-  private static <T> Document<T> document(Snapshot snapshot, int ttl, T data) {
-    return new Document<>(snapshot.readAt().toString(), ttl, VERSION, data);
+  private static <T> Document<T> document(Instant readAt, int ttl, T data) {
+    return new Document<>(readAt.toString(), ttl, VERSION, data);
   }
 
-  // Hub names are the same in every language, so each is given once, in Portuguese.
-  private static StationInformation information(Station station) {
+  // GBFS v3.0 requires a translation in every language system_information declares (pt and en)
+  // for each translatable field. A hub's name is a proper name, the same in both.
+  private static StationInformation information(Place place) {
     return new StationInformation(
-        station.id().toString(),
-        List.of(new Text(station.name(), "pt")),
-        station.latitude(),
-        station.longitude(),
-        station.capacity());
+        place.id().toString(),
+        List.of(new Text(place.name(), "pt"), new Text(place.name(), "en")),
+        place.latitude(),
+        place.longitude(),
+        place.capacity());
   }
 
   // A hub always rents and takes back bikes; a full hub takes none until a slot frees (BR10).
