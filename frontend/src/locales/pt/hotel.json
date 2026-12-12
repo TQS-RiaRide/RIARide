@@ -83,7 +83,7 @@
     "changed_other": "{{hub}} passa a ter lugar para {{count}} bicicletas.",
     "none": "O seu hotel ainda não tem hubs.",
     "errors": {
-      "invalid": "Indique um número inteiro de bicicletas, pelo menos 1.",
+      "invalid": "Indique um número inteiro de bicicletas, de 1 a 50.",
       "forbidden": "Só pode alterar os hubs do seu hotel.",
       "belowDocked": "Há mais bicicletas estacionadas lá agora. Retire algumas primeiro.",
       "load": "Não foi possível carregar os hubs. Tente daqui a pouco."

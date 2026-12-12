@@ -81,7 +81,7 @@
       "hotel": "Escolha o hotel deste hub.",
       "latitude": "Indique a latitude como número, por exemplo 40.6405.",
       "longitude": "Indique a longitude como número, por exemplo -8.6538.",
-      "capacity": "O hub precisa de pelo menos 1 lugar.",
+      "capacity": "O hub precisa de 1 a 50 lugares.",
       "taken": "Já existe um hub com este nome.",
       "invalid": "Verifique os campos do hub."
     }
