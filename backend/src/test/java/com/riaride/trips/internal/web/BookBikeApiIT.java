@@ -227,7 +227,8 @@ class BookBikeApiIT {
     read(TOMAS, location)
         .andExpect(status().isNotFound())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
-        .andExpect(jsonPath("$.title").value("Booking not found"));
+        .andExpect(jsonPath("$.title").value("Booking not found"))
+        .andExpect(jsonPath("$.detail").value("No booking of yours has this id."));
   }
 
   // The guest follows the booking to USED: telemetry confirms the unlock of the trip started on it,
@@ -479,10 +480,12 @@ class BookBikeApiIT {
   void shouldAnswer404WhenTheGuestHoldsNoBooking() throws Exception {
     book(RITA, "EB-701").andExpect(status().isCreated());
 
+    // The request names no id, so the detail does not mention one (RIA-1137).
     current(TOMAS)
         .andExpect(status().isNotFound())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
-        .andExpect(jsonPath("$.title").value("Booking not found"));
+        .andExpect(jsonPath("$.title").value("Booking not found"))
+        .andExpect(jsonPath("$.detail").value("You have no active booking."));
     current(NO_PASS).andExpect(status().isNotFound());
   }
 
