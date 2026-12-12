@@ -57,7 +57,8 @@ class VehicleTelemetryListener {
             vehicle -> {
               vehicle.recordTelemetry(toReading(reading), now);
               if (vehicle.isLockedAtAnotherHub()) {
-                log.info(
+                // Debug: every reading of a misplaced bike sends LOCK again until it is docked.
+                log.debug(
                     "Vehicle {} reports another hub than its own; sending LOCK at its hub",
                     vehicle.getCode());
                 events.publishEvent(new MisplacedVehicle(vehicle.getCode(), vehicle.getHubId()));
