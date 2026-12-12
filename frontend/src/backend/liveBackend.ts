@@ -24,7 +24,6 @@ import {
   parseVehicle,
 } from './parse';
 import { requestBody } from './api';
-import { upsertBy, type RegistryStore } from './registry';
 import type { FleetVehicle, Hub, Trip } from './types';
 
 const ACTIVE_TRIP = new Set(['STARTING', 'IN_USE']);
@@ -34,11 +33,10 @@ const ACCOUNTS_PAGE = 100;
 
 export interface LiveBackendOptions {
   getToken: TokenSource;
-  registry: RegistryStore;
   fetchImpl?: typeof fetch;
 }
 
-export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackendOptions): Backend {
+export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): Backend {
   const call = (path: string, options?: Parameters<typeof requestJson>[2]) =>
     requestJson(getToken, path, options, fetchImpl);
 
@@ -101,15 +99,13 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
     },
 
     async buyPass(passType, paymentMethod, idempotencyKey, expectedTotalCents) {
-      const pass = parsePass(
+      return parsePass(
         await call('/api/v1/passes', {
           method: 'POST',
           body: requestBody('PurchasePassRequest', { passType, paymentMethod, expectedTotalCents }),
           headers: { 'Idempotency-Key': idempotencyKey },
         }),
       );
-      registry.update((current) => ({ ...current, pass }));
-      return pass;
     },
 
     async hubs() {
@@ -195,35 +191,21 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
     },
 
     async registerHub(request) {
-      const hub = parseHub(
+      return parseHub(
         await call('/api/v1/hubs', {
           method: 'POST',
           body: requestBody('RegisterHubRequest', request),
         }),
       );
-      registry.update((current) => ({
-        ...current,
-        hubs: upsertBy(current.hubs, hub, (a, b) => a.id === b.id),
-      }));
-      return hub;
     },
 
     async registerVehicle(hubId, code) {
-      const vehicle = parseVehicle(
+      return parseVehicle(
         await call(`/api/v1/hubs/${encodeURIComponent(hubId)}/vehicles`, {
           method: 'POST',
           body: requestBody('RegisterVehicleRequest', { code, type: 'E_BIKE' }),
         }),
       );
-      registry.update((current) => ({
-        ...current,
-        vehicles: upsertBy(
-          current.vehicles,
-          { id: vehicle.id, code: vehicle.code, hubId: vehicle.hubId },
-          (a, b) => a.id === b.id,
-        ),
-      }));
-      return vehicle;
     },
 
     async changeVehicleStatus(vehicleId, status) {
@@ -294,22 +276,19 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
       );
     },
 
+    // RIA-1106: the stays that have not ended, registered on any device. The codes are only
+    // ever held in the query cache, never written to storage (BR1).
     async stays() {
-      return registry.read().stays;
+      return list(await call('/api/v1/stays'), parseStay, 'stays');
     },
 
     async registerStay(request) {
-      const stay = parseStay(
+      return parseStay(
         await call('/api/v1/stays', {
           method: 'POST',
           body: requestBody('RegisterStayRequest', request),
         }),
       );
-      registry.update((current) => ({
-        ...current,
-        stays: upsertBy(current.stays, stay, (a, b) => a.id === b.id),
-      }));
-      return stay;
     },
 
     async accounts(search) {
