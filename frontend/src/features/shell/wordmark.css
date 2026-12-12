@@ -1,0 +1,29 @@
+/* The wordmark, imported by Wordmark.tsx so that every page that shows it, Keycloak's login
+   pages included, also gets its styles. */
+.wordmark {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--color-ink);
+}
+
+.wordmark-md {
+  font-size: 22px;
+}
+
+.wordmark-lg {
+  font-size: 40px;
+}
+
+.wordmark-accent {
+  color: var(--color-action);
+}
+
+.wordmark-on-ink {
+  color: var(--color-on-ink);
+}
+
+.wordmark-on-ink .wordmark-accent {
+  color: var(--color-action-bright);
+}

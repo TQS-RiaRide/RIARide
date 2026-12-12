@@ -123,6 +123,24 @@ jobs:
         working-directory: e2e
         run: npm run test:global-settings
 
+      # Lighthouse on the guest pages (RIA-1117, QA Manual 5.4), against the same stack and after the
+      # tests, so it does not slow them. Mobile emulation; budgets in e2e/lighthouse/run.ts. A
+      # missed budget shows as an error on the run without failing the job, which stands for the
+      # Playwright tests.
+      - name: Lighthouse on the guest pages
+        if: ${{ !cancelled() && (steps.core.outcome == 'success' || steps.core.outcome == 'failure') }}
+        continue-on-error: true
+        working-directory: e2e
+        run: npm run lighthouse
+
+      - name: Upload the Lighthouse report
+        if: ${{ !cancelled() && hashFiles('e2e/lighthouse-report/*.html') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lighthouse-report${{ matrix.ref && format('-{0}', matrix.ref) || '' }}
+          path: e2e/lighthouse-report/
+          retention-days: 14
+
       - name: Upload the Playwright report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
