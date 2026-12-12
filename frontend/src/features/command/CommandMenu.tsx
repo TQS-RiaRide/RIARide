@@ -107,7 +107,9 @@ export default function CommandMenu() {
                 className="cmd-item"
               >
                 <span className="cmd-item-code num">{vehicle.code}</span>
-                <span className="cmd-item-meta">{vehicle.hubName ?? t('noHub')}</span>
+                <span className="cmd-item-meta">
+                  {vehicle.hubName ?? t(vehicle.status === 'IN_USE' ? 'onTrip' : 'noHub')}
+                </span>
                 <StatusPill status={vehicle.status} />
               </Command.Item>
             ))}
