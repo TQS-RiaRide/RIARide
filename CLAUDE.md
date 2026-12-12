@@ -23,7 +23,7 @@ Run from `backend/`, with JDK 21 active (`java -version`).
 | Single integration test | `./mvnw verify -DskipUnitTests=true -Dit.test=HealthEndpointIT` |
 | Rewrite the committed OpenAPI contract (`contracts/openapi/`) after a deliberate API change; `OpenApiContractIT` fails while they differ | `./mvnw verify -DskipUnitTests=true -Dit.test=OpenApiContractIT -Dopenapi.update=true`, then `npm run api:types` in `frontend/` |
 | Acceptance tests (Cucumber, Failsafe; needs Docker) | `./mvnw verify -DskipUnitTests=true -Dit.test=CucumberIT` (reports in `target/cucumber-reports/`; `@wip` scenarios are excluded) |
-| Run the app | Start `infra/compose.yaml` first (below), then `DB_PASSWORD=<POSTGRES_PASSWORD from infra/.env> ./mvnw spring-boot:run` (health at `http://localhost:8080/actuator/health`). Without an MQTT broker the backend still starts and retries every 5 s; `MQTT_ENABLED=false` turns the telemetry adapter off |
+| Run the app | Start `infra/compose.yaml` first (below), then `DB_PASSWORD=<POSTGRES_PASSWORD from infra/.env> ./mvnw spring-boot:run` (health at `http://localhost:8080/actuator/health`; metrics and health details on the management port, `http://localhost:9081/actuator/prometheus`). Without an MQTT broker the backend still starts and retries every 5 s; `MQTT_ENABLED=false` turns the telemetry adapter off |
 | Mutation testing (PIT, on demand; trips, passes and maintenance; report in `target/pit-reports/`) | `./mvnw -Pmutation test-compile org.pitest:pitest-maven:mutationCoverage` |
 | Dependency vulnerabilities (OWASP Dependency-Check, fails on CVSS ≥ 7; report in `target/dependency-check-report.html`; the first run downloads the NVD data, faster with `NVD_API_KEY` set) | `./mvnw dependency-check:check` |
 | Docker image | `docker build -t riaride-backend .` |
@@ -32,7 +32,7 @@ Payments use Stripe test mode behind the `PaymentGateway` port (ADR 0008). The b
 
 To skip unit tests use `-DskipUnitTests=true`, not `-DskipTests`: the pom binds Surefire's `skipTests` to `skipUnitTests`, so `-DskipTests` does not skip them.
 
-The backend reads `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` and `KEYCLOAK_ISSUER_URI`, and for vehicle telemetry `MQTT_ENABLED`, `MQTT_URL` (default `tcp://localhost:1883`), `MQTT_CLIENT_ID`, `MQTT_USERNAME` and `MQTT_PASSWORD`, `API_DOCS_ENABLED` (default `true`; `false` turns off the public OpenAPI document and Swagger UI), and `GBFS_PUBLIC_URL` (the public address the links in the GBFS feed's `gbfs.json` name, set by both Compose files; empty uses the request's address); the defaults point at the local stack. The MQTT session is kept per client id, so run one backend instance per `MQTT_CLIENT_ID`. Integration tests never use these: they start their own containers, and turn MQTT off unless they start Mosquitto.
+The backend reads `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` and `KEYCLOAK_ISSUER_URI`, and for vehicle telemetry `MQTT_ENABLED`, `MQTT_URL` (default `tcp://localhost:1883`), `MQTT_CLIENT_ID`, `MQTT_USERNAME` and `MQTT_PASSWORD`, `API_DOCS_ENABLED` (default `true`; `false` turns off the public OpenAPI document and Swagger UI), `GBFS_PUBLIC_URL` (the public address the links in the GBFS feed's `gbfs.json` name, set by both Compose files; empty uses the request's address), and `MANAGEMENT_PORT` (default `9081`, Actuator's own port, never published by Compose); the defaults point at the local stack. The MQTT session is kept per client id, so run one backend instance per `MQTT_CLIENT_ID`. Integration tests never use these: they start their own containers, and turn MQTT off unless they start Mosquitto.
 
 ### Local stack (PostgreSQL, Keycloak and Mosquitto)
 
@@ -43,7 +43,7 @@ Run from the repository root; details in [`infra/README.md`](infra/README.md).
 | First time | `cp infra/.env.example infra/.env`, then set every password |
 | Start | `docker compose -f infra/compose.yaml up -d` |
 | Start the whole platform in containers (backend, frontend, simulator) | `docker compose -f infra/compose.yaml --profile app --profile sim up -d --build` |
-| Start Prometheus and Grafana (technical metrics dashboard) | `docker compose -f infra/compose.yaml --profile monitoring up -d` |
+| Start Prometheus, Grafana, Loki and Alloy (technical metrics and deployment dashboards, logs) | `docker compose -f infra/compose.yaml --profile monitoring up -d`, with the `app` profile for the backend's logs ([`infra/README.md`](infra/README.md), "Monitoring") |
 | Create synthetic users (idempotent) | `infra/keycloak/create-dev-users.sh` |
 | Reset (re-imports the realm) | `docker compose -f infra/compose.yaml down -v` |
 

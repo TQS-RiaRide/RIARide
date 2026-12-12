@@ -2,12 +2,15 @@
 # Default: PostgreSQL, Keycloak and Mosquitto, for running the backend and frontend from the IDE.
 # Profile "app": also builds and runs the backend and the frontend, for the whole platform in containers.
 # Profile "sim": also builds and runs the vehicle simulator (ADR 0007).
-# Profile "monitoring": also runs Prometheus and Grafana with the technical metrics dashboard (RIA-123).
+# Profile "monitoring": also runs Prometheus and Grafana with the technical metrics dashboard
+# (RIA-123) and the "RiaRide deployment" dashboard, and Loki and Alloy for the containers' logs
+# (RIA-175, ADR 0015, infra/README.md).
 # Usage (from the repository root):
 #   cp infra/.env.example infra/.env   # then set the passwords
 #   docker compose -f infra/compose.yaml up -d                                        # infrastructure only
 #   docker compose -f infra/compose.yaml --profile app --profile sim up -d --build    # whole platform
 #   docker compose -f infra/compose.yaml --profile monitoring up -d                   # Prometheus and Grafana
+#   docker compose -f infra/compose.yaml --profile app --profile sim --profile monitoring up -d --build
 #   infra/keycloak/create-dev-users.sh
 name: riaride
 
@@ -106,6 +109,10 @@ services:
       # The GBFS feed's links (RIA-1116) name the address the browser uses, the frontend's nginx,
       # not the backend's host in the Compose network.
       GBFS_PUBLIC_URL: ${GBFS_PUBLIC_URL:-http://localhost:${FRONTEND_PORT:-8081}}
+      # One JSON object per log line, with the traceId of the request, for Loki (RIA-175).
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+    # Actuator's port (9081: health with details, info, prometheus) is not published: only
+    # Prometheus reads it, on the Compose network (RIA-175).
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
     depends_on:
@@ -162,7 +169,8 @@ services:
     restart: unless-stopped
 
   prometheus:
-    # Scrapes the backend's /actuator/prometheus (RIA-123): the one in the "app" profile and one run from the IDE.
+    # Scrapes the backend's /actuator/prometheus on its management port (RIA-123, RIA-175): the one
+    # in the "app" profile and one run from the IDE.
     profiles: [monitoring]
     image: prom/prometheus:v3@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
     volumes:
@@ -172,8 +180,38 @@ services:
     ports:
       - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
 
+  loki:
+    # The containers' logs, kept 7 days (RIA-175, ADR 0015). Read through Grafana; no host port.
+    profiles: [monitoring]
+    image: grafana/loki:3.5.3
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./monitoring/loki.yaml:/etc/loki/loki.yaml:ro
+      - loki-data:/loki
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3100/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+      start_period: 15s
+
+  alloy:
+    # Reads the logs of this Compose project's containers from Docker and sends them to Loki,
+    # labelled with their service (RIA-175).
+    profiles: [monitoring]
+    image: grafana/alloy:v1.10.0
+    command: ["run", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    volumes:
+      - ./monitoring/alloy.alloy:/etc/alloy/config.alloy:ro
+      # Read-only: Alloy lists the containers and reads their logs, nothing else.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      loki:
+        condition: service_healthy
+
   grafana:
-    # The "RiaRide technical metrics" dashboard, provisioned from files; anonymous viewers, local stack only.
+    # The "RiaRide technical metrics" (RIA-123) and "RiaRide deployment" (RIA-175) dashboards and
+    # their data sources, provisioned from files; anonymous viewers, local stack only.
     profiles: [monitoring]
     image: grafana/grafana:12.4@sha256:dd99fc996790aa7d70afa503d81df867f5be799277f5b63386a3e94b6f17181b
     environment:
@@ -187,6 +225,9 @@ services:
       - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
     depends_on:
       - prometheus
+      - loki
+
 
 volumes:
   postgres-data:
+  loki-data:

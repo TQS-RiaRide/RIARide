@@ -1,6 +1,8 @@
 package com.riaride.backoffice.internal.web;
 
+import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -22,6 +24,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.web.server.LocalManagementPort;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
@@ -32,9 +36,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 // Integration test (Failsafe): GET /actuator/prometheus (RIA-123) serves the technical metrics in
-// the Prometheus exposition format, anonymously (it is reachable only inside the Compose network),
-// and no other actuator endpoint is exposed.
-@SpringBootTest
+// the Prometheus exposition format, anonymously, on Actuator's management port, which only the
+// Compose network reaches (RIA-175), and no other actuator endpoint is exposed. A real server, so
+// the management port is open; the API is still called through MockMvc.
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @AutoConfigureMetrics
 @Import({TestcontainersConfiguration.class, FixedClockConfiguration.class})
@@ -46,6 +51,8 @@ class PrometheusMetricsIT {
   @Autowired private MockMvc mvc;
   @Autowired private ApplicationEventPublisher events;
   @Autowired private Clock clock;
+
+  @LocalManagementPort private int managementPort;
 
   @MockitoBean private JwtDecoder jwtDecoder;
 
@@ -75,6 +82,19 @@ class PrometheusMetricsIT {
         .andReturn()
         .getResponse()
         .getContentAsString();
+  }
+
+  // The exposition, as Prometheus reads it: on the management port, without a token.
+  private String exposition() {
+    return given()
+        .port(managementPort)
+        .when()
+        .get("/actuator/prometheus")
+        .then()
+        .statusCode(200)
+        .contentType(startsWith("text/plain"))
+        .extract()
+        .asString();
   }
 
   private void publishReadingTwoSecondsOld() {
@@ -107,14 +127,7 @@ class PrometheusMetricsIT {
     getBody("/api/v1/tech-metrics", MANAGER);
     publishReadingTwoSecondsOld();
 
-    var response =
-        mvc.perform(get("/actuator/prometheus"))
-            .andExpect(status().isOk())
-            .andReturn()
-            .getResponse();
-
-    assertThat(response.getContentType()).startsWith("text/plain");
-    assertThat(response.getContentAsString())
+    assertThat(exposition())
         .contains("riaride_api_latency_seconds{quantile=\"0.95\"")
         .contains("riaride_api_requests_total")
         .contains("riaride_api_server_errors_total")
@@ -127,7 +140,7 @@ class PrometheusMetricsIT {
     publishReadingTwoSecondsOld();
 
     var json = getBody("/api/v1/tech-metrics", MANAGER);
-    var exposition = getBody("/actuator/prometheus", null);
+    var exposition = exposition();
 
     assertThat(json).contains("\"telemetryLagSeconds\":2.0");
     assertThat(valueOf(exposition, "riaride_telemetry_lag_seconds")).isEqualTo(2.0);
@@ -144,6 +157,16 @@ class PrometheusMetricsIT {
   void shouldNotExposeOtherActuatorEndpoints(String path) throws Exception {
     mvc.perform(get(path)).andExpect(status().isUnauthorized());
     mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, "Bearer " + ADMIN))
+        .andExpect(status().isNotFound());
+    given().port(managementPort).when().get(path).then().statusCode(404);
+  }
+
+  // RIA-175: the public port no longer serves the metrics, with or without a token.
+  @Test
+  @Requirement("RIA-175")
+  void shouldNotServeTheMetricsOnThePublicPort() throws Exception {
+    mvc.perform(get("/actuator/prometheus")).andExpect(status().isUnauthorized());
+    mvc.perform(get("/actuator/prometheus").header(HttpHeaders.AUTHORIZATION, "Bearer " + ADMIN))
         .andExpect(status().isNotFound());
   }
 
