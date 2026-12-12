@@ -28,6 +28,15 @@ The SLOs cover what a guest notices first (booking speed and failures), what the
 
 The alert rules for each SLO are in the QA Manual, section 4.3. SLO4 is measurable from the first deployment, which moved from I3 to I4 with the rest of continuous delivery; SLO1 to SLO3 need the k6 scripts and the simulator, so they are first measured in I4.
 
+**Results at the end of I4.** None of the four SLOs has been measured yet, and they are carried to I5:
+
+| ID | Status at the end of I4 |
+|---|---|
+| SLO1 | Not measured: the k6 scenario of booking and starting a trip (RIA-126) is not written. A first k6 script loads the public price list at the same 50 virtual users, to check that the technical metrics match k6's numbers (RIA-123, in review); it is not SLO1's flow |
+| SLO2 | Not measured: it is checked in the same run as SLO1 |
+| SLO3 | Not measured: the telemetry lag is now a metric (RIA-123), but the simulator has not run at 10 readings per second against a deployed stack |
+| SLO4 | Not measured: there is no deployment yet, so nothing is probed |
+
 Other non-functional requirements already have a fixed target and an automated check:
 
 - **Accessibility:** no `serious` or `critical` axe violations on the core pages, in both languages (Playwright suite).
