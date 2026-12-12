@@ -1,9 +1,11 @@
 package com.riaride.security;
 
+import com.riaride.observability.TraceIds;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.LinkedHashMap;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -15,13 +17,17 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import tools.jackson.databind.json.JsonMapper;
 
 // Writes 401 and 403 as RFC 9457 problem details, with no internal data (QA Manual 3.1),
-// in the same shape as Spring MVC's problem details (no type for about:blank).
+// in the same shape as Spring MVC's problem details (no type for about:blank), with the request's
+// trace id like every other problem detail (RIA-175). A module test that leaves the observability
+// module out has no TraceIds, and its answers have no trace id.
 class ProblemDetailsSecurityHandler implements AuthenticationEntryPoint, AccessDeniedHandler {
 
   private final JsonMapper json;
+  private final ObjectProvider<TraceIds> traceIds;
 
-  ProblemDetailsSecurityHandler(JsonMapper json) {
+  ProblemDetailsSecurityHandler(JsonMapper json, ObjectProvider<TraceIds> traceIds) {
     this.json = json;
+    this.traceIds = traceIds;
   }
 
   @Override
@@ -43,7 +49,8 @@ class ProblemDetailsSecurityHandler implements AuthenticationEntryPoint, AccessD
   // The description is fixed, so it never repeats details of the token.
   private static String challenge(AuthenticationException exception) {
     if (exception instanceof OAuth2AuthenticationException) {
-      return "Bearer error=\"invalid_token\", error_description=\"The access token is invalid or has expired\"";
+      return "Bearer error=\"invalid_token\","
+          + " error_description=\"The access token is invalid or has expired\"";
     }
     return "Bearer";
   }
@@ -56,6 +63,7 @@ class ProblemDetailsSecurityHandler implements AuthenticationEntryPoint, AccessD
     problem.put("status", status.value());
     problem.put("detail", detail);
     problem.put("instance", request.getRequestURI());
+    traceIds.ifAvailable(ids -> ids.current().ifPresent(id -> problem.put("traceId", id)));
     response.setStatus(status.value());
     response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
     json.writeValue(response.getOutputStream(), problem);

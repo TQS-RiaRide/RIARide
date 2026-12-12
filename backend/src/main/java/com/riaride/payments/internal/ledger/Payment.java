@@ -19,7 +19,9 @@ class Payment implements Persistable<UUID> {
 
   enum Kind {
     PURCHASE,
-    OVERTIME
+    OVERTIME,
+    // The deposit given back at the end of the pass (RIA-114).
+    DEPOSIT_REFUND
   }
 
   enum Status {
@@ -119,6 +121,24 @@ class Payment implements Persistable<UUID> {
   static Payment failedOvertime(UUID passId, long amountCents, String idempotencyKey) {
     return new Payment(
         passId, Kind.OVERTIME, amountCents, null, idempotencyKey, null, null, Status.FAILED);
+  }
+
+  static Payment depositRefund(
+      UUID passId, long amountCents, String providerRef, String idempotencyKey) {
+    return new Payment(
+        passId,
+        Kind.DEPOSIT_REFUND,
+        amountCents,
+        providerRef,
+        idempotencyKey,
+        null,
+        null,
+        Status.SUCCEEDED);
+  }
+
+  static Payment failedDepositRefund(UUID passId, long amountCents, String idempotencyKey) {
+    return new Payment(
+        passId, Kind.DEPOSIT_REFUND, amountCents, null, idempotencyKey, null, null, Status.FAILED);
   }
 
   @Override

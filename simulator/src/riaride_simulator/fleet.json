@@ -21,15 +21,33 @@
     },
     {
       "id": "a2ff5b85-17ec-5a42-b41f-b28472ce98e9",
-      "name": "Historic centre",
+      "name": "Centro Histórico",
       "lat": 40.6412,
       "lon": -8.6538
     },
     {
       "id": "ffe00f04-7df3-5623-ad22-945760eec5f0",
-      "name": "Lighthouse",
+      "name": "Farol da Ria",
       "lat": 40.643,
       "lon": -8.748
+    },
+    {
+      "id": "9d167da8-b70c-52fd-9bf1-e93b581f6a95",
+      "name": "Cais dos Moliceiros",
+      "lat": 40.6418,
+      "lon": -8.651
+    },
+    {
+      "id": "f3d87655-7120-5c90-9cf7-bac3066fbe62",
+      "name": "Salinas de Vila Ria",
+      "lat": 40.648,
+      "lon": -8.67
+    },
+    {
+      "id": "e0157338-c6df-56c5-8def-cf005eb0c803",
+      "name": "Mercado do Peixe",
+      "lat": 40.644,
+      "lon": -8.656
     }
   ],
   "vehicles": [
@@ -39,49 +57,9 @@
       "batteryPct": 92
     },
     {
-      "id": "EB-102",
-      "hubId": "3249f7af-8922-558b-be13-7de56e9b83d4",
-      "batteryPct": 78
-    },
-    {
-      "id": "EB-103",
-      "hubId": "b4739d07-b5ff-5a7d-8f4f-2b8ee06ae7fe",
-      "batteryPct": 64
-    },
-    {
-      "id": "EB-104",
-      "hubId": "a2ff5b85-17ec-5a42-b41f-b28472ce98e9",
-      "batteryPct": 45
-    },
-    {
-      "id": "EB-105",
-      "hubId": "ffe00f04-7df3-5623-ad22-945760eec5f0",
-      "batteryPct": 30
-    },
-    {
       "id": "EB-106",
       "hubId": "ded64655-0ca3-5c5c-9dd8-c641407a63c5",
       "batteryPct": 21
-    },
-    {
-      "id": "EB-107",
-      "hubId": "3249f7af-8922-558b-be13-7de56e9b83d4",
-      "batteryPct": 19
-    },
-    {
-      "id": "EB-108",
-      "hubId": "b4739d07-b5ff-5a7d-8f4f-2b8ee06ae7fe",
-      "batteryPct": 88
-    },
-    {
-      "id": "EB-109",
-      "hubId": "a2ff5b85-17ec-5a42-b41f-b28472ce98e9",
-      "batteryPct": 70
-    },
-    {
-      "id": "EB-110",
-      "hubId": "ffe00f04-7df3-5623-ad22-945760eec5f0",
-      "batteryPct": 55
     },
     {
       "id": "EB-111",
@@ -89,9 +67,204 @@
       "batteryPct": 12
     },
     {
+      "id": "EB-102",
+      "hubId": "3249f7af-8922-558b-be13-7de56e9b83d4",
+      "batteryPct": 78
+    },
+    {
+      "id": "EB-107",
+      "hubId": "3249f7af-8922-558b-be13-7de56e9b83d4",
+      "batteryPct": 19
+    },
+    {
       "id": "EB-112",
       "hubId": "3249f7af-8922-558b-be13-7de56e9b83d4",
       "batteryPct": 99
+    },
+    {
+      "id": "EB-103",
+      "hubId": "b4739d07-b5ff-5a7d-8f4f-2b8ee06ae7fe",
+      "batteryPct": 64
+    },
+    {
+      "id": "EB-108",
+      "hubId": "b4739d07-b5ff-5a7d-8f4f-2b8ee06ae7fe",
+      "batteryPct": 88
+    },
+    {
+      "id": "EB-104",
+      "hubId": "a2ff5b85-17ec-5a42-b41f-b28472ce98e9",
+      "batteryPct": 45
+    },
+    {
+      "id": "EB-109",
+      "hubId": "a2ff5b85-17ec-5a42-b41f-b28472ce98e9",
+      "batteryPct": 70
+    },
+    {
+      "id": "EB-105",
+      "hubId": "ffe00f04-7df3-5623-ad22-945760eec5f0",
+      "batteryPct": 30
+    },
+    {
+      "id": "EB-110",
+      "hubId": "ffe00f04-7df3-5623-ad22-945760eec5f0",
+      "batteryPct": 55
+    },
+    {
+      "id": "EB-113",
+      "hubId": "ded64655-0ca3-5c5c-9dd8-c641407a63c5",
+      "batteryPct": 84
+    },
+    {
+      "id": "EB-114",
+      "hubId": "ded64655-0ca3-5c5c-9dd8-c641407a63c5",
+      "batteryPct": 67
+    },
+    {
+      "id": "EB-115",
+      "hubId": "ded64655-0ca3-5c5c-9dd8-c641407a63c5",
+      "batteryPct": 95
+    },
+    {
+      "id": "EB-116",
+      "hubId": "ded64655-0ca3-5c5c-9dd8-c641407a63c5",
+      "batteryPct": 40
+    },
+    {
+      "id": "EB-117",
+      "hubId": "ded64655-0ca3-5c5c-9dd8-c641407a63c5",
+      "batteryPct": 18
+    },
+    {
+      "id": "EB-118",
+      "hubId": "ded64655-0ca3-5c5c-9dd8-c641407a63c5",
+      "batteryPct": 73
+    },
+    {
+      "id": "EB-119",
+      "hubId": "3249f7af-8922-558b-be13-7de56e9b83d4",
+      "batteryPct": 90
+    },
+    {
+      "id": "EB-120",
+      "hubId": "3249f7af-8922-558b-be13-7de56e9b83d4",
+      "batteryPct": 58
+    },
+    {
+      "id": "EB-121",
+      "hubId": "3249f7af-8922-558b-be13-7de56e9b83d4",
+      "batteryPct": 33
+    },
+    {
+      "id": "EB-122",
+      "hubId": "3249f7af-8922-558b-be13-7de56e9b83d4",
+      "batteryPct": 81
+    },
+    {
+      "id": "EB-123",
+      "hubId": "3249f7af-8922-558b-be13-7de56e9b83d4",
+      "batteryPct": 26
+    },
+    {
+      "id": "EB-124",
+      "hubId": "3249f7af-8922-558b-be13-7de56e9b83d4",
+      "batteryPct": 62
+    },
+    {
+      "id": "EB-125",
+      "hubId": "b4739d07-b5ff-5a7d-8f4f-2b8ee06ae7fe",
+      "batteryPct": 77
+    },
+    {
+      "id": "EB-126",
+      "hubId": "b4739d07-b5ff-5a7d-8f4f-2b8ee06ae7fe",
+      "batteryPct": 49
+    },
+    {
+      "id": "EB-127",
+      "hubId": "b4739d07-b5ff-5a7d-8f4f-2b8ee06ae7fe",
+      "batteryPct": 91
+    },
+    {
+      "id": "EB-128",
+      "hubId": "b4739d07-b5ff-5a7d-8f4f-2b8ee06ae7fe",
+      "batteryPct": 15
+    },
+    {
+      "id": "EB-129",
+      "hubId": "b4739d07-b5ff-5a7d-8f4f-2b8ee06ae7fe",
+      "batteryPct": 80
+    },
+    {
+      "id": "EB-130",
+      "hubId": "a2ff5b85-17ec-5a42-b41f-b28472ce98e9",
+      "batteryPct": 86
+    },
+    {
+      "id": "EB-131",
+      "hubId": "a2ff5b85-17ec-5a42-b41f-b28472ce98e9",
+      "batteryPct": 52
+    },
+    {
+      "id": "EB-132",
+      "hubId": "a2ff5b85-17ec-5a42-b41f-b28472ce98e9",
+      "batteryPct": 68
+    },
+    {
+      "id": "EB-133",
+      "hubId": "a2ff5b85-17ec-5a42-b41f-b28472ce98e9",
+      "batteryPct": 57
+    },
+    {
+      "id": "EB-134",
+      "hubId": "ffe00f04-7df3-5623-ad22-945760eec5f0",
+      "batteryPct": 74
+    },
+    {
+      "id": "EB-135",
+      "hubId": "ffe00f04-7df3-5623-ad22-945760eec5f0",
+      "batteryPct": 22
+    },
+    {
+      "id": "EB-136",
+      "hubId": "9d167da8-b70c-52fd-9bf1-e93b581f6a95",
+      "batteryPct": 93
+    },
+    {
+      "id": "EB-137",
+      "hubId": "9d167da8-b70c-52fd-9bf1-e93b581f6a95",
+      "batteryPct": 61
+    },
+    {
+      "id": "EB-138",
+      "hubId": "9d167da8-b70c-52fd-9bf1-e93b581f6a95",
+      "batteryPct": 47
+    },
+    {
+      "id": "EB-139",
+      "hubId": "f3d87655-7120-5c90-9cf7-bac3066fbe62",
+      "batteryPct": 35
+    },
+    {
+      "id": "EB-140",
+      "hubId": "e0157338-c6df-56c5-8def-cf005eb0c803",
+      "batteryPct": 88
+    },
+    {
+      "id": "EB-141",
+      "hubId": "e0157338-c6df-56c5-8def-cf005eb0c803",
+      "batteryPct": 71
+    },
+    {
+      "id": "EB-142",
+      "hubId": "e0157338-c6df-56c5-8def-cf005eb0c803",
+      "batteryPct": 64
+    },
+    {
+      "id": "EB-143",
+      "hubId": "e0157338-c6df-56c5-8def-cf005eb0c803",
+      "batteryPct": 97
     }
   ]
 }

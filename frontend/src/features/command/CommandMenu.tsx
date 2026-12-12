@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { WORKSPACE_PATHS } from '../../app/paths';
 import { useFleet, useHubs } from '../../backend/queries';
+import LoadError from '../../components/ui/LoadError';
 import { Kbd, StatusPill } from '../../components/ui/ui';
 import { SUPPORTED_LANGUAGES, LANGUAGE_NAMES } from '../../i18n/config';
 import { useAuth } from '../auth/useAuth';
@@ -17,8 +18,6 @@ export default function CommandMenu() {
   const { actions, open, setOpen } = useCommands();
   const navigate = useNavigate();
   const workspaces = state.status === 'authenticated' ? state.user.workspaces : [];
-  // Account administration has no screen yet (RIA-113), so it is not offered as a place.
-  const places = workspaces.filter((workspace) => workspace !== 'ACCOUNT_ADMINISTRATION');
   const canSeeFleet = workspaces.includes('OPERATOR_DASHBOARD');
   const fleet = useFleet(open && canSeeFleet);
   const hubs = useHubs(open && canSeeFleet);
@@ -55,6 +54,15 @@ export default function CommandMenu() {
         <Command.Input className="cmd-input" placeholder={t('placeholder')} />
         <Kbd keys="esc" />
       </div>
+      {canSeeFleet && (fleet.isError || hubs.isError) && (
+        <LoadError
+          message={t('loadError')}
+          onRetry={() => {
+            void fleet.refetch();
+            void hubs.refetch();
+          }}
+        />
+      )}
       <Command.List className="cmd-list">
         <Command.Empty className="cmd-empty">{t('empty')}</Command.Empty>
 
@@ -75,7 +83,7 @@ export default function CommandMenu() {
         )}
 
         <Command.Group heading={t('groups.navigate')}>
-          {places.map((workspace) => (
+          {workspaces.map((workspace) => (
             <Command.Item
               key={workspace}
               value={`${t('goTo')} ${tw(`${workspace}.title`)}`}
@@ -99,7 +107,9 @@ export default function CommandMenu() {
                 className="cmd-item"
               >
                 <span className="cmd-item-code num">{vehicle.code}</span>
-                <span className="cmd-item-meta">{vehicle.hubName ?? t('noHub')}</span>
+                <span className="cmd-item-meta">
+                  {vehicle.hubName ?? t(vehicle.status === 'IN_USE' ? 'onTrip' : 'noHub')}
+                </span>
                 <StatusPill status={vehicle.status} />
               </Command.Item>
             ))}

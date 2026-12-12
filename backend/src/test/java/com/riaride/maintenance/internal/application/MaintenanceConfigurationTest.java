@@ -10,6 +10,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.context.properties.bind.validation.BindValidationException;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.scheduling.annotation.ScheduledAnnotationBeanPostProcessor;
 
 // Unit test (Surefire): the ticket SLA (RIA-92) comes from configuration and must be positive. A
 // zero or negative SLA would make every ticket break sla_due_at > opened_at, so every
@@ -40,6 +41,17 @@ class MaintenanceConfigurationTest {
                 .hasFailed()
                 .getFailure()
                 .hasRootCauseInstanceOf(BindValidationException.class));
+  }
+
+  // SlaBreachJob runs on a schedule (RIA-95): the module turns scheduling on itself, so the job
+  // does not depend on another module's configuration.
+  @Requirement("RIA-95")
+  @Test
+  void shouldEnableScheduling() {
+    contextRunner
+        .withPropertyValues("riaride.maintenance.sla=24h")
+        .run(context ->
+            assertThat(context).hasSingleBean(ScheduledAnnotationBeanPostProcessor.class));
   }
 
   @Requirement("RIA-92")

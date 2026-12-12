@@ -4,8 +4,6 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.riaride.TestClock;
-import io.cucumber.java.After;
-import io.cucumber.java.Before;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import io.restassured.http.ContentType;
@@ -33,14 +31,6 @@ public class MaintenanceSteps {
     this.jdbc = jdbc;
     this.users = users;
     this.clock = clock;
-  }
-
-  // Tickets reference bikes, so they go before the bikes (FleetSteps: before 7000, after 10000).
-  // After hooks with a higher order run first.
-  @Before(order = 6800)
-  @After(order = 10500)
-  public void removeTickets() {
-    jdbc.update("delete from maintenance_ticket");
   }
 
   @When("the operator opens a ticket for bike {string} with the fault {string}")

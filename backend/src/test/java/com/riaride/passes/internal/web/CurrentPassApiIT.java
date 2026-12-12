@@ -7,8 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
-import com.riaride.FixedClockConfiguration;
-import com.riaride.TestcontainersConfiguration;
+import com.riaride.IntegrationTest;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -18,23 +17,17 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-// Integration test (Failsafe): GET /api/v1/passes/current (RIA-107) through the real security
+// Integration test (Failsafe): GET /api/v1/passes/current (RIA-117) through the real security
 // filter chain, with PostgreSQL in Testcontainers. A guest reads their open pass, with its
 // activation, expiry and the end of the stay; a closed pass is not current (404), and another
 // guest's pass is never returned.
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, FixedClockConfiguration.class})
+@IntegrationTest
 class CurrentPassApiIT {
 
   private static final String MARES_CENTRO = "00000000-0000-0000-0000-000000000001";
@@ -50,7 +43,7 @@ class CurrentPassApiIT {
 
   @Autowired private JdbcTemplate jdbc;
 
-  @MockitoBean private JwtDecoder jwtDecoder;
+  @Autowired private JwtDecoder jwtDecoder;
 
   private UUID ritasGuest;
 
@@ -114,7 +107,7 @@ class CurrentPassApiIT {
         Timestamp.from(STAY_ENDS));
   }
 
-  @Requirement("RIA-107")
+  @Requirement("RIA-117")
   @Test
   void shouldGiveTheGuestTheirActivePass() throws Exception {
     pass(ritasGuest, "ACTIVE", ACTIVATED, EXPIRES);
@@ -132,7 +125,7 @@ class CurrentPassApiIT {
   }
 
   // BR4: a paid pass is not active until the first trip, so it has no activation or expiry yet.
-  @Requirement("RIA-107")
+  @Requirement("RIA-117")
   @Test
   void shouldGiveAPaidPassThatWasNeverUsed() throws Exception {
     pass(ritasGuest, "INACTIVE", null, null);
@@ -144,7 +137,7 @@ class CurrentPassApiIT {
         .andExpect(jsonPath("$.expiresAt").doesNotExist());
   }
 
-  @Requirement("RIA-107")
+  @Requirement("RIA-117")
   @Test
   void shouldAnswer404WhenTheGuestsOnlyPassIsClosed() throws Exception {
     pass(ritasGuest, "CLOSED", ACTIVATED, EXPIRES);
@@ -155,7 +148,7 @@ class CurrentPassApiIT {
         .andExpect(jsonPath("$.title").value("No current pass"));
   }
 
-  @Requirement("RIA-107")
+  @Requirement("RIA-117")
   @Test
   void shouldNeverGiveAnotherGuestsPass() throws Exception {
     pass(ritasGuest, "ACTIVE", ACTIVATED, EXPIRES);

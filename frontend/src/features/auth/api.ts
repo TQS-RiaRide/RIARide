@@ -6,6 +6,8 @@ export interface CurrentUser {
   email: string | null;
   roles: string[];
   workspaces: Workspace[];
+  /** The hotel a hotel manager manages, from the token's hotel_id claim; null for everyone else. */
+  hotelId: string | null;
 }
 
 const ME = '/api/v1/me';
@@ -20,11 +22,12 @@ function parseUser(body: unknown): CurrentUser {
   if (typeof body !== 'object' || body === null) {
     throw new Error(`GET ${ME} returned an invalid user`);
   }
-  const { id, name, email, roles, workspaces } = body as Record<string, unknown>;
+  const { id, name, email, roles, workspaces, hotelId } = body as Record<string, unknown>;
   if (
     typeof id !== 'string' ||
     !isNullableString(name) ||
     !isNullableString(email) ||
+    !isNullableString(hotelId) ||
     !Array.isArray(roles) ||
     !Array.isArray(workspaces)
   ) {
@@ -36,6 +39,7 @@ function parseUser(body: unknown): CurrentUser {
     email: email ?? null,
     roles: roles.filter((role): role is string => typeof role === 'string'),
     workspaces: workspaces.filter(isWorkspace),
+    hotelId: hotelId ?? null,
   };
 }
 

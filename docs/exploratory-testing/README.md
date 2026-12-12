@@ -27,7 +27,7 @@ A member does not explore their own story when another charter is available, so 
 1. Copy [`charter-template.md`](charter-template.md) to `charters/i<n>-<member>-<topic>.md` and fill in the charter.
 2. Prepare the environment (Compose stack with `--profile app --profile sim`, or staging from I3) and the data the charter needs.
 3. Test for 60 minutes, taking notes as you go: what you tried, what you saw, what surprised you.
-4. Post the session sheet as a comment on the iteration's Jira task (RIA-142 for I3).
+4. Post the session sheet as a comment on the iteration's Jira task (RIA-142 for I3 to I5).
 5. Fill in the debrief in the charter file and link the Jira comment.
 
 ## Findings
@@ -43,7 +43,7 @@ A member does not explore their own story when another charter is available, so 
 | Process | this file |
 | Charter template | [`charter-template.md`](charter-template.md) |
 | Charters and debriefs | [`charters/`](charters/), one file per session |
-| Session notes | comments on the iteration's Jira task: [RIA-142](https://riaride.atlassian.net/browse/RIA-142) for I3 |
+| Session notes | comments on the iteration's Jira task: [RIA-142](https://riaride.atlassian.net/browse/RIA-142) for I3 to I5 |
 | Bugs | Jira bugs linked to that task |
 
 ## Charters
@@ -53,6 +53,24 @@ A member does not explore their own story when another charter is available, so 
 | Member | Charter | Status |
 |---|---|---|
 | Inês | [Pass activation, expiry and overtime](charters/i3-ines-pass-expiry-and-overtime.md) | Done: RIA-190, RIA-191 |
-| Maria | [Trips under contention](charters/i3-maria-trips-under-contention.md) | Planned |
+| Maria | [Trips under contention](charters/i3-maria-trips-under-contention.md) | Done by an agent through the API: no bugs |
 | Martim | [Guest flow with the keyboard only](charters/i3-martim-keyboard-only-guest-flow.md) | Keyboard part done by an agent; VoiceOver part to do |
 | Tomás | [Roles and the bike lifecycle](charters/i3-tomas-roles-and-bike-lifecycle.md) | Planned |
+
+### I4
+
+| Member | Charter | Status |
+|---|---|---|
+| Inês | [The hotel backoffice, its rules and its KPIs](charters/i4-ines-hotel-backoffice.md) | Agent run (about 15 min), not the member's 60-minute session, which is still to do: RIA-1130, RIA-1131, RIA-1132, RIA-1133 |
+| Maria | [Faults from telemetry, tickets and the SLA](charters/i4-maria-faults-tickets-and-sla.md) | Planned |
+| Martim | [The guest's pass, trips and charges with a screen reader](charters/i4-martim-guest-money-with-a-screen-reader.md) | Planned |
+| Tomás | [Booking and riding with the keyboard only, in Portuguese](charters/i4-tomas-keyboard-only-booking-in-portuguese.md) (this iteration's keyboard-only guest session) | Planned |
+
+### I5
+
+| Member | Charter | Status |
+|---|---|---|
+| Inês | [The bike's state from telemetry](charters/i5-ines-telemetry-state-from-the-simulator.md) | Agent run (about 10 min), not the member's 60-minute session, which is still to do: RIA-1134, RIA-1135, RIA-1136, RIA-1137 |
+| Maria | [Suggested routes and a full hub, with the keyboard only](charters/i5-maria-keyboard-only-routes-and-full-hubs.md) (this iteration's keyboard-only guest session) | Planned |
+| Martim | [A whole stay on staging](charters/i5-martim-a-whole-stay-on-staging.md) | Planned |
+| Tomás | [Account administration and live sessions](charters/i5-tomas-account-administration-and-roles.md) | Planned |

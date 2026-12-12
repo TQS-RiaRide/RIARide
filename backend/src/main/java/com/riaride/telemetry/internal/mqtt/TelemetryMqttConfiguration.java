@@ -17,13 +17,19 @@ class TelemetryMqttConfiguration {
 
   @Bean
   TelemetryMessageHandler telemetryMessageHandler(JsonMapper json, TelemetryReceiver receiver) {
-    return new TelemetryMessageHandler(new TelemetryMessageMapper(json), receiver);
+    return new TelemetryMessageHandler(
+        new TelemetryMessageMapper(json), new FaultMessageMapper(json), receiver);
   }
 
   @Bean
   MqttTelemetrySubscriber mqttTelemetrySubscriber(
       TelemetryMqttProperties properties, TelemetryMessageHandler handler) {
     return new MqttTelemetrySubscriber(properties, handler);
+  }
+
+  @Bean
+  MqttHealthIndicator mqttHealthIndicator(MqttTelemetrySubscriber subscriber) {
+    return new MqttHealthIndicator(subscriber);
   }
 
   // Only one VehicleCommands bean exists at a time (DisabledMqttConfiguration has the opposite
@@ -33,5 +39,13 @@ class TelemetryMqttConfiguration {
   MqttVehicleCommandPublisher mqttVehicleCommandPublisher(
       TelemetryMqttProperties properties, JsonMapper json, Clock clock) {
     return new MqttVehicleCommandPublisher(properties, json, clock);
+  }
+
+  // The same holds for VehicleRegistrations.
+  @Bean
+  @Primary
+  MqttVehicleRegistrationPublisher mqttVehicleRegistrationPublisher(
+      TelemetryMqttProperties properties, JsonMapper json, Clock clock) {
+    return new MqttVehicleRegistrationPublisher(properties, json, clock);
   }
 }

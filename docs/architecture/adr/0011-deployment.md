@@ -31,3 +31,14 @@ Run two Docker Compose stacks, staging and production, on one university VM. Bot
 - Two stacks on one VM double the memory needed. If the VM cannot hold both, monitoring is shared and staging stops between uses.
 - VM availability, and public reachability for the teaching staff, still need confirmation.
 - One host is a single point of failure, acceptable for this project.
+
+## Implementation
+
+Described in [`infra/deploy/README.md`](../../../infra/deploy/README.md), [`publish.yml`](../../../.github/workflows/publish.yml), [`release.yml`](../../../.github/workflows/release.yml) and [`deploy.yml`](../../../.github/workflows/deploy.yml):
+
+- Production on port 443 and staging on port 8443 of the same hostname. Each stack's edge proxy routes `/auth/` to Keycloak and the rest to the frontend, so one frontend image works in both.
+- Publish starts from a green `CI` run on a push to `main` (`workflow_run`) and deploys to staging. Build, Trivy scan and promotion run on GitHub-hosted runners, so the VM never holds a token that can write packages.
+- Release promotes only a tag on `main` whose `sha-<commit>` images exist, which means CI and the scan passed for that commit; it re-tags them, so production runs the exact images staging ran.
+- Secrets are GitHub environment secrets, mapped into the deploy job; the VM holds only the TLS certificates. Environment protection rules limit which refs deploy, and production needs approval.
+- The runner and the stacks run under rootless Docker as the unprivileged user `riaride-deploy`. The root daemon is disabled.
+- TLS uses a self-signed certificate per environment, since the VM is reachable only from the university network.

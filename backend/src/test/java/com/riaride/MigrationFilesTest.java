@@ -2,7 +2,6 @@ package com.riaride;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
@@ -73,7 +72,6 @@ class MigrationFilesTest {
         || modules.stream().anyMatch(module -> description.startsWith(module + "_"));
   }
 
-  @Requirement("RIA-101")
   @Test
   void shouldNameEveryMigrationByItsVersionModuleAndChange() {
     assertThat(modules).contains("fleet", "passes", "trips");
@@ -90,7 +88,6 @@ class MigrationFilesTest {
   }
 
   // Two pull requests that pick the same number would otherwise meet only at startup.
-  @Requirement("RIA-101")
   @Test
   void shouldUseEachVersionOnce() {
     var byVersion =
@@ -106,7 +103,6 @@ class MigrationFilesTest {
   }
 
   // A file with only comments (a "-- TODO") is as empty as a blank one.
-  @Requirement("RIA-101")
   @Test
   void shouldHaveNoEmptyMigration() throws IOException {
     for (var migration : migrations) {

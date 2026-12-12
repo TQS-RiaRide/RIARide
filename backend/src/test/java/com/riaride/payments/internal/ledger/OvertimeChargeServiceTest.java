@@ -14,6 +14,7 @@ import com.riaride.payments.OffSessionCharge;
 import com.riaride.payments.OvertimeChargeResult;
 import com.riaride.payments.PaymentGateway;
 import com.riaride.payments.PermanentPaymentException;
+import com.riaride.payments.RecordedOvertime;
 import com.riaride.payments.TransientPaymentException;
 import java.util.Optional;
 import java.util.UUID;
@@ -216,5 +217,24 @@ class OvertimeChargeServiceTest {
 
     assertThat(service.resultOf(KEY)).isEmpty();
     verifyNoInteractions(gateway);
+  }
+
+  // RIA-114: what was left unpaid is the recorded amount, taken from the deposit.
+  @Requirement("RIA-114")
+  @Test
+  void shouldGiveTheRecordedAmountOfAnUnpaidOvertime() {
+    when(payments.findByIdempotencyKey(KEY))
+        .thenReturn(Optional.of(Payment.failedOvertime(PASS, 400, KEY)));
+
+    assertThat(service.recordedOf(KEY))
+        .contains(new RecordedOvertime(OvertimeChargeResult.FAILED, 400));
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldGiveNoRecordWhileNothingIsRecorded() {
+    when(payments.findByIdempotencyKey(KEY)).thenReturn(Optional.empty());
+
+    assertThat(service.recordedOf(KEY)).isEmpty();
   }
 }

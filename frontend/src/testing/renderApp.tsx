@@ -36,6 +36,7 @@ export function personaUser(id: PersonaId): CurrentUser {
     email: persona.email,
     roles: [...persona.roles],
     workspaces: [...persona.workspaces],
+    hotelId: persona.hotelId,
   };
 }
 

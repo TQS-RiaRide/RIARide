@@ -10,8 +10,11 @@ import jakarta.persistence.Transient;
 import java.util.UUID;
 import org.springframework.data.domain.Persistable;
 
-// A guest's account: the Keycloak user, linked to the stay whose code they signed up with.
-// Credentials live in Keycloak only; this table never holds a password.
+/**
+ * A guest's account: the Keycloak user, linked to the stay whose code they signed up with.
+ *
+ * <p>Credentials live in Keycloak only; this table never holds a password.
+ */
 @Entity
 @Table(name = "guest")
 public class Guest implements Persistable<UUID> {
@@ -33,6 +36,7 @@ public class Guest implements Persistable<UUID> {
   // The id is assigned in the domain, so JPA cannot tell a new guest from an existing one.
   @Transient private boolean isNew;
 
+  /** Creates an empty guest for JPA. */
   protected Guest() {
     // for JPA
   }
@@ -46,6 +50,14 @@ public class Guest implements Persistable<UUID> {
     this.isNew = true;
   }
 
+  /**
+   * Creates a new guest with a random id, not yet stored.
+   *
+   * @param keycloakId the guest's Keycloak user id
+   * @param stayId the stay whose code the guest signed up with
+   * @param email the guest's email
+   * @param locale the guest's locale from the sign-up form
+   */
   public static Guest signUp(String keycloakId, UUID stayId, String email, String locale) {
     return new Guest(keycloakId, stayId, email, locale);
   }

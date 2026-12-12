@@ -118,16 +118,14 @@ describe('StaffShell', () => {
     const help = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
     expect(within(help).queryByText('On this page')).not.toBeInTheDocument();
     expect(within(help).getByText('Go to Hotel backoffice')).toBeInTheDocument();
-    expect(within(help).queryByText('Go to Accounts and roles')).not.toBeInTheDocument();
+    expect(within(help).getByText('Go to Accounts and roles')).toBeInTheDocument();
   });
 
-  it('keeps account administration out of the menu while /admin still opens', async () => {
+  it('offers account administration in the menu of an admin (RIA-113)', async () => {
     await renderApp({ path: '/admin', user: 'admin' });
 
     const menu = screen.getByRole('navigation', { name: 'Workspaces' });
-    expect(
-      within(menu).queryByRole('link', { name: 'Accounts and roles' }),
-    ).not.toBeInTheDocument();
+    expect(within(menu).getByRole('link', { name: 'Accounts and roles' })).toBeInTheDocument();
     expect(within(menu).getByRole('link', { name: 'Hotel backoffice' })).toBeInTheDocument();
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Accounts and roles' }),

@@ -7,7 +7,7 @@ import static org.mockito.Mockito.verify;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.FixedClockConfiguration;
-import com.riaride.TestcontainersConfiguration;
+import com.riaride.IntegrationTest;
 import com.riaride.telemetry.VehicleCommands;
 import java.sql.Timestamp;
 import java.util.List;
@@ -17,11 +17,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
 // Integration test (Failsafe): the event publication registry, on PostgreSQL in Testcontainers,
@@ -35,8 +32,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 // delete), so the table is read while each command is being sent, when a publication of the
 // command's listener would still be there. The overtime publication is the control: it must be
 // there. Its trip does not exist, so the charge fails and the publication stays for the retry job.
-@SpringBootTest
-@Import({TestcontainersConfiguration.class, FixedClockConfiguration.class})
+@IntegrationTest
 class OvertimeEventRegistryIT {
 
   private static final String OVERTIME_LISTENER =
@@ -49,7 +45,7 @@ class OvertimeEventRegistryIT {
 
   @Autowired private JdbcTemplate jdbc;
 
-  @MockitoBean private VehicleCommands vehicleCommands;
+  @Autowired private VehicleCommands vehicleCommands;
 
   private final List<List<String>> registeredWhileUnlocking = new CopyOnWriteArrayList<>();
   private final List<List<String>> registeredWhileLocking = new CopyOnWriteArrayList<>();

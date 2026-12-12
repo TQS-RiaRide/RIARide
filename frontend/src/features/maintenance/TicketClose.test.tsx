@@ -35,6 +35,7 @@ function ticket(id: string, code: string, extra: Partial<Ticket> = {}): Ticket {
     slaDueAt: new Date(Date.now() + 3 * HOUR).toISOString(),
     vehicleStatus: 'MAINTENANCE',
     maintenancePending: false,
+    outOfSla: false,
     technicianId: 'technician',
     assignedAt: new Date(Date.now() - HOUR / 2).toISOString(),
     ...extra,

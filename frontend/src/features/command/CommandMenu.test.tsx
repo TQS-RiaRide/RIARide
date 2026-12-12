@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import i18n from '../../i18n';
 import { IS_MAC } from '../../lib/hooks';
 import { renderApp } from '../../testing/renderApp';
+import { linkToStory } from '../../test/xray';
 
 // The command menu (⌘K / Ctrl K): go anywhere, find a bike or a hub, or run the page's actions.
 
@@ -98,6 +99,18 @@ describe('CommandMenu', () => {
     expect(screen.queryByRole('rowheader', { name: 'EB-101' })).not.toBeInTheDocument();
   });
 
+  // RIA-1139: a retired bike is at no hub, but it is not on a trip either.
+  it('says whether a bike without a hub is on a trip', async (context) => {
+    await linkToStory('RIA-120')(context);
+    await renderApp({ path: '/maintenance', user: 'operator' });
+    const menu = await openMenu();
+
+    expect(await within(menu).findByRole('option', { name: /^EB-514/ })).toHaveTextContent(
+      'On a trip',
+    );
+    expect(within(menu).getByRole('option', { name: /^EB-099/ })).toHaveTextContent('No hub');
+  });
+
   it('filters the dashboard to a hub chosen in the menu', async () => {
     await renderApp({ path: '/fleet', user: 'operator' });
     await screen.findByRole('rowheader', { name: 'EB-101' });
@@ -185,14 +198,12 @@ describe('CommandMenu', () => {
     expect(within(menu).queryByText('On this page')).not.toBeInTheDocument();
   });
 
-  it('offers no account administration place and only the shortcuts hint', async () => {
+  it('offers account administration as a place, with only the shortcuts hint', async () => {
     await renderApp({ path: '/hotel', user: 'admin' });
     const menu = await openMenu();
 
     expect(within(menu).getByRole('option', { name: 'Fleet' })).toBeInTheDocument();
-    expect(
-      within(menu).queryByRole('option', { name: 'Accounts and roles' }),
-    ).not.toBeInTheDocument();
+    expect(within(menu).getByRole('option', { name: 'Accounts and roles' })).toBeInTheDocument();
     expect(within(menu).getByText('shortcuts')).toBeInTheDocument();
     expect(within(menu).queryByText('move')).not.toBeInTheDocument();
   });

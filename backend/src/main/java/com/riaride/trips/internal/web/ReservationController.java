@@ -45,6 +45,17 @@ class ReservationController {
     return ResponseEntity.created(location).body(ReservationResponse.from(reservation));
   }
 
+  // The booking that holds a bike for the guest now (RIA-1098), so the web app shows it on any
+  // device; 404 when there is none. A literal path, so it wins over /{id}.
+  @GetMapping("/current")
+  @PreAuthorize("hasRole('GUEST')")
+  ReservationResponse current(JwtAuthenticationToken authentication) {
+    return reservations
+        .currentForGuest(authentication.getName())
+        .map(ReservationResponse::from)
+        .orElseThrow(ReservationNotFoundException::noCurrentBooking);
+  }
+
   @GetMapping("/{id}")
   @PreAuthorize("hasRole('GUEST')")
   ReservationResponse read(@PathVariable UUID id, JwtAuthenticationToken authentication) {

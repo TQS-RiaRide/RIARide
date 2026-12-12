@@ -40,3 +40,12 @@ Feature: Start a trip now
     When the guest starts a trip with bike "EB-202"
     Then the response is a problem detail with status 409
     And bike "EB-202" is "available"
+
+  # RIA-1141. BR1: a pass bought before the check-in day gives no bike until then.
+  @RIA-54 @BR1
+  Scenario: A guest cannot start a trip before the check-in day
+    Given the guest's stay only starts on "2026-12-30"
+    When the guest starts a trip with bike "EB-201"
+    Then the response is a problem detail with status 422
+    And the problem detail says the stay starts on "2026-12-30"
+    And bike "EB-201" is "available"

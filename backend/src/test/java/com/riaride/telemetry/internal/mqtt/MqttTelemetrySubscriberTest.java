@@ -1,13 +1,17 @@
 package com.riaride.telemetry.internal.mqtt;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import java.nio.charset.StandardCharsets;
+import org.eclipse.paho.client.mqttv3.MqttClient;
 import org.eclipse.paho.client.mqttv3.MqttMessage;
 import org.junit.jupiter.api.Test;
 
@@ -31,6 +35,26 @@ class MqttTelemetrySubscriberTest {
                 "riaride/vehicles/EB-601/telemetry",
                 new MqttMessage("{}".getBytes(StandardCharsets.UTF_8))))
         .doesNotThrowAnyException();
+  }
+
+  @Requirement("RIA-97")
+  @Test
+  void shouldSubscribeToTelemetryAndEventTopics() throws Exception {
+    var client = mock(MqttClient.class);
+    var connection = mock(MqttConnection.class);
+    when(connection.isRunning()).thenReturn(true);
+    when(connection.client()).thenReturn(client);
+    var subscriber = new MqttTelemetrySubscriber(connection, mock(TelemetryMessageHandler.class));
+
+    subscriber.subscribe();
+
+    verify(client)
+        .subscribe(
+            new String[] {
+              MqttTelemetrySubscriber.TELEMETRY_TOPICS, MqttTelemetrySubscriber.EVENT_TOPICS
+            },
+            new int[] {1, 1});
+    assertThat(MqttTelemetrySubscriber.EVENT_TOPICS).isEqualTo("riaride/vehicles/+/events");
   }
 
   @Requirement("RIA-59")

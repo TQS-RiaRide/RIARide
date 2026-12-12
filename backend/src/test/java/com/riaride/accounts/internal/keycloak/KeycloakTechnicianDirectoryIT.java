@@ -211,7 +211,7 @@ class KeycloakTechnicianDirectoryIT {
   @Requirement("RIA-93")
   @Test
   void shouldListEnabledTechniciansGivenTheRoleDirectlyOrThroughAGroup() {
-    var bruno = user("Bruno", true, TECHNICIAN);
+    final var bruno = user("Bruno", true, TECHNICIAN);
     var group = new GroupRepresentation();
     group.setName("ria93-workshop-" + UUID.randomUUID());
     String groupId;

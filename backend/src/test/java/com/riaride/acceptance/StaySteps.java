@@ -3,7 +3,6 @@ package com.riaride.acceptance;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
@@ -24,13 +23,6 @@ public class StaySteps {
     this.context = context;
     this.users = users;
     this.jdbc = jdbc;
-  }
-
-  // Scenarios share one database, so each starts without stays. Last of the cleanups (see
-  // HubSteps), since guests reference stays.
-  @Before(order = 10000)
-  public void removeStays() {
-    jdbc.update("delete from stay");
   }
 
   private String hotelId(String hotelName) {
@@ -74,7 +66,8 @@ public class StaySteps {
     assertThat(response.getString("checkOut")).isEqualTo(checkOut);
     var stored =
         jdbc.queryForMap(
-            "select check_in::text as check_in, check_out::text as check_out from stay where id = ?::uuid",
+            "select check_in::text as check_in, check_out::text as check_out from stay where id = "
+                + "?::uuid",
             response.getString("id"));
     assertThat(stored).containsEntry("check_in", checkIn).containsEntry("check_out", checkOut);
   }

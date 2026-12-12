@@ -161,4 +161,25 @@ class TripOvertimeReaderTest {
     assertThat(reader.of(trip).orElseThrow().outcome())
         .isEqualTo(new OvertimeOutcome(2, 400, OvertimeStatus.PENDING));
   }
+
+  // #131 review: the overtime recorded when the trip ended is used, not today's settings.
+  @Requirement("RIA-114")
+  @Test
+  void shouldGiveTheOvertimeRecordedWhenTheTripEnded() {
+    trip.confirmUnlock(STARTED.minusSeconds(5), STARTED, Duration.ofSeconds(30));
+    trip.end(END_HUB, STARTED.plus(Duration.ofMinutes(200)));
+    trip.recordOvertime(600);
+
+    assertThat(reader.overtimeCentsOf(trip)).isEqualTo(600);
+    verifyNoInteractions(passes, rules);
+  }
+
+  // A trip that ended before the overtime was recorded on it: computed as the charge does.
+  @Requirement("RIA-114")
+  @Test
+  void shouldComputeTheOvertimeOfATripWithNoneRecorded() {
+    endedAfter(Duration.ofMinutes(200));
+
+    assertThat(reader.overtimeCentsOf(trip)).isEqualTo(400);
+  }
 }

@@ -3,35 +3,40 @@ import { requestJson, type TokenSource } from './http';
 import { isProblem } from './problem';
 import {
   list,
+  parseAccount,
+  parseFleetDashboard,
   parseHub,
+  parseHubCapacity,
   parseHubVehicle,
+  parseListedVehicle,
+  parseKpis,
+  parseTechMetrics,
   parsePass,
+  parsePassRecord,
+  parseReservation,
+  parsePassPrice,
+  parseRoute,
   parseStay,
   parseTechnician,
   parseTicket,
   parseTrip,
+  parseUsageRule,
   parseVehicle,
 } from './parse';
-import { upsertBy, type RegistryStore } from './registry';
-import type { FleetVehicle, Hub, PassPrice, Trip } from './types';
-
-// The base prices seeded by the backend (V4 migration, BR3). There is no endpoint to read them
-// yet (RIA-121); the price actually charged comes back in the purchase response.
-export const BASE_PASS_PRICES: readonly PassPrice[] = [
-  { passType: 'ONE_DAY', priceCents: 1000, depositCents: 5000, currency: 'EUR' },
-  { passType: 'THREE_DAY', priceCents: 2500, depositCents: 5000, currency: 'EUR' },
-  { passType: 'STAY', priceCents: 4000, depositCents: 5000, currency: 'EUR' },
-];
+import { requestBody } from './api';
+import type { FleetVehicle, Hub, Trip } from './types';
 
 const ACTIVE_TRIP = new Set(['STARTING', 'IN_USE']);
 
+// The admin screen shows one page of accounts; the search narrows it (RIA-113).
+const ACCOUNTS_PAGE = 100;
+
 export interface LiveBackendOptions {
   getToken: TokenSource;
-  registry: RegistryStore;
   fetchImpl?: typeof fetch;
 }
 
-export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackendOptions): Backend {
+export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): Backend {
   const call = (path: string, options?: Parameters<typeof requestJson>[2]) =>
     requestJson(getToken, path, options, fetchImpl);
 
@@ -52,11 +57,29 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
     mode: 'live',
 
     async signUpGuest(request) {
-      await call('/api/v1/guests', { method: 'POST', body: request, anonymous: true });
+      await call('/api/v1/guests', {
+        method: 'POST',
+        body: requestBody('SignUpGuestRequest', request),
+        anonymous: true,
+      });
     },
 
+    // RIA-121: public, as the landing page shows them before login.
     async passPrices() {
-      return [...BASE_PASS_PRICES];
+      return list(
+        await call('/api/v1/pass-prices', { anonymous: true }),
+        parsePassPrice,
+        'pass prices',
+      );
+    },
+
+    async changePassPrice(passType, priceCents) {
+      return parsePassPrice(
+        await call(`/api/v1/pass-prices/${encodeURIComponent(passType)}`, {
+          method: 'PUT',
+          body: requestBody('PassPriceRequest', { priceCents }),
+        }),
+      );
     },
 
     // RIA-117: the pass as it is on the platform (bought anywhere, activated by the first trip);
@@ -70,16 +93,19 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
       }
     },
 
-    async buyPass(passType, paymentMethod, idempotencyKey) {
-      const pass = parsePass(
+    // RIA-1140: the history keeps the passes that closed, with their deposit state.
+    async myPasses() {
+      return list(await call('/api/v1/passes'), parsePassRecord, 'passes');
+    },
+
+    async buyPass(passType, paymentMethod, idempotencyKey, expectedTotalCents) {
+      return parsePass(
         await call('/api/v1/passes', {
           method: 'POST',
-          body: { passType, paymentMethod },
+          body: requestBody('PurchasePassRequest', { passType, paymentMethod, expectedTotalCents }),
           headers: { 'Idempotency-Key': idempotencyKey },
         }),
       );
-      registry.update((current) => ({ ...current, pass }));
-      return pass;
     },
 
     async hubs() {
@@ -88,15 +114,32 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
 
     hubVehicles,
 
-    async startTrip(vehicleCode) {
-      const started = parseTrip(
-        await call('/api/v1/trips', { method: 'POST', body: { vehicleCode } }),
+    async bookBike(vehicleCode) {
+      return parseReservation(
+        await call('/api/v1/reservations', {
+          method: 'POST',
+          body: requestBody('BookBikeRequest', { vehicleCode }),
+        }),
       );
-      registry.update((current) => ({
-        ...current,
-        tripIds: [started.id, ...current.tripIds.filter((id) => id !== started.id)],
-      }));
-      return started;
+    },
+
+    // RIA-1098: read from the API, so the held bike shows on any device and after a reload.
+    async currentReservation() {
+      try {
+        return parseReservation(await call('/api/v1/reservations/current'));
+      } catch (error) {
+        if (isProblem(error, 404)) return null;
+        throw error;
+      }
+    },
+
+    async startTrip(vehicleCode) {
+      return parseTrip(
+        await call('/api/v1/trips', {
+          method: 'POST',
+          body: requestBody('StartTripRequest', { vehicleCode }),
+        }),
+      );
     },
 
     trip,
@@ -105,83 +148,97 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
       return parseTrip(
         await call(`/api/v1/trips/${encodeURIComponent(id)}/end`, {
           method: 'POST',
-          body: { hubId },
+          body: requestBody('EndTripRequest', { hubId }),
         }),
       );
     },
 
+    // RIA-1097: every trip of the guest, newest first, whichever device started it.
     async myTrips() {
-      const results = await Promise.allSettled(registry.read().tripIds.map(trip));
-      return results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+      return list(await call('/api/v1/trips'), parseTrip, 'trips');
     },
 
+    // Every registered bike (RIA-1139): one in use or retired is at no hub.
     async fleet() {
-      const hubs = await listHubs();
-      const known = registry.read().vehicles;
-      const perHub = await Promise.all(
-        hubs.map(async (hub) => {
-          try {
-            return (await hubVehicles(hub.id)).map((vehicle): FleetVehicle => ({
-              ...vehicle,
-              id: known.find((k) => k.code === vehicle.code)?.id ?? null,
-              hubId: hub.id,
-              hubName: hub.name,
-            }));
-          } catch {
-            return [];
-          }
+      const [hubs, vehicles] = await Promise.all([listHubs(), call('/api/v1/vehicles')]);
+      const hubNames = new Map(hubs.map((hub) => [hub.id, hub.name]));
+      return list(vehicles, parseListedVehicle, 'vehicles').map((vehicle): FleetVehicle => ({
+        ...vehicle,
+        hubName: hubNames.get(vehicle.hubId ?? '') ?? null,
+        // RIA-1135: a hub the bike reports that is not the one it is docked at.
+        reportedHubName:
+          vehicle.reportedHubId && vehicle.reportedHubId !== vehicle.hubId
+            ? (hubNames.get(vehicle.reportedHubId) ?? vehicle.reportedHubId)
+            : null,
+      }));
+    },
+
+    async changeHubCapacity(hubId, capacity) {
+      return parseHubCapacity(
+        await call(`/api/v1/hubs/${encodeURIComponent(hubId)}/capacity`, {
+          method: 'PUT',
+          body: requestBody('ChangeHubCapacityRequest', { capacity }),
         }),
       );
-      return perHub.flat();
+    },
+
+    async usageRule() {
+      return parseUsageRule(await call('/api/v1/usage-rules'));
+    },
+
+    async changeUsageRule(maxTripDurationMinutes) {
+      return parseUsageRule(
+        await call('/api/v1/usage-rules', {
+          method: 'PUT',
+          body: requestBody('UsageRuleRequest', { maxTripDurationMinutes }),
+        }),
+      );
     },
 
     async registerHub(request) {
-      const hub = parseHub(await call('/api/v1/hubs', { method: 'POST', body: request }));
-      registry.update((current) => ({
-        ...current,
-        hubs: upsertBy(current.hubs, hub, (a, b) => a.id === b.id),
-      }));
-      return hub;
+      return parseHub(
+        await call('/api/v1/hubs', {
+          method: 'POST',
+          body: requestBody('RegisterHubRequest', request),
+        }),
+      );
     },
 
     async registerVehicle(hubId, code) {
-      const vehicle = parseVehicle(
+      return parseVehicle(
         await call(`/api/v1/hubs/${encodeURIComponent(hubId)}/vehicles`, {
           method: 'POST',
-          body: { code, type: 'E_BIKE' },
+          body: requestBody('RegisterVehicleRequest', { code, type: 'E_BIKE' }),
         }),
       );
-      registry.update((current) => ({
-        ...current,
-        vehicles: upsertBy(
-          current.vehicles,
-          { id: vehicle.id, code: vehicle.code, hubId: vehicle.hubId },
-          (a, b) => a.id === b.id,
-        ),
-      }));
-      return vehicle;
     },
 
     async changeVehicleStatus(vehicleId, status) {
       return parseVehicle(
         await call(`/api/v1/vehicles/${encodeURIComponent(vehicleId)}/status`, {
           method: 'PUT',
-          body: { status },
+          body: requestBody('ChangeVehicleStatusRequest', { status }),
         }),
       );
     },
 
+    // The operator dashboard: each hub's occupancy and every open ticket (RIA-120).
+    async fleetDashboard() {
+      return parseFleetDashboard(await call('/api/v1/fleet-dashboard'));
+    },
+
+    // The tickets page's list, with their out-of-SLA mark (RIA-95).
     async tickets() {
-      return registry.read().tickets;
+      return list(await call('/api/v1/tickets'), parseTicket, 'tickets');
     },
 
     async openTicket(request) {
-      const ticket = parseTicket(await call('/api/v1/tickets', { method: 'POST', body: request }));
-      registry.update((current) => ({
-        ...current,
-        tickets: upsertBy(current.tickets, ticket, (a, b) => a.id === b.id),
-      }));
-      return ticket;
+      return parseTicket(
+        await call('/api/v1/tickets', {
+          method: 'POST',
+          body: requestBody('OpenTicketRequest', request),
+        }),
+      );
     },
 
     async technicians() {
@@ -189,17 +246,12 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
     },
 
     async assignTicket(ticketId, technicianId) {
-      const ticket = parseTicket(
+      return parseTicket(
         await call(`/api/v1/tickets/${encodeURIComponent(ticketId)}/technician`, {
           method: 'PUT',
-          body: { technicianId },
+          body: requestBody('AssignTechnicianRequest', { technicianId }),
         }),
       );
-      registry.update((current) => ({
-        ...current,
-        tickets: upsertBy(current.tickets, ticket, (a, b) => a.id === b.id),
-      }));
-      return ticket;
     },
 
     async myTickets() {
@@ -207,32 +259,76 @@ export function createLiveBackend({ getToken, registry, fetchImpl }: LiveBackend
     },
 
     async closeTicket(ticketId) {
-      const ticket = parseTicket(
+      return parseTicket(
         await call(`/api/v1/tickets/${encodeURIComponent(ticketId)}/close`, { method: 'POST' }),
       );
-      // The list kept in this browser holds open tickets only.
-      registry.update((current) => ({
-        ...current,
-        tickets: current.tickets.filter((t) => t.id !== ticket.id),
-      }));
-      return ticket;
     },
 
+    async routes() {
+      return list(await call('/api/v1/routes'), parseRoute, 'routes');
+    },
+
+    async route(id) {
+      return parseRoute(await call(`/api/v1/routes/${encodeURIComponent(id)}`));
+    },
+
+    async publishRoute(request) {
+      return parseRoute(
+        await call('/api/v1/routes', {
+          method: 'POST',
+          body: requestBody('PublishRouteRequest', request),
+        }),
+      );
+    },
+
+    // RIA-1106: the stays that have not ended, registered on any device. The codes are only
+    // ever held in the query cache, never written to storage (BR1).
     async stays() {
-      return registry.read().stays;
+      return list(await call('/api/v1/stays'), parseStay, 'stays');
     },
 
     async registerStay(request) {
-      const stay = parseStay(await call('/api/v1/stays', { method: 'POST', body: request }));
-      registry.update((current) => ({
-        ...current,
-        stays: upsertBy(current.stays, stay, (a, b) => a.id === b.id),
-      }));
-      return stay;
+      return parseStay(
+        await call('/api/v1/stays', {
+          method: 'POST',
+          body: requestBody('RegisterStayRequest', request),
+        }),
+      );
+    },
+
+    async accounts(search) {
+      const query = new URLSearchParams({ search: search.trim(), max: String(ACCOUNTS_PAGE) });
+      return list(
+        await call(`/api/v1/admin/accounts?${query.toString()}`),
+        parseAccount,
+        'accounts',
+      );
+    },
+
+    async changeAccountRoles(accountId, roles) {
+      return parseAccount(
+        await call(`/api/v1/admin/accounts/${encodeURIComponent(accountId)}/roles`, {
+          method: 'PUT',
+          body: requestBody('ChangeRolesRequest', { roles }),
+        }),
+      );
+    },
+
+    async changeAccountStatus(accountId, active) {
+      return parseAccount(
+        await call(`/api/v1/admin/accounts/${encodeURIComponent(accountId)}/status`, {
+          method: 'PUT',
+          body: requestBody('ChangeStatusRequest', { active }),
+        }),
+      );
     },
 
     async kpis() {
-      return null;
+      return parseKpis(await call('/api/v1/kpis'));
+    },
+
+    async techMetrics() {
+      return parseTechMetrics(await call('/api/v1/tech-metrics'));
     },
   };
 }

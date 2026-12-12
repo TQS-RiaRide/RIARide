@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  OWASP Dependency-Check suppressions for the backend (QA Manual, section 3.4).
+
+  Suppress a finding only when it does not apply to this project, for example
+  a CPE that matches the wrong product or a CVE in a feature the backend does
+  not use. Each entry needs a comment with the reason, the pull request that
+  added it and, when the finding is real but not yet fixable, the date to
+  review it again (until="YYYY-MM-DDZ"). Never raise failBuildOnCVSS instead.
+-->
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+	<suppress>
+		<notes><![CDATA[
+		False positive (RIA-111). CVE-2025-10543 is in the Eclipse Paho Go client
+		(paho.mqtt.golang <= 1.5.0); the CPE eclipse:paho_mqtt also matches the Java
+		client the backend uses (org.eclipse.paho.client.mqttv3), which is a different code base.
+		]]></notes>
+		<packageUrl regex="true">^pkg:maven/org\.eclipse\.paho/org\.eclipse\.paho\.client\.mqttv3@.*$</packageUrl>
+		<cve>CVE-2025-10543</cve>
+	</suppress>
+</suppressions>

@@ -10,15 +10,21 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// The technician assigned to a ticket closes it after the repair, and its bike returns to service
-// (RIA-94). The checks run in a fixed order, so each error has one answer: the ticket's existence
-// (404), then, under the row locks, that the caller is its technician (403) and that it is still
-// open (409). The bike's row is locked first, through the fleet module, and the ticket's after it:
-// a close, a concurrent close of another ticket of the bike and a ticket being opened for it
-// (which also locks the bike first) are applied one after the other, so whether another ticket
-// still keeps the bike out of service is read once the others have committed. Two closes of one
-// ticket are serialized the same way: the second finds it closed and keeps the first resolution
-// time. Every flow takes the bike's row before a ticket's, so they never wait for each other.
+/**
+ * Closes a ticket after the repair, at the request of its assigned technician, and returns its bike
+ * to service (RIA-94).
+ *
+ * <p>The checks run in a fixed order, so each error has one answer: the ticket's existence (404),
+ * then, under the row locks, that the caller is its technician (403) and that it is still open
+ * (409).
+ *
+ * <p>The bike's row is locked first, through the fleet module, and the ticket's after it: a close,
+ * a concurrent close of another ticket of the bike and a ticket being opened for it (which also
+ * locks the bike first) are applied one after the other, so whether another ticket still keeps the
+ * bike out of service is read once the others have committed. Two closes of one ticket are
+ * serialized the same way: the second finds it closed and keeps the first resolution time. Every
+ * flow takes the bike's row before a ticket's, so they never wait for each other.
+ */
 @Service
 public class CloseTicketService {
 
@@ -26,6 +32,7 @@ public class CloseTicketService {
   private final VehicleMaintenance fleet;
   private final Clock clock;
 
+  /** Creates the service with its collaborators. */
   public CloseTicketService(
       MaintenanceTicketRepository tickets, VehicleMaintenance fleet, Clock clock) {
     this.tickets = tickets;
@@ -33,8 +40,19 @@ public class CloseTicketService {
     this.clock = clock;
   }
 
-  // Returns the ticket as stored. Throws TicketNotFoundException, NotAssignedTechnicianException
-  // and TicketNotOpenException; none of them changes the ticket or the bike.
+  /**
+   * Closes the ticket and returns it as stored; the bike returns to service when no other open
+   * ticket keeps it out.
+   *
+   * <p>None of the exceptions changes the ticket or the bike.
+   *
+   * @param technicianId the Keycloak user id of the technician closing the ticket
+   * @throws TicketNotFoundException when no ticket has this id
+   * @throws com.riaride.maintenance.internal.domain.NotAssignedTechnicianException when the ticket
+   *     is not assigned to this technician
+   * @throws com.riaride.maintenance.internal.domain.TicketNotOpenException when the ticket is
+   *     already closed
+   */
   @Transactional
   public MaintenanceTicket close(UUID ticketId, String technicianId) {
     var vehicleId = tickets.findVehicleIdById(ticketId).orElseThrow(TicketNotFoundException::new);

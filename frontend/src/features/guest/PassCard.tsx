@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { Pass } from '../../backend/types';
 import { Button, Skeleton } from '../../components/ui/ui';
-import { formatMoney } from '../../lib/format';
+import { formatDate, formatDateTime, formatMoney, isMidnightInVilaRia } from '../../lib/format';
 
 interface PassCardProps {
   pass: Pass | null | undefined;
@@ -11,7 +11,33 @@ interface PassCardProps {
   fromPrice: string | undefined;
 }
 
-// The guest's pass at a glance: which one, whether it is active, and the deposit held (BR4, BR5).
+// When the pass stops being valid (RIA-117): an active pass at its expiry, which is never past the
+// stay (BR2); an unused stay pass at the end of the stay (BR9); an unused 1-day or 3-day pass is
+// valid until then at the latest, since its time only starts on the first trip (BR4). The backend
+// always sets expiresAt on an active pass, so without it nothing is shown rather than a guess.
+function validity(pass: Pass): { key: 'validUntil' | 'validUntilLatest'; at: string } | null {
+  if (pass.status === 'ACTIVE') {
+    return pass.expiresAt ? { key: 'validUntil', at: pass.expiresAt } : null;
+  }
+  if (pass.status === 'INACTIVE' && pass.stayEndsAt) {
+    return {
+      key: pass.passType === 'STAY' ? 'validUntil' : 'validUntilLatest',
+      at: pass.stayEndsAt,
+    };
+  }
+  return null;
+}
+
+// The guest's pass at a glance: which one, whether it is active, until when it is valid and the
+// deposit held (BR4, BR5).
+// An end at 00:00 in Vila Ria is shown as the end of the day before: the end of a stay that checks
+// out on 28 November reads "28 Nov, end of day", not "29 Nov, 00:00", which reads as one day more.
+function endText(at: string, language: string, endOfDay: (date: string) => string): string {
+  return isMidnightInVilaRia(at)
+    ? endOfDay(formatDate(new Date(Date.parse(at) - 1).toISOString(), language))
+    : formatDateTime(at, language);
+}
+
 export default function PassCard({ pass, loading, onBuy, fromPrice }: PassCardProps) {
   const { t, i18n } = useTranslation('guest');
 
@@ -43,6 +69,8 @@ export default function PassCard({ pass, loading, onBuy, fromPrice }: PassCardPr
     );
   }
 
+  const valid = validity(pass);
+
   return (
     <section
       className="pass-card sq"
@@ -63,7 +91,15 @@ export default function PassCard({ pass, loading, onBuy, fromPrice }: PassCardPr
       <p className="pass-rule">
         {t(`pass.status.${pass.status}.body`, { rule: t(`passTypes.${pass.passType}.rule`) })}
       </p>
-      <div className="pass-deposit">
+      {valid && (
+        <div className="pass-row">
+          <span>{t(`pass.${valid.key}`)}</span>
+          <time className="num" dateTime={valid.at}>
+            {endText(valid.at, i18n.language, (date) => t('pass.endOfDay', { date }))}
+          </time>
+        </div>
+      )}
+      <div className="pass-row">
         <span>{t('pass.deposit')}</span>
         <span className="num">{formatMoney(pass.depositCents, pass.currency, i18n.language)}</span>
       </div>

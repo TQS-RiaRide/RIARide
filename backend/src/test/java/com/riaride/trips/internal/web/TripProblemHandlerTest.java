@@ -6,6 +6,7 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.fleet.HubWithoutFreeSlotException;
 import com.riaride.fleet.NearbyHub;
 import com.riaride.fleet.UnknownHubException;
+import com.riaride.fleet.VehicleBatteryTooLowException;
 import com.riaride.fleet.VehicleNotBookableException;
 import com.riaride.fleet.VehicleNotFoundException;
 import com.riaride.trips.internal.application.NoActiveStayException;
@@ -32,7 +33,8 @@ import org.springframework.http.ProblemDetail;
 class TripProblemHandlerTest {
 
   private static final String SQL_MESSAGE =
-      "ERROR: duplicate key value violates unique constraint \"%s\" Detail: Key (pass_id)=(0ca7add9) already exists.";
+      "ERROR: duplicate key value violates unique constraint \"%s\" Detail: Key "
+          + "(pass_id)=(0ca7add9) already exists.";
 
   private final TripProblemHandler handler = new TripProblemHandler();
 
@@ -106,20 +108,26 @@ class TripProblemHandlerTest {
   @Requirement("RIA-54")
   @Test
   void shouldAnswerBikeNotAvailable() {
-    assertProblem(
-        handler.bikeNotAvailable(new VehicleNotBookableException()), 409, "Bike not available");
+    var problem = handler.bikeNotAvailable(new VehicleNotBookableException());
+
+    assertProblem(problem, 409, "Bike not available");
+    // One detail for booking and for starting a trip (Product Owner answer on RIA-142).
+    assertThat(problem.getDetail())
+        .isEqualTo("This bike is not available now. Choose another bike.");
   }
 
   @Requirement("RIA-54")
   @Test
   void shouldAnswerBikeNotFound() {
-    assertProblem(handler.bikeNotFound(new VehicleNotFoundException()), 404, "Bike not found");
+    assertProblem(handler.bikeNotFound(VehicleNotFoundException.withCode()), 404, "Bike not found");
   }
 
+  // A refusal because of the pass's state is a 409; 403 stays for a role that may not call the
+  // endpoint (Product Owner answer on RIA-142).
   @Requirement("RIA-54")
   @Test
-  void shouldAnswerNoValidPass() {
-    assertProblem(handler.noValidPass(new NoUsablePassException()), 403, "No valid pass");
+  void shouldAnswerNoValidPassWithConflict() {
+    assertProblem(handler.noValidPass(new NoUsablePassException()), 409, "No valid pass");
   }
 
   @Requirement("RIA-54")
@@ -142,6 +150,16 @@ class TripProblemHandlerTest {
   void shouldAnswerBookingNotFound() {
     assertProblem(
         handler.reservationNotFound(new ReservationNotFoundException()), 404, "Booking not found");
+  }
+
+  @Requirement("RIA-59")
+  @Test
+  void shouldAnswerBatteryTooLowNamingTheMinimum() {
+    var problem = handler.batteryTooLow(new VehicleBatteryTooLowException(20));
+
+    assertProblem(problem, 409, "Battery too low");
+    assertThat(problem.getDetail())
+        .isEqualTo("This bike's battery is too low to ride (below 20 %). Choose another bike.");
   }
 
   @Requirement("RIA-54")

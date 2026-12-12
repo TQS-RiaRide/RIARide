@@ -7,6 +7,8 @@ export const PATHS = {
   guest: '/guest',
   guestTrips: '/guest/trips',
   guestTrip: (id: string) => `/guest/trips/${encodeURIComponent(id)}`,
+  guestRoutes: '/guest/routes',
+  guestRoute: (id: string) => `/guest/routes/${encodeURIComponent(id)}`,
   fleet: '/fleet',
   maintenance: '/maintenance',
   hotel: '/hotel',

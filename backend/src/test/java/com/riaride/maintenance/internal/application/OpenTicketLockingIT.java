@@ -5,8 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
-import com.riaride.FixedClockConfiguration;
-import com.riaride.TestcontainersConfiguration;
+import com.riaride.IntegrationTest;
 import com.riaride.fleet.FaultHandling;
 import com.riaride.fleet.VehicleNotBookableException;
 import com.riaride.fleet.VehicleReservations;
@@ -20,8 +19,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -30,8 +27,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 // always ends in maintenance: a booking that comes first is seen by the ticket (and its
 // reservation is cancelled), and a booking that comes second is refused. The second transaction
 // is held until pg_locks shows it waiting, so there is no fixed sleep.
-@SpringBootTest
-@Import({TestcontainersConfiguration.class, FixedClockConfiguration.class})
+@IntegrationTest
 class OpenTicketLockingIT {
 
   private static final UUID HUB = UUID.fromString("00000000-0000-0000-0000-00000000a292");

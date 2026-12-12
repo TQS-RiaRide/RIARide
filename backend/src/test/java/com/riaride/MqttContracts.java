@@ -14,12 +14,41 @@ import java.util.List;
 public final class MqttContracts {
 
   private static final String COMMAND_SCHEMA = "/contracts/mqtt/command.schema.json";
+  private static final String TELEMETRY_SCHEMA = "/contracts/mqtt/telemetry.schema.json";
+
+  private static final String FAULT_EVENT_SCHEMA = "/contracts/mqtt/fault-event.schema.json";
+
+  private static final String REGISTRATION_SCHEMA =
+      "/contracts/mqtt/vehicle-registration.schema.json";
 
   private MqttContracts() {}
+
+  // The reasons a registration payload breaks vehicle-registration.schema.json; empty when it
+  // follows it (RIA-1143).
+  public static List<String> registrationViolations(String payload) {
+    return load(REGISTRATION_SCHEMA).validate(payload, InputFormat.JSON).stream()
+        .map(Error::getMessage)
+        .toList();
+  }
 
   // The reasons a command payload breaks command.schema.json; empty when it follows it.
   public static List<String> commandViolations(String payload) {
     return load(COMMAND_SCHEMA).validate(payload, InputFormat.JSON).stream()
+        .map(Error::getMessage)
+        .toList();
+  }
+
+  // The reasons a telemetry payload breaks telemetry.schema.json; empty when it follows it
+  // (RIA-58).
+  public static List<String> telemetryViolations(String payload) {
+    return load(TELEMETRY_SCHEMA).validate(payload, InputFormat.JSON).stream()
+        .map(Error::getMessage)
+        .toList();
+  }
+
+  // The reasons a fault event payload breaks fault-event.schema.json; empty when it follows it.
+  public static List<String> faultEventViolations(String payload) {
+    return load(FAULT_EVENT_SCHEMA).validate(payload, InputFormat.JSON).stream()
         .map(Error::getMessage)
         .toList();
   }

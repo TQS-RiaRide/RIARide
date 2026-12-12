@@ -46,6 +46,26 @@ export function formatDateTime(iso: string, language: string): string {
   }).format(new Date(iso));
 }
 
+/** A day, with no time, as it falls in Vila Ria. */
+export function formatDate(iso: string, language: string): string {
+  return new Intl.DateTimeFormat(intlLocale(language), {
+    dateStyle: 'medium',
+    timeZone: VILA_RIA_TIME_ZONE,
+  }).format(new Date(iso));
+}
+
+/** Whether the instant is 00:00 in Vila Ria, that is, the end of the day before. */
+export function isMidnightInVilaRia(iso: string): boolean {
+  return (
+    new Intl.DateTimeFormat('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+      timeZone: VILA_RIA_TIME_ZONE,
+    }).format(new Date(iso)) === '00:00'
+  );
+}
+
 export function formatTime(iso: string, language: string): string {
   return new Intl.DateTimeFormat(intlLocale(language), {
     timeStyle: 'short',

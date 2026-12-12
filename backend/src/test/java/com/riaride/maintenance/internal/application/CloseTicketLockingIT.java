@@ -6,7 +6,7 @@ import static org.awaitility.Awaitility.await;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.FixedClockConfiguration;
-import com.riaride.TestcontainersConfiguration;
+import com.riaride.IntegrationTest;
 import com.riaride.maintenance.internal.domain.TicketNotOpenException;
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -20,8 +20,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -31,8 +29,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 // ticket row is locked (SELECT ... FOR UPDATE), so a close that waits for a concurrent close finds
 // the ticket closed and keeps the first resolution time. The waiting transaction is detected in
 // pg_locks, so there is no fixed sleep.
-@SpringBootTest
-@Import({TestcontainersConfiguration.class, FixedClockConfiguration.class})
+@IntegrationTest
 class CloseTicketLockingIT {
 
   private static final UUID HUB = UUID.fromString("00000000-0000-0000-0000-00000000a394");

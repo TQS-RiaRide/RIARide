@@ -59,6 +59,12 @@ public class TicketClosingSteps {
     technician(second);
   }
 
+  // Used by RIA-95, whose scenario needs one technician.
+  @Given("the technician {string} has an account with the technician role")
+  public void theTechnicianHasAnAccount(String name) {
+    technician(name);
+  }
+
   @Given("the operator has opened a ticket for bike {string} with the fault {string}")
   public void theOperatorHasOpenedATicket(String code, String fault) {
     var opened =

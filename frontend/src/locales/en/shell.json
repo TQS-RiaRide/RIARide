@@ -7,7 +7,8 @@
   "guestNav": "Main",
   "tabs": {
     "bikes": "Bikes",
-    "trips": "Trips"
+    "trips": "Trips",
+    "routes": "Routes"
   },
   "roles": {
     "GUEST": "Guest",
@@ -30,10 +31,6 @@
     "title": "There is no page here",
     "body": "The link may be old, or the address has a typo.",
     "home": "Go to the start"
-  },
-  "admin": {
-    "title": "Account management is not available yet",
-    "body": "Manage accounts and roles in Keycloak."
   },
   "demo": "Demo"
 }

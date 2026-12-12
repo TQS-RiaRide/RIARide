@@ -10,19 +10,23 @@ export interface TestData {
   /** Bikes for closing a ticket (RIA-94): one closed in a test, one listed for the axe check. */
   toRepair: string;
   toList: string;
+  /** A bike whose ticket another browser opens, for the operator's list (RIA-95). */
+  elsewhere: string;
   hubId: string;
 }
 
 // Creates this run's bikes once: an available one to open a ticket for, a retired one, which can
-// never get a ticket, and two whose tickets a technician closes (RIA-94).
+// never get a ticket, two whose tickets a technician closes (RIA-94), and one whose ticket is opened
+// through the API, for the operator's list (RIA-95).
 export default async function globalSetup(): Promise<void> {
   const run = Date.now().toString(36).toUpperCase();
   const token = await tokenFor(OPERATOR);
-  const [available, retired, toRepair, toList] = await hubWithBikes(token, run, [
+  const [available, retired, toRepair, toList, elsewhere] = await hubWithBikes(token, run, [
     `E2E-${run}-A`,
     `E2E-${run}-R`,
     `E2E-${run}-C`,
     `E2E-${run}-L`,
+    `E2E-${run}-O`,
   ]);
   await retire(token, retired);
   const data: TestData = {
@@ -30,6 +34,7 @@ export default async function globalSetup(): Promise<void> {
     retired: retired.code,
     toRepair: toRepair.code,
     toList: toList.code,
+    elsewhere: elsewhere.code,
     hubId: available.hubId,
   };
   await mkdir('.auth', { recursive: true });

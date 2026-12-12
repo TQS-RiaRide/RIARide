@@ -3,9 +3,12 @@ package com.riaride.fleet.internal.domain;
 import java.util.EnumSet;
 import java.util.Set;
 
-// The vehicle lifecycle (architecture, section 10; Product Specification, section 3.3). The battery
-// level is not a status: a bike below the booking minimum stays AVAILABLE and is only filtered out
-// of booking (BR12).
+/**
+ * The vehicle lifecycle (architecture, section 10; Product Specification, section 3.3).
+ *
+ * <p>The battery level is not a status: a bike below the booking minimum stays AVAILABLE and is
+ * only filtered out of booking (BR12).
+ */
 public enum VehicleStatus {
   AVAILABLE,
   RESERVED,
@@ -13,8 +16,11 @@ public enum VehicleStatus {
   MAINTENANCE,
   RETIRED;
 
-  // The transitions of the state diagram. A status never changes to itself, and a retired vehicle
-  // never returns to service.
+  /**
+   * Tells whether the state diagram has a transition from this status to the target.
+   *
+   * <p>A status never changes to itself, and a retired vehicle never returns to service.
+   */
   public boolean canChangeTo(VehicleStatus target) {
     return next().contains(target);
   }

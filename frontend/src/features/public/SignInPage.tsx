@@ -56,7 +56,7 @@ export default function SignInPage() {
             ) : (
               <p className="auth-lead">{t('redirecting')}</p>
             )}
-            <Button variant="primary" size="lg" onClick={stuck ? logout : login}>
+            <Button variant="primary" size="lg" onClick={stuck ? logout : () => login()}>
               {tAuth(stuck ? 'logOut' : 'logIn')}
             </Button>
           </>

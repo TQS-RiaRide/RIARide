@@ -1,3 +1,4 @@
+import enAdmin from '../locales/en/admin.json';
 import enAuth from '../locales/en/auth.json';
 import enCommand from '../locales/en/command.json';
 import enCommon from '../locales/en/common.json';
@@ -11,6 +12,7 @@ import enMaintenance from '../locales/en/maintenance.json';
 import enShell from '../locales/en/shell.json';
 import enUi from '../locales/en/ui.json';
 import enWorkspaces from '../locales/en/workspaces.json';
+import ptAdmin from '../locales/pt/admin.json';
 import ptAuth from '../locales/pt/auth.json';
 import ptCommand from '../locales/pt/command.json';
 import ptCommon from '../locales/pt/common.json';
@@ -30,6 +32,7 @@ import type { Language, Namespace } from './config';
 // lets i18next initialize synchronously, with no loading state.
 export const resources = {
   en: {
+    admin: enAdmin,
     auth: enAuth,
     command: enCommand,
     common: enCommon,
@@ -45,6 +48,7 @@ export const resources = {
     workspaces: enWorkspaces,
   },
   pt: {
+    admin: ptAdmin,
     auth: ptAuth,
     command: ptCommand,
     common: ptCommon,

@@ -29,6 +29,7 @@ export const NAMESPACES = [
   'guest',
   'fleet',
   'hotel',
+  'admin',
 ] as const;
 export type Namespace = (typeof NAMESPACES)[number];
 

@@ -2,12 +2,14 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Backend } from '../../backend/Backend';
 import { createDemoBackend } from '../../backend/demoBackend';
+import { ProblemError } from '../../backend/problem';
 import type { Stay } from '../../backend/types';
 import i18n from '../../i18n';
 import { renderApp } from '../../testing/renderApp';
 import { STAYS_PAGE_SIZE } from './BackofficePage';
 
-// The hotel group's backoffice (scenario 3): the stays with their codes and the base prices.
+// The hotel group's backoffice (scenario 3): the stays with their codes. The base prices are in
+// PassPricesPanel.test.tsx (RIA-121).
 
 beforeEach(async () => {
   await i18n.changeLanguage('en');
@@ -27,23 +29,9 @@ describe('BackofficePage', () => {
     ).toBeInTheDocument();
     const stays = screen.getByRole('region', { name: 'Stays' });
     expect(await within(stays).findByText('Sophie Laurent')).toBeInTheDocument();
-    expect(within(stays).getByText('PRAIA-7K4Q')).toBeInTheDocument();
-    expect(within(stays).getByText('CENTRO-8H3T')).toBeInTheDocument();
+    expect(within(stays).getByText('Q7K4MPRA')).toBeInTheDocument();
+    expect(within(stays).getByText('C8H3TNVE')).toBeInTheDocument();
     expect(within(stays).getAllByText(/^Marés Praia · /)).toHaveLength(2);
-  });
-
-  it('shows the base price of each pass and the deposit', async () => {
-    await renderApp({ path: '/hotel', user: 'manager' });
-
-    const prices = screen.getByRole('region', { name: 'Base prices of the passes' });
-    expect(await within(prices).findByText('1-day pass')).toBeInTheDocument();
-    expect(within(prices).getByText('€10.00')).toBeInTheDocument();
-    expect(within(prices).getByText('3-day pass')).toBeInTheDocument();
-    expect(within(prices).getByText('€25.00')).toBeInTheDocument();
-    expect(within(prices).getByText('Stay pass')).toBeInTheDocument();
-    expect(within(prices).getByText('€40.00')).toBeInTheDocument();
-    expect(within(prices).getByText('Deposit (refundable)')).toBeInTheDocument();
-    expect(within(prices).getByText('€50.00')).toBeInTheDocument();
   });
 
   it('says the list of stays is empty', async () => {
@@ -52,6 +40,24 @@ describe('BackofficePage', () => {
     await renderApp({ path: '/hotel', user: 'manager', backend: empty });
 
     expect(await screen.findByText('No stays yet')).toBeInTheDocument();
+  });
+
+  // The stays come from the API (RIA-1106), so the list can fail: it must not look like an empty
+  // hotel.
+  it('says the stays could not be loaded when the backend fails', async () => {
+    const demo = createDemoBackend({ latencyMs: 0 });
+    const failing: Backend = {
+      ...demo,
+      stays: () => Promise.reject(new ProblemError(503, 'Service unavailable', null, [])),
+    };
+    await renderApp({ path: '/hotel', user: 'manager', backend: failing });
+
+    const stays = screen.getByRole('region', { name: 'Stays' });
+    // The query retries once before it gives up.
+    expect(await within(stays).findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent(
+      'We could not load the stays.',
+    );
+    expect(within(stays).queryByText('No stays yet')).not.toBeInTheDocument();
   });
 
   it('names a stay of a hotel outside the group with a dash', async () => {

@@ -35,7 +35,8 @@ class PaymentRepositoryIT {
     jdbc.update(
         """
         insert into stay (id, hotel_id, guest_name, stay_code, check_in, check_out, status)
-        values (?, ?::uuid, 'Rita Almeida', 'PAYS2345', date '2026-11-28', date '2026-12-02', 'ACTIVE')
+        values (?, ?::uuid, 'Rita Almeida', 'PAYS2345', date '2026-11-28', date '2026-12-02',
+          'ACTIVE')
         """,
         stayId,
         MARES_CENTRO);
@@ -51,7 +52,8 @@ class PaymentRepositoryIT {
     passId = UUID.randomUUID();
     jdbc.update(
         """
-        insert into pass (id, guest_id, pass_type, status, price_cents, deposit_cents, deposit_status,
+        insert into pass (id, guest_id, pass_type, status, price_cents, deposit_cents,
+          deposit_status,
                           activated_at, expires_at, stay_ends_at)
         values (?, ?, 'STAY', 'ACTIVE', 4000, 5000, 'HELD', timestamptz '2026-11-30T10:00:00Z',
                 timestamptz '2026-12-03T00:00:00Z', timestamptz '2026-12-03T00:00:00Z')
@@ -78,7 +80,8 @@ class PaymentRepositoryIT {
 
     var stored =
         jdbc.queryForMap(
-            "select kind, status, amount_cents, provider_ref from payment where idempotency_key = ?",
+            "select kind, status, amount_cents, provider_ref from payment where idempotency_key = "
+                + "?",
             "trip-1:overtime");
     assertThat(stored)
         .containsEntry("kind", "OVERTIME")

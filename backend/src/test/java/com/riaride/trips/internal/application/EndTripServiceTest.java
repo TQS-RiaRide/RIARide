@@ -59,6 +59,8 @@ class EndTripServiceTest {
 
   @Mock private PassUsage passes;
 
+  @Mock private TripOvertimeReader overtime;
+
   @Mock private VehicleDocking docking;
 
   @Mock private ApplicationEventPublisher events;
@@ -70,7 +72,7 @@ class EndTripServiceTest {
   void setUp() {
     service =
         new EndTripService(
-            guests, trips, passes, docking, events, Clock.fixed(NOW, ZoneOffset.UTC));
+            guests, trips, passes, overtime, docking, events, Clock.fixed(NOW, ZoneOffset.UTC));
     var requested = NOW.minus(Duration.ofMinutes(40));
     var reservation =
         Reservation.hold(
@@ -216,5 +218,18 @@ class EndTripServiceTest {
 
     assertThatThrownBy(this::end).isInstanceOf(HubWithoutFreeSlotException.class);
     verifyNoInteractions(passes);
+  }
+
+  // #131 review: the overtime is fixed when the trip ends, with the settings in force then.
+  @Requirement("RIA-114")
+  @Test
+  void shouldRecordTheTripsOvertimeWhenItEnds() {
+    givenTheGuestsTripIs(TripStatus.IN_USE);
+    when(trips.findByIdForUpdate(trip.getId())).thenReturn(Optional.of(trip));
+    when(overtime.overtimeCentsOf(trip)).thenReturn(400L);
+
+    end();
+
+    assertThat(trip.recordedOvertimeCents()).hasValue(400);
   }
 }

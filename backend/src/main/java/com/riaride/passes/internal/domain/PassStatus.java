@@ -3,8 +3,12 @@ package com.riaride.passes.internal.domain;
 import java.util.EnumSet;
 import java.util.Set;
 
-// PENDING while its payment is in progress, INACTIVE once paid and until the first trip (BR4),
-// ACTIVE while it can be used, CLOSED once it has ended.
+/**
+ * The lifecycle of a pass.
+ *
+ * <p>PENDING while its payment is in progress, INACTIVE once paid and until the first trip (BR4),
+ * ACTIVE while it can be used, CLOSED once it has ended.
+ */
 public enum PassStatus {
   PENDING,
   INACTIVE,

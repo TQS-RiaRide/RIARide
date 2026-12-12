@@ -111,4 +111,69 @@ class TripEndTest {
     assertThat(outcome).isEqualTo(UnlockOutcome.ALREADY_ENDED);
     assertThat(trip.getStatus()).isEqualTo(TripStatus.ENDED);
   }
+
+  // RIA-1134: a reading sent during the ride is emitted before the end, give or take the bike's
+  // clock skew (one minute). One emitted later says the bike was unlocked with no trip.
+  @Requirement("RIA-55")
+  @Test
+  void shouldTellAnUnlockEmittedWellAfterTheEndFromOneSentDuringTheRide() {
+    var trip = tripInUse();
+    trip.end(END_HUB, ENDED);
+
+    var atTheSkew = trip.confirmUnlock(ENDED.plusSeconds(60), ENDED.plusSeconds(61), TIMEOUT);
+    var afterIt = trip.confirmUnlock(ENDED.plusSeconds(61), ENDED.plusSeconds(62), TIMEOUT);
+
+    assertThat(atTheSkew).isEqualTo(UnlockOutcome.ALREADY_ENDED);
+    assertThat(afterIt).isEqualTo(UnlockOutcome.UNLOCKED_AFTER_END);
+    assertThat(trip.getStatus()).isEqualTo(TripStatus.ENDED);
+  }
+
+  // #131 review: the overtime is fixed when the trip ends, so a later change to the overtime
+  // settings changes neither its charge nor the deposit refund.
+  @Requirement("RIA-114")
+  @Test
+  void shouldRecordTheOvertimeOfAnEndedTrip() {
+    var trip = tripInUse();
+    trip.end(END_HUB, ENDED);
+
+    trip.recordOvertime(400);
+
+    assertThat(trip.recordedOvertimeCents()).hasValue(400);
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldHaveNoRecordedOvertimeBeforeItIsRecorded() {
+    var trip = tripInUse();
+    trip.end(END_HUB, ENDED);
+
+    assertThat(trip.recordedOvertimeCents()).isEmpty();
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldNotRecordTheOvertimeOfATripInUse() {
+    var trip = tripInUse();
+
+    assertThatThrownBy(() -> trip.recordOvertime(0)).isInstanceOf(IllegalStateException.class);
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldRecordTheOvertimeOnlyOnce() {
+    var trip = tripInUse();
+    trip.end(END_HUB, ENDED);
+    trip.recordOvertime(400);
+
+    assertThatThrownBy(() -> trip.recordOvertime(600)).isInstanceOf(IllegalStateException.class);
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldRefuseANegativeOvertime() {
+    var trip = tripInUse();
+    trip.end(END_HUB, ENDED);
+
+    assertThatThrownBy(() -> trip.recordOvertime(-1)).isInstanceOf(IllegalArgumentException.class);
+  }
 }

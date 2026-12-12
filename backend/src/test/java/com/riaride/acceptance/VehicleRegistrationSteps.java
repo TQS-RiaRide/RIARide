@@ -34,7 +34,8 @@ public class VehicleRegistrationSteps {
     jdbc.update(
         """
         insert into hub (id, name, kind, hotel_id, latitude, longitude, capacity)
-        select ?, ?, case when h.id is null then 'TOURIST_SPOT' else 'HOTEL' end, h.id, 40.6510, -8.6820, ?
+        select ?, ?, case when h.id is null then 'TOURIST_SPOT' else 'HOTEL' end, h.id, 40.6510,
+          -8.6820, ?
         from (select 1) as one left join hotel h on h.name = ?
         """,
         hubId,

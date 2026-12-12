@@ -12,6 +12,7 @@ import com.riaride.passes.internal.domain.PassStatus;
 import com.riaride.passes.internal.domain.PassType;
 import com.riaride.passes.internal.persistence.PassRepository;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -20,7 +21,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-// Unit test (Surefire): the guest's current pass for the dashboard (RIA-107) is their one open pass
+// Unit test (Surefire): the guest's current pass for the dashboard (RIA-117) is their one open pass
 // (pending, paid and unused, or active); a guest with none, or a user who is not a guest, has no
 // current pass.
 @ExtendWith(MockitoExtension.class)
@@ -35,7 +36,7 @@ class PassQueryServiceTest {
 
   @InjectMocks private PassQueryService service;
 
-  @Requirement("RIA-107")
+  @Requirement("RIA-117")
   @Test
   void shouldGiveTheGuestsOpenPass() {
     var pass =
@@ -51,7 +52,7 @@ class PassQueryServiceTest {
     assertThat(service.currentPass(KEYCLOAK_ID)).containsSame(pass);
   }
 
-  @Requirement("RIA-107")
+  @Requirement("RIA-117")
   @Test
   void shouldGiveNothingWhenTheGuestHoldsNoOpenPass() {
     when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.of(GUEST));
@@ -60,12 +61,37 @@ class PassQueryServiceTest {
     assertThat(service.currentPass(KEYCLOAK_ID)).isEmpty();
   }
 
-  @Requirement("RIA-107")
+  @Requirement("RIA-117")
   @Test
   void shouldGiveNothingToAUserWhoIsNotAGuest() {
     when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.empty());
 
     assertThat(service.currentPass(KEYCLOAK_ID)).isEmpty();
+    verifyNoInteractions(passes);
+  }
+
+  // Bug RIA-1140: the history of what was paid keeps the passes that closed.
+  @Requirement("RIA-118")
+  @Test
+  void shouldGiveEveryPassOfTheGuestNewestFirst() {
+    var pass =
+        Pass.purchase(
+            GUEST,
+            new PassPrice(PassType.STAY, 2500, 5000),
+            GUEST + ":purchase-1",
+            Instant.parse("2026-12-03T00:00:00Z"));
+    when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.of(GUEST));
+    when(passes.findTop100ByGuestIdOrderByCreatedAtDesc(GUEST)).thenReturn(List.of(pass));
+
+    assertThat(service.passes(KEYCLOAK_ID)).containsExactly(pass);
+  }
+
+  @Requirement("RIA-118")
+  @Test
+  void shouldGiveNoPassesToAUserWhoIsNotAGuest() {
+    when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.empty());
+
+    assertThat(service.passes(KEYCLOAK_ID)).isEmpty();
     verifyNoInteractions(passes);
   }
 }

@@ -12,8 +12,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
-import com.riaride.FixedClockConfiguration;
-import com.riaride.TestcontainersConfiguration;
+import com.jayway.jsonpath.JsonPath;
+import com.riaride.IntegrationTest;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -21,16 +21,12 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
@@ -38,9 +34,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 // Integration test (Failsafe): POST /api/v1/stays through the real security filter chain,
 // with PostgreSQL in Testcontainers. Only the JwtDecoder is replaced, so the tests control
 // which roles and hotel the bearer token carries without a running Keycloak.
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, FixedClockConfiguration.class})
+@IntegrationTest
 class RegisterStayApiIT {
 
   private static final String STAYS = "/api/v1/stays";
@@ -59,7 +53,7 @@ class RegisterStayApiIT {
 
   @Autowired private JdbcTemplate jdbc;
 
-  @MockitoBean private JwtDecoder jwtDecoder;
+  @Autowired private JwtDecoder jwtDecoder;
 
   @BeforeEach
   void setUpTokens() {
@@ -356,5 +350,72 @@ class RegisterStayApiIT {
         .andExpect(jsonPath("$.status").value(422));
 
     assertThat(staysFor("Estadia Terminada")).isZero();
+  }
+
+  // RIA-1106: GET /api/v1/stays lists the stays that have not ended, so the backoffice shows
+  // the stays registered on any device, not only the ones this browser registered.
+  private ResultActions getStays(String token) throws Exception {
+    var request = MockMvcRequestBuilders.get(STAYS);
+    if (token != null) {
+      request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+    }
+    return mvc.perform(request);
+  }
+
+  @Requirement("RIA-50")
+  @Test
+  void shouldListTheManagersStaysWithTheirCodesAndNotAnotherHotels() throws Exception {
+    var registered =
+        postStay(MANAGER_PRAIA, body(MARES_PRAIA, "Lista Praia", "2026-12-01", "2026-12-05"))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    var code = JsonPath.<String>read(registered, "$.stayCode");
+    postStay(ADMIN, body(MARES_CENTRO, "Lista Centro", "2026-12-01", "2026-12-05"))
+        .andExpect(status().isCreated());
+
+    getStays(MANAGER_PRAIA)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[?(@.guestName == 'Lista Praia')].stayCode").value(code))
+        .andExpect(jsonPath("$[?(@.guestName == 'Lista Praia')].hotelId").value(MARES_PRAIA))
+        .andExpect(jsonPath("$[?(@.guestName == 'Lista Centro')]").isEmpty())
+        .andExpect(jsonPath("$[?(@.hotelId != '" + MARES_PRAIA + "')]").isEmpty());
+  }
+
+  @Requirement("RIA-50")
+  @Test
+  void shouldListTheStaysOfEveryHotelForAnAdmin() throws Exception {
+    postStay(ADMIN, body(MARES_CENTRO, "Lista Admin Centro", "2026-12-01", "2026-12-05"))
+        .andExpect(status().isCreated());
+    postStay(ADMIN, body(MARES_PRAIA, "Lista Admin Praia", "2026-12-01", "2026-12-05"))
+        .andExpect(status().isCreated());
+
+    getStays(ADMIN)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[?(@.guestName == 'Lista Admin Centro')]").isNotEmpty())
+        .andExpect(jsonPath("$[?(@.guestName == 'Lista Admin Praia')]").isNotEmpty());
+  }
+
+  @Requirement("RIA-50")
+  @Test
+  void shouldListNoStayForAManagerWhoseTokenHasNoHotel() throws Exception {
+    getStays(MANAGER_NO_HOTEL).andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+  }
+
+  @Requirement("RIA-50")
+  @Test
+  void shouldReturn403ProblemWhenAGuestListsStays() throws Exception {
+    getStays(GUEST)
+        .andExpect(status().isForbidden())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON));
+  }
+
+  @Requirement("RIA-50")
+  @Test
+  void shouldReturn401ProblemWhenStaysAreListedWithoutAToken() throws Exception {
+    getStays(null)
+        .andExpect(status().isUnauthorized())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON));
   }
 }

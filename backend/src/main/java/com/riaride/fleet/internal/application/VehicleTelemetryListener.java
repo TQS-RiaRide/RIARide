@@ -1,19 +1,26 @@
 package com.riaride.fleet.internal.application;
 
 import com.riaride.fleet.internal.domain.BatteryLevel;
+import com.riaride.fleet.internal.domain.LockState;
+import com.riaride.fleet.internal.domain.TelemetryReading;
 import com.riaride.fleet.internal.persistence.VehicleRepository;
 import com.riaride.telemetry.VehicleTelemetryReceived;
 import java.time.Clock;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-// Keeps each vehicle's latest battery from telemetry (RIA-59), so BR12 decides bookability on the
-// current reading. It never changes the lifecycle status, and Vehicle.recordBattery ignores older
-// and far-future readings. Deduplication by messageId and the hub, position and lock state are
-// RIA-58.
+// Keeps each vehicle's latest telemetry state: the battery (RIA-59), so BR12 decides bookability
+// on the current reading, and the lock state, position and reported hub (RIA-58). It never changes
+// the lifecycle status, and Vehicle.recordTelemetry ignores repeated, older and far-future
+// readings. The MQTT adapter has already checked that the ids are UUIDs and the lock state is
+// known. A docked bike locked at another hub (for example after the simulator restarted with its
+// own fleet file) is sent back to the hub the platform has it at, once the reading commits
+// (RIA-1135); every such reading sends it again, so a lost command is repeated.
 //
 // A synchronous @EventListener, not an @ApplicationModuleListener after commit: the reading must be
 // stored before the MQTT message is acknowledged (architecture README, section 4, exception to the
@@ -24,10 +31,13 @@ class VehicleTelemetryListener {
   private static final Logger log = LoggerFactory.getLogger(VehicleTelemetryListener.class);
 
   private final VehicleRepository vehicles;
+  private final ApplicationEventPublisher events;
   private final Clock clock;
 
-  VehicleTelemetryListener(VehicleRepository vehicles, Clock clock) {
+  VehicleTelemetryListener(
+      VehicleRepository vehicles, ApplicationEventPublisher events, Clock clock) {
     this.vehicles = vehicles;
+    this.events = events;
     this.clock = clock;
   }
 
@@ -44,9 +54,27 @@ class VehicleTelemetryListener {
     vehicles
         .findByCodeForUpdate(reading.vehicleCode())
         .ifPresentOrElse(
-            vehicle ->
-                vehicle.recordBattery(
-                    BatteryLevel.of(reading.batteryPct()), reading.emittedAt(), now),
+            vehicle -> {
+              vehicle.recordTelemetry(toReading(reading), now);
+              if (vehicle.isLockedAtAnotherHub()) {
+                // Debug: every reading of a misplaced bike sends LOCK again until it is docked.
+                log.debug(
+                    "Vehicle {} reports another hub than its own; sending LOCK at its hub",
+                    vehicle.getCode());
+                events.publishEvent(new MisplacedVehicle(vehicle.getCode(), vehicle.getHubId()));
+              }
+            },
             () -> log.debug("Telemetry for unknown vehicle {} ignored", reading.vehicleCode()));
+  }
+
+  private static TelemetryReading toReading(VehicleTelemetryReceived reading) {
+    return new TelemetryReading(
+        UUID.fromString(reading.messageId()),
+        reading.emittedAt(),
+        BatteryLevel.of(reading.batteryPct()),
+        LockState.valueOf(reading.lockState()),
+        reading.hubId() == null ? null : UUID.fromString(reading.hubId()),
+        reading.latitude(),
+        reading.longitude());
   }
 }

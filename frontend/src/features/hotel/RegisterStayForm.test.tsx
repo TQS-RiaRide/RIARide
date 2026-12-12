@@ -5,7 +5,8 @@ import type { Backend } from '../../backend/Backend';
 import { createDemoBackend } from '../../backend/demoBackend';
 import { ProblemError } from '../../backend/problem';
 import i18n from '../../i18n';
-import { renderApp } from '../../testing/renderApp';
+import { HOTELS } from '../../backend/hotels';
+import { personaUser, renderApp } from '../../testing/renderApp';
 
 // At check-in the hotel registers the stay and gets the code the guest signs up with (RIA-50, BR1).
 
@@ -58,6 +59,52 @@ describe('RegisterStayForm', () => {
     expect(Date.parse(checkOut) - Date.parse(checkIn)).toBe(3 * 86_400_000);
   });
 
+  // RIA-1092: a manager may only register stays at their own hotel, so the form starts there.
+  it('starts at the hotel the manager manages', async () => {
+    await renderApp({
+      path: '/hotel',
+      user: { ...personaUser('manager'), hotelId: HOTELS[1].id },
+    });
+    const form = await screen.findByRole('region', { name: 'Register a stay' });
+
+    expect(within(form).getByLabelText('Hotel')).toHaveDisplayValue('Marés Praia');
+  });
+
+  it('starts at the first hotel for a user who manages no hotel', async () => {
+    await renderApp({ path: '/hotel', user: { ...personaUser('admin'), hotelId: null } });
+    const form = await screen.findByRole('region', { name: 'Register a stay' });
+
+    expect(within(form).getByLabelText('Hotel')).toHaveDisplayValue('Marés Centro');
+  });
+
+  // RIA-1132: the platform refuses a stay at another hotel, so the form does not offer one.
+  it('offers a manager only the hotel they manage', async () => {
+    await renderApp({
+      path: '/hotel',
+      user: { ...personaUser('manager'), hotelId: HOTELS[1].id },
+    });
+    const form = await screen.findByRole('region', { name: 'Register a stay' });
+
+    const hotel = within(form).getByLabelText('Hotel');
+    expect(
+      within(hotel)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Marés Praia']);
+  });
+
+  it('offers an admin every hotel', async () => {
+    await renderApp({ path: '/hotel', user: { ...personaUser('admin'), hotelId: null } });
+    const form = await screen.findByRole('region', { name: 'Register a stay' });
+
+    const hotel = within(form).getByLabelText('Hotel');
+    expect(
+      within(hotel)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Marés Centro', 'Marés Praia', 'Marés Salinas']);
+  });
+
   it('asks for the guest name before sending', async () => {
     const form = await stayForm();
     await fill(form, { 'Guest name': '   ' });
@@ -97,7 +144,7 @@ describe('RegisterStayForm', () => {
 
     const card = await within(form).findByRole('status');
     expect(card).toHaveTextContent('Stay code for Ana Costa');
-    expect(within(card).getByText(/^PRAIA-[A-Z2-9]{4}$/)).toBeInTheDocument();
+    expect(within(card).getByText(/^[A-HJ-NP-Z2-9]{8}$/)).toBeInTheDocument();
     expect(card).toHaveTextContent('Wed, Nov 25 → Thu, Nov 26');
     expect(within(form).getByLabelText('Guest name')).toHaveValue('');
     const stays = screen.getByRole('region', { name: 'Stays' });
@@ -111,7 +158,7 @@ describe('RegisterStayForm', () => {
     await fill(form, { 'Guest name': 'Ana Costa' });
     await submit(form);
     const card = await within(form).findByRole('status');
-    const code = within(card).getByText(/^CENTRO-/).textContent;
+    const code = within(card).getByText(/^[A-HJ-NP-Z2-9]{8}$/).textContent;
 
     await act(async () => {
       fireEvent.click(within(card).getByRole('button', { name: 'Copy code' }));

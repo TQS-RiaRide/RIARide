@@ -4,6 +4,7 @@ import com.riaride.passes.internal.application.IdempotencyKeyReusedException;
 import com.riaride.passes.internal.application.NoActiveStayException;
 import com.riaride.passes.internal.application.PassAlreadyOpenException;
 import com.riaride.passes.internal.application.PassNotCreatedException;
+import com.riaride.passes.internal.application.PassPriceChangedException;
 import com.riaride.passes.internal.application.PassPriceNotSetException;
 import com.riaride.payments.PermanentPaymentException;
 import com.riaride.payments.TransientPaymentException;
@@ -43,6 +44,11 @@ class PassProblemHandler {
     return problem(HttpStatus.CONFLICT, "Pass already open", exception.getMessage());
   }
 
+  @ExceptionHandler(PassPriceChangedException.class)
+  ProblemDetail priceChanged(PassPriceChangedException exception) {
+    return problem(HttpStatus.CONFLICT, "Pass price changed", exception.getMessage());
+  }
+
   @ExceptionHandler(IdempotencyKeyReusedException.class)
   ProblemDetail idempotencyKeyReused(IdempotencyKeyReusedException exception) {
     return problem(HttpStatus.CONFLICT, "Idempotency key already used", exception.getMessage());
@@ -54,7 +60,8 @@ class PassProblemHandler {
     return problem(
         HttpStatus.PAYMENT_REQUIRED,
         "Payment declined",
-        "The card was not charged and no pass was created. Try another card, with a new Idempotency-Key.");
+        "The card was not charged and no pass was created."
+            + " Try another card, with a new Idempotency-Key.");
   }
 
   @ExceptionHandler(TransientPaymentException.class)
@@ -97,7 +104,8 @@ class PassProblemHandler {
       return problem(
           HttpStatus.CONFLICT,
           "Conflict",
-          "The same purchase is being processed. Retry with the same Idempotency-Key to get its result.");
+          "The same purchase is being processed."
+              + " Retry with the same Idempotency-Key to get its result.");
     }
     return problem(
         HttpStatus.INTERNAL_SERVER_ERROR,

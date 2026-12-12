@@ -75,6 +75,20 @@ describe('createKeycloakClient', () => {
     expect(keycloak.logout).toHaveBeenCalledWith({ redirectUri: window.location.origin + '/' });
   });
 
+  // Found in the I3 keyboard-only session (RIA-142): a guest who signed up in Portuguese got
+  // the login page in English, with the email they had just typed to type again.
+  it('opens the login page in the given language with the email filled in', async () => {
+    const client = createKeycloakClient(config);
+
+    await client.login({ locale: 'pt', loginHint: 'guest@example.test' });
+
+    expect(keycloak.login).toHaveBeenCalledWith({
+      redirectUri: window.location.href,
+      locale: 'pt',
+      loginHint: 'guest@example.test',
+    });
+  });
+
   it('refreshes the token when it expires within 30 seconds before returning it', async () => {
     keycloak.updateToken.mockResolvedValue(true);
 

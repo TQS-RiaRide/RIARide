@@ -8,6 +8,7 @@ import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import io.restassured.http.ContentType;
 import java.util.Arrays;
+import java.util.Locale;
 
 // Steps of RIA-86 (log in and see only the features of my role).
 public class AccessSteps {
@@ -20,9 +21,10 @@ public class AccessSteps {
     this.users = users;
   }
 
+  // The realm's roles are upper case; scenarios may write them either way ("guest", "OPERATOR").
   @Given("a user {string} with the {string} role is logged in")
   public void aUserWithTheRoleIsLoggedIn(String fullName, String role) {
-    context.setAccessToken(users.logIn(fullName, role, null));
+    context.setAccessToken(users.logIn(fullName, role.toUpperCase(Locale.ROOT), null));
   }
 
   @When("the user opens their account")

@@ -1,10 +1,9 @@
-@RIA-95 @wip
+@RIA-95
 Feature: SLA deadline breach alert
   As an operator, I want to be warned when a ticket passes its deadline,
   so that we meet the SLA.
 
-  The scenarios have no step definitions yet (@wip, excluded from CI); RIA-95 adds them. A ticket
-  opened by RIA-92 is due 24 hours after it was opened. A scheduled job marks the open tickets
+  A ticket opened by RIA-92 is due 24 hours after it was opened. A scheduled job marks the open tickets
   whose deadline has been reached; the scenarios run it at once on the test clock, so none waits.
   A ticket is out of SLA from the exact moment of its deadline (Product Owner decision). The
   operator sees the mark on the tickets the dashboard lists (RIA-120).

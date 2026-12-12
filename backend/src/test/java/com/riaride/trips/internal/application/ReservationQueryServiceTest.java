@@ -12,9 +12,13 @@ import com.riaride.FixedClockConfiguration;
 import com.riaride.accounts.GuestDirectory;
 import com.riaride.fleet.ReservedVehicle;
 import com.riaride.passes.PassUsage;
+import com.riaride.passes.UsablePass;
 import com.riaride.trips.internal.domain.Reservation;
+import com.riaride.trips.internal.domain.ReservationStatus;
 import com.riaride.trips.internal.persistence.ReservationRepository;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,7 +53,9 @@ class ReservationQueryServiceTest {
 
   @BeforeEach
   void setUp() {
-    service = new ReservationQueryService(guests, passes, reservations);
+    service =
+        new ReservationQueryService(
+            guests, passes, reservations, Clock.fixed(FixedClockConfiguration.NOW, ZoneOffset.UTC));
   }
 
   private static Reservation bookingOf(UUID passId) {
@@ -109,6 +115,70 @@ class ReservationQueryServiceTest {
     when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.empty());
 
     assertThat(service.findForGuest(KEYCLOAK_ID, UUID.randomUUID())).isEmpty();
+    verifyNoInteractions(passes, reservations);
+  }
+
+  // --- The guest's current booking (RIA-1098) -------------------------------------------------
+
+  private void guestWithUsablePass() {
+    when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.of(GUEST));
+    when(passes.findUsablePass(GUEST)).thenReturn(Optional.of(new UsablePass(PASS)));
+  }
+
+  @Requirement("RIA-90")
+  @Test
+  void shouldGiveTheActiveBookingOfTheGuestsUsablePass() {
+    var booking = bookingOf(PASS);
+    guestWithUsablePass();
+    when(reservations.readByPassIdAndStatus(PASS, ReservationStatus.ACTIVE))
+        .thenReturn(Optional.of(booking));
+
+    assertThat(service.currentForGuest(KEYCLOAK_ID)).containsSame(booking);
+  }
+
+  // BR11: exactly at expiresAt the hold is over, even before the expiry job has run.
+  @Requirement("RIA-90")
+  @Test
+  void shouldGiveNoBookingOnceItsHoldIsOverEvenIfNotYetExpired() {
+    var booking =
+        Reservation.hold(
+            PASS,
+            EB_701,
+            FixedClockConfiguration.NOW.minus(Duration.ofMinutes(15)),
+            Duration.ofMinutes(15));
+    guestWithUsablePass();
+    when(reservations.readByPassIdAndStatus(PASS, ReservationStatus.ACTIVE))
+        .thenReturn(Optional.of(booking));
+
+    assertThat(service.currentForGuest(KEYCLOAK_ID)).isEmpty();
+  }
+
+  @Requirement("RIA-90")
+  @Test
+  void shouldGiveNoBookingWhenThePassHasNone() {
+    guestWithUsablePass();
+    when(reservations.readByPassIdAndStatus(PASS, ReservationStatus.ACTIVE))
+        .thenReturn(Optional.empty());
+
+    assertThat(service.currentForGuest(KEYCLOAK_ID)).isEmpty();
+  }
+
+  @Requirement("RIA-90")
+  @Test
+  void shouldGiveNoBookingWithoutAUsablePass() {
+    when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.of(GUEST));
+    when(passes.findUsablePass(GUEST)).thenReturn(Optional.empty());
+
+    assertThat(service.currentForGuest(KEYCLOAK_ID)).isEmpty();
+    verifyNoInteractions(reservations);
+  }
+
+  @Requirement("RIA-90")
+  @Test
+  void shouldGiveNoBookingToAnUnknownGuest() {
+    when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.empty());
+
+    assertThat(service.currentForGuest(KEYCLOAK_ID)).isEmpty();
     verifyNoInteractions(passes, reservations);
   }
 }

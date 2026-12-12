@@ -14,11 +14,14 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionOperations;
 
-// Ends the holds that were not used (RIA-54, BR11): once a reservation expires, its bike is
-// available again, so a failed start (BR13) never keeps the bike or the pass stuck. Each
-// reservation is expired in a transaction of its own, under its row lock, and checked again there:
-// one used in the meantime, or whose trip is still starting, is left alone. Lock order: the
-// reservation, then the vehicle.
+/**
+ * Ends the holds that were not used (RIA-54, BR11).
+ *
+ * <p>Once a reservation expires, its bike is available again, so a failed start (BR13) never keeps
+ * the bike or the pass stuck. Each reservation is expired in a transaction of its own, under its
+ * row lock, and checked again there: one used in the meantime, or whose trip is still starting, is
+ * left alone. Lock order: the reservation, then the vehicle.
+ */
 @Component
 public class ReservationExpiryJob {
 
@@ -43,8 +46,15 @@ public class ReservationExpiryJob {
     this.transactions = transactions;
   }
 
-  // Returns how many reservations it expired. The first run also waits one interval: without an
-  // initial delay, Spring runs the job as soon as the context starts.
+  /**
+   * Expires every active reservation whose hold has ended and releases its bike.
+   *
+   * <p>Runs every {@code riaride.trips.reservation-expiry-check-interval}. The first run also waits
+   * one interval: without an initial delay, Spring runs the job as soon as the context starts. A
+   * reservation that fails is logged and tried again on the next run.
+   *
+   * @return how many reservations it expired
+   */
   @Scheduled(
       initialDelayString = "${riaride.trips.reservation-expiry-check-interval}",
       fixedDelayString = "${riaride.trips.reservation-expiry-check-interval}")

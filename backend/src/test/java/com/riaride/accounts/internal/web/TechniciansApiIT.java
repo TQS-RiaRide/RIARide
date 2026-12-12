@@ -9,7 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
-import com.riaride.TestcontainersConfiguration;
+import com.riaride.IntegrationTest;
 import com.riaride.accounts.Technician;
 import com.riaride.accounts.TechnicianDirectory;
 import com.riaride.accounts.TechnicianDirectoryUnavailableException;
@@ -22,21 +22,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 // Integration test (Failsafe): GET /api/v1/technicians (RIA-93), the technicians an operator or
 // admin can give a ticket to, through the real security filter chain. Only the JwtDecoder and the
 // TechnicianDirectory (tested against Keycloak in KeycloakTechnicianDirectoryIT) are replaced.
-@SpringBootTest
-@AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
+@IntegrationTest
 class TechniciansApiIT {
 
   private static final String TECHNICIANS = "/api/v1/technicians";
@@ -46,9 +40,9 @@ class TechniciansApiIT {
 
   @Autowired private MockMvc mvc;
 
-  @MockitoBean private JwtDecoder jwtDecoder;
+  @Autowired private JwtDecoder jwtDecoder;
 
-  @MockitoBean private TechnicianDirectory technicians;
+  @Autowired private TechnicianDirectory technicians;
 
   @BeforeEach
   void tokens() {

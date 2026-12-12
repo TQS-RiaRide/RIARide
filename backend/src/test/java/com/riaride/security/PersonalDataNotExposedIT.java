@@ -3,6 +3,7 @@ package com.riaride.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
@@ -39,6 +40,9 @@ import org.springframework.test.web.servlet.ResultMatcher;
 // security filter chain, through every outcome it can reach, and then searches everything the
 // application wrote to the console, at DEBUG level for the application's own code, and every
 // error response, body and headers, for those values.
+//
+// The admin's account endpoints (RIA-113) show an account's username, name and email to the admin
+// who asked: that is their purpose. They are never logged, and an error never repeats them.
 //
 // Out of reach here: Keycloak being unavailable during sign-up (its handler logs a fixed message
 // and the HTTP status, see GuestProblemHandler), and the login form itself, which Keycloak serves.
@@ -251,6 +255,75 @@ class PersonalDataNotExposedIT {
     var tamperedSignature = tampered.substring(tampered.lastIndexOf('.') + 1);
     var values = List.of(guest.accessToken(), tampered, payload, signature, tamperedSignature);
     assertThat(errors).allSatisfy(response -> assertThat(response).doesNotContain(values));
+    assertThat(output.getAll()).doesNotContain(values);
+  }
+
+  private ResultActions accounts(String token, String query) throws Exception {
+    return mvc.perform(
+        get("/api/v1/admin/accounts" + query).header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
+  }
+
+  private ResultActions changeAccount(String token, String id, String change, String json)
+      throws Exception {
+    return mvc.perform(
+        put("/api/v1/admin/accounts/{id}/{change}", id, change)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(json));
+  }
+
+  // An admin finds an operator by email, makes them a technician and deactivates and reactivates
+  // them, then is refused: an unknown account, a role that cannot be given, a page out of bounds,
+  // a body that is not JSON, and taking away their own admin role. A guest is refused the list.
+  @Requirement("RIA-113")
+  @Test
+  void shouldNeverLogOrRepeatInAnErrorTheAccountsAnAdminManages(CapturedOutput output)
+      throws Exception {
+    var admin = logInWithRole("ADMIN");
+    var guest = logInWithRole("GUEST");
+    var operator = TestKeycloak.realm().users().get(logInWithRole("OPERATOR").id());
+    var account = operator.toRepresentation();
+    var adminId = admin.id();
+    var email = account.getEmail();
+    var search = "?search=" + email;
+
+    var listed =
+        accounts(admin.accessToken(), search)
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(listed).contains(email);
+    changeAccount(admin.accessToken(), account.getId(), "roles", "{\"roles\": [\"TECHNICIAN\"]}")
+        .andExpect(status().isOk());
+    changeAccount(admin.accessToken(), account.getId(), "status", "{\"active\": false}")
+        .andExpect(status().isOk());
+    changeAccount(admin.accessToken(), account.getId(), "status", "{\"active\": true}")
+        .andExpect(status().isOk());
+    var errors =
+        List.of(
+            errorBody(
+                changeAccount(
+                    admin.accessToken(),
+                    UUID.randomUUID().toString(),
+                    "roles",
+                    "{\"roles\": [\"TECHNICIAN\"]}"),
+                status().isNotFound()),
+            errorBody(
+                changeAccount(
+                    admin.accessToken(), account.getId(), "roles", "{\"roles\": [\"GUEST\"]}"),
+                status().isBadRequest()),
+            errorBody(
+                changeAccount(admin.accessToken(), account.getId(), "roles", "{\"roles\": ["),
+                status().isBadRequest()),
+            errorBody(accounts(admin.accessToken(), search + "&max=500"), status().isBadRequest()),
+            errorBody(
+                changeAccount(admin.accessToken(), adminId, "roles", "{\"roles\": []}"),
+                status().isConflict()),
+            errorBody(accounts(guest.accessToken(), search), status().isForbidden()));
+
+    var values = List.of(email, account.getUsername());
+    assertThat(errors).allSatisfy(body -> assertThat(body).doesNotContain(values));
     assertThat(output.getAll()).doesNotContain(values);
   }
 }

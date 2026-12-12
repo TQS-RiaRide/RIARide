@@ -9,7 +9,7 @@ The assignment requires one integration interface to the simulator, behind an ad
 
 ## Decision
 
-Use MQTT through an Eclipse Mosquitto broker in both directions: telemetry and fault events from the simulator, `UNLOCK` and `LOCK` commands from the platform. QoS 1 applies to both, with idempotent consumers.
+Use MQTT through an Eclipse Mosquitto broker in both directions: telemetry and fault events from the simulator, `UNLOCK` and `LOCK` commands from the platform. QoS 1 applies to both, with idempotent consumers. The platform also publishes its vehicles as retained registration messages, so the simulator covers bikes registered after it was written or started (RIA-1143).
 
 ## Alternatives considered
 

@@ -7,8 +7,8 @@ import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.FixedClockConfiguration;
+import com.riaride.IntegrationTest;
 import com.riaride.RowLocks;
-import com.riaride.TestcontainersConfiguration;
 import com.riaride.accounts.TechnicianDirectory;
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -24,10 +24,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -36,8 +33,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 // ticket row not locked; the assignment then locks the row (SELECT ... FOR UPDATE), so two
 // assignments of one ticket at the same time are serialized and the last one wins. The waiting
 // transaction is detected in pg_locks, so there is no fixed sleep.
-@SpringBootTest
-@Import({TestcontainersConfiguration.class, FixedClockConfiguration.class})
+@IntegrationTest
 class AssignTechnicianLockingIT {
 
   private static final UUID HUB = UUID.fromString("00000000-0000-0000-0000-00000000a393");
@@ -56,7 +52,7 @@ class AssignTechnicianLockingIT {
 
   @Autowired private DataSource dataSource;
 
-  @MockitoBean private TechnicianDirectory technicians;
+  @Autowired private TechnicianDirectory technicians;
 
   private UUID ticketId;
 

@@ -1,0 +1,53 @@
+{
+  "intro": "Give or take away the staff roles and deactivate accounts. A role change applies at the user's next login.",
+  "search": "Search accounts",
+  "searchPlaceholder": "Name, username or email",
+  "table": "Accounts",
+  "columns": {
+    "account": "Account",
+    "roles": "Staff roles",
+    "otherRoles": "Other roles",
+    "status": "Status"
+  },
+  "rolesOf": "Roles of {{name}}",
+  "you": "You",
+  "noEmail": "No email",
+  "roles": {
+    "GUEST": "Guest",
+    "OPERATOR": "Operator",
+    "TECHNICIAN": "Technician",
+    "HOTEL_MANAGER": "Hotel manager",
+    "ADMIN": "Admin"
+  },
+  "status": {
+    "active": "Active",
+    "inactive": "Deactivated"
+  },
+  "actions": {
+    "deactivate": "Deactivate",
+    "confirmDeactivate": "Confirm deactivation",
+    "cancel": "Cancel",
+    "reactivate": "Reactivate"
+  },
+  "saved": {
+    "roles": "Roles of {{name}} saved. They apply at their next login.",
+    "deactivated": "{{name}} can no longer log in.",
+    "reactivated": "{{name}} can log in again."
+  },
+  "empty": {
+    "title": "No account matches this search",
+    "body": "Try part of the name, the username or the email."
+  },
+  "unavailable": {
+    "title": "Accounts cannot be read right now",
+    "body": "Try again in a moment."
+  },
+  "errors": {
+    "selfLockout": "An admin cannot remove their own admin role or deactivate their own account.",
+    "notFound": "This account no longer exists. The list has been refreshed.",
+    "notAssignable": "This role cannot be given here.",
+    "unavailable": "Accounts cannot be changed right now. Try again in a moment.",
+    "sessionExpired": "Your session has expired. Log in again.",
+    "unexpected": "The change could not be saved. Try again."
+  }
+}

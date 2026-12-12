@@ -37,6 +37,7 @@ function ticket(id: string, code: string, dueInHours: number, extra: Partial<Tic
     slaDueAt: new Date(Date.now() + dueInHours * HOUR).toISOString(),
     vehicleStatus: 'MAINTENANCE',
     maintenancePending: false,
+    outOfSla: false,
     ...extra,
   };
 }

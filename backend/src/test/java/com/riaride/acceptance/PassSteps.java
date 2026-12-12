@@ -9,7 +9,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.cucumber.java.After;
 import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
@@ -41,20 +40,10 @@ public class PassSteps {
     this.jdbc = jdbc;
   }
 
-  // Before the guest (9000) and stay (10000) cleanups: payments and passes reference guests.
-  @Before(order = 8000)
-  public void deletePassesAndResetStripe() {
-    jdbc.update("delete from payment");
-    jdbc.update("delete from pass");
+  // WireMock keeps its stubs and requests between scenarios; each scenario starts from none.
+  @Before
+  public void resetStripe() {
     CucumberSpringConfiguration.STRIPE.resetAll();
-  }
-
-  // Puts the Flyway V4 seed back, so a scenario that changes the stay pass price does not leak it
-  // into later scenarios or other integration tests sharing the PostgreSQL container.
-  @After
-  public void restoreSeededStayPassPrice() {
-    jdbc.update(
-        "update pass_price set price_cents = 4000, deposit_cents = 5000 where pass_type = 'STAY'");
   }
 
   private static int cents(String euros) {
@@ -79,7 +68,8 @@ public class PassSteps {
     jdbc.update(
         """
         insert into stay (id, hotel_id, guest_name, stay_code, check_in, check_out, status)
-        select ?::uuid, id, ?, ?, date '2026-11-28', date '2026-12-02', 'ACTIVE' from hotel where name = ?
+        select ?::uuid, id, ?, ?, date '2026-11-28', date '2026-12-02', 'ACTIVE' from hotel where
+          name = ?
         """,
         stayId,
         fullName,
@@ -88,7 +78,8 @@ public class PassSteps {
     guestId = UUID.randomUUID().toString();
     jdbc.update(
         """
-        insert into guest (id, keycloak_id, stay_id, email, locale) values (?::uuid, ?, ?::uuid, ?, 'pt')
+        insert into guest (id, keycloak_id, stay_id, email, locale) values (?::uuid, ?, ?::uuid, ?,
+          'pt')
         """,
         guestId,
         keycloakId,
@@ -125,13 +116,17 @@ public class PassSteps {
   // "stay").
   @Given("the guest has a {string} pass that was never used")
   public void theGuestHasAPassThatWasNeverUsed(String passType) {
-    insertPaidPass(
-        switch (passType) {
-          case "1-day" -> "ONE_DAY";
-          case "3-day" -> "THREE_DAY";
-          case "stay" -> "STAY";
-          default -> throw new IllegalArgumentException("Unknown pass type " + passType);
-        });
+    insertPaidPass(passType(passType));
+  }
+
+  // A pass type as scenarios name it ("1-day", "3-day", "stay"), as the API names it.
+  static String passType(String name) {
+    return switch (name) {
+      case "1-day" -> "ONE_DAY";
+      case "3-day" -> "THREE_DAY";
+      case "stay" -> "STAY";
+      default -> throw new IllegalArgumentException("Unknown pass type " + name);
+    };
   }
 
   // The pass keeps the end of the guest's stay, midnight after the check-out day in Vila Ria, as
@@ -139,7 +134,8 @@ public class PassSteps {
   private void insertPaidPass(String passType) {
     jdbc.update(
         """
-        insert into pass (id, guest_id, pass_type, status, price_cents, deposit_cents, deposit_status, stay_ends_at)
+        insert into pass (id, guest_id, pass_type, status, price_cents, deposit_cents,
+          deposit_status, stay_ends_at)
         select ?::uuid, g.id, p.pass_type, 'INACTIVE', p.price_cents, p.deposit_cents, 'HELD',
                (s.check_out + 1)::timestamp at time zone 'Europe/Lisbon'
         from pass_price p, guest g join stay s on s.id = g.stay_id
@@ -147,6 +143,19 @@ public class PassSteps {
         """,
         UUID.randomUUID().toString(),
         passType,
+        guestId);
+  }
+
+  // RIA-1141: moves the logged-in guest's stay to the future.
+  @Given("the guest's stay only starts on {string}")
+  public void theGuestsStayOnlyStartsOn(String checkIn) {
+    jdbc.update(
+        """
+        update stay set check_in = ?::date, check_out = ?::date + 3
+        where id = (select stay_id from guest where id = ?::uuid)
+        """,
+        checkIn,
+        checkIn,
         guestId);
   }
 
@@ -179,7 +188,8 @@ public class PassSteps {
                     .withStatus(402)
                     .withHeader("Content-Type", "application/json")
                     .withBody(
-                        "{\"error\": {\"type\": \"card_error\", \"code\": \"card_declined\", \"message\": \"Your card was declined.\"}}")));
+                        "{\"error\": {\"type\": \"card_error\", \"code\": \"card_declined\", "
+                            + "\"message\": \"Your card was declined.\"}}")));
   }
 
   @When("the guest buys a {string} pass")
@@ -190,9 +200,7 @@ public class PassSteps {
             .oauth2(context.accessToken())
             .header("Idempotency-Key", UUID.randomUUID().toString())
             .contentType(ContentType.JSON)
-            .body(
-                Map.of(
-                    "passType", passType.toUpperCase(Locale.ROOT), "paymentMethod", "pm_card_visa"))
+            .body(Map.of("passType", passType(passType), "paymentMethod", "pm_card_visa"))
             .when()
             .post("/api/v1/passes"));
   }
@@ -219,7 +227,8 @@ public class PassSteps {
     assertThat(depositCents).isEqualTo(cents(deposit));
     var charged =
         jdbc.queryForObject(
-            "select amount_cents from payment p join pass s on s.id = p.pass_id where s.guest_id = ?::uuid and p.status = 'SUCCEEDED'",
+            "select amount_cents from payment p join pass s on s.id = p.pass_id where s.guest_id = "
+                + "?::uuid and p.status = 'SUCCEEDED'",
             Integer.class,
             guestId);
     assertThat(charged).isGreaterThanOrEqualTo(cents(deposit));

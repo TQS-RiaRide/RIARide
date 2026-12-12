@@ -33,7 +33,8 @@ public class PassEndSteps {
     this.closingJob = closingJob;
   }
 
-  private static Instant inVilaRia(String time) {
+  // Also used by the steps of RIA-117 and RIA-122, whose scenarios state times the same way.
+  static Instant inVilaRia(String time) {
     return LocalDateTime.parse(time, VILA_RIA_TIME)
         .atZone(FixedClockConfiguration.VILA_RIA)
         .toInstant();
@@ -60,7 +61,8 @@ public class PassEndSteps {
         };
     jdbc.update(
         """
-        insert into pass (id, guest_id, pass_type, status, price_cents, deposit_cents, deposit_status,
+        insert into pass (id, guest_id, pass_type, status, price_cents, deposit_cents,
+          deposit_status,
                           activated_at, expires_at, stay_ends_at)
         select ?::uuid, g.id, p.pass_type, 'ACTIVE', p.price_cents, p.deposit_cents, 'HELD',
                ?::timestamptz, ?::timestamptz,
@@ -81,7 +83,8 @@ public class PassEndSteps {
     closingJob.closeEndedPasses();
   }
 
-  // The deposit is refunded or withheld at the end of the pass by RIA-114; until then it is held.
+  // Closing does not settle the deposit: DepositRefundJob does, once the trips are settled
+  // (RIA-114).
   @Then("the guest's pass is closed, with its deposit still held")
   public void theGuestsPassIsClosedWithItsDepositStillHeld() {
     var pass = jdbc.queryForMap("select status, deposit_status from pass");

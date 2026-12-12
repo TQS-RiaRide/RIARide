@@ -10,7 +10,7 @@ import java.time.LocalDate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// Registers a guest's stay and issues its stay code.
+/** Registers a guest's stay and issues its stay code. */
 @Service
 public class RegisterStayService {
 
@@ -21,6 +21,7 @@ public class RegisterStayService {
   private final StayCodeGenerator codes;
   private final Clock clock;
 
+  /** Creates the service with its collaborators; the clock gives today's date. */
   public RegisterStayService(
       HotelRepository hotels, StayRepository stays, StayCodeGenerator codes, Clock clock) {
     this.hotels = hotels;
@@ -29,6 +30,21 @@ public class RegisterStayService {
     this.clock = clock;
   }
 
+  /**
+   * Registers a stay and gives it a stay code that no other stay has.
+   *
+   * @param command the hotel, guest name and dates of the stay
+   * @param registrar who registers the stay, which decides at which hotels they may
+   * @return the stored stay, with its code
+   * @throws HotelAccessDeniedException when the registrar may not register stays at the hotel
+   * @throws HotelNotFoundException when no hotel has the command's hotel id
+   * @throws com.riaride.accounts.internal.domain.InvalidStayDatesException when check-out is not
+   *     after check-in
+   * @throws com.riaride.accounts.internal.domain.StayAlreadyEndedException when the check-out date
+   *     is before today
+   * @throws StayCodeUnavailableException when every code generated in {@code MAX_CODE_ATTEMPTS}
+   *     attempts is already taken
+   */
   @Transactional
   public Stay register(RegisterStayCommand command, StayRegistrar registrar) {
     if (!registrar.canRegisterAt(command.hotelId())) {

@@ -10,9 +10,11 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import com.riaride.telemetry.VehicleFaultDetected;
 import com.riaride.telemetry.VehicleTelemetryReceived;
 import com.riaride.telemetry.VehicleUnlocked;
 import java.time.Instant;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -25,16 +27,20 @@ class TelemetryEventPublisherTest {
   private static final String MESSAGE_ID = "3f6c1d2e-7a4b-4c1d-9e2f-0a1b2c3d4e5f";
   private static final Instant EMITTED_AT = Instant.parse("2026-11-30T10:00:05.123Z");
   private static final String HUB = "ded64655-0ca3-5c5c-9dd8-c641407a63c5";
+  private static final double LAT = 40.6405;
+  private static final double LON = -8.6538;
 
   private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
   private final TelemetryReceiver receiver = new TelemetryEventPublisher(events);
 
   private static TelemetryReading docked() {
-    return new TelemetryReading(VEHICLE, MESSAGE_ID, EMITTED_AT, 64, HUB, LockState.LOCKED);
+    return new TelemetryReading(
+        VEHICLE, MESSAGE_ID, EMITTED_AT, 64, HUB, LockState.LOCKED, LAT, LON);
   }
 
   private static TelemetryReading ridden() {
-    return new TelemetryReading(VEHICLE, MESSAGE_ID, EMITTED_AT, 64, null, LockState.UNLOCKED);
+    return new TelemetryReading(
+        VEHICLE, MESSAGE_ID, EMITTED_AT, 64, null, LockState.UNLOCKED, LAT, LON);
   }
 
   @Requirement("RIA-59")
@@ -44,7 +50,8 @@ class TelemetryEventPublisherTest {
 
     verify(events)
         .publishEvent(
-            new VehicleTelemetryReceived(VEHICLE, MESSAGE_ID, EMITTED_AT, 64, HUB, "LOCKED"));
+            new VehicleTelemetryReceived(
+                VEHICLE, MESSAGE_ID, EMITTED_AT, 64, HUB, "LOCKED", LAT, LON));
   }
 
   @Requirement("RIA-54")
@@ -56,7 +63,8 @@ class TelemetryEventPublisherTest {
     verify(events, times(2)).publishEvent(published.capture());
     assertThat(published.getAllValues())
         .containsExactly(
-            new VehicleTelemetryReceived(VEHICLE, MESSAGE_ID, EMITTED_AT, 64, null, "UNLOCKED"),
+            new VehicleTelemetryReceived(
+                VEHICLE, MESSAGE_ID, EMITTED_AT, 64, null, "UNLOCKED", LAT, LON),
             new VehicleUnlocked(VEHICLE, MESSAGE_ID, EMITTED_AT));
   }
 
@@ -90,5 +98,23 @@ class TelemetryEventPublisherTest {
 
     assertThatThrownBy(() -> receiver.receive(ridden())).isInstanceOf(IllegalStateException.class);
     verify(events, never()).publishEvent(any(VehicleUnlocked.class));
+  }
+
+  // A fault is its own event: it is not a reading, so no VehicleTelemetryReceived goes with it.
+  @Requirement("RIA-97")
+  @Test
+  void shouldPublishFaultAsVehicleFaultDetected() {
+    var id = UUID.fromString("0b8f6c1e-5d2a-4f3b-8c7d-1e2f3a4b5c6d");
+
+    receiver.receiveFault(
+        new FaultReport(
+            "EB-921", id, EMITTED_AT, FaultCode.BRAKES, "Brake lever does not respond"));
+
+    verify(events)
+        .publishEvent(
+            new VehicleFaultDetected(
+                "EB-921", id, EMITTED_AT, "BRAKES", "Brake lever does not respond"));
+    verify(events, never()).publishEvent(any(VehicleTelemetryReceived.class));
+    verify(events, times(1)).publishEvent(any(Object.class));
   }
 }

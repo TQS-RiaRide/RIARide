@@ -12,10 +12,23 @@ riaride:
     unlock-timeout-check-interval: 1d
     reservation-expiry-check-interval: 1d
     ended-pass-check-interval: 1d
+    deposit-refund-check-interval: 1d
     overtime:
       # The tests that need OvertimeRetryJob run it themselves (RIA-88).
       retry-check-interval: 1d
+  passes:
+    # The tests that need StalePurchaseReconciliationJob run it themselves (RIA-174).
+    pending-purchase-check-interval: 1d
+  maintenance:
+    # The tests that need SlaBreachJob run it themselves, on their own clock (RIA-95).
+    sla-check-interval: 1d
   telemetry:
     mqtt:
       # No broker by default; the tests that need one start Mosquitto and turn this on.
       enabled: false
+
+management:
+  server:
+    # Actuator's own port, random in the tests that start a server, so they never clash with a
+    # running stack. The tests that use MockMvc start no server and see only the public port.
+    port: 0

@@ -105,7 +105,8 @@ class PassStayEndsAtMigrationIT {
   private void oldPass(UUID guestId, String type, String status, Instant activatedAt) {
     jdbc.update(
         """
-        insert into pass (id, guest_id, pass_type, status, price_cents, deposit_cents, deposit_status,
+        insert into pass (id, guest_id, pass_type, status, price_cents, deposit_cents,
+          deposit_status,
                           activated_at)
         values (?, ?, ?, ?, 4000, 5000, 'HELD', ?)
         """,

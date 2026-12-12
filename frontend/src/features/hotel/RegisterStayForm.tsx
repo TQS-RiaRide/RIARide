@@ -1,12 +1,12 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { HOTELS } from '../../backend/hotels';
 import { useRegisterStay } from '../../backend/queries';
 import type { Stay } from '../../backend/types';
 import { Button, Icon } from '../../components/ui/ui';
 import { refusedFields, useErrorText } from '../../lib/errors';
 import { formatDay } from '../../lib/format';
+import { useManagedHotels } from './managedHotels';
 
 function isoDate(offsetDays: number): string {
   const date = new Date();
@@ -20,10 +20,13 @@ export default function RegisterStayForm() {
   const { t, i18n } = useTranslation('hotel');
   const register = useRegisterStay();
   const errorText = useErrorText();
+  // A manager may only register stays at the hotel they manage (RIA-1092), so the form offers
+  // only that one (RIA-1132); an admin chooses any hotel.
+  const hotels = useManagedHotels();
   const ids = { name: useId(), hotel: useId(), in: useId(), out: useId(), error: useId() };
   const [values, setValues] = useState({
     guestName: '',
-    hotelId: HOTELS[0].id as string,
+    hotelId: hotels.at(0)?.id ?? '',
     checkIn: isoDate(0),
     checkOut: isoDate(3),
   });
@@ -114,7 +117,7 @@ export default function RegisterStayForm() {
             onChange={set('hotelId')}
             {...fieldProps('hotelId')}
           >
-            {HOTELS.map((hotel) => (
+            {hotels.map((hotel) => (
               <option key={hotel.id} value={hotel.id}>
                 {hotel.name}
               </option>

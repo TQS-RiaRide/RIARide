@@ -1,7 +1,9 @@
 package com.riaride.fleet;
 
-// What the fleet did with a bike when a fault was reported on it (RIA-92; Product Specification,
-// section 3.3).
+/**
+ * What the fleet did with a bike when a fault was reported on it (RIA-92; Product Specification,
+ * section 3.3).
+ */
 public enum FaultHandling {
   // The bike was available and is now in maintenance.
   OUT_OF_SERVICE,
