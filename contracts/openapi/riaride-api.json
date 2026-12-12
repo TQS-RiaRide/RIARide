@@ -1835,7 +1835,8 @@
             "type" : "boolean"
           },
           "lockState" : {
-            "type" : "string"
+            "type" : "string",
+            "enum" : [ "LOCKED", "UNLOCKED" ]
           },
           "reportedHubId" : {
             "type" : "string",
