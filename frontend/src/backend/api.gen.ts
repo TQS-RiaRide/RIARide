@@ -292,6 +292,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/vehicles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listFleet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/trips/{id}": {
         parameters: {
             query?: never;
@@ -761,6 +777,20 @@ export interface components {
             id?: string;
             email?: string;
             locale?: string;
+        };
+        ListedVehicle: {
+            /** Format: uuid */
+            id?: string;
+            code?: string;
+            /** @enum {string} */
+            type?: "E_BIKE";
+            /** @enum {string} */
+            status?: "AVAILABLE" | "RESERVED" | "IN_USE" | "MAINTENANCE" | "RETIRED";
+            /** Format: int32 */
+            batteryPct?: number;
+            bookable?: boolean;
+            /** Format: uuid */
+            hubId?: string;
         };
         TechnicianResponse: {
             id?: string;
@@ -1387,6 +1417,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["GuestResponse"];
+                };
+            };
+        };
+    };
+    listFleet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ListedVehicle"][];
                 };
             };
         };
