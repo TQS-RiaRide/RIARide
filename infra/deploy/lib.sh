@@ -58,11 +58,11 @@ load_environment() {
     echo "Missing $TLS_DIR/cert.pem or key.pem: run infra/deploy/bootstrap-vm.sh on the VM." >&2
     exit 1
   fi
-  # The edge proxy runs as an unprivileged user, which rootless Docker maps to a sub-uid of the
-  # deploy user, so the directory and key must be readable by "others". The environment
-  # directory above stays 700, which keeps other host users out.
+  # The edge proxy runs as an unprivileged user (uid 101 in its container), so the directory
+  # must be traversable by it. The environment directory above stays 700, which keeps other
+  # host users out. The key's owner is set by own_tls_key_for_proxy.
   chmod 755 "$TLS_DIR"
-  chmod 644 "$TLS_DIR/key.pem"
+  chmod 644 "$TLS_DIR/cert.pem"
   local name missing=() required=("${REQUIRED_SETTINGS[@]}")
   if [[ "$ENV_NAME" == staging ]]; then
     required+=("${STAGING_SETTINGS[@]}")
@@ -83,4 +83,14 @@ stack() {
   docker compose -p "riaride-$ENV_NAME" --env-file /dev/null \
     -f "$INFRA_DIR/compose.yaml" -f "$INFRA_DIR/compose.deploy.yaml" \
     --profile app --profile sim "$@"
+}
+
+# Gives key.pem to the user the edge proxy runs as, and keeps it mode 600. Rootless Docker maps
+# container uid 101 to a sub-uid of the deploy user, which only a container can chown to, so this
+# runs as root inside a container of the proxy image (root there is the deploy user). Needs the
+# image pulled and IMAGE_TAG exported.
+own_tls_key_for_proxy() {
+  local image="${IMAGE_REGISTRY:-ghcr.io/tqs-riaride}/riaride-proxy:${IMAGE_TAG:?set IMAGE_TAG}"
+  docker run --rm --user 0 --entrypoint sh -v "$TLS_DIR:/tls" "$image" \
+    -c 'chown 101:101 /tls/key.pem && chmod 600 /tls/key.pem'
 }

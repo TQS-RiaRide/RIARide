@@ -97,7 +97,7 @@ sudo infra/deploy/bootstrap-vm.sh <vm-hostname>
 - installs Docker Engine and the Compose plugin from Docker's apt repository;
 - creates the user `riaride-deploy`, with no sudo, and runs **rootless Docker** for it. It also disables the root daemon, so neither the runner nor its jobs are root-equivalent;
 - allows unprivileged ports from 443 (`net.ipv4.ip_unprivileged_port_start=443`);
-- creates `/srv/riaride/{staging,production}/tls` (mode 700) with a self-signed certificate for the hostname;
+- creates `/srv/riaride/{staging,production}/tls` (mode 755) with a self-signed certificate for the hostname. The proxy runs as an unprivileged user, so the directory must be traversable by it, and each deploy gives `key.pem` to that user (mode 600, owned by uid 101 of the proxy container, a sub-uid of `riaride-deploy` under rootless Docker). The environment directory above stays 700, so other host users cannot reach the key;
 - installs the GitHub Actions runner (checksum verified) as a service running as `riaride-deploy`, in the organization's runner group `riaride-deploy` (`RUNNER_GROUP`) with the label `riaride-deploy`;
 - checks memory and outbound HTTPS to GitHub and GHCR.
 
