@@ -145,8 +145,10 @@ jobs:
             echo "::error::No proxy image found in infra/compose.deploy.yaml."
             exit 1
           fi
-          docker run --rm "$TRIVY_IMAGE" \
-            image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --no-progress "$image"
+          # .trivyignore lists the findings the team accepted, each with its reason.
+          docker run --rm -v "$PWD/.trivyignore:/.trivyignore:ro" "$TRIVY_IMAGE" \
+            image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --no-progress \
+            --ignorefile /.trivyignore "$image"
 
   deploy-staging:
     name: Staging
