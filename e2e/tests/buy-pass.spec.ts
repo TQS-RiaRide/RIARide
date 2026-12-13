@@ -56,7 +56,9 @@ test.describe('Buy a pass @RIA-52', { annotation: STORY }, () => {
     manager = await tokenFor(MANAGER_PRAIA);
   });
 
-  test('a guest buys a stay pass and it is not active yet @BR3 @BR4 @BR5', async ({ page }) => {
+  test('a guest buys a stay pass and it is not active yet @BR3 @BR4 @BR5 @smoke', async ({
+    page,
+  }) => {
     const guest = await guestWithStay(manager, HOTELS.praia.id);
     await openBuyDialog(page, guest);
 

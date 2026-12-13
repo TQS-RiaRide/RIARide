@@ -77,3 +77,7 @@ Each spec names its story in the `requirements` annotation; stories that are not
 | `tests/view-kpis.spec.ts`                | RIA-122                  | A hotel manager sees last month's four indicators for their hotel only                                                                                                         |
 | `tests/set-base-pass-prices.spec.ts`     | RIA-121                  | A new price for new purchases at every hotel, bought passes keep theirs, invalid prices; operator refused; axe                                                                 |
 | `tests/usage-rules.spec.ts`              | RIA-96                   | The manager sets the maximum trip duration and a hub's capacity in the backoffice                                                                                              |
+
+## Smoke tests
+
+Five tests carry the tag `@smoke` in their title: sign-up, buying a pass, booking, starting a trip and ending it at a hub. `npm run test:smoke` runs only them, and `.github/workflows/e2e-smoke.yml` does so on every pull request to `main` (the release of `dev`). Tag a test `@smoke` only for a step of that core flow: the check must stay short.
