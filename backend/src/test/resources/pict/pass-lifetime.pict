@@ -1,0 +1,18 @@
+# PICT model for the lifetime of a pass (RIA-133; QA Manual 5.5, T7).
+# Every factor is an input of Pass, so each pair PICT covers reaches the code under test.
+# Minutes are counted from the first trip (the activation); a pass never used is probed against
+# the end of the stay (BR1).
+
+# BR2: the three pass types.
+PassType:        ONE_DAY, THREE_DAY, STAY
+
+# BR2: when the stay ends. Around 24 h and 72 h (the type durations): well before, just before, at
+# and after each, and far beyond both.
+StayEndsAfter:   30, 1439, 1440, 1441, 4320, 4321, 12000
+
+# BR4: a pass is activated at the first trip, not at purchase. An unused pass has no expiry of its
+# own and lasts until the end of the stay.
+Used:            yes, no
+
+# When the pass is looked at, relative to the moment it ends (BR8, BR9): before, at and after.
+ProbeMinutes:    -1, 0, 1
