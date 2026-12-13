@@ -26,6 +26,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 // Unit test (Surefire): registering a vehicle at a hub (RIA-57). BR10: a hub holds at most its
 // capacity, so the vehicle is refused when every slot is taken. The code must be unique, and the
@@ -40,13 +41,15 @@ class RegisterVehicleServiceTest {
 
   @Mock private VehicleRepository vehicles;
 
+  @Mock private ApplicationEventPublisher events;
+
   private RegisterVehicleService service;
 
   private Hub salinas;
 
   @BeforeEach
   void setUp() {
-    service = new RegisterVehicleService(hubs, vehicles);
+    service = new RegisterVehicleService(hubs, vehicles, events);
     salinas =
         Hub.register("Marés Salinas", HubKind.HOTEL, UUID.randomUUID(), 40.6510, -8.6820, CAPACITY);
   }
@@ -77,6 +80,19 @@ class RegisterVehicleServiceTest {
     verify(vehicles).saveAndFlush(vehicle);
   }
 
+  // RIA-1143: the simulator learns of the new bike from this event, with the hub it starts at.
+  @Requirement("RIA-57")
+  @Test
+  void shouldPublishVehicleRegisteredWithTheHubPosition() {
+    givenSalinasWithDockedBikes(0);
+    when(vehicles.saveAndFlush(any(Vehicle.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+
+    service.register(bikeAtSalinas("EB-401"));
+
+    verify(events).publishEvent(new VehicleRegistered("EB-401", salinas.getId(), 40.6510, -8.6820));
+  }
+
   // BR10 boundary: 7 of 8 slots taken is accepted (above); 8 of 8 is refused.
   @Requirement("RIA-57")
   @ParameterizedTest
@@ -88,6 +104,7 @@ class RegisterVehicleServiceTest {
         .isInstanceOf(HubFullException.class);
 
     verify(vehicles, never()).saveAndFlush(any());
+    verifyNoInteractions(events);
   }
 
   @Requirement("RIA-57")

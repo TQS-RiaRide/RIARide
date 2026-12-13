@@ -2,7 +2,7 @@
 
 Playwright (TypeScript) drives the web UI in Chromium against the Compose stack, with axe checking accessibility (QA Manual 5.3 and 5.4). These tests cover the UI path of the core use cases; Cucumber covers the business rules. They run outside the regular build: nightly on `main` and `dev`, on demand (the label `e2e` on a pull request, or _Run workflow_ on a branch), and on each iteration tag (`.github/workflows/e2e.yml`). On `main`, the workflow imports the results into Xray (QA Manual 2.3): each test names its story with the annotation `{ type: 'requirements', description: 'RIA-n' }`, which the JUnit report writes as a property.
 
-The tests are black box. They arrange data only through the public API (stays, guests, passes, hubs, bikes, tickets), with names unique to the run, so runs never depend on each other or on the demo data. They also stand in for the bikes they create, over MQTT with the formats in [`contracts/mqtt/`](../contracts/mqtt/) (`support/bikes.ts`): each bike reports its battery and answers the platform's unlock and lock commands, and a silenced bike never confirms an unlock (BR13). So the simulator is not needed.
+The tests are black box. They arrange data only through the public API (stays, guests, passes, hubs, bikes, tickets), with names unique to the run, so runs never depend on each other or on the demo data. They also stand in for the bikes they create, over MQTT with the formats in [`contracts/mqtt/`](../contracts/mqtt/) (`support/bikes.ts`): each bike reports its battery and answers the platform's unlock and lock commands, and a silenced bike never confirms an unlock (BR13). So the simulator is not needed. If it runs anyway (the `sim` profile), it leaves these bikes alone: their codes start with `E2E-` (`uniqueBikeCode`), which the local stack's `IGNORED_VEHICLE_PREFIXES` lists.
 
 Each test mirrors a scenario of its story's feature file (`backend/src/test/resources/features/`), with the business rules it covers in the title (`@BR10`), or the story's acceptance criterion in Jira when there is no feature file yet. Scenarios that need a fixed clock stay in Cucumber. A test that fails on a product defect is never changed to pass: the defect is a Jira bug linked to the story.
 
@@ -35,8 +35,13 @@ The tests open the frontend container at `http://localhost:8081`, the only addre
 | `npm test`                                | Runs every test: first `npm run test:core`, then `npm run test:global-settings`, even if the first fails    |
 | `npx playwright test -g "retired"`        | Runs the tests whose title matches                                                                          |
 | `npm run test:global-settings`            | Runs only the tests of group-wide settings (base prices, rules of use), which must not run alongside others |
+| `npm run lighthouse`                      | Measures the guest pages with Lighthouse (below)                                                            |
 | `npm run typecheck`                       | Type checks the tests                                                                                       |
 | `npm run format` / `npm run format:check` | Formats / checks formatting (Prettier)                                                                      |
+
+## Lighthouse
+
+`npm run lighthouse` measures the guest pages with Lighthouse's mobile settings (RIA-1117, QA Manual 5.4): the landing page, the Keycloak login page, the guest home (bikes and the pass) and the trips page, logged in as `guest.demo`. Run it against the same stack as the tests, with `DEV_USER_PASSWORD` set. Each page must score at least 95 for accessibility and 80 for performance (`lighthouse/run.ts`); it exits with an error if one misses a budget. The HTML reports and a summary go to `lighthouse-report/` (not committed). The E2E workflow runs it after the tests; a missed budget does not fail the job.
 
 ## Tests
 
@@ -54,6 +59,7 @@ Each spec names its story in the `requirements` annotation; stories that are not
 | `tests/view-pass-and-trips.spec.ts`      | RIA-117, RIA-118         | The pass and its end, in both languages; the trips and charges, never another guest's; axe                                                                                     |
 | `tests/responsive-guest.spec.ts`         | RIA-51, RIA-52, RIA-53   | Sign-up, log in, the bikes and the pass dialog on a phone viewport, with no sideways scrolling                                                                                 |
 | `tests/fleet-dashboard.spec.ts`          | RIA-120 (RIA-56, RIA-57) | Hub occupancy (full, almost empty) and open tickets; register a hub and a bike with their errors; search and low battery filter; axe                                           |
+| `tests/fleet-all-bikes.spec.ts`          | RIA-120 (RIA-1139)       | A bike on a trip and a retired bike stay listed at no hub, in both languages, and take no slot; axe                                                                            |
 | `tests/change-bike-state.spec.ts`        | RIA-91                   | Retire, deactivate and activate a bike, open a ticket from its actions; axe                                                                                                    |
 | `tests/telemetry.spec.ts`                | RIA-58                   | A battery reading sent over MQTT shows on the fleet dashboard within 5 seconds                                                                                                 |
 | `tests/open-maintenance-ticket.spec.ts`  | RIA-92                   | An operator opens a ticket; a retired bike and an empty fault are refused; a technician has no form; axe                                                                       |
@@ -67,7 +73,7 @@ Each spec names its story in the `requirements` annotation; stories that are not
 | `tests/manage-account-roles.spec.ts`     | RIA-113                  | The admin gives a role to a user with none, who sees the new menu after logging in again; a deactivated account cannot log in; operator refused; axe                           |
 | `tests/log-out.spec.ts`                  | RIA-86                   | Log out and back on the landing page; axe on the log-in page (Keycloak theme) in English and Portuguese                                                                        |
 | `tests/switch-language.spec.ts`          | RIA-119                  | A Portuguese browser switched to English on the home page, axe in both languages; the main screens in Portuguese and back in English, no raw translation keys, the choice kept |
-| `tests/service-kpis.spec.ts`             | RIA-122, RIA-123         | The four service indicators per hotel and the technical metrics; axe                                                                                                           |
-| `tests/view-kpis.spec.ts`                | RIA-122                  | A hotel manager sees last month's four indicators for their hotel only; axe                                                                                                    |
+| `tests/service-kpis.spec.ts`             | RIA-122, RIA-123         | The four service indicators per hotel and the technical metrics; the public site does not serve the Prometheus metrics; axe                                                    |
+| `tests/view-kpis.spec.ts`                | RIA-122                  | A hotel manager sees last month's four indicators for their hotel only                                                                                                         |
 | `tests/set-base-pass-prices.spec.ts`     | RIA-121                  | A new price for new purchases at every hotel, bought passes keep theirs, invalid prices; operator refused; axe                                                                 |
 | `tests/usage-rules.spec.ts`              | RIA-96                   | The manager sets the maximum trip duration and a hub's capacity in the backoffice                                                                                              |

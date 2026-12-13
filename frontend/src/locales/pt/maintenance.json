@@ -31,7 +31,8 @@
     "outOfSlaSince": "Fora do SLA desde {{time}}",
     "mineTitle": "Os meus pedidos abertos",
     "mineEmptyTitle": "Não tem pedidos atribuídos",
-    "mineEmptyBody": "Os pedidos que um operador lhe atribuir aparecem aqui, o prazo mais próximo primeiro."
+    "mineEmptyBody": "Os pedidos que um operador lhe atribuir aparecem aqui, o prazo mais próximo primeiro.",
+    "loadError": "Não foi possível carregar os tickets."
   },
   "pending": "A bicicleta está numa viagem: passa a manutenção quando a viagem terminar.",
   "assign": {

@@ -116,6 +116,12 @@ final class MqttConnection {
     return running;
   }
 
+  // Connected to the broker now; false while the connection is being retried (RIA-175).
+  boolean isConnected() {
+    var current = client;
+    return running && current != null && current.isConnected();
+  }
+
   // A client that fails to close is only logged: the application is stopping.
   synchronized void close() {
     running = false;
