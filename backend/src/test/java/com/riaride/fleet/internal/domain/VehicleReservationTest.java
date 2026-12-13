@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import com.riaride.fleet.VehicleBatteryTooLowException;
 import com.riaride.fleet.VehicleNotBookableException;
 import java.time.Instant;
 import java.util.UUID;
@@ -59,6 +60,32 @@ class VehicleReservationTest {
         .isInstanceOf(VehicleNotBookableException.class)
         .hasMessage("This bike is not available now. Choose another bike.");
     assertThat(vehicle.getStatus()).isEqualTo(status);
+  }
+
+  // BR12 again when a held bike is ridden (RIA-1155): from 20 %, and a bike with no reading yet is
+  // left to the other checks.
+  @Requirement("RIA-59")
+  @Test
+  void shouldRefuseToRideAHeldBikeWhoseBatteryFellBelow20Percent() {
+    var vehicle = availableWithBattery(80);
+    vehicle.reserve(POLICY);
+    vehicle.recordBattery(BatteryLevel.of(19), READ_AT.plusSeconds(60), READ_AT.plusSeconds(60));
+
+    assertThatThrownBy(() -> vehicle.requireBatteryToRide(POLICY))
+        .isInstanceOf(VehicleBatteryTooLowException.class);
+    assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.RESERVED);
+  }
+
+  @Requirement("RIA-59")
+  @Test
+  void shouldLetAHeldBikeWith20PercentBeRidden() {
+    var vehicle = availableWithBattery(80);
+    vehicle.reserve(POLICY);
+    vehicle.recordBattery(BatteryLevel.of(20), READ_AT.plusSeconds(60), READ_AT.plusSeconds(60));
+
+    vehicle.requireBatteryToRide(POLICY);
+
+    assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.RESERVED);
   }
 
   // A ridden vehicle has no hub, so it no longer takes a slot (BR10).

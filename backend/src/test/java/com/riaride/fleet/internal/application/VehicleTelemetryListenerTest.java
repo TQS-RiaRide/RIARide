@@ -2,7 +2,10 @@ package com.riaride.fleet.internal.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
@@ -19,16 +22,19 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 
 // Unit test (Surefire): the fleet keeps each vehicle's latest battery (RIA-59), lock state,
-// position and reported hub (RIA-58) from telemetry.
+// position and reported hub (RIA-58) from telemetry, and sends a docked bike locked at another hub
+// back to its own (RIA-1135).
 class VehicleTelemetryListenerTest {
 
   private static final Instant EMITTED_AT = Instant.parse("2026-11-30T10:00:05Z");
 
   private final VehicleRepository vehicles = mock(VehicleRepository.class);
+  private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
   private final VehicleTelemetryListener listener =
-      new VehicleTelemetryListener(vehicles, Clock.fixed(EMITTED_AT, ZoneOffset.UTC));
+      new VehicleTelemetryListener(vehicles, events, Clock.fixed(EMITTED_AT, ZoneOffset.UTC));
 
   private static VehicleTelemetryReceived reading(String code, int batteryPct) {
     return new VehicleTelemetryReceived(
@@ -135,5 +141,41 @@ class VehicleTelemetryListenerTest {
 
     assertThat(vehicle.battery()).isEqualTo(BatteryLevel.of(64));
     assertThat(vehicle.getLockState()).isEqualTo(LockState.LOCKED);
+  }
+
+  private static VehicleTelemetryReceived lockedAt(UUID hub) {
+    return new VehicleTelemetryReceived(
+        "EB-601",
+        "3f6c1d2e-7a4b-4c1d-9e2f-0a1b2c3d4e5f",
+        EMITTED_AT,
+        64,
+        hub.toString(),
+        "LOCKED",
+        40.64,
+        -8.65);
+  }
+
+  @Requirement("RIA-58")
+  @Test
+  void shouldSendADockedBikeLockedAtAnotherHubBackToItsHub() {
+    var hub = UUID.fromString("ded64655-0ca3-5c5c-9dd8-c641407a63c5");
+    var vehicle = Vehicle.register("EB-601", VehicleType.E_BIKE, hub);
+    when(vehicles.findByCodeForUpdate("EB-601")).thenReturn(Optional.of(vehicle));
+
+    listener.on(lockedAt(UUID.fromString("00000000-0000-0000-0000-00000000a582")));
+
+    verify(events).publishEvent(new MisplacedVehicle("EB-601", hub));
+  }
+
+  @Requirement("RIA-58")
+  @Test
+  void shouldNotSendABikeLockedAtItsOwnHubAnywhere() {
+    var hub = UUID.fromString("ded64655-0ca3-5c5c-9dd8-c641407a63c5");
+    var vehicle = Vehicle.register("EB-601", VehicleType.E_BIKE, hub);
+    when(vehicles.findByCodeForUpdate("EB-601")).thenReturn(Optional.of(vehicle));
+
+    listener.on(lockedAt(hub));
+
+    verify(events, never()).publishEvent(any(Object.class));
   }
 }

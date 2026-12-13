@@ -1,7 +1,10 @@
 package com.riaride.security;
 
+import com.riaride.observability.TraceIds;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -22,14 +25,16 @@ import tools.jackson.databind.json.JsonMapper;
 class SecurityConfiguration {
 
   @Bean
-  ProblemDetailsSecurityHandler problemDetailsSecurityHandler(JsonMapper json) {
-    return new ProblemDetailsSecurityHandler(json);
+  ProblemDetailsSecurityHandler problemDetailsSecurityHandler(
+      JsonMapper json, ObjectProvider<TraceIds> traceIds) {
+    return new ProblemDetailsSecurityHandler(json, traceIds);
   }
 
   // The body is a single chained return so the analyzer can see the chain is stateless and
   // bearer-token only, which is what makes disabling CSRF safe here.
   @Bean
-  SecurityFilterChain apiSecurity(HttpSecurity http, ProblemDetailsSecurityHandler problems) {
+  SecurityFilterChain apiSecurity(
+      HttpSecurity http, ProblemDetailsSecurityHandler problems, Environment environment) {
     return http
         // No cookies or sessions, so no CSRF token: requests authenticate with a bearer token only.
         .csrf(AbstractHttpConfigurer::disable)
@@ -37,7 +42,16 @@ class SecurityConfiguration {
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(requests ->
             requests
-                .requestMatchers("/actuator/health", "/actuator/health/**")
+                // Actuator's management port (RIA-175): health with details, info and the metrics
+                // for Prometheus (RIA-123), which scrapes without a token. Compose never publishes
+                // it, so only the Compose network reaches it; a backend run with
+                // ./mvnw spring-boot:run binds 0.0.0.0, so on a developer machine it is also
+                // reachable from the local network.
+                .requestMatchers(new ManagementPortRequestMatcher(environment))
+                .permitAll()
+                // The public port keeps only the bare health status, for the container health
+                // checks and the frontend; no other Actuator endpoint answers there.
+                .requestMatchers("/actuator/health")
                 .permitAll()
                 // The API documentation (RIA-107) is public: it lists the endpoints and their
                 // roles, never data. Calling an endpoint from Swagger UI still needs a token.
@@ -79,6 +93,9 @@ class SecurityConfiguration {
                 .permitAll()
                 .requestMatchers(HttpMethod.PUT, "/api/v1/pass-prices/*")
                 .hasAnyRole("HOTEL_MANAGER", "ADMIN")
+                // The GBFS feed (RIA-1116): public, as GBFS feeds are, with no personal data.
+                .requestMatchers(HttpMethod.GET, "/api/v1/gbfs/*.json")
+                .permitAll()
                 // Service KPIs (RIA-122): hotel managers see their hotel's, admins every hotel's.
                 .requestMatchers(HttpMethod.GET, "/api/v1/kpis")
                 .hasAnyRole("HOTEL_MANAGER", "ADMIN")

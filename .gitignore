@@ -15,7 +15,7 @@ build/
 *.class
 
 # Node
-node_modules/
+node_modules
 dist/
 coverage/
 frontend/reports/

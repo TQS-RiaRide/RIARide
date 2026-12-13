@@ -11,8 +11,12 @@ const BIKE: FleetVehicle = {
   status: 'AVAILABLE',
   batteryPct: 80,
   bookable: true,
+  lockState: 'LOCKED',
+  reportedHubId: 'h-1',
+  lastTelemetryAt: '2026-12-11T10:00:00Z',
   hubId: 'h-1',
   hubName: 'Marés Centro',
+  reportedHubName: null,
 };
 
 beforeEach(async () => {

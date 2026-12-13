@@ -21,6 +21,7 @@ class ModularityTests {
             "backoffice",
             "fleet",
             "maintenance",
+            "observability",
             "passes",
             "payments",
             "security",
