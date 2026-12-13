@@ -79,10 +79,10 @@ services:
   proxy:
     <<: *deployed
     profiles: [app]
-    # Pinned by digest (1.31, the line Dependabot proposed in #229, as 1.30 had fixed HIGH CVEs). Dependabot (docker-compose) proposes updates; Publish scans it.
-    image: nginx:1.31-alpine@sha256:15306c4d74667b1bc983f3683fd35331b2eceb1325c860df6905b568b3a0ebbb
+    # Built from infra/proxy/Dockerfile (nginx with the Alpine fixes), scanned and pushed by Publish.
+    image: ${IMAGE_REGISTRY:-ghcr.io/tqs-riaride}/riaride-proxy:${IMAGE_TAG:?set IMAGE_TAG}
+    pull_policy: always
     volumes:
-      - ./proxy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       # cert.pem and key.pem, created by infra/deploy/bootstrap-vm.sh (self-signed).
       - ${TLS_DIR:?set TLS_DIR}:/etc/nginx/tls:ro
     ports:
