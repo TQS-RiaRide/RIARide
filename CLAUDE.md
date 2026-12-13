@@ -23,7 +23,7 @@ Run from `backend/`, with JDK 21 active (`java -version`).
 | Single integration test | `./mvnw verify -DskipUnitTests=true -Dit.test=HealthEndpointIT` |
 | Rewrite the committed OpenAPI contract (`contracts/openapi/`) after a deliberate API change; `OpenApiContractIT` fails while they differ | `./mvnw verify -DskipUnitTests=true -Dit.test=OpenApiContractIT -Dopenapi.update=true`, then `npm run api:types` in `frontend/` |
 | Acceptance tests (Cucumber, Failsafe; needs Docker) | `./mvnw verify -DskipUnitTests=true -Dit.test=CucumberIT` (reports in `target/cucumber-reports/`; `@wip` scenarios are excluded) |
-| Run the app | Start `infra/compose.yaml` first (below), then `DB_PASSWORD=<POSTGRES_PASSWORD from infra/.env> ./mvnw spring-boot:run` (health at `http://localhost:8080/actuator/health`). Without an MQTT broker the backend still starts and retries every 5 s; `MQTT_ENABLED=false` turns the telemetry adapter off |
+| Run the app | Start `infra/compose.yaml` first (below), then `DB_PASSWORD=<POSTGRES_PASSWORD from infra/.env> ./mvnw spring-boot:run` (health at `http://localhost:8080/actuator/health`; metrics and health details on the management port, `http://localhost:9081/actuator/prometheus`). Without an MQTT broker the backend still starts and retries every 5 s; `MQTT_ENABLED=false` turns the telemetry adapter off |
 | Mutation testing (PIT, on demand; trips, passes and maintenance; report in `target/pit-reports/`) | `./mvnw -Pmutation test-compile org.pitest:pitest-maven:mutationCoverage` |
 | Dependency vulnerabilities (OWASP Dependency-Check, fails on CVSS ≥ 7; report in `target/dependency-check-report.html`; the first run downloads the NVD data, faster with `NVD_API_KEY` set) | `./mvnw dependency-check:check` |
 | Docker image | `docker build -t riaride-backend .` |
@@ -32,7 +32,7 @@ Payments use Stripe test mode behind the `PaymentGateway` port (ADR 0008). The b
 
 To skip unit tests use `-DskipUnitTests=true`, not `-DskipTests`: the pom binds Surefire's `skipTests` to `skipUnitTests`, so `-DskipTests` does not skip them.
 
-The backend reads `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` and `KEYCLOAK_ISSUER_URI`, and for vehicle telemetry `MQTT_ENABLED`, `MQTT_URL` (default `tcp://localhost:1883`), `MQTT_CLIENT_ID`, `MQTT_USERNAME` and `MQTT_PASSWORD`, and `API_DOCS_ENABLED` (default `true`; `false` turns off the public OpenAPI document and Swagger UI); the defaults point at the local stack. The MQTT session is kept per client id, so run one backend instance per `MQTT_CLIENT_ID`. Integration tests never use these: they start their own containers, and turn MQTT off unless they start Mosquitto.
+The backend reads `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` and `KEYCLOAK_ISSUER_URI`, and for vehicle telemetry `MQTT_ENABLED`, `MQTT_URL` (default `tcp://localhost:1883`), `MQTT_CLIENT_ID`, `MQTT_USERNAME` and `MQTT_PASSWORD`, `API_DOCS_ENABLED` (default `true`; `false` turns off the public OpenAPI document and Swagger UI), `GBFS_PUBLIC_URL` (the public address the links in the GBFS feed's `gbfs.json` name, set by both Compose files; empty uses the request's address), and `MANAGEMENT_PORT` (default `9081`, Actuator's own port, never published by Compose); the defaults point at the local stack. The MQTT session is kept per client id, so run one backend instance per `MQTT_CLIENT_ID`. Integration tests never use these: they start their own containers, and turn MQTT off unless they start Mosquitto.
 
 ### Local stack (PostgreSQL, Keycloak and Mosquitto)
 
@@ -43,6 +43,7 @@ Run from the repository root; details in [`infra/README.md`](infra/README.md).
 | First time | `cp infra/.env.example infra/.env`, then set every password |
 | Start | `docker compose -f infra/compose.yaml up -d` |
 | Start the whole platform in containers (backend, frontend, simulator) | `docker compose -f infra/compose.yaml --profile app --profile sim up -d --build` |
+| Start Prometheus, Grafana, Loki and Alloy (technical metrics and deployment dashboards, logs) | `docker compose -f infra/compose.yaml --profile monitoring up -d`, with the `app` profile for the backend's logs ([`infra/README.md`](infra/README.md), "Monitoring") |
 | Create synthetic users (idempotent) | `infra/keycloak/create-dev-users.sh` |
 | Reset (re-imports the realm) | `docker compose -f infra/compose.yaml down -v` |
 
@@ -50,7 +51,7 @@ The Keycloak realm is `infra/keycloak/riaride-realm.json`; the Cucumber tests im
 
 ### Deployment (staging and production on the university VM)
 
-Details in [`infra/deploy/README.md`](infra/deploy/README.md). When CI passes on `main`, `.github/workflows/publish.yml` builds, scans (Trivy) and pushes images to GHCR, then deploys them to staging through `deploy.yml` on a self-hosted runner on the VM. An iteration tag runs `release.yml`, which tags the same images and deploys them to production after approval. Secrets are GitHub environment secrets (`staging`, `production`), never files on the VM.
+Details in [`infra/deploy/README.md`](infra/deploy/README.md). When CI passes on `main`, `.github/workflows/publish.yml` builds, scans (Trivy) and pushes images to GHCR, then deploys them to staging through `deploy.yml` on a self-hosted runner on the VM. An iteration tag runs `release.yml`, which tags the same images and deploys them to production after approval. Secrets are GitHub environment secrets (`staging`, `production`), never files on the VM. Both environments load the demo data and create the demo users, once, with one password secret per role (`DEMO_*_PASSWORD`; production creates staff accounts only when theirs is set).
 
 | Task | Command |
 |---|---|
@@ -88,6 +89,14 @@ Run from `e2e/` against the Compose stack started with the `app` profile, after 
 | Install | `npm ci` then `npx playwright install chromium` |
 | Run (Playwright and axe) | `npm test` |
 | On demand in CI | Add the label `e2e` to the pull request, or `gh workflow run e2e.yml --ref <branch>` once the workflow is on `main`; it also runs on each iteration tag. It reads the repository secret `STRIPE_SECRET_KEY` (test mode) |
+
+### Load tests
+
+Run from the repository root with Docker, against a running backend (`BASE_URL`, default `http://localhost:8080`). Details and the comparison with the technical metrics in [`load/README.md`](load/README.md). `load/api-metrics.js` loads the public `pass-prices` endpoint; it is not yet the book-and-start load test.
+
+| Task | Command |
+|---|---|
+| k6 at 50 virtual users on `pass-prices` (summary in `load/results/`, git-ignored) | `docker run --rm --user "$(id -u):$(id -g)" --network host -e BASE_URL=http://localhost:8080 -v "$PWD/load:/load:ro" -v "$PWD/load/results:/load/results" grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e run --summary-export /load/results/api-metrics-summary.json /load/api-metrics.js` |
 
 ### Simulator commands
 
@@ -146,7 +155,7 @@ Product definitions and backlog:
 | BR9 | Check-out | The stay pass ends at check-out; if the bike was not returned, the extra time is overtime |
 | BR10 | End of trip | Only at a hub with a free slot; capacity is defined by the client |
 | BR11 | Booking | Can be made in advance; the bike is held for 15 min |
-| BR12 | Battery | A vehicle below 20 % cannot be booked (value comes from telemetry) |
+| BR12 | Battery | A vehicle below 20 % cannot be booked, nor started from a booking (value comes from telemetry) |
 | BR13 | Unlock timeout | A trip whose unlock is not confirmed by telemetry within 30 s fails; the pass stays inactive and the bike stays reserved until the booking expires (BR11) |
 
 Gherkin scenarios tag the rules they cover with these IDs (`@BR10`); hub capacity is part of BR10.
@@ -191,7 +200,7 @@ Pending team review. Full rationale, diagrams and ADRs are in [`docs/architectur
 
 - One feature branch per story, created from `dev` and merged into `dev`; merges only through a pull request approved by another member. `main` is the release branch: `dev` is merged into it by a pull request at the end of each iteration, before the tag. Nobody pushes directly to `dev` or `main`.
 - The Jira key (for example, `RIA-12`) must appear in the branch name, the commits and the pull request.
-- Branch names: `<type>/RIA-<n>-<short-description>`, for example `feat/RIA-31-book-vehicle`. The `PR rules` check (`.github/workflows/pr-rules.yml`) enforces the branch name and the Jira key in the pull request title; Dependabot and the `dev` → `main` release pull request are exempt.
+- Branch names: `<type>/RIA-<n>-<short-description>`, for example `feat/RIA-31-book-vehicle`. The `PR rules` check (`.github/workflows/pr-rules.yml`) enforces the branch name and the Jira key in the pull request title, and is a required check on `dev` and `main`; Dependabot and the `dev` → `main` release pull request are exempt.
 - Commits: Conventional Commits with the key, for example `feat: RIA-31 add booking endpoint`. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `perf`.
 - Merge with a merge commit, never squash, so test-first (TDD) commits stay in the history of `dev` and `main`. For TDD components, commit the failing test before the implementation.
 - Tags at the end of each iteration: `iter1`, `iter2`, ..., `final_v1`. At each tag, a PDF of each report goes in `docs/`.
@@ -214,8 +223,8 @@ Tests are linked to stories in Xray (scenario tag `@RIA-n`, JUnit `@Requirement(
 ### Quality and CI
 
 - CI on every push and pull request: build, unit and integration tests, quality gate, with a status badge and author notification on failure.
-- SonarQube Cloud with JaCoCo, Vitest LCOV and pytest-cov ([dashboard](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide)). Coverage exclusions are by path only, and a file with logic is always measured. They are listed in `sonar-project.properties`, mirrored in the JaCoCo, Vitest and coverage.py configs (QA Manual 3.3). Quality gate on new code: coverage ≥ 80 %, duplication ≤ 3 %, A ratings, 100 % hotspots reviewed. It is a required check and blocks the merge.
-- Dependency vulnerability scanning: Dependabot on `main`; on every build only `pip-audit` runs today. OWASP Dependency-Check (fails on CVSS ≥ 7) and `npm audit --audit-level=high` are not in CI yet (QA Manual 3.4). Trivy scans images before they are pushed.
+- SonarQube Cloud with JaCoCo, Vitest LCOV and pytest-cov ([dashboard](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide)). Coverage exclusions are by path only, and a file with logic is always measured. They are listed in `sonar-project.properties`, mirrored in the JaCoCo, Vitest and coverage.py configs (QA Manual 3.3). Quality gate on new code: coverage ≥ 80 %, duplication ≤ 3 %, A ratings, 100 % hotspots reviewed. It is part of the required `CI result` check and blocks the merge; Dependabot and fork pull requests get no secrets, so their analysis is skipped and the gate runs on the next push to `main`.
+- Dependency vulnerability scanning (QA Manual 3.4): Dependabot opens weekly update pull requests to `dev`; `npm audit --audit-level=high` and `pip-audit` run on every build; OWASP Dependency-Check (fails on CVSS ≥ 7) runs on every pull request and every push to `dev` and `main`. Trivy scans images before they are pushed.
 - Never weaken or delete a test, or lower a threshold, to make a build pass.
 
 ### Code style
@@ -229,7 +238,7 @@ Full guidelines and review checklist: QA Manual, section 3.1 and 3.2.
 
 ### Definition of done
 
-A story is done when: acceptance criteria met (Gherkin + Cucumber for core stories); unit tests for new business logic; integration tests for what it touches (API, persistence with Testcontainers, simulator or payment adapter); a Playwright E2E test if a core UI flow changes; CI green (build, tests, quality gate, no unresolved HIGH/CRITICAL dependency finding); approved by another member with the AI findings table filled in; tests linked in Xray; affected docs updated (API docs, this file, QA Manual); deployed from `main` (from I3); accepted by the Product Owner.
+A story is done when: acceptance criteria met (Gherkin + Cucumber for core stories); unit tests for new business logic; integration tests for what it touches (API, persistence with Testcontainers, simulator or payment adapter); a Playwright E2E test if a core UI flow changes; CI green (build, tests, quality gate, no unresolved HIGH/CRITICAL dependency finding); approved by another member with the AI findings table filled in; tests linked in Xray; affected docs updated (API docs, this file, QA Manual); deployed from `main` (from I4); accepted by the Product Owner.
 
 ### AI rules
 

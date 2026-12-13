@@ -68,6 +68,10 @@ public class Pass implements Persistable<UUID> {
   @Column(name = "stay_ends_at", nullable = false, updatable = false)
   private Instant stayEndsAt;
 
+  // Set by the database when the purchase reserves the pass; only read, to order the history.
+  @Column(name = "created_at", insertable = false, updatable = false)
+  private Instant createdAt;
+
   // The id is assigned in the domain, so JPA cannot tell a new pass from an existing one.
   @Transient private boolean isNew;
 
@@ -113,6 +117,14 @@ public class Pass implements Persistable<UUID> {
           "A pass needs a guest, a base price, a purchase key and the end of the stay");
     }
     return new Pass(guestId, price, purchaseKey, stayEndsAt);
+  }
+
+  /**
+   * Returns the reference a purchase sends to the payment provider for this pass, an opaque id with
+   * no personal data, by which the payment is found again (RIA-174).
+   */
+  public static String providerReference(UUID passId) {
+    return "pass-" + passId;
   }
 
   /** Returns the id of the pass a guest-scoped purchase key gives, a name-based UUID. */

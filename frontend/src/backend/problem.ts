@@ -75,6 +75,13 @@ export async function problemFrom(response: Response): Promise<ProblemError> {
   );
 }
 
+/** The check-in date of a stay that has not started (RIA-1141); none for other errors. */
+export function checkInOf(error: unknown): string | null {
+  if (!(error instanceof ProblemError)) return null;
+  const { checkIn } = error.properties;
+  return typeof checkIn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(checkIn) ? checkIn : null;
+}
+
 /** A hub with a free slot suggested instead of a full one, with its distance from it. */
 export interface NearbyHub {
   hubId: string;

@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import com.riaride.accounts.StayNotStartedException;
 import com.riaride.accounts.internal.domain.Guest;
 import com.riaride.accounts.internal.domain.Stay;
 import com.riaride.accounts.internal.domain.StayAlreadyEndedException;
@@ -269,5 +270,34 @@ class SignUpGuestServiceTest {
     assertThat(signUpWith("K7M3Q9TX").toString()).doesNotContain(PASSWORD);
     assertThat(new NewGuestUser(EMAIL, PASSWORD, "Rita", "Almeida").toString())
         .doesNotContain(PASSWORD);
+  }
+
+  // BR1, RIA-1141: the code cannot be used before the check-in day in Vila Ria.
+  @Requirement("RIA-51")
+  @Test
+  void shouldRefuseSignUpAtTheLastMinuteBeforeTheCheckInDayAndNameTheCheckInDate() {
+    when(stays.findByStayCode(CODE)).thenReturn(Optional.of(activeStay()));
+    var service = serviceAt("2026-11-30T23:59:59Z");
+    var command = signUpWith("K7M3Q9TX");
+
+    assertThatThrownBy(() -> service.signUp(command))
+        .isInstanceOfSatisfying(
+            StayNotStartedException.class,
+            refusal -> assertThat(refusal.checkIn()).isEqualTo(CHECK_IN))
+        .hasMessageContaining("2026-12-01");
+    verifyNoInteractions(identity);
+    verify(guests, never()).saveAndFlush(any());
+  }
+
+  @Requirement("RIA-51")
+  @Test
+  void shouldAcceptSignUpFromMidnightOfTheCheckInDayInVilaRia() {
+    givenStayIsFreeToUse(activeStay());
+    when(identity.createGuestUser(any())).thenReturn(CREATED_USER);
+    when(guests.saveAndFlush(any(Guest.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+    var guest = serviceAt("2026-12-01T00:00:00Z").signUp(signUpWith("K7M3Q9TX"));
+
+    assertThat(guest.getKeycloakId()).isEqualTo(KEYCLOAK_ID);
   }
 }

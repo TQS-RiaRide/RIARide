@@ -25,6 +25,8 @@ public class Hub implements Persistable<UUID> {
 
   public static final int MAX_NAME_LENGTH = 120;
   static final int MIN_CAPACITY = 1;
+  // The largest hub the group runs (Product Owner, RIA-1154).
+  static final int MAX_CAPACITY = 50;
   static final double MAX_LATITUDE = 90.0;
   static final double MAX_LONGITUDE = 180.0;
   // The mean radius of the Earth, which the haversine formula assumes is a sphere.
@@ -100,15 +102,19 @@ public class Hub implements Persistable<UUID> {
   }
 
   /**
-   * Checks that a hub has room for at least one bike, when registered and whenever its capacity
-   * changes (BR10).
+   * Checks that a hub has room for 1 to 50 bikes, when registered and whenever its capacity changes
+   * (BR10, RIA-1154).
    *
-   * @throws InvalidHubException when the capacity is below 1
+   * @throws InvalidHubException when the capacity is below 1 or above 50
    */
   public static void requireValidCapacity(int capacity) {
     if (capacity < MIN_CAPACITY) {
       throw new InvalidHubException(
           "capacity", "A hub must have room for at least " + MIN_CAPACITY + " bike.");
+    }
+    if (capacity > MAX_CAPACITY) {
+      throw new InvalidHubException(
+          "capacity", "A hub can have room for at most " + MAX_CAPACITY + " bikes.");
     }
   }
 

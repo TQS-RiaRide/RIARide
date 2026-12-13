@@ -2,7 +2,7 @@
   "title": "Frota",
   "loading": "A carregar a frota…",
   "refreshing": "A atualizar…",
-  "updated": "Atualizado {{when}}",
+  "updated": "Lista atualizada {{when}}",
   "actions": {
     "registerHub": "Registar hub",
     "registerBike": "Registar bicicleta",
@@ -45,13 +45,21 @@
     "battery": "Bateria",
     "actions": "Ações",
     "onTrip": "Numa viagem",
+    "noHub": "Sem hub",
     "actionsFor": "Ações para {{code}}",
     "changeStatus": "Mudar estado",
     "openTicket": "Abrir um pedido",
     "emptyTitle": "Ainda sem bicicletas",
     "emptyBody": "Registe bicicletas num hub para as ver aqui.",
     "noMatchTitle": "Nenhuma bicicleta corresponde",
-    "noMatchBody": "Limpe a pesquisa ou escolha outro filtro."
+    "noMatchBody": "Limpe a pesquisa ou escolha outro filtro.",
+    "lastReport": "Última leitura",
+    "noReading": "Ainda sem leituras",
+    "reportsHub": "Indica {{hub}}",
+    "lock": {
+      "LOCKED": "Trancada",
+      "UNLOCKED": "Destrancada"
+    }
   },
   "status": {
     "changed": "{{code}} está agora {{status}}.",
@@ -80,7 +88,7 @@
       "hotel": "Escolha o hotel deste hub.",
       "latitude": "Indique a latitude como número, por exemplo 40.6405.",
       "longitude": "Indique a longitude como número, por exemplo -8.6538.",
-      "capacity": "O hub precisa de pelo menos 1 lugar.",
+      "capacity": "O hub precisa de 1 a 50 lugares.",
       "taken": "Já existe um hub com este nome.",
       "invalid": "Verifique os campos do hub."
     }

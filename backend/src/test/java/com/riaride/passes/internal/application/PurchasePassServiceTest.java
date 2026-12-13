@@ -462,6 +462,27 @@ class PurchasePassServiceTest {
     verifyNoInteractions(prices);
   }
 
+  // Review of #192: a retry finds the reservation still pending and charges it with the same key,
+  // while the reconciliation job (RIA-174) confirms the pass with that same payment. The pass is
+  // already paid when the retry confirms it: it is returned, and the charge is not refunded.
+  @Requirement("RIA-174")
+  @Test
+  void shouldKeepThePaymentWhenTheJobConfirmedThePassWhileTheRetryWasCharging() {
+    givenActiveGuestWithoutRecordedPurchase();
+    var pending = quotedPass(2500, 5000);
+    when(passes.findById(pending.getId())).thenReturn(Optional.of(pending));
+    when(gateway.purchase(any())).thenReturn(PAID);
+    var paidByTheJob = quotedPass(2500, 5000);
+    paidByTheJob.confirmPayment();
+    when(book.confirm(pending, SCOPED_KEY, PAID)).thenReturn(Optional.of(paidByTheJob));
+
+    var pass = service.purchase(buy(PassType.STAY));
+
+    assertThat(pass).isSameAs(paidByTheJob);
+    verify(gateway, never()).refund(any());
+    verify(book, never()).releasePending(any());
+  }
+
   // The first use of a key quotes the current price and stores the quote with the reservation.
   @Requirement("RIA-121")
   @Test

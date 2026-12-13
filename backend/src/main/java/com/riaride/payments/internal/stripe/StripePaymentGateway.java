@@ -14,7 +14,12 @@ import com.stripe.model.PaymentIntent;
 import com.stripe.net.RequestOptions;
 import com.stripe.param.CustomerCreateParams;
 import com.stripe.param.PaymentIntentCreateParams;
+import com.stripe.param.PaymentIntentListParams;
+import com.stripe.param.PaymentIntentSearchParams;
 import com.stripe.param.RefundCreateParams;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,6 +33,15 @@ class StripePaymentGateway implements PaymentGateway {
 
   private static final String SUCCEEDED = "succeeded";
   private static final String PROCESSING = "processing";
+
+  // The metadata key a purchase is sent with (PurchaseRequest.reference).
+  private static final String REFERENCE = "reference";
+  private static final String LATEST_CHARGE = "data.latest_charge";
+
+  // How far back the list of payment intents is read to confirm an empty search: far longer than
+  // any purchase can stay pending before the reconciliation job asks about it.
+  static final Duration LIST_LOOKBACK = Duration.ofDays(2);
+  private static final long LIST_PAGE = 100L;
   private static final String REQUIRES_ACTION = "requires_action";
   // Statuses in which Stripe still lets an intent be cancelled.
   private static final Set<String> CANCELABLE =
@@ -135,6 +149,95 @@ class StripePaymentGateway implements PaymentGateway {
     } catch (StripeException error) {
       throw StripeFailures.classify(error);
     }
+  }
+
+  // Searches the payment intents by the reference the purchase put in their metadata (RIA-174),
+  // then, if none succeeded, the list of recent intents, since the search can lag behind. A
+  // succeeded intent that was not refunded wins over any other attempt with the same reference;
+  // one still processing is transient, so the purchase is asked about again later.
+  @Override
+  public Optional<PurchaseResult> findSucceededPurchase(String reference) {
+    if (reference == null || reference.isBlank()) {
+      throw new IllegalArgumentException("A reference is required");
+    }
+    try {
+      var searched =
+          stripe
+              .v1()
+              .paymentIntents()
+              .search(
+                  PaymentIntentSearchParams.builder()
+                      .setQuery("metadata['reference']:'" + quoted(reference) + "'")
+                      .addExpand(LATEST_CHARGE)
+                      .build());
+      var found = succeeded(searched.getData(), reference, false);
+      if (found.isPresent()) {
+        return found;
+      }
+      // Stripe's search is not read-after-write: it can lag behind a payment by up to an hour
+      // during an outage. An empty answer is checked against the list of payment intents, which
+      // is current, before the caller releases the reservation (review of #192).
+      var listed =
+          stripe
+              .v1()
+              .paymentIntents()
+              .list(
+                  PaymentIntentListParams.builder()
+                      .setCreated(
+                          PaymentIntentListParams.Created.builder()
+                              .setGte(Instant.now().minus(LIST_LOOKBACK).getEpochSecond())
+                              .build())
+                      .setLimit(LIST_PAGE)
+                      .addExpand(LATEST_CHARGE)
+                      .build());
+      return succeeded(listed.autoPagingIterable(), reference, true);
+    } catch (StripeException error) {
+      throw StripeFailures.classify(error);
+    }
+  }
+
+  // The payment of these intents for the reference: one that succeeded and was not refunded. A
+  // refund leaves the intent succeeded and is only on its charge, so a purchase refunded because
+  // its pass could not be stored is not taken as paid (review of #192). An intent still
+  // processing may yet succeed, so the purchase is asked about again later.
+  private static Optional<PurchaseResult> succeeded(
+      Iterable<PaymentIntent> intents, String reference, boolean filterByReference) {
+    var processing = false;
+    for (var intent : intents) {
+      if (filterByReference && !hasReference(intent, reference)) {
+        continue;
+      }
+      if (SUCCEEDED.equals(intent.getStatus()) && !refunded(intent)) {
+        return Optional.of(
+            new PurchaseResult(intent.getId(), intent.getCustomer(), intent.getPaymentMethod()));
+      }
+      processing |= PROCESSING.equals(intent.getStatus());
+    }
+    if (processing) {
+      throw new TransientPaymentException(
+          PROCESSING, "A Stripe payment for " + reference + " is processing", null);
+    }
+    return Optional.empty();
+  }
+
+  // The search already filters by reference; the list returns every intent, so it is filtered here.
+  private static boolean hasReference(PaymentIntent intent, String reference) {
+    var metadata = intent.getMetadata();
+    return metadata != null && reference.equals(metadata.get(REFERENCE));
+  }
+
+  private static boolean refunded(PaymentIntent intent) {
+    var charge = intent.getLatestChargeObject();
+    if (charge == null) {
+      return false;
+    }
+    return Boolean.TRUE.equals(charge.getRefunded())
+        || (charge.getAmountRefunded() != null && charge.getAmountRefunded() > 0);
+  }
+
+  // Stripe's search query language escapes a quote inside a quoted value with a backslash.
+  private static String quoted(String value) {
+    return value.replace("\\", "\\\\").replace("'", "\\'");
   }
 
   // Card payments only, confirmed without a redirect: the MVP has no return page.
