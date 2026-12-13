@@ -91,10 +91,6 @@ jobs:
         working-directory: e2e
         run: npm run typecheck
 
-      - name: Type check
-        working-directory: e2e
-        run: npm run typecheck
-
       - name: Run the smoke tests
         working-directory: e2e
         run: npm run test:smoke
