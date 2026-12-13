@@ -58,6 +58,11 @@ load_environment() {
     echo "Missing $TLS_DIR/cert.pem or key.pem: run infra/deploy/bootstrap-vm.sh on the VM." >&2
     exit 1
   fi
+  # The edge proxy runs as an unprivileged user, which rootless Docker maps to a sub-uid of the
+  # deploy user, so the directory and key must be readable by "others". The environment
+  # directory above stays 700, which keeps other host users out.
+  chmod 755 "$TLS_DIR"
+  chmod 644 "$TLS_DIR/key.pem"
   local name missing=() required=("${REQUIRED_SETTINGS[@]}")
   if [[ "$ENV_NAME" == staging ]]; then
     required+=("${STAGING_SETTINGS[@]}")

@@ -110,13 +110,15 @@ DOCKER_HOST="unix:///run/user/$deploy_uid/docker.sock"
 step "Environment directories and self-signed certificates"
 for env in staging production; do
   dir="$RIARIDE_ROOT/$env"
-  install -d -m 700 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$dir" "$dir/tls"
+  install -d -m 700 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$dir"
+  # tls/ and key.pem are readable by the unprivileged edge proxy (see load_environment).
+  install -d -m 755 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$dir/tls"
   if [[ ! -f "$dir/tls/cert.pem" ]]; then
     openssl req -x509 -newkey rsa:3072 -nodes -days "$CERT_DAYS" \
       -keyout "$dir/tls/key.pem" -out "$dir/tls/cert.pem" \
       -subj "/CN=$VM_HOSTNAME" -addext "subjectAltName=DNS:$VM_HOSTNAME" 2>/dev/null
     chown "$DEPLOY_USER:$DEPLOY_USER" "$dir/tls/key.pem" "$dir/tls/cert.pem"
-    chmod 600 "$dir/tls/key.pem"
+    chmod 644 "$dir/tls/key.pem"
     echo "Created a self-signed certificate for $VM_HOSTNAME in $dir/tls"
   fi
 done
