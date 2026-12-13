@@ -87,8 +87,9 @@ class Watcher:
         self._client.loop_start()
         assert self._subscribed.wait(TIMEOUT_SECONDS), "the watcher could not subscribe"
 
-    def publish(self, topic: str, payload: dict) -> None:
-        self._client.publish(topic, json.dumps(payload), qos=1).wait_for_publish(TIMEOUT_SECONDS)
+    def publish(self, topic: str, payload: dict, retain: bool = False) -> None:
+        info = self._client.publish(topic, json.dumps(payload), qos=1, retain=retain)
+        info.wait_for_publish(TIMEOUT_SECONDS)
 
     def wait_for(self, matches: Callable[[Message], bool]) -> Message:
         deadline = time.monotonic() + TIMEOUT_SECONDS
@@ -188,6 +189,31 @@ def test_unlock_round_trip(broker, simulator, watchers):
     watcher.wait_for(
         lambda message: message[0] == TELEMETRY_101 and message[1]["lockState"] == "UNLOCKED"
     )
+
+
+def _registration() -> dict:
+    return {
+        "messageId": str(uuid.uuid4()),
+        "emittedAt": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+        "hubId": "3249f7af-8922-558b-be13-7de56e9b83d4",
+        "position": {"lat": 40.6405, "lon": -8.7538},
+    }
+
+
+# RIA-1143: the platform may publish the registration before or after the simulator subscribes.
+@pytest.mark.parametrize("simulator_running", [True, False])
+def test_simulates_a_registered_vehicle(broker, watchers, request, simulator_running):
+    telemetry = topics.telemetry_topic("EB-900")
+    watcher = watchers(broker, telemetry, TELEMETRY_101)
+    if simulator_running:
+        request.getfixturevalue("simulator")
+        watcher.wait_for(lambda message: message[0] == TELEMETRY_101)
+
+    watcher.publish("riaride/vehicles/EB-900/registration", _registration(), retain=True)
+    if not simulator_running:
+        request.getfixturevalue("simulator")
+
+    watcher.wait_for(lambda message: message[0] == telemetry)
 
 
 def test_announces_online_again_after_the_broker_restarts(broker, simulator, watchers):

@@ -1,8 +1,10 @@
 package com.riaride.fleet.internal.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import com.riaride.fleet.VehicleNotBookableException;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -103,5 +105,136 @@ class VehicleTelemetryTest {
     assertThat(vehicle.getStatus()).isEqualTo(VehicleStatus.AVAILABLE);
     assertThat(vehicle.getHubId()).isEqualTo(HUB_A);
     assertThat(vehicle.getReportedHubId()).isEqualTo(HUB_B);
+  }
+
+  // RIA-1134: a docked bike that reports itself unlocked is no longer where a guest would look
+  // for it, so it is not offered until it reports itself locked again.
+  @Requirement("RIA-58")
+  @Test
+  void shouldNotBeBookableWhileADockedBikeReportsItselfUnlocked() {
+    var policy = new BookingBatteryPolicy(20);
+    vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 80, LockState.UNLOCKED, null), NOW);
+
+    assertThat(vehicle.isBookable(policy)).isFalse();
+    assertThatThrownBy(() -> vehicle.reserve(policy))
+        .isInstanceOf(VehicleNotBookableException.class);
+
+    vehicle.recordTelemetry(
+        reading(MESSAGE_Y, NOW.plusSeconds(5), 80, LockState.LOCKED, HUB_A), NOW.plusSeconds(5));
+
+    assertThat(vehicle.isBookable(policy)).isTrue();
+  }
+
+  // The ride's last readings say UNLOCKED; once docked, the bike is offered again before the
+  // next reading arrives, as it is locked at the hub when the trip ends.
+  @Requirement("RIA-58")
+  @Test
+  void shouldBeBookableOnceItsRideEndsBeforeTheNextReading() {
+    var policy = new BookingBatteryPolicy(20);
+    vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 80, LockState.LOCKED, HUB_A), NOW);
+    vehicle.reserve(policy);
+    vehicle.startRide();
+    vehicle.recordTelemetry(
+        reading(MESSAGE_Y, NOW.plusSeconds(60), 75, LockState.UNLOCKED, null), NOW.plusSeconds(60));
+
+    vehicle.endRide(HUB_B);
+
+    assertThat(vehicle.isBookable(policy)).isTrue();
+  }
+
+  // RIA-1135: a bike that reports another hub is not where a guest would look for it.
+  @Requirement("RIA-58")
+  @Test
+  void shouldNotBeBookableWhileItReportsAnotherHub() {
+    var policy = new BookingBatteryPolicy(20);
+    vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 80, LockState.LOCKED, HUB_B), NOW);
+
+    assertThat(vehicle.isBookable(policy)).isFalse();
+
+    vehicle.recordTelemetry(
+        reading(MESSAGE_Y, NOW.plusSeconds(5), 80, LockState.LOCKED, HUB_A), NOW.plusSeconds(5));
+
+    assertThat(vehicle.isBookable(policy)).isTrue();
+  }
+
+  // The simulator may leave the hub out; only a different hub is a reason to hold the bike back.
+  @Requirement("RIA-58")
+  @Test
+  void shouldStayBookableWhenItReportsNoHub() {
+    vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 80, LockState.LOCKED, null), NOW);
+
+    assertThat(vehicle.isBookable(new BookingBatteryPolicy(20))).isTrue();
+  }
+
+  // The ride's readings name no hub; once docked at another hub, the bike is offered there
+  // before its next reading.
+  @Requirement("RIA-58")
+  @Test
+  void shouldBeBookableAtTheHubItWasReturnedToBeforeItReportsIt() {
+    var policy = new BookingBatteryPolicy(20);
+    vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 80, LockState.LOCKED, HUB_A), NOW);
+    vehicle.reserve(policy);
+    vehicle.startRide();
+
+    vehicle.endRide(HUB_B);
+
+    assertThat(vehicle.isBookable(policy)).isTrue();
+  }
+
+  // RIA-1135: a docked bike locked at another hub (for example the simulator restarted with its
+  // own fleet file) is sent back to its hub, so its next reading names it and it is offered again.
+  @Requirement("RIA-58")
+  @Test
+  void shouldBeLockedAtAnotherHubWhenALockedReadingNamesAnotherHub() {
+    vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 80, LockState.LOCKED, HUB_B), NOW);
+
+    assertThat(vehicle.isLockedAtAnotherHub()).isTrue();
+  }
+
+  @Requirement("RIA-58")
+  @Test
+  void shouldNotBeLockedAtAnotherHubWhenItReportsItsOwnHubOrNone() {
+    vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 80, LockState.LOCKED, HUB_A), NOW);
+    var atItsHub = vehicle.isLockedAtAnotherHub();
+
+    vehicle.recordTelemetry(
+        reading(MESSAGE_Y, NOW.plusSeconds(5), 80, LockState.LOCKED, null), NOW.plusSeconds(5));
+
+    assertThat(atItsHub).isFalse();
+    assertThat(vehicle.isLockedAtAnotherHub()).isFalse();
+  }
+
+  // An unlocked bike is RIA-1134's case: the trips module locks it at its hub.
+  @Requirement("RIA-58")
+  @Test
+  void shouldNotBeLockedAtAnotherHubWhileItReportsItselfUnlocked() {
+    vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 80, LockState.UNLOCKED, HUB_B), NOW);
+
+    assertThat(vehicle.isLockedAtAnotherHub()).isFalse();
+  }
+
+  // A reserved bike is about to be unlocked for its trip; a LOCK sent now could arrive after the
+  // UNLOCK and lock it under the guest.
+  @Requirement("RIA-58")
+  @Test
+  void shouldNotBeLockedAtAnotherHubWhileReserved() {
+    vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 80, LockState.LOCKED, HUB_A), NOW);
+    vehicle.reserve(new BookingBatteryPolicy(20));
+
+    vehicle.recordTelemetry(
+        reading(MESSAGE_Y, NOW.plusSeconds(5), 80, LockState.LOCKED, HUB_B), NOW.plusSeconds(5));
+
+    assertThat(vehicle.isLockedAtAnotherHub()).isFalse();
+  }
+
+  // A bike in maintenance is still docked at its hub, where the technician looks for it.
+  @Requirement("RIA-58")
+  @Test
+  void shouldBeLockedAtAnotherHubWhileInMaintenance() {
+    vehicle.changeStatusAsOperator(VehicleStatus.MAINTENANCE);
+
+    vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 80, LockState.LOCKED, HUB_B), NOW);
+
+    assertThat(vehicle.isLockedAtAnotherHub()).isTrue();
   }
 }

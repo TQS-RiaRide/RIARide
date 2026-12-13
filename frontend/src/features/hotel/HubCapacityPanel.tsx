@@ -1,20 +1,22 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HOTELS } from '../../backend/hotels';
+import { MAX_CAPACITY, MIN_CAPACITY } from '../../backend/hubCapacity';
 import { useChangeHubCapacity, useHubs } from '../../backend/queries';
 import type { Hub } from '../../backend/types';
+import LoadError from '../../components/ui/LoadError';
 import { Button, Panel, Skeleton } from '../../components/ui/ui';
 import { useErrorText } from '../../lib/errors';
 import { useAuth } from '../auth/useAuth';
 
 const WHOLE_NUMBER = /^\d{1,4}$/;
 
-/** A capacity as typed, or null when it is not a whole number of at least 1 (BR10). */
+/** A capacity as typed, or null when it is not a whole number from 1 to 50. */
 function parseCapacity(text: string): number | null {
   const trimmed = text.trim();
   if (!WHOLE_NUMBER.test(trimmed)) return null;
   const capacity = Number(trimmed);
-  return capacity >= 1 ? capacity : null;
+  return capacity >= MIN_CAPACITY && capacity <= MAX_CAPACITY ? capacity : null;
 }
 
 // How many bikes each hub takes (RIA-96, BR10). A hotel manager changes the hubs of their own hotel
@@ -45,9 +47,7 @@ export default function HubCapacityPanel() {
       )}
       {hubs.isPending && <Skeleton width={180} height={14} />}
       {hubs.isError && (
-        <p role="alert" className="form-error">
-          {t('capacity.errors.load')}
-        </p>
+        <LoadError message={t('capacity.errors.load')} onRetry={() => void hubs.refetch()} />
       )}
       {hubs.isSuccess && editable.length === 0 && (
         <p className="prices-intro">{t('capacity.none')}</p>

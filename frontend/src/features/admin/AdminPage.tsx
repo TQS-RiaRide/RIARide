@@ -28,6 +28,7 @@ function changeErrorOf(error: unknown): ChangeError {
 export default function AdminPage() {
   const { t } = useTranslation('admin');
   const { t: tw } = useTranslation('workspaces');
+  const { t: tui } = useTranslation('ui');
   const { state } = useAuth();
   const selfId = state.status === 'authenticated' ? state.user.id : null;
   const [search, setSearch] = useState('');
@@ -100,7 +101,15 @@ export default function AdminPage() {
         </p>
       )}
       {accounts.isError ? (
-        <EmptyState tone="note" title={t('unavailable.title')}>
+        <EmptyState
+          tone="note"
+          title={t('unavailable.title')}
+          action={
+            <Button size="sm" onClick={() => void accounts.refetch()}>
+              {tui('loadError.retry')}
+            </Button>
+          }
+        >
           {t('unavailable.body')}
         </EmptyState>
       ) : (

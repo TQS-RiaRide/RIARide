@@ -3,6 +3,7 @@ import type {
   AccountRole,
   CreatedAccount,
   NewAccountRequest,
+  FleetDashboard,
   FleetVehicle,
   Hub,
   HubCapacity,
@@ -11,6 +12,7 @@ import type {
   OpenTicketRequest,
   Pass,
   PassPrice,
+  PassRecord,
   PassType,
   PublishRouteRequest,
   RegisterHubRequest,
@@ -33,12 +35,9 @@ export type DataMode = 'live' | 'demo';
 /**
  * Everything the screens need from the platform: one port, two adapters.
  *
- * - live: the real REST API. Where the API has no read endpoint yet (trip
- *   history, technical metrics: RIA-118, RIA-123), it lists what this
- *   browser created or read, and returns null where nothing can be known.
+ * - live: the real REST API. Every list is read from it; nothing is kept in the
+ *   browser (RIA-1106).
  * - demo: an in-memory Vila Ria with synthetic data, so the UI runs with no backend.
- *
- * Replacing a stopgap with a real endpoint only changes liveBackend.ts.
  */
 export interface Backend {
   readonly mode: DataMode;
@@ -51,6 +50,8 @@ export interface Backend {
    * bought keep theirs. */
   changePassPrice(passType: PassType, priceCents: number): Promise<PassPrice>;
   currentPass(): Promise<Pass | null>;
+  /** Every pass the guest bought, closed ones included, newest first (RIA-1140). */
+  myPasses(): Promise<PassRecord[]>;
   /** Charges the price and the deposit. Retrying with the same key never charges twice, and
    * charges the amount of the first attempt. expectedTotalCents is the total the guest was shown:
    * a first attempt is refused with 409 "Pass price changed" if the price has changed since. */
@@ -75,6 +76,8 @@ export interface Backend {
   myTrips(): Promise<Trip[]>;
 
   fleet(): Promise<FleetVehicle[]>;
+  /** Hub occupancy and the open tickets in one read, for the operator's dashboard (RIA-120). */
+  fleetDashboard(): Promise<FleetDashboard>;
   registerHub(request: RegisterHubRequest): Promise<Hub>;
   /** A hotel manager (their hotel's hubs) or admin sets how many bikes a hub takes (RIA-96). */
   changeHubCapacity(hubId: string, capacity: number): Promise<HubCapacity>;

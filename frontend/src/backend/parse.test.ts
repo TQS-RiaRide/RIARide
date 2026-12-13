@@ -3,9 +3,12 @@ import { requirement } from '../test/xray';
 import {
   InvalidResponseError,
   list,
+  parseFleetDashboard,
   parseHub,
   parseHubVehicle,
+  parseListedVehicle,
   parsePass,
+  parsePassRecord,
   parseReservation,
   parseStay,
   parseTicket,
@@ -101,6 +104,29 @@ describe('parsePass', () => {
   });
 });
 
+// Bug RIA-1140: a pass in the guest's history says what happened to its deposit (BR5).
+describe('parsePassRecord', () => {
+  requirement('RIA-118');
+
+  const record = {
+    id: 'p-1',
+    passType: 'ONE_DAY',
+    status: 'CLOSED',
+    priceCents: 1000,
+    depositCents: 5000,
+    currency: 'EUR',
+  };
+
+  it.each(['HELD', 'REFUNDED', 'WITHHELD', 'REFUND_FAILED'])('reads a %s deposit', (status) => {
+    expect(parsePassRecord({ ...record, depositStatus: status }).depositStatus).toBe(status);
+  });
+
+  it('rejects a deposit state it does not know, or none', () => {
+    expect(() => parsePassRecord({ ...record, depositStatus: 'LOST' })).toThrow('invalid pass');
+    expect(() => parsePassRecord(record)).toThrow('invalid pass');
+  });
+});
+
 describe('parseHub', () => {
   it('assumes an empty hub when occupancy is missing', () => {
     expect(parseHub(HUB)).toEqual({ ...HUB, hotel: null, dockedBikes: 0, freeSlots: 6 });
@@ -114,6 +140,39 @@ describe('parseHub', () => {
 
   it('rejects an unknown hub kind', () => {
     expect(() => parseHub({ ...HUB, kind: 'PARKING' })).toThrow(InvalidResponseError);
+  });
+});
+
+// RIA-1135: the operator's fleet list carries each bike's latest reading.
+describe('parseListedVehicle', () => {
+  it('reads the lock state, the reported hub and the time of the latest reading', () => {
+    const vehicle = parseListedVehicle({
+      code: 'EB-1',
+      type: 'E_BIKE',
+      status: 'AVAILABLE',
+      hubId: 'h-praia',
+      lockState: 'LOCKED',
+      reportedHubId: 'h-centro',
+      lastTelemetryAt: '2026-12-11T10:00:00Z',
+    });
+
+    expect(vehicle).toMatchObject({
+      hubId: 'h-praia',
+      lockState: 'LOCKED',
+      reportedHubId: 'h-centro',
+      lastTelemetryAt: '2026-12-11T10:00:00Z',
+    });
+  });
+
+  it('treats a missing or unknown reading as unknown', () => {
+    const vehicle = parseListedVehicle({
+      code: 'EB-1',
+      type: 'E_BIKE',
+      status: 'AVAILABLE',
+      lockState: 'JAMMED',
+    });
+
+    expect(vehicle).toMatchObject({ lockState: null, reportedHubId: null, lastTelemetryAt: null });
   });
 });
 
@@ -323,5 +382,54 @@ describe('parseTicket: out of SLA (RIA-95)', () => {
 
     expect(ticket.outOfSla).toBe(false);
     expect(ticket).not.toHaveProperty('outOfSlaAt');
+  });
+});
+
+describe('parseFleetDashboard (RIA-120)', () => {
+  requirement('RIA-120');
+
+  const DASHBOARD_HUB = {
+    id: 'h-1',
+    name: 'Marés Centro',
+    hotel: 'Marés Centro',
+    capacity: 10,
+    dockedBikes: 10,
+    freeSlots: 0,
+    occupancy: 'FULL',
+  };
+
+  it('parses the fleet dashboard', () => {
+    expect(parseFleetDashboard({ hubs: [DASHBOARD_HUB], openTickets: [TICKET] })).toEqual({
+      hubs: [DASHBOARD_HUB],
+      openTickets: [{ ...TICKET, maintenancePending: false, outOfSla: false }],
+    });
+  });
+
+  it('reads a hub without a hotel as a null hotel', () => {
+    const { hubs } = parseFleetDashboard({
+      hubs: [{ ...DASHBOARD_HUB, hotel: null }],
+      openTickets: [],
+    });
+
+    expect(hubs[0]?.hotel).toBeNull();
+  });
+
+  it('rejects a hub with an unknown occupancy level', () => {
+    expect(() =>
+      parseFleetDashboard({ hubs: [{ ...DASHBOARD_HUB, occupancy: 'EMPTY' }], openTickets: [] }),
+    ).toThrow(InvalidResponseError);
+  });
+
+  it('rejects a hub without a capacity', () => {
+    expect(() =>
+      parseFleetDashboard({
+        hubs: [{ ...DASHBOARD_HUB, capacity: undefined }],
+        openTickets: [],
+      }),
+    ).toThrow(InvalidResponseError);
+  });
+
+  it('rejects a dashboard without its tickets', () => {
+    expect(() => parseFleetDashboard({ hubs: [DASHBOARD_HUB] })).toThrow(InvalidResponseError);
   });
 });

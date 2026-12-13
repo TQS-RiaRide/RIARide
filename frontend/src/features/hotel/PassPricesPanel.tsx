@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useChangePassPrice, usePassPrices } from '../../backend/queries';
 import type { PassPrice } from '../../backend/types';
+import LoadError from '../../components/ui/LoadError';
 import { Button, Panel, Skeleton } from '../../components/ui/ui';
 import { useErrorText } from '../../lib/errors';
 import { formatMoney } from '../../lib/format';
@@ -43,10 +44,8 @@ export default function PassPricesPanel() {
           })}
         </p>
       )}
-      {prices.isError && !prices.data && (
-        <p role="alert" className="form-error">
-          {t('prices.errors.load')}
-        </p>
+      {prices.isError && (
+        <LoadError message={t('prices.errors.load')} onRetry={() => void prices.refetch()} />
       )}
       <dl className="prices" aria-busy={prices.isPending}>
         {prices.isPending && <Skeleton width={180} height={14} />}

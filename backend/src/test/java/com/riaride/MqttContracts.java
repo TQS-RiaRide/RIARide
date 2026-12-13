@@ -18,7 +18,18 @@ public final class MqttContracts {
 
   private static final String FAULT_EVENT_SCHEMA = "/contracts/mqtt/fault-event.schema.json";
 
+  private static final String REGISTRATION_SCHEMA =
+      "/contracts/mqtt/vehicle-registration.schema.json";
+
   private MqttContracts() {}
+
+  // The reasons a registration payload breaks vehicle-registration.schema.json; empty when it
+  // follows it (RIA-1143).
+  public static List<String> registrationViolations(String payload) {
+    return load(REGISTRATION_SCHEMA).validate(payload, InputFormat.JSON).stream()
+        .map(Error::getMessage)
+        .toList();
+  }
 
   // The reasons a command payload breaks command.schema.json; empty when it follows it.
   public static List<String> commandViolations(String payload) {

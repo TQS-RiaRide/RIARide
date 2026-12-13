@@ -11,6 +11,8 @@ from pathlib import Path
 
 # Roughly 111 km per degree of latitude; good enough for a simulated ride.
 _METRES_PER_DEGREE = 111_000.0
+# A vehicle the platform registers while the simulator runs is new, so it starts charged.
+NEW_VEHICLE_BATTERY_PCT = 100.0
 
 
 class LockState(StrEnum):
@@ -91,6 +93,27 @@ class Vehicle:
 class Fleet:
     hubs: dict[str, Hub]
     vehicles: dict[str, Vehicle]
+
+    def register(self, vehicle_id: str, hub_id: str | None, position: Position) -> Vehicle:
+        """Add a vehicle the platform registered: docked at `hub_id`, or being ridden if None.
+
+        A hub this fleet does not know yet is learned from the vehicle's position, so the
+        vehicle, and any other, can later lock there. `vehicle_id` must not be in the fleet.
+        """
+        if vehicle_id in self.vehicles:
+            raise ValueError(f"duplicate vehicle id: {vehicle_id}")
+        if hub_id is not None:
+            hub = self.hubs.setdefault(hub_id, Hub(hub_id, hub_id, position))
+            position = hub.position
+        vehicle = Vehicle(
+            vehicle_id=vehicle_id,
+            battery_pct=NEW_VEHICLE_BATTERY_PCT,
+            lock_state=LockState.UNLOCKED if hub_id is None else LockState.LOCKED,
+            hub_id=hub_id,
+            position=position,
+        )
+        self.vehicles[vehicle_id] = vehicle
+        return vehicle
 
     @classmethod
     def from_file(cls, path: Path) -> Fleet:

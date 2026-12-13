@@ -141,7 +141,9 @@ public class Trip implements Persistable<UUID> {
    * <p>A reading emitted more than MAX_CLOCK_SKEW (one minute) before the request was not caused by
    * this trip's UNLOCK (a redelivered QoS 1 message) and changes nothing. A late unlock fails the
    * trip, so the bike is locked again instead of starting a trip the guest was told had failed. An
-   * unlock in time puts the trip IN_USE, started at {@code now}.
+   * unlock in time puts the trip IN_USE, started at {@code now}. For an ended trip, a reading
+   * emitted more than MAX_CLOCK_SKEW after the end was not sent during the ride: the bike was
+   * unlocked with no trip (RIA-1134).
    *
    * @param emittedAt when the bike emitted the reading
    * @param now when the reading is handled
@@ -156,7 +158,9 @@ public class Trip implements Persistable<UUID> {
       return UnlockOutcome.ALREADY_STARTED;
     }
     if (status == TripStatus.ENDED) {
-      return UnlockOutcome.ALREADY_ENDED;
+      return emittedAt.isAfter(endedAt.plus(MAX_CLOCK_SKEW))
+          ? UnlockOutcome.UNLOCKED_AFTER_END
+          : UnlockOutcome.ALREADY_ENDED;
     }
     if (status == TripStatus.FAILED) {
       return UnlockOutcome.TOO_LATE;
