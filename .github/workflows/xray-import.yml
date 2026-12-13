@@ -3,7 +3,7 @@ name: Xray import
 # Sends the test results of every CI run on dev and main to Xray Cloud, so each
 # story's requirement coverage reflects the latest build of the iteration, not
 # only the last release (QA Manual, 2.3). Each Test Execution names the branch,
-# the CI run and the report it came from, and records the commit as its revision.
+# the CI run and the report it came from, and records the commit in its summary.
 # Each run creates at most four Test Executions in the iteration's Test Plan:
 # one for the backend JUnit XML reports, one for the frontend's Vitest JUnit
 # XML report, one for the simulator's pytest JUnit XML reports and one for the
@@ -65,7 +65,7 @@ jobs:
           fi
 
       # The branch, commit and run number of the CI run, for the Test Execution's
-      # summary and revision. Read from the API so a manual re-import gets the
+      # summary. Read from the API so a manual re-import gets the
       # values of the run it imports, not of this workflow.
       - name: Describe the CI run
         id: run
@@ -144,7 +144,6 @@ jobs:
           combineInSingleTestExec: "true"
           projectKey: RIA
           testPlanKey: ${{ vars.XRAY_TEST_PLAN_KEY }}
-          revision: ${{ steps.run.outputs.sha }}
           testExecutionJson: xray/backend.json
           # The action ignores import errors by default; fail the job instead.
           failOnImportError: "true"
@@ -167,7 +166,6 @@ jobs:
           combineInSingleTestExec: "true"
           projectKey: RIA
           testPlanKey: ${{ vars.XRAY_TEST_PLAN_KEY }}
-          revision: ${{ steps.run.outputs.sha }}
           testExecutionJson: xray/frontend.json
           failOnImportError: "true"
           importRetryLimit: "0"
@@ -185,7 +183,6 @@ jobs:
           combineInSingleTestExec: "true"
           projectKey: RIA
           testPlanKey: ${{ vars.XRAY_TEST_PLAN_KEY }}
-          revision: ${{ steps.run.outputs.sha }}
           testExecutionJson: xray/simulator.json
           failOnImportError: "true"
           importRetryLimit: "0"
@@ -202,7 +199,6 @@ jobs:
           combineInSingleTestExec: "true"
           projectKey: RIA
           testPlanKey: ${{ vars.XRAY_TEST_PLAN_KEY }}
-          revision: ${{ steps.run.outputs.sha }}
           testExecutionJson: xray/cucumber.json
           failOnImportError: "true"
           importRetryLimit: "0"
