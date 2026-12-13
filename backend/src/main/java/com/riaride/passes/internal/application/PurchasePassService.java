@@ -122,8 +122,9 @@ public class PurchasePassService {
         pending.orElseGet(
             () -> reserveNew(guestId, key, command, StayEnd.of(guest.checkOut(), clock.getZone())));
     var paid = charge(pass, command, key, reservedHere);
+    Optional<Pass> paidBefore;
     try {
-      book.confirm(pass, key, paid);
+      paidBefore = book.confirm(pass, key, paid);
     } catch (RuntimeException failure) {
       // A concurrent request with the same key may have confirmed this very purchase first:
       // then it is a duplicate, not a failure, and the charge must not be refunded.
@@ -136,7 +137,9 @@ public class PurchasePassService {
       refund(pass, paid, key, notCreated, reservedHere);
       throw notCreated;
     }
-    return pass;
+    // Already paid while this request was charging, by the reconciliation job (RIA-174) or a
+    // concurrent request with the same key: the same payment, so it is kept, not refunded.
+    return paidBefore.orElse(pass);
   }
 
   private Pass reserveNew(
@@ -185,7 +188,10 @@ public class PurchasePassService {
     try {
       return gateway.purchase(
           new PurchaseRequest(
-              pass.amountToCharge(), command.paymentMethod(), "pass-" + pass.getId(), key));
+              pass.amountToCharge(),
+              command.paymentMethod(),
+              Pass.providerReference(pass.getId()),
+              key));
     } catch (PaymentException failure) {
       if (reservedHere) {
         book.releasePending(pass);

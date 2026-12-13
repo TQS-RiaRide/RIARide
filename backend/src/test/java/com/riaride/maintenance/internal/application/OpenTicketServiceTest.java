@@ -159,7 +159,7 @@ class OpenTicketServiceTest {
   @Requirement("RIA-92")
   @Test
   void shouldNotOpenTicketForUnknownBike() {
-    when(fleet.reportFault("EB-999")).thenThrow(new VehicleNotFoundException());
+    when(fleet.reportFault("EB-999")).thenThrow(VehicleNotFoundException.withCode());
 
     assertThatThrownBy(() -> service.open("EB-999", "Flat tyre"))
         .isInstanceOf(VehicleNotFoundException.class);

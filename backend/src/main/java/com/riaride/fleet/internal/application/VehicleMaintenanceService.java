@@ -38,7 +38,7 @@ class VehicleMaintenanceService implements VehicleMaintenance {
       noRollbackFor = {VehicleNotFoundException.class, VehicleRetiredException.class})
   public FaultyVehicle reportFault(String vehicleCode) {
     var vehicle =
-        vehicles.findByCodeForUpdate(vehicleCode).orElseThrow(VehicleNotFoundException::new);
+        vehicles.findByCodeForUpdate(vehicleCode).orElseThrow(VehicleNotFoundException::withCode);
     try {
       return new FaultyVehicle(vehicle.getId(), vehicle.getCode(), vehicle.reportFault());
     } catch (VehicleStatusChangeRefusedException refused) {
@@ -52,14 +52,14 @@ class VehicleMaintenanceService implements VehicleMaintenance {
   public ServiceReturn returnToService(UUID vehicleId) {
     return vehicles
         .findByIdForUpdate(vehicleId)
-        .orElseThrow(VehicleNotFoundException::new)
+        .orElseThrow(VehicleNotFoundException::withId)
         .returnToService();
   }
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public void lock(UUID vehicleId) {
-    vehicles.findByIdForUpdate(vehicleId).orElseThrow(VehicleNotFoundException::new);
+    vehicles.findByIdForUpdate(vehicleId).orElseThrow(VehicleNotFoundException::withId);
   }
 
   @Override

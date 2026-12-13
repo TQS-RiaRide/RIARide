@@ -11,8 +11,12 @@ const BIKE: FleetVehicle = {
   status: 'AVAILABLE',
   batteryPct: 80,
   bookable: true,
+  lockState: 'LOCKED',
+  reportedHubId: 'h-1',
+  lastTelemetryAt: '2026-12-11T10:00:00Z',
   hubId: 'h-1',
   hubName: 'Marés Centro',
+  reportedHubName: null,
 };
 
 beforeEach(async () => {
@@ -54,8 +58,9 @@ describe('allowedChanges', () => {
     expect(allowedChanges('RESERVED')).toEqual(['AVAILABLE', 'MAINTENANCE', 'RETIRED']);
   });
 
-  it('never retires a bike that is on a trip', () => {
-    expect(allowedChanges('IN_USE')).toEqual(['AVAILABLE', 'MAINTENANCE']);
+  // RIA-1139: bikes in use are now listed, and the platform refuses every manual change to one.
+  it('offers no change, not even retiring, for a bike that is on a trip', () => {
+    expect(allowedChanges('IN_USE')).toEqual([]);
   });
 
   it('allows no change once a bike is retired', () => {

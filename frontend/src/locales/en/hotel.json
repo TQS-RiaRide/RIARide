@@ -22,7 +22,7 @@
   "stays": {
     "title": "Stays",
     "emptyTitle": "No stays yet",
-    "loadError": "The stays could not be loaded. Try again in a moment.",
+    "loadError": "We could not load the stays.",
     "checkOut": {
       "action": "Check out early",
       "label": "Check out early: {{name}}",
@@ -62,7 +62,9 @@
     "seconds": "{{value}} s",
     "unavailableTitle": "The indicators are not available yet",
     "unavailableBody": "They appear here once the platform computes them.",
-    "availabilityNote": "Availability against the SLA: share of the tickets closed last month within their 24-hour deadline."
+    "availabilityNote": "Availability against the SLA: share of the tickets closed last month within their 24-hour deadline (100 % if none was closed).",
+    "loadError": "We could not load the indicators.",
+    "techLoadError": "We could not load the technical metrics."
   },
   "prices": {
     "title": "Base prices of the passes",
@@ -103,7 +105,7 @@
     "changed_other": "{{hub}} now takes {{count}} bikes.",
     "none": "There are no hubs at your hotel yet.",
     "errors": {
-      "invalid": "Enter a whole number of bikes, at least 1.",
+      "invalid": "Enter a whole number of bikes, from 1 to 50.",
       "forbidden": "You can only change the hubs of your hotel.",
       "belowDocked": "More bikes are docked there now. Move some first.",
       "load": "The hubs could not be loaded. Try again in a moment."
@@ -129,6 +131,7 @@
       "repeated": "Two stops in a row cannot be the same hub.",
       "refused": "The platform refused this route. Check that it starts and ends at the same hotel.",
       "otherHotel": "You can only publish routes that start at the hotel you manage."
-    }
+    },
+    "loadError": "We could not load the routes."
   }
 }

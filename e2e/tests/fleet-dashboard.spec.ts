@@ -2,7 +2,14 @@ import { expect, test, type Page } from '@playwright/test';
 import { openTicket, tokenFor } from '../support/api';
 import { FakeBikes } from '../support/bikes';
 import { OPERATOR, TECHNICIAN } from '../support/env';
-import { newHub, registerBike, unique, vehiclesAt, type Hub } from '../support/guests';
+import {
+  newHub,
+  registerBike,
+  unique,
+  uniqueBikeCode,
+  vehiclesAt,
+  type Hub,
+} from '../support/guests';
 import { expectNoSeriousAccessibilityViolations, logIn, switchLanguage } from '../support/pages';
 
 // RIA-120: the operator opens the fleet dashboard and sees each hub's occupancy and the open
@@ -16,7 +23,7 @@ async function hubWithBikes(operator: string, capacity: number, count: number) {
   const hub = await newHub(operator, unique('E2E fleet'), capacity);
   const codes: string[] = [];
   for (let i = 0; i < count; i += 1) {
-    codes.push((await registerBike(operator, hub.id, unique('EB'))).code);
+    codes.push((await registerBike(operator, hub.id, uniqueBikeCode())).code);
   }
   return { hub, codes };
 }
@@ -52,13 +59,11 @@ test.describe('Fleet dashboard @RIA-120', { annotation: STORY }, () => {
     await expect(hubOccupancy(page, almostEmpty.hub)).toHaveAccessibleName(
       `${almostEmpty.hub.name} Almost empty 1 of 10 slots taken`,
     );
-    // The dashboard shows the four tickets due first; other tests open tickets on the same stack,
-    // so the two new ones are looked for in the full list it links to.
+    // The dashboard lists every open ticket in a scrollable group, so the two new ones are there
+    // even though other tests open tickets on the same stack.
     const tickets = page.getByRole('region', { name: 'Tickets by SLA deadline' });
-    await tickets.getByRole('link', { name: 'All tickets' }).click();
-    const openTickets = page.getByRole('region', { name: 'Open tickets' });
-    await expect(openTickets).toContainText(full.codes[0]);
-    await expect(openTickets).toContainText(almostEmpty.codes[0]);
+    await expect(tickets).toContainText(full.codes[0]);
+    await expect(tickets).toContainText(almostEmpty.codes[0]);
   });
 
   test('the operator registers a hub with 10 slots @BR10', async ({ page }) => {
@@ -134,7 +139,7 @@ test.describe('Fleet dashboard @RIA-120', { annotation: STORY }, () => {
 
   test('the operator registers a bike at a hub with a free slot @BR10', async ({ page }) => {
     const hub = await newHub(operator, unique('E2E free'), 3);
-    const code = unique('EB');
+    const code = uniqueBikeCode();
     await logIn(page, OPERATOR);
 
     await page.getByRole('button', { name: 'Register bike' }).click();

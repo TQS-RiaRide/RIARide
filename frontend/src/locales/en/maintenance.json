@@ -31,7 +31,8 @@
     "outOfSlaSince": "Out of SLA since {{time}}",
     "mineTitle": "My open tickets",
     "mineEmptyTitle": "No tickets assigned to you",
-    "mineEmptyBody": "Tickets an operator gives you appear here, nearest deadline first."
+    "mineEmptyBody": "Tickets an operator gives you appear here, nearest deadline first.",
+    "loadError": "We could not load the tickets."
   },
   "pending": "The bike is on a trip: it moves to maintenance when the trip ends.",
   "assign": {

@@ -1,0 +1,21 @@
+# Loki, for the backend's logs on the "RiaRide deployment" dashboard (RIA-175).
+apiVersion: 1
+
+datasources:
+  - name: Loki
+    uid: loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    editable: false
+    jsonData:
+      maxLines: 1000
+      # Each backend log line's traceId opens every log line of that request ($$ stops Grafana
+      # from reading ${...} as an environment variable).
+      derivedFields:
+        - name: traceId
+          matcherType: regex
+          matcherRegex: '"traceId":"(\w+)"'
+          datasourceUid: loki
+          url: '{service="backend"} | traceId="$${__value.raw}"'
+          urlDisplayLabel: Logs of this request

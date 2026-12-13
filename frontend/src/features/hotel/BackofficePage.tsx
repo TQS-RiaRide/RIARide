@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { HOTELS } from '../../backend/hotels';
 import { useStays } from '../../backend/queries';
 import type { Stay } from '../../backend/types';
+import LoadError from '../../components/ui/LoadError';
 import { Button, EmptyState, Panel, Skeleton } from '../../components/ui/ui';
 import { formatDay, todayInVilaRia } from '../../lib/format';
 import KpiPanel from './KpiPanel';
@@ -44,6 +45,9 @@ export default function BackofficePage() {
       <div className="hotel-layout">
         <RegisterStayForm />
         <Panel title={t('stays.title')} titleId="stays-title">
+          {stays.isError && (
+            <LoadError message={t('stays.loadError')} onRetry={() => void stays.refetch()} />
+          )}
           <ul className="stays" aria-busy={stays.isPending}>
             {stays.isPending &&
               [0, 1, 2].map((i) => (
@@ -52,13 +56,6 @@ export default function BackofficePage() {
                   <Skeleton width={90} height={14} />
                 </li>
               ))}
-            {stays.isError && (
-              <li>
-                <p role="alert" className="form-error">
-                  {t('stays.loadError')}
-                </p>
-              </li>
-            )}
             {stays.isSuccess && stays.data.length === 0 && (
               <li>
                 <EmptyState title={t('stays.emptyTitle')} />

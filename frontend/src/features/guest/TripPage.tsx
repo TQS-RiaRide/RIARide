@@ -3,8 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { PATHS } from '../../app/paths';
+import { isProblem } from '../../backend/problem';
 import { useHubs, useTrip } from '../../backend/queries';
 import type { Trip } from '../../backend/types';
+import LoadError from '../../components/ui/LoadError';
 import { Button, EmptyState, Icon, Skeleton } from '../../components/ui/ui';
 import { formatClock, formatDuration, formatMoney, formatTime } from '../../lib/format';
 import { useNow } from '../../lib/hooks';
@@ -45,7 +47,21 @@ export default function TripPage() {
     );
   }
 
-  if (trip.isError || !trip.data) {
+  const retry = () => void trip.refetch();
+
+  // Only a trip never read can be missing: a refresh that fails keeps what is on screen (RIA-1138).
+  if (!trip.data) {
+    if (!isProblem(trip.error, 404)) {
+      return (
+        <div className="trip-page">
+          <Link to={PATHS.guest} viewTransition className="back-link">
+            <Icon name="back" size={18} />
+            {t('trip.backToBikes')}
+          </Link>
+          <LoadError message={t('trip.loadError')} onRetry={retry} />
+        </div>
+      );
+    }
     return (
       <EmptyState
         title={t('trip.notFound')}
@@ -68,6 +84,8 @@ export default function TripPage() {
         <Icon name="back" size={18} />
         {t('trip.backToBikes')}
       </Link>
+
+      {trip.isError && <LoadError message={t('trip.loadError')} onRetry={retry} />}
 
       <section
         className={`trip-card trip-${current.status.toLowerCase()} sq`}
