@@ -14,7 +14,9 @@ ENV VITE_KEYCLOAK_URL=$VITE_KEYCLOAK_URL \
 RUN npm run build
 
 # Runtime stage: static files served by nginx, /api forwarded to the backend
-FROM nginx:1.27-alpine
+FROM nginx:1.31-alpine@sha256:15306c4d74667b1bc983f3683fd35331b2eceb1325c860df6905b568b3a0ebbb
+# Alpine fixes published after the base image was built, so Publish's Trivy scan passes.
+RUN apk upgrade --no-cache
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
