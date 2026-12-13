@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useKpis, useTechMetrics } from '../../backend/queries';
 import type { HotelKpis, TechMetrics } from '../../backend/types';
+import LoadError from '../../components/ui/LoadError';
 import { EmptyState, Panel, Skeleton } from '../../components/ui/ui';
 import { formatPercent, intlLocale } from '../../lib/format';
 
@@ -24,7 +25,18 @@ export default function KpiPanel() {
     );
   }
 
+  const kpisError = kpis.isError && (
+    <LoadError message={t('kpis.loadError')} onRetry={() => void kpis.refetch()} />
+  );
+
   if (!data) {
+    if (kpisError) {
+      return (
+        <Panel title={t('kpis.title')} titleId="kpi-title">
+          {kpisError}
+        </Panel>
+      );
+    }
     return (
       <Panel title={t('kpis.title')} titleId="kpi-title">
         <EmptyState tone="note" title={t('kpis.unavailableTitle')}>
@@ -36,12 +48,16 @@ export default function KpiPanel() {
 
   return (
     <Panel title={t('kpis.title')} titleId="kpi-title">
+      {kpisError}
       {data.hotels.length === 0 ? (
         <EmptyState tone="note" title={t('kpis.noHotelsTitle')}>
           {t('kpis.noHotelsBody')}
         </EmptyState>
       ) : (
         <KpiTable month={data.month} hotels={data.hotels} />
+      )}
+      {techMetrics.isError && (
+        <LoadError message={t('kpis.techLoadError')} onRetry={() => void techMetrics.refetch()} />
       )}
       {techMetrics.data && <TechMetricList metrics={techMetrics.data} />}
     </Panel>

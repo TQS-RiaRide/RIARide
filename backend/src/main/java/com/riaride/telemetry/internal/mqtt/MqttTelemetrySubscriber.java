@@ -115,4 +115,9 @@ class MqttTelemetrySubscriber implements SmartLifecycle, MqttCallbackExtended {
   public boolean isRunning() {
     return connection.isRunning();
   }
+
+  // Whether telemetry can arrive now: the health component "mqtt" (RIA-175).
+  boolean isConnected() {
+    return connection.isConnected();
+  }
 }

@@ -3,7 +3,8 @@
   "placeholder": "Procure uma bicicleta ou um hub, ou escreva um comando…",
   "empty": "Sem resultados",
   "goTo": "Ir para",
-  "noHub": "Numa viagem",
+  "noHub": "Sem hub",
+  "onTrip": "Numa viagem",
   "occupancy": "{{docked}}/{{capacity}} bicicletas",
   "switchLanguage": "Mudar para {{language}}",
   "logOut": "Sair",
@@ -24,5 +25,6 @@
     "palette": "Abrir o menu de comandos",
     "thisList": "Mostrar esta lista",
     "thisPage": "Nesta página"
-  }
+  },
+  "loadError": "Não foi possível carregar as bicicletas e os pontos."
 }

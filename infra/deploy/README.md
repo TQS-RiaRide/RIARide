@@ -13,7 +13,7 @@ Staging and production run as two Docker Compose stacks on one university VM ([A
 |---|---|---|---|
 | [`publish.yml`](../../.github/workflows/publish.yml) | `CI` passed on a push to `main`; "Run workflow" on `main` | GitHub-hosted, then the VM | Builds the backend, frontend (with `VITE_KEYCLOAK_URL=/auth`), simulator and Keycloak (with the login theme) images, scans them with Trivy (fails on HIGH or CRITICAL with a fix), pushes `ghcr.io/tqs-riaride/riaride-<service>:sha-<commit>`, then deploys them to staging |
 | [`release.yml`](../../.github/workflows/release.yml) | Tag `iter*` or `final_v*` | GitHub-hosted, then the VM | Checks the tag is on `main` and its `sha-<commit>` images exist, adds the tag to them (nothing is rebuilt), then deploys them to production after approval |
-| [`deploy.yml`](../../.github/workflows/deploy.yml) | Called by the two above; "Run workflow" (environment, image tag) | VM | Pulls the images, recreates the stack, waits for every health check, runs [`configure-realm.sh`](configure-realm.sh), checks `/api/v1/health` and `/auth/realms/riaride` through the edge proxy, removes unused images. Run by hand to redeploy or roll back |
+| [`deploy.yml`](../../.github/workflows/deploy.yml) | Called by the two above; "Run workflow" (environment, image tag) | VM | Pulls the images, recreates the stack, waits for every health check, runs [`configure-realm.sh`](configure-realm.sh) and [`create-demo-users.sh`](create-demo-users.sh), checks `/api/v1/health` and `/auth/realms/riaride` through the edge proxy, removes unused images. Run by hand to redeploy or roll back |
 | [`logs.yml`](../../.github/workflows/logs.yml) | "Run workflow" (environment, lines) | VM | Prints each container's recent logs. The repository is public, so the logs are too |
 | [`clean.yml`](../../.github/workflows/clean.yml) | "Run workflow" (environment, confirmation, keep data) | VM | `docker compose down`, optionally with the volumes. Production needs approval |
 
@@ -32,6 +32,11 @@ Nothing secret is stored on the VM or in the repository. Each GitHub environment
 | `KEYCLOAK_ADMIN_PASSWORD` | secret | `openssl rand -hex 24` | another one |
 | `KEYCLOAK_BACKEND_CLIENT_SECRET` | secret | `openssl rand -hex 24` | another one |
 | `STRIPE_SECRET_KEY` | secret | Stripe **test mode** key (`sk_test_...`) | same or another test key |
+| `DEMO_GUEST_PASSWORD` | secret | password of `guest.demo`, for example `openssl rand -base64 18` | another one |
+| `DEMO_ADMIN_PASSWORD` | secret | password of `admin.riaride` | another one, optional |
+| `DEMO_OPERATOR_PASSWORD` | secret | password of `operator.rodaleve` | another one, optional |
+| `DEMO_TECHNICIAN_PASSWORD` | secret | password of `technician.rodaleve` | another one, optional |
+| `DEMO_MANAGER_PASSWORD` | secret | password of the three `manager.*` | another one, optional |
 
 PostgreSQL keeps the passwords it was first started with. To change `POSTGRES_PASSWORD` or `KEYCLOAK_DB_PASSWORD` later, run Clean without keeping the data, then redeploy.
 
@@ -44,14 +49,39 @@ Environment protection rules, required because the repository is public:
 
 [`compose.deploy.yaml`](../compose.deploy.yaml) applies on top of [`compose.yaml`](../compose.yaml), so the same services run locally and on the VM. Its changes:
 
-- the backend, frontend, simulator and Keycloak run the GHCR images tagged `IMAGE_TAG`;
-- only the edge proxy ([`proxy/nginx.conf`](../proxy/nginx.conf)) publishes a port. It serves HTTPS and routes `/auth/` to Keycloak and the rest to the frontend, whose nginx forwards `/api/v1` to the backend;
+- the backend, frontend, simulator, Keycloak and edge proxy run the GHCR images tagged `IMAGE_TAG`;
+- only the edge proxy publishes a port. Its image is built from [`proxy/Dockerfile`](../proxy/Dockerfile), with [`proxy/nginx.conf`](../proxy/nginx.conf) baked in. It serves HTTPS and routes `/auth/` to Keycloak and the rest to the frontend, whose nginx forwards `/api/v1` to the backend;
 - Keycloak runs in production mode under `/auth`, with `PUBLIC_URL` as its hostname;
 - PostgreSQL, Keycloak, Mosquitto and the backend are reachable only on each stack's Compose network. Mosquitto still allows anonymous clients, which are only the backend and the simulator of the same stack.
 
 The realm file allows redirects to `localhost` only and is imported only on the first start. On every deploy, `configure-realm.sh` points `riaride-spa` at `PUBLIC_URL` and sets the `riaride-backend` secret to `KEYCLOAK_BACKEND_CLIENT_SECRET`, so no generated secret has to be copied by hand.
 
 Each environment's certificate is on the VM in `/srv/riaride/<env>/tls/`.
+
+## Demo data and users
+
+Both stacks run the backend with the `demo` profile ([`compose.deploy.yaml`](../compose.deploy.yaml)), so every deploy has the synthetic data of [`infra/README.md`](../README.md#demo-data): it is loaded once into the database, and later deploys, restarts and the daily refresh only add what is new (a month that has ended) and extend the demo stays. There are no real guests in either environment.
+
+After `configure-realm.sh`, [`create-demo-users.sh`](create-demo-users.sh) creates these users and links the demo data to `guest.demo` and `technician.rodaleve`:
+
+| User | Role | Password secret |
+|---|---|---|
+| `guest.demo` | Guest with an active stay pass and past trips | `DEMO_GUEST_PASSWORD` |
+| `admin.riaride` | Admin | `DEMO_ADMIN_PASSWORD` |
+| `operator.rodaleve` | Operator | `DEMO_OPERATOR_PASSWORD` |
+| `technician.rodaleve` | Technician | `DEMO_TECHNICIAN_PASSWORD` |
+| `manager.centro`, `manager.praia`, `manager.salinas` | Hotel manager of Marés Centro, Praia or Salinas | `DEMO_MANAGER_PASSWORD` |
+
+Rules:
+
+- **One secret per role, no two equal** (the deploy fails otherwise), so a password handed to someone opens that role only. The three managers are one role and share one.
+- **Create-only.** A user that exists is never modified: not their password, not whether they are enabled, not their roles. An account an admin disabled or demoted stays so after a deploy. Changing a secret therefore changes nothing for an existing user: set the new password in Keycloak's admin console (*Users*), or delete the user there and run Deploy. A deleted user is created again by the next deploy; to keep an account out, disable it.
+- **Production creates a staff account only while its secret is set**, so there is no privileged demo account unless the team asks for one. Removing the secret later does not remove the account. Staging requires every secret.
+- Without the technician's account, the demo tickets stay unassigned to a real user until a deploy with its secret links them.
+
+No client is added to the realm, so the dev-only password-grant client of the local stack does not exist here. Give each password privately to the people who need that role; never write one in the repository, a pull request or a workflow input.
+
+If an environment already has hubs or bikes entered by hand, run Clean without keeping the data before the first deploy with the demo data: a hand-made hub or bike with the name or code of a demo one stops the backend from starting.
 
 ## One-time setup of the VM
 
@@ -89,11 +119,11 @@ A self-hosted runner would run any workflow that reaches it, so these settings a
   - *Repository access*: selected repositories, only `RIARide`; *Allow public repositories* on, since the repository is public (the environments' rules and the workflow list below are what keep other code off the runner).
   - *Workflow access*: selected workflows, each as `TQS-RiaRide/RIARide/.github/workflows/<file>@<ref>`: `publish.yml`, `deploy.yml`, `logs.yml` and `clean.yml` at `refs/heads/main`, and `release.yml` and `deploy.yml` at each release tag (`refs/tags/iter4`, `iter5`, `final_v1`). References cannot be patterns: **add the next tag's two entries before pushing a tag** that is not listed.
 - **Fork pull requests** (*Settings → Actions → General*): "Require approval for all external contributors".
-- **Packages**: the first push creates `riaride-backend`, `riaride-frontend`, `riaride-simulator` and `riaride-keycloak` in the organization. The `org.opencontainers.image.source` label links each package to this repository, so the workflow's `GITHUB_TOKEN` can read them.
+- **Packages**: the first push creates `riaride-backend`, `riaride-frontend`, `riaride-simulator`, `riaride-keycloak` and `riaride-proxy` in the organization. The `org.opencontainers.image.source` label links each package to this repository, so the workflow's `GITHUB_TOKEN` can read them.
 
 ## Operations
 
-Most tasks need no SSH: "Run workflow" on Deploy (redeploy or roll back to an image tag), Logs or Clean. On the VM, as `riaride-deploy` (`sudo -iu riaride-deploy`; set `DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock` if the login shell does not):
+Most tasks need no SSH: "Run workflow" on Deploy (redeploy or roll back to an image tag; tags published before the edge proxy became an image, `iter1` to `iter3`, have no `riaride-proxy` and cannot be deployed), Logs or Clean. On the VM, as `riaride-deploy` (`sudo -iu riaride-deploy`; set `DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock` if the login shell does not):
 
 | Task | Command |
 |---|---|

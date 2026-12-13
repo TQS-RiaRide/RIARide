@@ -3,7 +3,6 @@ import { requirement } from '../test/xray';
 import { createDemoBackend } from './demoBackend';
 import { createLiveBackend } from './liveBackend';
 import { InvalidResponseError } from './parse';
-import { createRegistryStore } from './registry';
 
 requirement('RIA-1142');
 
@@ -20,7 +19,6 @@ function liveBackendAnswering(status: number, body: unknown) {
   );
   const backend = createLiveBackend({
     getToken: () => Promise.resolve('guest-token'),
-    registry: createRegistryStore(() => 'guest-a'),
     fetchImpl,
   });
   return { backend, fetchImpl };

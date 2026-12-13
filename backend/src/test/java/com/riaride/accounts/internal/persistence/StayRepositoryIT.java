@@ -106,4 +106,45 @@ class StayRepositoryIT {
                 CHECK_IN))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
+
+  // RIA-1106: the stays the backoffice lists are the ones that have not ended (BR1): checked in,
+  // still active and checking out today or later, newest check-in first.
+  @Requirement("RIA-50")
+  @Test
+  void shouldFindTheStaysOfAHotelThatHaveNotEndedNewestCheckInFirst() {
+    var centro = UUID.fromString("00000000-0000-0000-0000-000000000001");
+    var earlier = saved(MARES_PRAIA, "A2B3C4D5", LocalDate.of(2026, 11, 20), TODAY);
+    var later = saved(MARES_PRAIA, "E5F6G7H8", LocalDate.of(2026, 11, 28), CHECK_OUT);
+    var endedYesterday =
+        saved(MARES_PRAIA, "J2K3L4M5", LocalDate.of(2026, 11, 20), TODAY.minusDays(1));
+    var checkedOut = saved(MARES_PRAIA, "N6P7Q8R9", LocalDate.of(2026, 11, 28), CHECK_OUT);
+    jdbc.update("update stay set status = 'CHECKED_OUT' where id = ?", checkedOut.getId());
+    var otherHotel = saved(centro, "S2T3U4V5", LocalDate.of(2026, 11, 28), CHECK_OUT);
+
+    var found = stays.findCurrentAtHotel(MARES_PRAIA, TODAY).stream().map(Stay::getId).toList();
+
+    assertThat(found).containsSubsequence(later.getId(), earlier.getId());
+    assertThat(found)
+        .doesNotContain(endedYesterday.getId(), checkedOut.getId(), otherHotel.getId());
+  }
+
+  @Requirement("RIA-50")
+  @Test
+  void shouldFindTheStaysOfEveryHotelThatHaveNotEnded() {
+    var centro = UUID.fromString("00000000-0000-0000-0000-000000000001");
+    var praia = saved(MARES_PRAIA, "W6X7Y8Z9", LocalDate.of(2026, 11, 28), CHECK_OUT);
+    var atCentro = saved(centro, "B3C4D5E6", LocalDate.of(2026, 11, 29), CHECK_OUT);
+    var ended = saved(centro, "F7G8H9J2", LocalDate.of(2026, 11, 20), TODAY.minusDays(1));
+
+    var found = stays.findCurrent(TODAY).stream().map(Stay::getId).toList();
+
+    assertThat(found).containsSubsequence(atCentro.getId(), praia.getId());
+    assertThat(found).doesNotContain(ended.getId());
+  }
+
+  // Registered on its check-in day, so a stay that has since ended can be stored.
+  private Stay saved(UUID hotelId, String code, LocalDate checkIn, LocalDate checkOut) {
+    return stays.saveAndFlush(
+        Stay.register(hotelId, "Rita Almeida", new StayCode(code), checkIn, checkOut, checkIn));
+  }
 }

@@ -6,9 +6,9 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-// The dashboard's list of open tickets (RIA-95): GET /api/v1/tickets, earliest SLA deadline first,
-// each with its out-of-SLA mark. RIA-120 extends it. SecurityConfiguration also restricts it to
-// operators and admins.
+// The tickets page's list of open tickets (RIA-95): GET /api/v1/tickets, earliest SLA deadline
+// first, each with its out-of-SLA mark. The fleet dashboard reads GET /api/v1/fleet-dashboard,
+// which reuses openTickets(). SecurityConfiguration also restricts it to operators and admins.
 @RestController
 class TicketListController {
 

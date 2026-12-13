@@ -55,7 +55,8 @@
       "CLOSED": {
         "title": "Passe terminado"
       }
-    }
+    },
+    "loadError": "Não foi possível carregar o seu passe."
   },
   "buy": {
     "title": "Escolha o seu passe",
@@ -91,7 +92,8 @@
     "activeTrip": "Viagem em curso na",
     "bikes": "Bicicletas",
     "haveCode": "Usar código da bicicleta",
-    "hubs": "Estações"
+    "hubs": "Estações",
+    "hubsError": "Não foi possível carregar os pontos."
   },
   "start": {
     "errors": {
@@ -101,7 +103,8 @@
       "notFound": "Nenhuma bicicleta tem este código. Confirme o código no quadro.",
       "oneAtATime": "Já tem uma bicicleta. Termine essa viagem primeiro.",
       "reservedElsewhere": "Tem uma reserva para outra bicicleta.",
-      "unavailable": "Esta bicicleta não está disponível agora. Escolha outra."
+      "unavailable": "Esta bicicleta não está disponível agora. Escolha outra.",
+      "lowBattery": "A bateria desta bicicleta está demasiado fraca para andar (abaixo de 20 %). Escolha outra."
     }
   },
   "bikes": {
@@ -116,7 +119,8 @@
     "emptyTitle": "Sem bicicletas aqui agora",
     "emptyBody": "Experimente outra estação. As bicicletas vão voltando ao longo do dia.",
     "noHubsTitle": "Ainda não há estações para mostrar",
-    "noHubsBody": "Está ao lado de uma bicicleta? Comece com o código no quadro."
+    "noHubsBody": "Está ao lado de uma bicicleta? Comece com o código no quadro.",
+    "loadErrorEmpty": "Não foi possível carregar as bicicletas."
   },
   "booking": {
     "title": "A sua reserva",
@@ -124,7 +128,8 @@
     "booked": "A {{code}} ficou reservada para si.",
     "errors": {
       "alreadyHeld": "Já tem uma reserva. Use-a ou espere que termine."
-    }
+    },
+    "loadError": "Não foi possível carregar a sua reserva."
   },
   "code": {
     "title": "Começar com o código",
@@ -158,7 +163,8 @@
       "PENDING_one": "O tempo extra de {{amount}} por {{count}} bloco de 15 minutos está a ser cobrado.",
       "PENDING_other": "O tempo extra de {{amount}} por {{count}} blocos de 15 minutos está a ser cobrado.",
       "UNPAID": "Não foi possível cobrar ao seu cartão o tempo extra de {{amount}}."
-    }
+    },
+    "loadError": "Não foi possível carregar esta viagem."
   },
   "end": {
     "title": "Terminar viagem",
@@ -183,7 +189,14 @@
     "emptyTitle": "Ainda sem viagens",
     "emptyBody": "As suas viagens aparecem aqui depois de andar.",
     "charges": "Pagamentos",
-    "depositHeld": "Retida",
+    "deposit": "Caução",
+    "depositStatus": {
+      "HELD": "Retida",
+      "REFUNDED": "Devolvida {{amount}}",
+      "WITHHELD": "Não devolvida",
+      "REFUND_FAILED": "A devolução falhou"
+    },
+    "chargesError": "Não foi possível carregar os seus pagamentos.",
     "noChargesTitle": "Sem pagamentos",
     "overtime": "Tempo extra {{amount}}",
     "overtimeCharge": "Tempo extra, bicicleta {{vehicle}}",
@@ -191,7 +204,9 @@
       "CHARGED": "Cobrado",
       "PENDING": "A ser cobrado",
       "UNPAID": "Não foi possível cobrar ao cartão"
-    }
+    },
+    "loadError": "Não foi possível carregar as suas viagens.",
+    "chargesError": "Não foi possível carregar os seus pagamentos."
   },
   "routes": {
     "title": "Rotas sugeridas",
@@ -205,6 +220,7 @@
     "bikes_other": "{{count}} bicicletas para reservar em {{hub}} agora",
     "noBikes": "Não há bicicletas para reservar em {{hub}} neste momento",
     "seeBikes": "Ver as bicicletas em {{hub}}",
-    "notFound": "Esta rota já não existe."
+    "notFound": "Esta rota já não existe.",
+    "loadError": "Não foi possível carregar este percurso."
   }
 }

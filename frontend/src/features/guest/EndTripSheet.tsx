@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { nearbyHubsOf } from '../../backend/problem';
 import { useEndTrip, useHubs } from '../../backend/queries';
+import LoadError from '../../components/ui/LoadError';
 import Sheet from '../../components/ui/Sheet';
 import { Button, Icon, Skeleton } from '../../components/ui/ui';
 import { useErrorText } from '../../lib/errors';
@@ -75,6 +76,9 @@ export default function EndTripSheet({ open, onOpenChange, tripId, onEnded }: En
         </Button>
       }
     >
+      {hubs.isError && (
+        <LoadError message={t('home.hubsError')} onRetry={() => void hubs.refetch()} />
+      )}
       <div role="radiogroup" aria-label={t('end.pick')} className="choice-list">
         {hubs.isPending &&
           [0, 1, 2].map((i) => (

@@ -1,4 +1,4 @@
-import { useId, type RefObject } from 'react';
+import { useId, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   MIN_BOOKABLE_BATTERY,
@@ -17,6 +17,7 @@ import {
 import VehicleActions from './VehicleActions';
 import Pagination from '../../components/ui/Pagination';
 import { paginate } from '../../lib/pagination';
+import { formatRelative } from '../../lib/format';
 
 export type StatusFilter = 'ALL' | VehicleStatus | 'LOW_BATTERY';
 
@@ -64,14 +65,20 @@ interface VehiclesTableProps {
   onOpenTicket: (vehicle: FleetVehicle) => void;
   page: number;
   onPage: (page: number) => void;
+  /** The current time, for how long ago each bike last reported (RIA-1135). */
+  now: number;
+  /** Shown when the bikes could not be loaded (RIA-1138). */
+  error?: ReactNode;
 }
 
 export const FLEET_PAGE_SIZE = 12;
 
 // Every bike with its state, battery and hub. Filters live in the URL so a view can be shared.
 export default function VehiclesTable(props: VehiclesTableProps) {
-  const { vehicles, loading, query, status, hub, searchRef } = props;
-  const { t } = useTranslation('fleet');
+  const { vehicles, loading, query, status, hub, searchRef, error } = props;
+  // A load that failed with nothing to show leaves the counts unknown, not zero.
+  const unknown = Boolean(error) && !vehicles;
+  const { t, i18n } = useTranslation('fleet');
   const searchId = useId();
   const shown = vehicles ? filterVehicles(vehicles, { query, status, hubId: hub?.id ?? null }) : [];
   const page = paginate(shown, props.page, FLEET_PAGE_SIZE);
@@ -84,7 +91,7 @@ export default function VehiclesTable(props: VehiclesTableProps) {
     <Panel
       title={
         <>
-          {t('table.title')} <span className="num panel-count">{shown.length}</span>
+          {t('table.title')} {!unknown && <span className="num panel-count">{shown.length}</span>}
         </>
       }
       titleId="bikes-title"
@@ -108,11 +115,12 @@ export default function VehiclesTable(props: VehiclesTableProps) {
         </div>
       }
     >
+      {error}
       <div className="filter-row" role="toolbar" aria-label={t('table.filters')}>
         {FILTERS.map((filter) => {
           const pressed = status === filter;
           const filterCount = count(filter);
-          const isEmpty = filter !== 'ALL' && !loading && filterCount === 0;
+          const isEmpty = filter !== 'ALL' && !loading && !unknown && filterCount === 0;
           return (
             <button
               key={filter}
@@ -123,7 +131,7 @@ export default function VehiclesTable(props: VehiclesTableProps) {
               onClick={() => props.onStatus(filter)}
             >
               {t(`table.filter.${filter}`)}
-              {filter !== 'ALL' && <span className="num">{filterCount}</span>}
+              {filter !== 'ALL' && !unknown && <span className="num">{filterCount}</span>}
             </button>
           );
         })}
@@ -148,6 +156,7 @@ export default function VehiclesTable(props: VehiclesTableProps) {
               <th scope="col">{t('table.hub')}</th>
               <th scope="col">{t('table.status')}</th>
               <th scope="col">{t('table.battery')}</th>
+              <th scope="col">{t('table.lastReport')}</th>
               <th scope="col">
                 <span className="visually-hidden">{t('table.actions')}</span>
               </th>
@@ -169,6 +178,9 @@ export default function VehiclesTable(props: VehiclesTableProps) {
                   <td>
                     <Skeleton width={70} height={12} />
                   </td>
+                  <td>
+                    <Skeleton width={90} height={12} />
+                  </td>
                   <td />
                 </tr>
               ))}
@@ -181,13 +193,34 @@ export default function VehiclesTable(props: VehiclesTableProps) {
                   {vehicle.code}
                 </th>
                 <td>
-                  {vehicle.hubName ?? (vehicle.status === 'IN_USE' ? t('table.onTrip') : '—')}
+                  {vehicle.hubName ??
+                    t(vehicle.status === 'IN_USE' ? 'table.onTrip' : 'table.noHub')}
+                  {vehicle.reportedHubName && (
+                    <span className="cell-flag">
+                      <Icon name="hub" size={14} />
+                      {t('table.reportsHub', { hub: vehicle.reportedHubName })}
+                    </span>
+                  )}
                 </td>
                 <td>
                   <StatusPill status={vehicle.status} />
                 </td>
                 <td>
                   <BatteryMeter pct={vehicle.batteryPct} />
+                </td>
+                <td className="cell-report">
+                  {vehicle.lastTelemetryAt ? (
+                    <>
+                      <time dateTime={vehicle.lastTelemetryAt}>
+                        {formatRelative(vehicle.lastTelemetryAt, props.now, i18n.language)}
+                      </time>
+                      {vehicle.lockState && (
+                        <span className="cell-sub">{t(`table.lock.${vehicle.lockState}`)}</span>
+                      )}
+                    </>
+                  ) : (
+                    t('table.noReading')
+                  )}
                 </td>
                 <td className="cell-actions">
                   <VehicleActions
@@ -207,7 +240,7 @@ export default function VehiclesTable(props: VehiclesTableProps) {
           onChange={props.onPage}
           label={t('table.title')}
         />
-        {!loading && shown.length === 0 && (
+        {!loading && !error && shown.length === 0 && (
           <EmptyState title={vehicles?.length ? t('table.noMatchTitle') : t('table.emptyTitle')}>
             {vehicles?.length ? t('table.noMatchBody') : t('table.emptyBody')}
           </EmptyState>

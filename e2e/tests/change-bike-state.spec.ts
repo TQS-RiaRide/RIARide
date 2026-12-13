@@ -2,7 +2,14 @@ import { expect, test, type Page } from '@playwright/test';
 import { bikeStatus, tokenFor } from '../support/api';
 import { FakeBikes } from '../support/bikes';
 import { OPERATOR } from '../support/env';
-import { newHub, registerBike, setVehicleStatus, unique, vehiclesAt } from '../support/guests';
+import {
+  newHub,
+  registerBike,
+  setVehicleStatus,
+  unique,
+  uniqueBikeCode,
+  vehiclesAt,
+} from '../support/guests';
 import { expectNoSeriousAccessibilityViolations, logIn } from '../support/pages';
 
 // RIA-91: the operator activates, deactivates and retires bikes from the fleet dashboard (vehicle
@@ -47,7 +54,7 @@ test.describe("Change a bike's state @RIA-91", { annotation: STORY }, () => {
 
   async function dockedBike() {
     const hub = await newHub(operator, unique('E2E lifecycle'), 4);
-    const bike = await registerBike(operator, hub.id, unique('EB'));
+    const bike = await registerBike(operator, hub.id, uniqueBikeCode());
     await bikes.dock(bike.code, hub.id, 80);
     await expect.poll(async () => (await vehiclesAt(operator, hub.id))[0]?.batteryPct).toBe(80);
     return { hub, bike };

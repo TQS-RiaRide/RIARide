@@ -11,10 +11,9 @@ interface VehicleActionsProps {
 
 /** Which manual changes the lifecycle allows from a status (RIA-91); the backend has the last word. */
 export function allowedChanges(status: VehicleStatus): VehicleStatus[] {
-  if (status === 'RETIRED') return [];
-  return SETTABLE_STATUSES.filter(
-    (next) => next !== status && !(status === 'IN_USE' && next === 'RETIRED'),
-  );
+  // A bike on a trip changes only when the trip ends.
+  if (status === 'RETIRED' || status === 'IN_USE') return [];
+  return SETTABLE_STATUSES.filter((next) => next !== status);
 }
 
 // The row menu. Its "Change status" submenu keeps a safe triangle: moving the pointer diagonally

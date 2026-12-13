@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { HOTELS } from '../../backend/hotels';
 import { useStays } from '../../backend/queries';
+import LoadError from '../../components/ui/LoadError';
 import { EmptyState, Panel, Skeleton } from '../../components/ui/ui';
 import { formatDay } from '../../lib/format';
 import KpiPanel from './KpiPanel';
@@ -35,6 +36,9 @@ export default function BackofficePage() {
       <div className="hotel-layout">
         <RegisterStayForm />
         <Panel title={t('stays.title')} titleId="stays-title">
+          {stays.isError && (
+            <LoadError message={t('stays.loadError')} onRetry={() => void stays.refetch()} />
+          )}
           <ul className="stays" aria-busy={stays.isPending}>
             {stays.isPending &&
               [0, 1, 2].map((i) => (
