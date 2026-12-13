@@ -59,6 +59,11 @@ updates:
     labels: ["dependencies", "ai:none"]
   # Images used as they are (pinned by digest).
   - package-ecosystem: docker
+    directory: /infra/keycloak
+    schedule: { interval: weekly }
+    target-branch: dev
+    labels: ["dependencies", "docker", "ai:none"]
+  - package-ecosystem: docker
     directory: /infra/proxy
     schedule: { interval: weekly }
     target-branch: dev

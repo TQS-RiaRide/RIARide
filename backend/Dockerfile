@@ -19,10 +19,11 @@ RUN ./mvnw -B -q package -DskipUnitTests=true \
 
 # Runtime stage
 FROM eclipse-temurin:21-jre-noble
-# Ubuntu fixes the base image does not carry yet (Trivy fails Publish on a fixed HIGH).
+WORKDIR /app
+
+# Ubuntu fixes published after the base image was built, so Publish's Trivy scan passes.
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
-WORKDIR /app
 
 RUN groupadd --system app && useradd --system --gid app --no-create-home app
 COPY --from=build --chown=app:app /app/app.jar app.jar

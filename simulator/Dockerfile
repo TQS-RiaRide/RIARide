@@ -4,11 +4,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app/src
 
-# Debian fixes the base image does not carry yet (Trivy fails Publish on a fixed HIGH).
+WORKDIR /app
+
+# Debian fixes published after the base image was built, so Publish's Trivy scan passes.
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /app
 COPY requirements.txt .
 # Wheels only, so no setup script runs, and every file is checked against its hash.
 RUN pip install --no-cache-dir --only-binary :all: --require-hashes -r requirements.txt \
