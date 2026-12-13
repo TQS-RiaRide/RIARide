@@ -1,9 +1,10 @@
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 import { PATHS } from '../../app/paths';
+import { isProblem } from '../../backend/problem';
 import { useRoute } from '../../backend/queries';
+import LoadError from '../../components/ui/LoadError';
 import { Icon, Skeleton } from '../../components/ui/ui';
-import { useErrorText } from '../../lib/errors';
 import './guest.css';
 
 // An opened route (RIA-116): its hubs in order and how many bikes the guest can book at the first
@@ -12,18 +13,25 @@ export default function RoutePage() {
   const { t } = useTranslation('guest');
   const { routeId = '' } = useParams();
   const route = useRoute(routeId);
-  const errorText = useErrorText();
 
-  if (route.isError) {
+  const retry = () => void route.refetch();
+
+  // Only a route never read can be missing: a refresh that fails keeps what is on screen
+  // (RIA-1138).
+  if (!route.data && route.isError) {
     return (
       <div className="trips-page">
         <Link to={PATHS.guestRoutes} viewTransition className="back-link">
           <Icon name="back" size={18} />
           {t('routes.back')}
         </Link>
-        <p role="alert" className="form-error">
-          {errorText(route.error, { '404': 'guest:routes.notFound' })}
-        </p>
+        {isProblem(route.error, 404) ? (
+          <p role="alert" className="form-error">
+            {t('routes.notFound')}
+          </p>
+        ) : (
+          <LoadError message={t('routes.loadError')} onRetry={retry} />
+        )}
       </div>
     );
   }
@@ -45,6 +53,7 @@ export default function RoutePage() {
         <Icon name="back" size={18} />
         {t('routes.back')}
       </Link>
+      {route.isError && <LoadError message={t('routes.loadError')} onRetry={retry} />}
       <h1 className="guest-title display">{name}</h1>
       <section className="route-start sq" aria-labelledby="route-start-title">
         <h2 id="route-start-title" className="section-title">

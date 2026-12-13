@@ -1,6 +1,6 @@
 package com.riaride.fleet.internal.application;
 
-import com.riaride.fleet.HotelBike;
+import com.riaride.fleet.FleetBike;
 import com.riaride.fleet.HotelFleet;
 import com.riaride.fleet.HotelHub;
 import com.riaride.fleet.internal.persistence.HubRepository;
@@ -29,7 +29,7 @@ class HotelFleetService implements HotelFleet {
 
   @Override
   @Transactional(readOnly = true)
-  public List<HotelBike> bikesAtHotelHubs() {
-    return vehicles.findBikesAtHotelHubs();
+  public List<FleetBike> fleetBikes() {
+    return vehicles.findFleetBikes();
   }
 }

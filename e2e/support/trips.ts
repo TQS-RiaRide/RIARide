@@ -12,6 +12,7 @@ import {
   startTrip,
   trip,
   unique,
+  uniqueBikeCode,
   vehiclesAt,
   type Guest,
   type Hub,
@@ -52,7 +53,7 @@ export async function stationWithBikes(
   const hub = await newHub(operator, unique('E2E station'), capacity, position);
   const codes: string[] = [];
   for (const battery of batteries) {
-    const { code } = await registerBike(operator, hub.id, unique('EB'));
+    const { code } = await registerBike(operator, hub.id, uniqueBikeCode());
     await bikes.dock(code, hub.id, battery);
     codes.push(code);
   }

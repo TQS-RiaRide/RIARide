@@ -44,7 +44,7 @@ jobs:
       # sha-<commit> exists only if CI passed on main and the Trivy scan passed (publish.yml).
       - name: Add the iteration tag to each image
         run: |
-          for service in backend frontend simulator keycloak; do
+          for service in backend frontend simulator keycloak proxy; do
             image="$REGISTRY/riaride-$service"
             if ! docker buildx imagetools inspect "$image:sha-$GITHUB_SHA" >/dev/null 2>&1; then
               echo "::error::$image:sha-$GITHUB_SHA is missing: wait for Publish on this commit to pass."

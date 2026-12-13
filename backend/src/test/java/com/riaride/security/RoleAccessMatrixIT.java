@@ -96,6 +96,9 @@ class RoleAccessMatrixIT {
           new Endpoint("GET", "/api/v1/me", "/api/v1/me", EVERY_ROLE),
           new Endpoint(
               "POST", "/api/v1/stays", "/api/v1/stays", Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
+          // The stays that have not ended (RIA-1106): a manager without a hotel sees none.
+          new Endpoint(
+              "GET", "/api/v1/stays", "/api/v1/stays", Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
           new Endpoint("POST", "/api/v1/hubs", "/api/v1/hubs", Set.of(Role.OPERATOR, Role.ADMIN)),
           // Renaming, moving and removing a hub (RIA-1149): the unknown id is a 404 or 400.
           new Endpoint(
@@ -177,8 +180,13 @@ class RoleAccessMatrixIT {
               "/api/v1/routes/" + ANY_ID,
               Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
           new Endpoint("POST", "/api/v1/passes", "/api/v1/passes", Set.of(Role.GUEST)),
+          // The guest's passes, closed ones included (bug RIA-1140).
+          new Endpoint("GET", "/api/v1/passes", "/api/v1/passes", Set.of(Role.GUEST)),
           new Endpoint(
               "GET", "/api/v1/passes/current", "/api/v1/passes/current", Set.of(Role.GUEST)),
+          // Every registered bike, for the fleet dashboard (RIA-1139).
+          new Endpoint(
+              "GET", "/api/v1/vehicles", "/api/v1/vehicles", Set.of(Role.OPERATOR, Role.ADMIN)),
           new Endpoint(
               "PUT",
               "/api/v1/vehicles/{id}/status",
@@ -223,9 +231,15 @@ class RoleAccessMatrixIT {
               "/api/v1/tickets/{id}/close",
               "/api/v1/tickets/" + ANY_ID + "/close",
               Set.of(Role.TECHNICIAN)),
-          // The dashboard's open tickets with their out-of-SLA mark (RIA-95).
+          // The tickets page's open tickets with their out-of-SLA mark (RIA-95).
           new Endpoint(
               "GET", "/api/v1/tickets", "/api/v1/tickets", Set.of(Role.OPERATOR, Role.ADMIN)),
+          // The operator's fleet dashboard (RIA-120).
+          new Endpoint(
+              "GET",
+              "/api/v1/fleet-dashboard",
+              "/api/v1/fleet-dashboard",
+              Set.of(Role.OPERATOR, Role.ADMIN)),
           new Endpoint(
               "GET",
               "/api/v1/technicians",
@@ -316,7 +330,18 @@ class RoleAccessMatrixIT {
       List.of(
           new Endpoint("POST", "/api/v1/guests", "/api/v1/guests", EVERY_ROLE),
           // The base pass prices (RIA-121), which the landing page shows before login.
-          new Endpoint("GET", "/api/v1/pass-prices", "/api/v1/pass-prices", EVERY_ROLE));
+          new Endpoint("GET", "/api/v1/pass-prices", "/api/v1/pass-prices", EVERY_ROLE),
+          // The GBFS feed of the network (RIA-1116), public like every GBFS feed.
+          gbfs("gbfs"),
+          gbfs("system_information"),
+          gbfs("vehicle_types"),
+          gbfs("station_information"),
+          gbfs("station_status"));
+
+  private static Endpoint gbfs(String feed) {
+    var path = "/api/v1/gbfs/" + feed + ".json";
+    return new Endpoint("GET", path, path, EVERY_ROLE);
+  }
 
   @DynamicPropertySource
   static void keycloakProperties(DynamicPropertyRegistry registry) {
@@ -383,7 +408,10 @@ class RoleAccessMatrixIT {
     var response = send(request().auth().oauth2(token(role)), endpoint);
 
     if (endpoint.allowed().contains(role)) {
-      assertThat(response.statusCode()).as("%s may call %s", role, endpoint).isNotIn(401, 403);
+      assertThat(response.statusCode())
+          .as("%s may call %s", role, endpoint)
+          .isNotIn(401, 403)
+          .isLessThan(500);
     } else {
       assertThat(response.statusCode()).as("%s may not call %s", role, endpoint).isEqualTo(403);
       assertThat(response.contentType()).startsWith(PROBLEM_JSON);

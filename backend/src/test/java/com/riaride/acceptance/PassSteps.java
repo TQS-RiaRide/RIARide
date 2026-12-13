@@ -146,6 +146,19 @@ public class PassSteps {
         guestId);
   }
 
+  // RIA-1141: moves the logged-in guest's stay to the future.
+  @Given("the guest's stay only starts on {string}")
+  public void theGuestsStayOnlyStartsOn(String checkIn) {
+    jdbc.update(
+        """
+        update stay set check_in = ?::date, check_out = ?::date + 3
+        where id = (select stay_id from guest where id = ?::uuid)
+        """,
+        checkIn,
+        checkIn,
+        guestId);
+  }
+
   @Given("the payment sandbox accepts the card")
   public void thePaymentSandboxAcceptsTheCard() {
     var stripe = CucumberSpringConfiguration.STRIPE;

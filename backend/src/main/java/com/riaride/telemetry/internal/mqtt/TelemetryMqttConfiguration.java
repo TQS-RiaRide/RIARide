@@ -27,6 +27,11 @@ class TelemetryMqttConfiguration {
     return new MqttTelemetrySubscriber(properties, handler);
   }
 
+  @Bean
+  MqttHealthIndicator mqttHealthIndicator(MqttTelemetrySubscriber subscriber) {
+    return new MqttHealthIndicator(subscriber);
+  }
+
   // Only one VehicleCommands bean exists at a time (DisabledMqttConfiguration has the opposite
   // condition); @Primary states which one wins, for readers and tools that do not evaluate it.
   @Bean
@@ -34,5 +39,13 @@ class TelemetryMqttConfiguration {
   MqttVehicleCommandPublisher mqttVehicleCommandPublisher(
       TelemetryMqttProperties properties, JsonMapper json, Clock clock) {
     return new MqttVehicleCommandPublisher(properties, json, clock);
+  }
+
+  // The same holds for VehicleRegistrations.
+  @Bean
+  @Primary
+  MqttVehicleRegistrationPublisher mqttVehicleRegistrationPublisher(
+      TelemetryMqttProperties properties, JsonMapper json, Clock clock) {
+    return new MqttVehicleRegistrationPublisher(properties, json, clock);
   }
 }

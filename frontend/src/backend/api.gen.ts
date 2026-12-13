@@ -219,7 +219,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["current_1"];
         put?: never;
         post: operations["register"];
         delete?: never;
@@ -267,7 +267,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["history"];
         put?: never;
         post: operations["purchase"];
         delete?: never;
@@ -318,6 +318,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["signUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vehicles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listFleet"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -411,7 +427,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["current_1"];
+        get: operations["current_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -427,7 +443,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["current_2"];
+        get: operations["current_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -476,6 +492,102 @@ export interface paths {
             cookie?: never;
         };
         get: operations["kpis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gbfs/vehicle_types.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["vehicleTypes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gbfs/system_information.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["systemInformation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gbfs/station_status.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stationStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gbfs/station_information.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stationInformation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gbfs/gbfs.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["discovery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fleet-dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["read_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -754,6 +866,10 @@ export interface components {
             expiresAt?: string;
             /** Format: date-time */
             stayEndsAt?: string;
+            /** @enum {string} */
+            depositStatus?: "HELD" | "REFUNDED" | "WITHHELD" | "REFUND_FAILED";
+            /** Format: int32 */
+            depositRefundedCents?: number;
         };
         RegisterHubRequest: {
             name?: string;
@@ -784,6 +900,26 @@ export interface components {
             id?: string;
             email?: string;
             locale?: string;
+        };
+        ListedVehicle: {
+            /** Format: uuid */
+            id?: string;
+            code?: string;
+            /** @enum {string} */
+            type?: "E_BIKE";
+            /** @enum {string} */
+            status?: "AVAILABLE" | "RESERVED" | "IN_USE" | "MAINTENANCE" | "RETIRED";
+            /** Format: int32 */
+            batteryPct?: number;
+            bookable?: boolean;
+            /** Format: uuid */
+            hubId?: string;
+            /** @enum {string} */
+            lockState?: "LOCKED" | "UNLOCKED";
+            /** Format: uuid */
+            reportedHubId?: string;
+            /** Format: date-time */
+            lastTelemetryAt?: string;
         };
         TechnicianResponse: {
             id?: string;
@@ -832,6 +968,125 @@ export interface components {
             /** Format: int32 */
             batteryPct?: number;
             bookable?: boolean;
+        };
+        DocumentVehicleTypes: {
+            last_updated?: string;
+            /** Format: int32 */
+            ttl?: number;
+            version?: string;
+            data?: components["schemas"]["VehicleTypes"];
+        };
+        Text: {
+            text?: string;
+            language?: string;
+        };
+        VehicleType: {
+            vehicle_type_id?: string;
+            form_factor?: string;
+            propulsion_type?: string;
+            /** Format: int32 */
+            max_range_meters?: number;
+            name?: components["schemas"]["Text"][];
+        };
+        VehicleTypes: {
+            vehicle_types?: components["schemas"]["VehicleType"][];
+        };
+        DocumentSystemInformation: {
+            last_updated?: string;
+            /** Format: int32 */
+            ttl?: number;
+            version?: string;
+            data?: components["schemas"]["SystemInformation"];
+        };
+        SystemInformation: {
+            system_id?: string;
+            languages?: string[];
+            name?: components["schemas"]["Text"][];
+            operator?: components["schemas"]["Text"][];
+            opening_hours?: string;
+            feed_contact_email?: string;
+            timezone?: string;
+        };
+        DocumentStationsStationStatus: {
+            last_updated?: string;
+            /** Format: int32 */
+            ttl?: number;
+            version?: string;
+            data?: components["schemas"]["StationsStationStatus"];
+        };
+        StationStatus: {
+            station_id?: string;
+            /** Format: int32 */
+            num_vehicles_available?: number;
+            vehicle_types_available?: components["schemas"]["TypeCount"][];
+            /** Format: int32 */
+            num_vehicles_disabled?: number;
+            /** Format: int32 */
+            num_docks_available?: number;
+            is_installed?: boolean;
+            is_renting?: boolean;
+            is_returning?: boolean;
+            last_reported?: string;
+        };
+        StationsStationStatus: {
+            stations?: components["schemas"]["StationStatus"][];
+        };
+        TypeCount: {
+            vehicle_type_id?: string;
+            /** Format: int32 */
+            count?: number;
+        };
+        DocumentStationsStationInformation: {
+            last_updated?: string;
+            /** Format: int32 */
+            ttl?: number;
+            version?: string;
+            data?: components["schemas"]["StationsStationInformation"];
+        };
+        StationInformation: {
+            station_id?: string;
+            name?: components["schemas"]["Text"][];
+            /** Format: double */
+            lat?: number;
+            /** Format: double */
+            lon?: number;
+            /** Format: int32 */
+            capacity?: number;
+        };
+        StationsStationInformation: {
+            stations?: components["schemas"]["StationInformation"][];
+        };
+        Discovery: {
+            feeds?: components["schemas"]["Feed"][];
+        };
+        DocumentDiscovery: {
+            last_updated?: string;
+            /** Format: int32 */
+            ttl?: number;
+            version?: string;
+            data?: components["schemas"]["Discovery"];
+        };
+        Feed: {
+            name?: string;
+            url?: string;
+        };
+        FleetDashboardResponse: {
+            hubs?: components["schemas"]["HubOccupancyResponse"][];
+            openTickets?: components["schemas"]["AssignedTicketResponse"][];
+        };
+        HubOccupancyResponse: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            hotel?: string;
+            /** Format: int32 */
+            capacity?: number;
+            /** Format: int32 */
+            dockedBikes?: number;
+            /** Format: int32 */
+            freeSlots?: number;
+            /** @enum {string} */
+            occupancy?: "FULL" | "ALMOST_EMPTY" | "NORMAL";
         };
     };
     responses: never;
@@ -1292,6 +1547,26 @@ export interface operations {
             };
         };
     };
+    current_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StayResponse"][];
+                };
+            };
+        };
+    };
     register: {
         parameters: {
             query?: never;
@@ -1380,6 +1655,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ReservationResponse"];
+                };
+            };
+        };
+    };
+    history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PassResponse"][];
                 };
             };
         };
@@ -1528,6 +1823,26 @@ export interface operations {
             };
         };
     };
+    listFleet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ListedVehicle"][];
+                };
+            };
+        };
+    };
     read: {
         parameters: {
             query?: never;
@@ -1632,7 +1947,7 @@ export interface operations {
             };
         };
     };
-    current_1: {
+    current_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -1652,7 +1967,7 @@ export interface operations {
             };
         };
     };
-    current_2: {
+    current_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -1730,6 +2045,126 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["KpiResponse"];
+                };
+            };
+        };
+    };
+    vehicleTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocumentVehicleTypes"];
+                };
+            };
+        };
+    };
+    systemInformation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocumentSystemInformation"];
+                };
+            };
+        };
+    };
+    stationStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocumentStationsStationStatus"];
+                };
+            };
+        };
+    };
+    stationInformation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocumentStationsStationInformation"];
+                };
+            };
+        };
+    };
+    discovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DocumentDiscovery"];
+                };
+            };
+        };
+    };
+    read_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FleetDashboardResponse"];
                 };
             };
         };

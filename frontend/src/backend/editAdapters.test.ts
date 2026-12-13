@@ -3,7 +3,6 @@ import { requirement } from '../test/xray';
 import { createDemoBackend } from './demoBackend';
 import { createLiveBackend } from './liveBackend';
 import { ProblemError } from './problem';
-import { createRegistryStore } from './registry';
 
 // Editing and removing hubs and routes (RIA-1149), in both adapters.
 
@@ -34,7 +33,6 @@ function live(answer: () => Response) {
   const fetchImpl = vi.fn<typeof fetch>(() => Promise.resolve(answer()));
   const backend = createLiveBackend({
     getToken: () => Promise.resolve('token'),
-    registry: createRegistryStore(() => 'guest-a'),
     fetchImpl,
   });
   return { backend, fetchImpl };

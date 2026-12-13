@@ -1,7 +1,12 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { closeTicket, subjectOf, ticketAssignedTo, tokenFor } from '../support/api';
 import { OPERATOR, TECHNICIAN } from '../support/env';
-import { expectNoSeriousAccessibilityViolations, logIn, testData } from '../support/pages';
+import {
+  expectNoSeriousAccessibilityViolations,
+  logIn,
+  pageListing,
+  testData,
+} from '../support/pages';
 
 // RIA-95: the operator's list of open tickets comes from the platform (GET /api/v1/tickets), so it
 // shows a ticket opened in another browser, which the list kept in the browser never could. The
@@ -10,21 +15,6 @@ import { expectNoSeriousAccessibilityViolations, logIn, testData } from '../supp
 // and assigned through the API and closed at the end, so no run leaves it open. The
 // "requirements" annotation becomes a JUnit property, so Xray links each result to the story.
 const STORY = { type: 'requirements', description: 'RIA-95' };
-
-// The list pages by deadline, and other runs may have left older open tickets before this one.
-async function pageListing(list: Locator, code: string): Promise<Locator> {
-  const next = list.page().getByRole('button', { name: 'Next page' });
-  // The list is busy until the platform answers; only then can a missing row be told apart.
-  await expect(list.getByRole('list')).toHaveAttribute('aria-busy', 'false');
-  for (;;) {
-    const row = list.getByRole('listitem').filter({ hasText: code });
-    if ((await row.count()) > 0) return row;
-    if ((await next.count()) === 0 || (await next.isDisabled())) {
-      throw new Error(`${code} is not on any page of the ticket list`);
-    }
-    await next.click();
-  }
-}
 
 test.describe('Operator ticket list @RIA-95', { annotation: STORY }, () => {
   test('the operator sees a ticket opened elsewhere, not marked out of SLA', async ({ page }) => {

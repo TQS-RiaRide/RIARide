@@ -2,7 +2,7 @@
   "title": "Fleet",
   "loading": "Loading the fleet…",
   "refreshing": "Updating…",
-  "updated": "Updated {{when}}",
+  "updated": "List refreshed {{when}}",
   "actions": {
     "registerHub": "Register hub",
     "registerBike": "Register bike",
@@ -46,13 +46,21 @@
     "battery": "Battery",
     "actions": "Actions",
     "onTrip": "On a trip",
+    "noHub": "No hub",
     "actionsFor": "Actions for {{code}}",
     "changeStatus": "Change status",
     "openTicket": "Open a ticket",
     "emptyTitle": "No bikes yet",
     "emptyBody": "Register bikes at a hub to see them here.",
     "noMatchTitle": "No bike matches",
-    "noMatchBody": "Clear the search or pick another filter."
+    "noMatchBody": "Clear the search or pick another filter.",
+    "lastReport": "Last report",
+    "noReading": "No reading yet",
+    "reportsHub": "Reports {{hub}}",
+    "lock": {
+      "LOCKED": "Locked",
+      "UNLOCKED": "Unlocked"
+    }
   },
   "status": {
     "changed": "{{code}} is now {{status}}.",
@@ -81,7 +89,7 @@
       "hotel": "Choose the hotel of this hub.",
       "latitude": "Enter the latitude as a number, for example 40.6405.",
       "longitude": "Enter the longitude as a number, for example -8.6538.",
-      "capacity": "The hub needs at least 1 slot.",
+      "capacity": "The hub needs from 1 to 50 slots.",
       "taken": "Another hub already has this name.",
       "invalid": "Check the fields of the hub."
     }
@@ -120,5 +128,9 @@
       "bikes": "Move the bikes docked there first.",
       "route": "A suggested route goes through this hub. Change or delete the route first."
     }
+  },
+  "loadError": {
+    "bikes": "We could not load the bikes.",
+    "hubs": "We could not load the hubs."
   }
 }

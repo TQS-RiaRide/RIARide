@@ -13,6 +13,7 @@ import {
   useTickets,
 } from '../../backend/queries';
 import type { Ticket } from '../../backend/types';
+import LoadError from '../../components/ui/LoadError';
 import { useShortcuts } from '../../lib/hooks';
 import { useAuth } from '../auth/useAuth';
 import { usePageCommands } from '../command/commands';
@@ -212,6 +213,7 @@ export default function TicketsPage() {
             <TicketList
               tickets={mine.data}
               loading={mine.isPending}
+              retryLoad={mine.isError ? () => void mine.refetch() : undefined}
               closing={closing}
               emptyTitle={t('list.mineEmptyTitle')}
               emptyBody={t('list.mineEmptyBody')}
@@ -220,7 +222,10 @@ export default function TicketsPage() {
         ) : (
           <section aria-label={t('list.title')} className="panel sq tickets-panel">
             {technicians.isError && (
-              <p className="ticket-assign-note">{t('assign.listUnavailable')}</p>
+              <LoadError
+                message={t('assign.listUnavailable')}
+                onRetry={() => void technicians.refetch()}
+              />
             )}
             {outcome?.kind === 'assigned' && (
               <p role="status" className="ticket-assign-status">
@@ -235,6 +240,7 @@ export default function TicketsPage() {
             <TicketList
               tickets={tickets.data}
               loading={tickets.isPending}
+              retryLoad={tickets.isError ? () => void tickets.refetch() : undefined}
               assignment={assignment}
             />
           </section>
