@@ -14,7 +14,9 @@ ENV VITE_KEYCLOAK_URL=$VITE_KEYCLOAK_URL \
 RUN npm run build
 
 # Runtime stage: static files served by nginx, /api forwarded to the backend
-FROM nginx:1.27-alpine
+FROM nginx:1.30-alpine
+# Alpine fixes the upstream image does not carry yet (Trivy fails Publish on a fixed HIGH).
+RUN apk upgrade --no-cache
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
