@@ -88,6 +88,23 @@ class HubTest {
     assertRejectsField(() -> hotelHubWithCapacity(capacity), "capacity");
   }
 
+  // BR10: at most 50 bike slots (Product Owner, RIA-1154).
+
+  @Requirement("RIA-56")
+  @Test
+  void shouldAcceptHubWithCapacity50() {
+    var hub = hotelHubWithCapacity(50);
+
+    assertThat(hub.getCapacity()).isEqualTo(50);
+  }
+
+  @Requirement("RIA-56")
+  @ParameterizedTest
+  @ValueSource(ints = {51, 1_000_000, Integer.MAX_VALUE})
+  void shouldRejectHubWithCapacityAbove50(int capacity) {
+    assertRejectsField(() -> hotelHubWithCapacity(capacity), "capacity");
+  }
+
   // Name: required, not blank.
 
   @Requirement("RIA-56")

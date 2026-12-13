@@ -37,12 +37,15 @@ jobs:
           java-version: "21"
           cache: maven
 
+      # Plugins are called by groupId:artifactId, with the version from the pom, not by prefix:
+      # a prefix needs every plugin group's metadata from Maven Central, and one failed download
+      # fails the job (RIA-132).
       # Google Java Style (QA Manual 3.1); fails fast before any test runs.
       - name: Format check (Spotless)
-        run: ./mvnw -B spotless:check
+        run: ./mvnw -B com.diffplug.spotless:spotless-maven-plugin:check
 
       - name: Style check (Checkstyle, Google checks)
-        run: ./mvnw -B checkstyle:check
+        run: ./mvnw -B org.apache.maven.plugins:maven-checkstyle-plugin:check
 
       - name: Unit tests
         run: ./mvnw -B test
@@ -136,7 +139,7 @@ jobs:
       - name: Dependency vulnerabilities (OWASP Dependency-Check)
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
-        run: ./mvnw -B dependency-check:check
+        run: ./mvnw -B org.owasp:dependency-check-maven:check
 
       # Saved even when the scan fails: the run that finds a real CVE has
       # just downloaded the NVD data, and the next run should not start cold.
@@ -358,7 +361,7 @@ jobs:
 
       - name: Copy backend dependency jars
         working-directory: backend
-        run: ./mvnw -B -q dependency:copy-dependencies -DincludeScope=test -DoutputDirectory=target/dependency
+        run: ./mvnw -B -q org.apache.maven.plugins:maven-dependency-plugin:copy-dependencies -DincludeScope=test -DoutputDirectory=target/dependency
 
       - name: Download frontend coverage
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

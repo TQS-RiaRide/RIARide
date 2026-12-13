@@ -55,6 +55,9 @@ jobs:
             build-args: VITE_KEYCLOAK_URL=/auth
           - service: simulator
             context: simulator
+          # Edge proxy of both environments, with the Alpine fixes applied (infra/proxy/Dockerfile).
+          - service: proxy
+            context: infra/proxy
           # Keycloak with the RiaRide login theme, built from the frontend (infra/compose.yaml).
           - service: keycloak
             context: frontend
@@ -113,44 +116,9 @@ jobs:
         if: always()
         run: docker logout ghcr.io
 
-  # The edge proxy runs a public image as it is (infra/compose.deploy.yaml); it is the only
-  # deployed service exposed to the network, so it gets the same scan before any deploy.
-  scan-proxy:
-    name: Scan the edge proxy
-    if: >-
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_repository.full_name == github.repository) ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Check out the tested commit of main
-        run: |
-          if ! git merge-base --is-ancestor "$SHA" refs/remotes/origin/main; then
-            echo "::error::$SHA is not a commit of main; nothing is published."
-            exit 1
-          fi
-          git checkout --detach "$SHA"
-
-      - name: Scan with Trivy
-        run: |
-          image=$(awk '/^  proxy:/ {p=1} p && $1 == "image:" {print $2; exit}' infra/compose.deploy.yaml)
-          if [ -z "$image" ]; then
-            echo "::error::No proxy image found in infra/compose.deploy.yaml."
-            exit 1
-          fi
-          docker run --rm "$TRIVY_IMAGE" \
-            image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --no-progress "$image"
-
   deploy-staging:
     name: Staging
-    needs: [publish, scan-proxy]
+    needs: publish
     permissions:
       contents: read
       packages: read

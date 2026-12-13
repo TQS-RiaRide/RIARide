@@ -6,6 +6,7 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.FixedClockConfiguration;
 import com.riaride.TestRows;
 import com.riaride.TestcontainersConfiguration;
+import com.riaride.telemetry.VehicleCommands;
 import com.riaride.telemetry.VehicleFaultDetected;
 import com.riaride.telemetry.VehicleRegistrations;
 import java.sql.Timestamp;
@@ -35,6 +36,9 @@ class VehicleFaultModuleIT {
 
   // The port fleet announces bikes through (RIA-1143); telemetry is not bootstrapped here.
   @MockitoBean private VehicleRegistrations registrations;
+
+  // The port fleet sends a bike locked at another hub back to its own through (RIA-1135).
+  @MockitoBean private VehicleCommands commands;
 
   private UUID hub;
 

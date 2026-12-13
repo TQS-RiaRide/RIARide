@@ -1,6 +1,6 @@
 # Infrastructure
 
-Docker Compose for the local development stack. By default it runs the infrastructure (PostgreSQL, Keycloak and Mosquitto), so the backend and frontend can run from the IDE. Two profiles add the rest of the platform in containers: `app` (backend and frontend) and `sim` (vehicle simulator). Monitoring joins when its story lands (architecture, section 4).
+Docker Compose for the local development stack. By default it runs the infrastructure (PostgreSQL, Keycloak and Mosquitto), so the backend and frontend can run from the IDE. Two profiles add the rest of the platform in containers: `app` (backend and frontend) and `sim` (vehicle simulator). A third, `monitoring`, adds Prometheus, Grafana, Loki and Alloy ("Monitoring" below; architecture, section 4).
 
 ## Start
 
@@ -24,11 +24,13 @@ Pass the same profiles to `down`, or the profile services keep running.
 | PostgreSQL | `localhost:5432` | Databases `riaride` (backend, owner `riaride`) and `keycloak` |
 | Keycloak | `http://localhost:8180` | Realm `riaride`; admin console with `KEYCLOAK_ADMIN_*` from `.env` |
 | Mosquitto | `localhost:1883` | MQTT broker for the simulator (ADR 0006); anonymous access, local stack only. Watch with `docker compose -f infra/compose.yaml exec mosquitto mosquitto_sub -t 'riaride/#' -v` |
-| Backend (`app`) | `http://localhost:8080` | Health at `/actuator/health` |
+| Backend (`app`) | `http://localhost:8080` | Health at `/actuator/health` (status only). Actuator's management port, 9081, is not published |
 | Frontend (`app`) | `http://localhost:8081` | nginx; forwards `/api/v1` to the backend |
+| Prometheus (`monitoring`) | `http://localhost:9090` | Scrapes the backend's `/actuator/prometheus` on port 9081 every 15 s |
+| Grafana (`monitoring`) | `http://localhost:3000` | Dashboards *RiaRide technical metrics* and *RiaRide deployment*; anonymous viewers, admin password `GRAFANA_ADMIN_PASSWORD` |
 | Simulator (`sim`) | none | Publishes the demo fleet and the registered bikes over MQTT to `mosquitto:1883` ([`simulator/README.md`](../simulator/README.md)) |
 
-Ports bind to `127.0.0.1` only. Set `POSTGRES_PORT`, `KEYCLOAK_PORT`, `MQTT_PORT`, `BACKEND_PORT` or `FRONTEND_PORT` in `.env` if the defaults are taken; a backend run from the IDE then needs `DB_URL` and `KEYCLOAK_ISSUER_URI` pointed at them.
+Ports bind to `127.0.0.1` only. Set `POSTGRES_PORT`, `KEYCLOAK_PORT`, `MQTT_PORT`, `BACKEND_PORT` or `FRONTEND_PORT` (and `PROMETHEUS_PORT` or `GRAFANA_PORT` with `monitoring`) in `.env` if the defaults are taken; a backend run from the IDE then needs `DB_URL` and `KEYCLOAK_ISSUER_URI` pointed at them.
 
 In the `app` profile the backend reaches the other services through the Compose network. Keycloak sets `KC_HOSTNAME` to `http://localhost:8180`, so tokens carry the same issuer whether the browser or the backend container asked for them. `STRIPE_SECRET_KEY` may stay empty: the backend container then starts with a placeholder test mode key, and only pass purchases fail.
 
@@ -58,6 +60,30 @@ What does age: `guest.demo`'s two trips and the tickets of the last week keep th
 The demo data is never applied without the `demo` profile, so the backend's tests do not see it; `DemoDataIT` checks it on a database of its own. Once a database has the demo data, the backend no longer starts without the `demo` profile: Flyway finds an applied migration it cannot resolve and stops, so turning the profile off needs `down -v`. The same goes for a stack loaded before RIA-1144, whose last month would be added twice. Everything in the data is synthetic, so its free stay codes are public on purpose, and a stack with real guests must never set the profile.
 
 Staging and production load the same data, with their own users ([`deploy/README.md`](deploy/README.md#demo-data-and-users)).
+
+## Monitoring
+
+```sh
+docker compose -f infra/compose.yaml --profile monitoring up -d
+```
+
+Grafana opens at `http://localhost:3000` (set `GRAFANA_PORT` if taken) and loads the dashboard *RiaRide technical metrics* (uid `riaride-technical-metrics`) from [`monitoring/grafana/`](monitoring/grafana/); anyone can view it, and `admin` with `GRAFANA_ADMIN_PASSWORD` can explore. It refreshes every 5 s over the last 15 minutes and has three panels, the technical metrics of the hotel backoffice page: API latency (p95, in ms), error rate (server errors as a percentage of requests) and telemetry lag (latest reading, in s; after more than 30 s with no reading, the age of the latest reading, so it grows while telemetry is stopped, RIA-1136). They read the backend's `riaride_api_latency_seconds`, `riaride_api_server_errors_total`, `riaride_api_requests_total` and `riaride_telemetry_lag_seconds`, so the dashboard and the page show the same numbers.
+
+Prometheus (`http://localhost:9090`, `PROMETHEUS_PORT`) scrapes `/actuator/prometheus` on the backend's management port every 15 s from two targets, [`monitoring/prometheus.yml`](monitoring/prometheus.yml): `backend:9081`, the `app` profile's container, and `host.docker.internal:9081`, a backend run from the IDE. The one not running shows as down. Reaching the host works because `./mvnw spring-boot:run` binds `0.0.0.0`, which also makes the management port reachable from the local network while it runs. A host firewall (ufw, for example) may block the Docker host gateway: allow the Compose network to reach port 9081 if the target stays down. The profile is local only; staging and production do not run it.
+
+### Deployment dashboard and logs (RIA-175)
+
+The *RiaRide deployment* dashboard ([`monitoring/grafana/dashboards/riaride-deployment.json`](monitoring/grafana/dashboards/riaride-deployment.json), QA Manual 4.3) shows the status of the backend and of each component it needs, memory, CPU, the database pool, requests per second, p95 latency, error rate and the backend's logs. The logs come from Loki ([ADR 0015](../docs/architecture/adr/0015-loki-logs.md)), which Alloy fills from Docker ([`monitoring/alloy.alloy`](monitoring/alloy.alloy), read-only socket), labelled with the Compose `service`; neither has a host port. Start it with the platform, so there are logs to show:
+
+```sh
+docker compose -f infra/compose.yaml --profile app --profile sim --profile monitoring up -d --build
+```
+
+- **Backend metrics:** Actuator answers on the management port (`MANAGEMENT_PORT`, default 9081), which Compose does not publish. From the host: `docker compose -f infra/compose.yaml exec backend curl -s localhost:9081/actuator/prometheus`, or `/actuator/health` there for every component's details. A backend run from the IDE opens 9081 on the host; set `MANAGEMENT_PORT` if that port is taken.
+- **Logs:** the backend container logs JSON (`LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs`); from the IDE and in the tests it logs plain text, with the trace id on each line. Every problem detail has a `traceId`: paste it in the dashboard's "Trace id" box to see that request's log lines, or search in Explore with `{service="backend"} | traceId="<id>"`.
+- **Dashboard changes:** the dashboard is read from [`monitoring/grafana/dashboards/riaride-deployment.json`](monitoring/grafana/dashboards/riaride-deployment.json) and cannot be saved from the UI. Edit a copy in Grafana, export its JSON (Share, Export, without "Export for sharing externally") over that file, and commit it.
+- **Failure scenario:** stop the database (`docker compose -f infra/compose.yaml stop postgres`): within a minute the database and backend tiles turn DOWN, API calls answer 503 and show on the error panels, and their `traceId` finds the exception in the logs. Recorded in [`docs/reports/qa-manual/evidence/ria-175-database-down.md`](../docs/reports/qa-manual/evidence/ria-175-database-down.md), with the memory each monitoring container uses.
+- **Not deployed:** the staging and production stacks do not run this profile yet (architecture, section 13).
 
 ## Deployment
 

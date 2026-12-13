@@ -3,9 +3,10 @@ import { requirement } from '../test/xray';
 import {
   InvalidResponseError,
   list,
-  parseHub,
   parseFleetDashboard,
+  parseHub,
   parseHubVehicle,
+  parseListedVehicle,
   parsePass,
   parsePassRecord,
   parseReservation,
@@ -139,6 +140,39 @@ describe('parseHub', () => {
 
   it('rejects an unknown hub kind', () => {
     expect(() => parseHub({ ...HUB, kind: 'PARKING' })).toThrow(InvalidResponseError);
+  });
+});
+
+// RIA-1135: the operator's fleet list carries each bike's latest reading.
+describe('parseListedVehicle', () => {
+  it('reads the lock state, the reported hub and the time of the latest reading', () => {
+    const vehicle = parseListedVehicle({
+      code: 'EB-1',
+      type: 'E_BIKE',
+      status: 'AVAILABLE',
+      hubId: 'h-praia',
+      lockState: 'LOCKED',
+      reportedHubId: 'h-centro',
+      lastTelemetryAt: '2026-12-11T10:00:00Z',
+    });
+
+    expect(vehicle).toMatchObject({
+      hubId: 'h-praia',
+      lockState: 'LOCKED',
+      reportedHubId: 'h-centro',
+      lastTelemetryAt: '2026-12-11T10:00:00Z',
+    });
+  });
+
+  it('treats a missing or unknown reading as unknown', () => {
+    const vehicle = parseListedVehicle({
+      code: 'EB-1',
+      type: 'E_BIKE',
+      status: 'AVAILABLE',
+      lockState: 'JAMMED',
+    });
+
+    expect(vehicle).toMatchObject({ lockState: null, reportedHubId: null, lastTelemetryAt: null });
   });
 });
 
