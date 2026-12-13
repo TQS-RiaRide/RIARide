@@ -84,10 +84,11 @@ class PassBookTest {
   @Test
   void shouldMarkThePassPaidAndRecordItsPaymentTogether() {
     var stored = Pass.purchase(GUEST, new PassPrice(PassType.STAY, 2500, 5000), KEY, STAY_ENDS);
-    when(passes.findById(pass.getId())).thenReturn(Optional.of(stored));
+    when(passes.findByIdForUpdate(pass.getId())).thenReturn(Optional.of(stored));
 
-    book.confirm(pass, KEY, PAID);
+    var alreadyPaid = book.confirm(pass, KEY, PAID);
 
+    assertThat(alreadyPaid).isEmpty();
     assertThat(stored.getStatus()).isEqualTo(PassStatus.INACTIVE);
     assertThat(pass.getStatus()).isEqualTo(PassStatus.INACTIVE);
     verify(passes).saveAndFlush(stored);
@@ -97,7 +98,7 @@ class PassBookTest {
   @Requirement("RIA-52")
   @Test
   void shouldRefuseToConfirmAReservationThatIsGone() {
-    when(passes.findById(pass.getId())).thenReturn(Optional.empty());
+    when(passes.findByIdForUpdate(pass.getId())).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> book.confirm(pass, KEY, PAID))
         .isInstanceOf(IllegalStateException.class)
@@ -111,5 +112,64 @@ class PassBookTest {
     book.releasePending(pass);
 
     verify(passes).deleteByIdAndStatus(pass.getId(), PassStatus.PENDING);
+  }
+
+  // RIA-174: the reconciliation job or a concurrent request with the same key got there first.
+  @Requirement("RIA-174")
+  @Test
+  void shouldReturnAPassThatIsAlreadyPaidWithoutRecordingASecondPayment() {
+    var stored = paidPass();
+    when(passes.findByIdForUpdate(pass.getId())).thenReturn(Optional.of(stored));
+
+    var result = book.confirm(pass, KEY, PAID);
+
+    assertThat(result).containsSame(stored);
+    verify(passes, never()).saveAndFlush(stored);
+    verifyNoInteractions(ledger);
+  }
+
+  @Requirement("RIA-174")
+  @Test
+  void shouldConfirmAPurchaseLeftPendingUnderItsOwnPaymentKey() {
+    var stored = Pass.purchase(GUEST, new PassPrice(PassType.STAY, 2500, 5000), KEY, STAY_ENDS);
+    when(passes.findByIdForUpdate(stored.getId())).thenReturn(Optional.of(stored));
+
+    var confirmed = book.confirmLeftPending(stored.getId(), PAID);
+
+    assertThat(confirmed).isTrue();
+    assertThat(stored.getStatus()).isEqualTo(PassStatus.INACTIVE);
+    verify(passes).saveAndFlush(stored);
+    verify(ledger)
+        .recordPurchase(
+            stored.getId(), "reconciled:" + stored.getId(), stored.amountToCharge(), PAID);
+  }
+
+  @Requirement("RIA-174")
+  @Test
+  void shouldNotConfirmALeftPendingPurchaseThatIsPaidOrGone() {
+    var paid = paidPass();
+    when(passes.findByIdForUpdate(paid.getId())).thenReturn(Optional.of(paid));
+    var gone = UUID.fromString("0f1e2d3c-4b5a-4968-8776-655443322110");
+    when(passes.findByIdForUpdate(gone)).thenReturn(Optional.empty());
+
+    assertThat(book.confirmLeftPending(paid.getId(), PAID)).isFalse();
+    assertThat(book.confirmLeftPending(gone, PAID)).isFalse();
+    verifyNoInteractions(ledger);
+  }
+
+  @Requirement("RIA-174")
+  @Test
+  void shouldReportWhetherALeftPendingReservationWasReleased() {
+    var id = pass.getId();
+    when(passes.deleteByIdAndStatus(id, PassStatus.PENDING)).thenReturn(1L, 0L);
+
+    assertThat(book.releaseLeftPending(id)).isTrue();
+    assertThat(book.releaseLeftPending(id)).isFalse();
+  }
+
+  private Pass paidPass() {
+    var paid = Pass.purchase(GUEST, new PassPrice(PassType.STAY, 2500, 5000), KEY, STAY_ENDS);
+    paid.confirmPayment();
+    return paid;
   }
 }
