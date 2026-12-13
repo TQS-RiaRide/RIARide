@@ -23,6 +23,6 @@ public record BookingBatteryPolicy(int minimumPercent) {
    * reading yet (no telemetry received) cannot be booked.
    */
   public boolean allowsBooking(BatteryLevel level) {
-    return level != null && level.percent() >= minimumPercent;
+    return level != null && level.percent() > minimumPercent;
   }
 }
