@@ -463,6 +463,16 @@ The gate is set at 90 %, below this score, so that code only integration tests e
 
 **Agent-written code (AI5).** The maintenance module holds the code an implementer agent wrote for RIA-93. `AssignTechnicianService`, which its unit tests cover, kills all 5 of its mutants. `TicketViews`, which the agent started and people extended in #157 and #174, had no unit test until 12 December, so PIT did not reach any of its mutants; it now has one, and kills all of them. Before 12 December the human-written rest of the module scored 98 %; the whole module now scores 100 %. With one agent-generated story, this compares too little code to say that agent-written tests are weaker or stronger; it shows that both kinds reach the same mutation score where they have unit tests.
 
+**Proof that the gates block.** A gate only counts if a bad change is stopped by it. On 13 December three pull requests with a deliberate defect were opened, each against one gate, and closed without merging once the run showed the block:
+
+| Gate | Defect | Pull request | Result |
+|---|---|---|---|
+| Unit tests | `>=` changed to `>` in the BR12 battery check, so a bike at exactly the minimum cannot be booked | [#249](https://github.com/TQS-RiaRide/RIARide/pull/249) | Existing boundary tests failed in `Unit tests`; `CI result` red |
+| SonarQube quality gate on new code | 13 lines of new logic with no test | [#250](https://github.com/TQS-RiaRide/RIARide/pull/250) | Quality gate failed on coverage; `CI result` red |
+| Mutation testing (PIT) | New code run by a test that asserts nothing, so every line is covered and few mutants die | [#251](https://github.com/TQS-RiaRide/RIARide/pull/251) | `Test strength score of 86 is below threshold of 95` in `Mutation tests (PIT)`; `CI result` red |
+
+The third pull request has the branch of the PIT gate as its base, because the gate was not on `dev` yet when it was opened.
+
 ### 5.6 Exploratory testing
 
 From I3, each member runs one 60-minute session per iteration, guided by a written charter (for example, "explore trip end when the hub is full, to find wrong charges"). At least one session per iteration uses the guest flow with the keyboard only (section 3.4). Notes are kept in the story or a Jira task. Each defect found becomes a Jira bug, and each gap in the automated tests becomes a new test.
