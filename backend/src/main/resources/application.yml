@@ -58,6 +58,10 @@ springdoc:
   show-actuator: false
 
 riaride:
+  observability:
+    # How often the gauge riaride_health_up reads the health indicators, on a thread of its own so
+    # a slow check never delays a Prometheus scrape (RIA-175).
+    health-refresh-interval: 10s
   keycloak:
     # Service client for the Admin API, used by guest sign-up (ADR 0010) and the technician check
     # (RIA-93).
@@ -133,11 +137,58 @@ riaride:
     # first run is one interval after startup.
     sla-check-interval: 1m
 
+# Observability (RIA-175, QA Manual 4.3). Actuator answers on its own port, which Compose never
+# publishes: only Prometheus reaches it, inside the Compose network. The public port keeps the
+# bare health status at /actuator/health (the "public" group), for the container health checks and
+# the frontend.
 management:
+  server:
+    # 9081, not 8081: the "app" profile publishes the frontend on host port 8081, which a backend
+    # run from the IDE would clash with (review of #227).
+    port: ${MANAGEMENT_PORT:9081}
   endpoints:
     web:
       exposure:
-        include: health,prometheus # nothing else; prometheus is for the Compose network only (RIA-123)
+        # Nothing else (RIA-123); all three only on the management port (RIA-175).
+        include: health, info, prometheus
   endpoint:
     health:
-      show-details: never # do not expose internal details publicly
+      # Details only on the management port, which is internal.
+      show-details: always
+      show-components: always
+      # The mqtt indicator exists only while the MQTT adapter is on, and most tests turn it off.
+      validate-group-membership: false
+      group:
+        # What the public port shows: UP or DOWN, no components. The backend counts as up while it
+        # can serve requests from its database; Keycloak and MQTT have their own status on the
+        # dashboard, so a broker outage does not mark the backend container unhealthy.
+        public:
+          include: db, ping
+          show-details: never
+          show-components: never
+          additional-path: "server:/actuator/health"
+        # The external services the backend needs, as the dashboard shows them.
+        dependencies:
+          include: db, keycloak, mqtt
+          show-details: always
+  info:
+    env:
+      enabled: true
+  metrics:
+    distribution:
+      # Histogram buckets, so Prometheus can compute the p95 latency per endpoint.
+      percentiles-histogram:
+        http.server.requests: true
+  tracing:
+    # Every request gets a trace id for the logs; spans are not exported.
+    sampling:
+      probability: 1.0
+
+info:
+  application:
+    name: ${spring.application.name}
+
+# Logs are plain text here, for the IDE and the test output. The containers set
+# LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs in infra/compose.yaml, which the deployed stacks also use,
+# with infra/compose.deploy.yaml on top: one JSON object per line in the Elastic Common Schema, with the traceId of the request, which Alloy sends
+# to Loki (RIA-175).

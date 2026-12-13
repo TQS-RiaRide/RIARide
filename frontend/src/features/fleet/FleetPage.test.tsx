@@ -117,7 +117,7 @@ describe('FleetPage', () => {
     const sla = screen.getByRole('region', { name: 'Tickets by SLA deadline' });
     expect(within(sla).getByText('Rear brake does not hold.')).toBeInTheDocument();
     expect(within(sla).getByRole('link', { name: 'All tickets' })).toBeInTheDocument();
-    expect(await screen.findByText(/^Updated /)).toBeInTheDocument();
+    expect(await screen.findByText(/^List refreshed /)).toBeInTheDocument();
   });
 
   it('filters the bikes by the search in the URL and by what the operator types', async () => {
@@ -270,6 +270,63 @@ describe('FleetPage', () => {
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
   });
 
+  // RIA-1135: the operator sees when each bike last reported, whether it is locked, and a hub it
+  // reports that is not the one the platform has for it.
+  it('shows the latest reading of each bike and flags one that reports another hub', async () => {
+    const reading = {
+      type: 'E_BIKE' as const,
+      status: 'AVAILABLE' as const,
+      batteryPct: 80,
+      hubId: 'h-praia',
+      hubName: 'Marés Praia',
+    };
+    const twoMinutesAgo = new Date(Date.now() - 120_000).toISOString();
+    const backend = demoWith({
+      fleet: () =>
+        Promise.resolve([
+          {
+            ...reading,
+            id: 'v-1',
+            code: 'EB-1',
+            bookable: true,
+            lockState: 'LOCKED',
+            reportedHubId: 'h-praia',
+            lastTelemetryAt: twoMinutesAgo,
+            reportedHubName: null,
+          },
+          {
+            ...reading,
+            id: 'v-2',
+            code: 'EB-2',
+            bookable: false,
+            lockState: 'LOCKED',
+            reportedHubId: 'h-centro',
+            lastTelemetryAt: twoMinutesAgo,
+            reportedHubName: 'Marés Centro',
+          },
+          {
+            ...reading,
+            id: 'v-3',
+            code: 'EB-3',
+            bookable: false,
+            lockState: null,
+            reportedHubId: null,
+            lastTelemetryAt: null,
+            reportedHubName: null,
+          },
+        ]),
+    });
+    await renderApp({ path: '/fleet', user: 'operator', backend });
+
+    expect(screen.getByRole('columnheader', { name: 'Last report' })).toBeInTheDocument();
+    const first = await findRow('EB-1');
+    expect(first).toHaveTextContent(/2 min\. ago/);
+    expect(first).toHaveTextContent('Locked');
+    expect(first).not.toHaveTextContent('Reports');
+    expect(rowOf('EB-2')).toHaveTextContent('Reports Marés Centro');
+    expect(rowOf('EB-3')).toHaveTextContent('No reading yet');
+  });
+
   it('shows the new status before the backend answers and rolls it back when refused', async () => {
     let refuse: (error: Error) => void = () => undefined;
     const backend = demoWith({
@@ -392,7 +449,7 @@ describe('FleetPage', () => {
 
   it('keeps a static dot next to the update time, with no pulsing animation class', async () => {
     await renderApp({ path: '/fleet', user: 'operator' });
-    await screen.findByText(/^Updated /);
+    await screen.findByText(/^List refreshed /);
 
     const dot = document.querySelector('.updated-dot');
     expect(dot).not.toBeNull();

@@ -9,9 +9,13 @@ function bike(code: string, overrides: Partial<FleetVehicle> = {}): FleetVehicle
     status: 'AVAILABLE',
     batteryPct: 80,
     bookable: true,
+    lockState: 'LOCKED',
+    reportedHubId: 'h-praia',
+    lastTelemetryAt: '2026-12-11T10:00:00Z',
     id: `id-${code}`,
     hubId: 'h-praia',
     hubName: 'Marés Praia',
+    reportedHubName: null,
     ...overrides,
   };
 }

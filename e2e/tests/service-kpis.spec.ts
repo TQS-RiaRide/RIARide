@@ -83,8 +83,9 @@ test.describe('Technical metrics @RIA-123', { annotation: METRICS }, () => {
     }
   });
 
-  // The backend serves /actuator/prometheus without a token, because Prometheus reaches it inside
-  // the Compose network. The frontend's nginx forwards the raw URI under /api/v1/, so the public
+  // The backend serves /actuator/prometheus without a token on its management port (RIA-175),
+  // which only the Compose network reaches; the public port no longer serves it, and this pins
+  // that the public site cannot reach it either. The frontend's nginx forwards the raw URI under /api/v1/, so the public
   // site must not reach it, by path or by a `;` trick: nginx answers 404 for any /actuator segment
   // and Spring's StrictHttpFirewall rejects `..;`. The 404 pins the nginx rule: without it,
   // /actuator/prometheus would get the single-page app with 200. Encoded dots are not tried: the
