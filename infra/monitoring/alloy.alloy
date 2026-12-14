@@ -3,7 +3,7 @@
 // or riaride-production on the VM) to Loki, labelled with their Compose service.
 
 discovery.docker "riaride" {
-  host = "unix:///var/run/docker.sock"
+  host = "tcp://docker-socket-proxy:2375"
 
   filter {
     name   = "label"
@@ -21,7 +21,7 @@ discovery.relabel "riaride" {
 }
 
 loki.source.docker "riaride" {
-  host          = "unix:///var/run/docker.sock"
+  host          = "tcp://docker-socket-proxy:2375"
   targets       = discovery.docker.riaride.targets
   relabel_rules = discovery.relabel.riaride.rules
   forward_to    = [loki.process.backend.receiver]

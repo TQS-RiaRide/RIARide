@@ -207,12 +207,24 @@ services:
       COMPOSE_PROJECT: ${COMPOSE_PROJECT:-riaride}
     volumes:
       - ./monitoring/alloy.alloy:/etc/alloy/config.alloy:ro
-      # Read-only: Alloy lists the containers and reads their logs, nothing else. DOCKER_SOCKET
-      # is the rootless Docker's socket on the VM (infra/deploy/lib.sh).
-      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock:ro
     depends_on:
       loki:
         condition: service_healthy
+      docker-socket-proxy:
+        condition: service_started
+
+  docker-socket-proxy:
+    # The only container with the Docker socket. It lets Alloy list containers and read their
+    # logs (GET on /containers) and refuses everything else, including every POST, so a
+    # compromised Alloy cannot start or change containers. No published port.
+    profiles: [monitoring]
+    image: tecnativa/docker-socket-proxy:0.3.0
+    environment:
+      CONTAINERS: 1
+      POST: 0
+    volumes:
+      # DOCKER_SOCKET is the rootless Docker's socket on the VM (infra/deploy/lib.sh).
+      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock:ro
 
   grafana:
     # The "RiaRide technical metrics" (RIA-123) and "RiaRide deployment" (RIA-175) dashboards and

@@ -122,10 +122,16 @@ services:
     <<: *deployed
     mem_limit: 128m
 
+  docker-socket-proxy:
+    <<: *deployed
+    mem_limit: 32m
+
   grafana:
     <<: *deployed
     mem_limit: 192m
     environment:
+      # Not the default "admin", which every login guess starts with.
+      GF_SECURITY_ADMIN_USER: riaride-admin
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD}
       # Behind the proxy, under /grafana, and only for who has the login.
       GF_AUTH_ANONYMOUS_ENABLED: "false"

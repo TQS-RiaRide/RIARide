@@ -24,6 +24,10 @@ echo "Deploying $IMAGE_TAG to $ENV_NAME"
 stack pull --quiet --ignore-buildable
 stack up -d --remove-orphans --wait --wait-timeout "$WAIT_TIMEOUT_SECONDS"
 "$DEPLOY_DIR/configure-realm.sh" "$ENV_NAME"
+# Grafana keeps the password of its first start in grafana-data, so a rotated secret is applied
+# here. The password goes in through the container's environment, never an argument.
+# shellcheck disable=SC2016 # $GF_SECURITY_ADMIN_PASSWORD expands inside the container
+stack exec -T grafana sh -c 'grafana cli admin reset-admin-password "$GF_SECURITY_ADMIN_PASSWORD"' >/dev/null
 "$DEPLOY_DIR/create-demo-users.sh" "$ENV_NAME"
 
 # Smoke test through the edge proxy, as a browser reaches the stack: the backend's health

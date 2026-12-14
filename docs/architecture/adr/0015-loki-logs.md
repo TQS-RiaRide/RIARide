@@ -16,7 +16,7 @@ The stack runs on one university VM shared by staging and production, each estim
 - **Format:** the backend logs one JSON object per line in the Elastic Common Schema (`LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs`, built into Spring Boot). Alloy turns the level into a label and the `traceId` into structured metadata.
 - **Correlation:** Micrometer Tracing (Brave bridge) gives every request a trace id, puts it on every log line of that request and in every RFC 9457 problem detail (`traceId`). Spans are not exported: the id is for the logs.
 - **Viewing:** Grafana, the tool already chosen for the metrics, with Prometheus and Loki as provisioned data sources and the "RiaRide deployment" dashboard versioned in `infra/monitoring/grafana/`.
-- **Scope:** the `monitoring` Compose profile. Locally it is optional; the deployed stacks run it too (`compose.deploy.yaml`), one set per stack with the memory capped (Prometheus 192 MB with 7 days of retention, Loki 256 MB, Alloy 128 MB, Grafana 192 MB), no published port, and Grafana under `/grafana/` behind the edge proxy with its own login (anonymous access off). Their real memory on the VM is still to be measured and recorded in section 13.
+- **Scope:** the `monitoring` Compose profile. Locally it is optional; the deployed stacks run it too (`compose.deploy.yaml`), one set per stack with the memory capped (Prometheus 192 MB with 7 days of retention, Loki 256 MB, Alloy 128 MB, Grafana 192 MB, and a `docker-socket-proxy` that alone mounts the Docker socket and allows only GET on containers), no published port, and Grafana under `/grafana/` behind the edge proxy with its own login (anonymous access off). Their real memory on the VM is still to be measured and recorded in section 13.
 
 ## Alternatives considered
 
