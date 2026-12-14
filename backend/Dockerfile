@@ -21,6 +21,10 @@ RUN ./mvnw -B -q package -DskipUnitTests=true \
 FROM eclipse-temurin:21-jre-noble
 WORKDIR /app
 
+# Ubuntu fixes published after the base image was built, so Publish's Trivy scan passes.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN groupadd --system app && useradd --system --gid app --no-create-home app
 COPY --from=build --chown=app:app /app/app.jar app.jar
 USER app
