@@ -1,6 +1,7 @@
 import type {
   Account,
   AccountRole,
+  CreatedAccount,
   HotelKpis,
   DashboardHub,
   FleetDashboard,
@@ -291,6 +292,14 @@ export function parseAccount(value: unknown): Account {
     email: optStr(r, 'email'),
     active,
     roles: roles.filter(isAccountRole),
+  };
+}
+
+export function parseCreatedAccount(value: unknown): CreatedAccount {
+  const r = object<'CreatedAccountResponse'>(value, 'new account');
+  return {
+    account: parseAccount(r.account),
+    temporaryPassword: str(r, 'temporaryPassword', 'new account'),
   };
 }
 
