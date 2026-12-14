@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import com.jayway.jsonpath.JsonPath;
 import com.riaride.IntegrationTest;
 import com.riaride.accounts.Technician;
 import com.riaride.accounts.TechnicianDirectory;
@@ -125,6 +126,8 @@ class TechniciansApiIT {
             .getResponse()
             .getContentAsString();
 
-    assertThat(body).doesNotContain("Keycloak").doesNotContain("403");
+    // The trace id is random hex and can hold "403", so only the texts of the problem are checked.
+    String texts = JsonPath.<String>read(body, "$.title") + JsonPath.<String>read(body, "$.detail");
+    assertThat(texts).doesNotContain("Keycloak").doesNotContain("403");
   }
 }
