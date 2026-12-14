@@ -443,13 +443,15 @@ jqwik stays on 1.9: from 1.10 its licence forbids use by AI coding agents, which
 
 PIT runs in the backend CI job, after the integration tests, and **fails the build when fewer than 90 % of the mutants are killed** (`mutationThreshold` in the `mutation` profile of `backend/pom.xml`; the score was 94 % when the gate was set, 91 % in the weakest module). The threshold is never lowered to make a build pass. It also runs locally: `./mvnw -Pmutation test-compile org.pitest:pitest-maven:mutationCoverage` from `backend/` ([RIA-1113](https://riaride.atlassian.net/browse/RIA-1113)). It mutates the domain and application code of the trips, passes and maintenance modules, takes about 30 seconds, and writes its report to `backend/target/pit-reports/`. It runs only the unit tests, so code that only integration tests check counts as not covered.
 
-Results on 12 December 2026, after the surviving mutants were dealt with:
+Results on 14 December 2026, with `dev` merged in (the unit tests kill every mutant of the passes module; the 4 survivors are in code added by other stories, listed below):
 
 | Module | Mutants killed | Mutation score | Test strength (killed among mutants that tests reach) |
 |---|---|---|---|
-| trips | 254 / 254 | 100 % | 100 % |
-| passes | 194 / 194 | 100 % | 100 % |
-| maintenance | 91 / 91 | 100 % | 100 % |
+| trips | 262 / 263 | 99.6 % | 100 % |
+| passes | 221 / 221 | 100 % | 100 % |
+| maintenance | 98 / 101 | 97 % | 99 % |
+
+The survivors, to be killed by tests of their own stories: the `<` boundary of `MaintenanceTicket.validResolutionNote` (line 201), the empty-list return of `TicketViews.closedTickets` and `closedTicketsOf` (lines 61 and 67), and `TripStatisticsService.startedTripsAround` (line 37, not covered by any unit test). The whole run kills 581 of 585 (99 %), test strength 99 %, above both thresholds.
 
 One mutant counts as killed because it made the tests time out (an endless loop), which PIT also counts as detected. Both runs start from `./mvnw clean`, with `dev` merged in: an earlier run that reused compiled classes counted mutants of code since removed.
 
