@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import com.riaride.accounts.GuestDirectory;
 import com.riaride.passes.internal.domain.Pass;
 import com.riaride.passes.internal.domain.PassPrice;
 import com.riaride.passes.internal.domain.PassQuote;
@@ -19,7 +20,10 @@ import com.riaride.passes.internal.persistence.PassQuoteRepository;
 import com.riaride.passes.internal.persistence.PassRepository;
 import com.riaride.payments.PaymentLedger;
 import com.riaride.payments.PurchaseResult;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +41,7 @@ class PassBookTest {
   private static final UUID GUEST = UUID.fromString("5b7f0c2e-0d1a-4a7e-9a55-3c2d1e0f4a11");
   private static final String KEY = GUEST + ":purchase-1";
   private static final Instant STAY_ENDS = Instant.parse("2026-12-03T00:00:00Z");
+  private static final LocalDate CHECK_OUT = LocalDate.parse("2026-12-02");
   private static final Instant NOW = Instant.parse("2026-11-30T10:00:00Z");
   private static final PurchaseResult PAID = new PurchaseResult("pi_1", "cus_1", "pm_1");
 
@@ -46,12 +51,14 @@ class PassBookTest {
 
   @Mock private PaymentLedger ledger;
 
+  @Mock private GuestDirectory guests;
+
   private PassBook book;
   private Pass pass;
 
   @BeforeEach
   void setUp() {
-    book = new PassBook(passes, quotes, ledger);
+    book = new PassBook(passes, quotes, ledger, guests, Clock.fixed(NOW, ZoneOffset.UTC));
     pass = Pass.purchase(GUEST, new PassPrice(PassType.STAY, 2500, 5000), KEY, STAY_ENDS);
   }
 
@@ -59,6 +66,7 @@ class PassBookTest {
   @Test
   void shouldStoreTheQuoteBeforeThePassWhenTheKeyIsNew() {
     var quote = PassQuote.of(pass, NOW);
+    when(guests.holdCheckOut(GUEST)).thenReturn(Optional.of(CHECK_OUT));
 
     book.reserve(pass, quote);
 
@@ -73,11 +81,35 @@ class PassBookTest {
     // A quote loaded from the database is not new; the entity marks itself so inside its package.
     var quote = mock(PassQuote.class);
     when(quote.isNew()).thenReturn(false);
+    when(guests.holdCheckOut(GUEST)).thenReturn(Optional.of(CHECK_OUT));
 
     book.reserve(pass, quote);
 
     verify(quotes, never()).saveAndFlush(quote);
     verify(passes).saveAndFlush(pass);
+  }
+
+  // RIA-1147: the stay is read again when the pass is stored.
+  @Requirement("RIA-1147")
+  @Test
+  void shouldEndThePassAtTheStayCheckOutWhenTheStayWasShortened() {
+    var quote = mock(PassQuote.class);
+    when(quote.isNew()).thenReturn(false);
+    when(guests.holdCheckOut(GUEST)).thenReturn(Optional.of(LocalDate.parse("2026-12-01")));
+
+    book.reserve(pass, quote);
+
+    assertThat(pass.getStayEndsAt()).isEqualTo(Instant.parse("2026-12-02T00:00:00Z"));
+  }
+
+  @Requirement("RIA-1147")
+  @Test
+  void shouldRefuseToReserveWhenTheStayHasEndedOrWasCancelled() {
+    var quote = mock(PassQuote.class);
+    when(guests.holdCheckOut(GUEST)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> book.reserve(pass, quote)).isInstanceOf(NoActiveStayException.class);
+    verifyNoInteractions(quotes, passes);
   }
 
   @Requirement("RIA-52")
