@@ -21,7 +21,9 @@ import org.springframework.stereotype.Component;
  * Prometheus format. The latency percentile covers Micrometer's recent window, so it follows the
  * platform's current state; the error rate covers the time since startup. The telemetry lag is the
  * latest reading's, until more than {@link #QUIET_LIMIT} passes with no reading: then the feed has
- * stopped, and the lag is the age of the latest reading (RIA-1136).
+ * stopped, and the lag is the age of the latest reading (RIA-1136). A reading stamped after its
+ * reception counts as emitted when it was received, so a clock ahead never hides a stopped feed
+ * (RIA-1159).
  */
 @Component
 public class ServiceMetrics {
@@ -68,7 +70,9 @@ public class ServiceMetrics {
   /** Keeps the latest telemetry reading's emission time and when it was received. */
   @EventListener
   void on(VehicleTelemetryReceived reading) {
-    latestReading.set(new LatestReading(reading.emittedAt(), clock.instant()));
+    var receivedAt = clock.instant();
+    var emittedAt = reading.emittedAt().isAfter(receivedAt) ? receivedAt : reading.emittedAt();
+    latestReading.set(new LatestReading(emittedAt, receivedAt));
   }
 
   /** The metrics as observed now. */

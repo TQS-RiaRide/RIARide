@@ -3,6 +3,7 @@ package com.riaride.fleet.internal.application;
 import com.riaride.fleet.internal.domain.BatteryLevel;
 import com.riaride.fleet.internal.domain.LockState;
 import com.riaride.fleet.internal.domain.TelemetryReading;
+import com.riaride.fleet.internal.domain.Vehicle;
 import com.riaride.fleet.internal.persistence.VehicleRepository;
 import com.riaride.telemetry.VehicleTelemetryReceived;
 import java.time.Clock;
@@ -55,6 +56,15 @@ class VehicleTelemetryListener {
         .findByCodeForUpdate(reading.vehicleCode())
         .ifPresentOrElse(
             vehicle -> {
+              if (reading.emittedAt().isAfter(now.plus(Vehicle.MAX_CLOCK_AHEAD))) {
+                // Warn: the simulator's clock is wrong, and its readings are dropped (RIA-1159).
+                log.warn(
+                    "Telemetry for vehicle {} stamped {}, more than {} s ahead of the server clock;"
+                        + " ignored",
+                    vehicle.getCode(),
+                    reading.emittedAt(),
+                    Vehicle.MAX_CLOCK_AHEAD.toSeconds());
+              }
               vehicle.recordTelemetry(toReading(reading), now);
               if (vehicle.isLockedAtAnotherHub()) {
                 // Debug: every reading of a misplaced bike sends LOCK again until it is docked.

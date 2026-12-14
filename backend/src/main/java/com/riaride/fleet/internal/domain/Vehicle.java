@@ -33,9 +33,11 @@ import org.springframework.data.domain.Persistable;
 @Table(name = "vehicle")
 public class Vehicle implements Persistable<UUID> {
 
-  // How far ahead of the server clock a telemetry timestamp may be (clock skew between the
-  // simulator and the platform).
-  static final Duration MAX_CLOCK_AHEAD = Duration.ofMinutes(1);
+  /**
+   * How far ahead of the server clock a telemetry timestamp may be (clock skew between the
+   * simulator and the platform); a reading further ahead is ignored.
+   */
+  public static final Duration MAX_CLOCK_AHEAD = Duration.ofMinutes(1);
 
   public static final int MAX_CODE_LENGTH = 32;
 
