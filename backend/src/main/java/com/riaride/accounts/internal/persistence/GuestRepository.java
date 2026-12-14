@@ -8,6 +8,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 /** Stores guests' accounts. */
 public interface GuestRepository extends JpaRepository<Guest, UUID> {
 
+  /** Finds the guest who signed up with this stay. */
+  Optional<Guest> findByStayId(UUID stayId);
+
   /** Tells whether a guest has already signed up with this stay. */
   boolean existsByStayId(UUID stayId);
 

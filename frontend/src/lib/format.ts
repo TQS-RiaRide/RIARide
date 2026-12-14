@@ -54,6 +54,16 @@ export function formatDate(iso: string, language: string): string {
   }).format(new Date(iso));
 }
 
+/** Today's calendar date in Vila Ria, as the API writes dates ("2026-11-28"). */
+export function todayInVilaRia(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    timeZone: VILA_RIA_TIME_ZONE,
+  }).format(now);
+}
+
 /** Whether the instant is 00:00 in Vila Ria, that is, the end of the day before. */
 export function isMidnightInVilaRia(iso: string): boolean {
   return (
