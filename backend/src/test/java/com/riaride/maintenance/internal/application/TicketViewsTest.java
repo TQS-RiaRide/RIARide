@@ -29,9 +29,9 @@ class TicketViewsTest {
   private static final UUID PRAIA_BIKE = UUID.fromString("00000000-0000-0000-0000-0000000e0901");
   private static final UUID CENTRO_BIKE = UUID.fromString("00000000-0000-0000-0000-0000000e0902");
   private static final VehicleCondition PRAIA =
-      new VehicleCondition(PRAIA_BIKE, "EB-901", "MAINTENANCE", true);
+      new VehicleCondition(PRAIA_BIKE, "EB-901", "MAINTENANCE", true, "Marés Praia");
   private static final VehicleCondition CENTRO =
-      new VehicleCondition(CENTRO_BIKE, "EB-902", "MAINTENANCE", false);
+      new VehicleCondition(CENTRO_BIKE, "EB-902", "MAINTENANCE", false, "Marés Centro");
 
   @Mock private MaintenanceTicketRepository tickets;
 
