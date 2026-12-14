@@ -8,6 +8,8 @@ Implemented so far, on `dev`:
 |---|---|---|---|
 | `POST /api/v1/stays` | Hotel manager, admin | Registers a stay and returns its stay code | 1.1 (RIA-50) |
 | `GET /api/v1/stays` | Hotel manager, admin | Lists the stays that have not ended, with their codes, newest check-in first: the manager's hotel's, every hotel's for an admin; a manager without a hotel gets none | 1.1 (RIA-50, RIA-1106) |
+| `POST /api/v1/stays/{id}/check-out` | Hotel manager, admin | Makes today the check-out day of a stay in progress, so any pass of the guest ends at the end of today (BR2, BR9); `409` when the stay is not in progress, `403` for another hotel | RIA-1147 |
+| `POST /api/v1/stays/{id}/cancel` | Hotel manager, admin | Cancels a stay before its check-in day, so its code stops working; `409` once the check-in day has come, or when the guest bought a pass (a pass price cannot be refunded), `403` for another hotel | RIA-1147 |
 | `POST /api/v1/guests` | Public | Signs a guest up with an email, a password and a stay code | 1.2 (RIA-51) |
 | `POST /api/v1/passes` | Guest | Buys a pass, charging its price and the deposit | 2.1 (RIA-52) |
 | `GET /api/v1/hubs` | Any platform role | Lists every hub by name, with its hotel, capacity, docked bikes and free slots | RIA-107 |

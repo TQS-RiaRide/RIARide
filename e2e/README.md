@@ -50,6 +50,7 @@ Each spec names its story in the `requirements` annotation; stories that are not
 | File                                     | Story                    | What it covers                                                                                                                                                                 |
 | ---------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `tests/register-stay.spec.ts`            | RIA-50                   | The hotel manager registers a stay and gets a unique, working stay code; required fields, dates, another hotel, other roles; axe                                               |
+| `tests/change-stay.spec.ts`              | RIA-1147                 | Early check-out and cancellation of a stay, confirmed first; the cancelled code no longer signs up; axe                                                                        |
 | `tests/guest-sign-up.spec.ts`            | RIA-51                   | Sign-up with an active stay code and on the check-out day; unknown code, email taken, empty and invalid fields, keyboard only; axe                                             |
 | `tests/buy-pass.spec.ts`                 | RIA-52                   | Each pass type, price plus deposit, same price at every hotel, declined card, retry with another card, no second pass; axe                                                     |
 | `tests/find-bikes.spec.ts`               | RIA-53, RIA-59           | Only available bikes with at least 20 % battery are offered (90/55/20/19/15), maintenance and retired bikes hidden, a battery drop to 18 %; axe                                |
@@ -78,3 +79,7 @@ Each spec names its story in the `requirements` annotation; stories that are not
 | `tests/view-kpis.spec.ts`                | RIA-122                  | A hotel manager sees last month's four indicators for their hotel only                                                                                                         |
 | `tests/set-base-pass-prices.spec.ts`     | RIA-121                  | A new price for new purchases at every hotel, bought passes keep theirs, invalid prices; operator refused; axe                                                                 |
 | `tests/usage-rules.spec.ts`              | RIA-96                   | The manager sets the maximum trip duration and a hub's capacity in the backoffice                                                                                              |
+
+## Smoke tests
+
+Five tests carry the tag `@smoke` in their title: sign-up, buying a pass, booking, starting a trip and ending it at a hub. `npm run test:smoke` runs only them, and `.github/workflows/e2e-smoke.yml` does so on every pull request to `main` (the release of `dev`). Tag a test `@smoke` only for a step of that core flow: the check must stay short.
