@@ -100,3 +100,11 @@ stack() {
     -f "$INFRA_DIR/compose.yaml" -f "$INFRA_DIR/compose.deploy.yaml" \
     "${profiles[@]}" "$@"
 }
+
+# Removes the monitoring containers of this project where monitoring is off, so a stack that had it
+# does not keep Grafana reachable (--remove-orphans leaves services of an inactive profile alone).
+remove_monitoring() {
+  docker compose -p "$COMPOSE_PROJECT" --env-file /dev/null \
+    -f "$INFRA_DIR/compose.yaml" -f "$INFRA_DIR/compose.deploy.yaml" \
+    --profile monitoring rm -sf -v grafana alloy prometheus loki docker-socket-proxy >/dev/null
+}
