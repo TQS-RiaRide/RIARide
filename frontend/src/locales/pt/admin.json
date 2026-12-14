@@ -1,5 +1,5 @@
 {
-  "intro": "Atribua ou retire os perfis da equipa e desative contas. Uma alteração de perfil aplica-se no próximo início de sessão do utilizador.",
+  "intro": "Crie contas da equipa e de gestores de hotel, atribua ou retire os perfis da equipa e desative contas. Uma alteração de perfil aplica-se no próximo início de sessão do utilizador.",
   "search": "Pesquisar contas",
   "searchPlaceholder": "Nome, utilizador ou email",
   "table": "Contas",
@@ -49,5 +49,26 @@
     "unavailable": "Não é possível alterar as contas agora. Tente novamente daqui a pouco.",
     "sessionExpired": "A sua sessão expirou. Inicie sessão novamente.",
     "unexpected": "Não foi possível guardar a alteração. Tente novamente."
+  },
+  "create": {
+    "open": "Nova conta",
+    "title": "Nova conta",
+    "firstName": "Nome próprio",
+    "lastName": "Apelido",
+    "email": "Email",
+    "role": "Perfil",
+    "hotel": "Hotel",
+    "submit": "Criar conta",
+    "done": "Conta criada para {{name}}.",
+    "password": "Palavra-passe temporária",
+    "once": "Entregue-a a {{name}} agora: só é mostrada uma vez. O início de sessão é feito com o email e, da primeira vez, é escolhida uma palavra-passe própria.",
+    "copy": "Copiar palavra-passe",
+    "copied": "Palavra-passe copiada.",
+    "copyFailed": "Não foi possível copiar a palavra-passe. Selecione-a e copie-a à mão.",
+    "close": "Concluir",
+    "errors": {
+      "duplicate": "Já existe uma conta com este email.",
+      "invalid": "Verifique o nome e o email e tente novamente."
+    }
   }
 }
