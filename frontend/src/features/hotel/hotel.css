@@ -93,6 +93,16 @@
 }
 
 /* KPIs: one row per hotel, the SLA breach in danger red */
+.kpi-month {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.kpi-month select {
+  width: auto;
+}
+
 .kpi-table {
   width: 100%;
   border-collapse: collapse;

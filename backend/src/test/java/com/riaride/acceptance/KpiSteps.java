@@ -129,6 +129,17 @@ public class KpiSteps {
     openTheServiceKpis();
   }
 
+  @When("the manager opens the service KPIs of {word} {int}")
+  public void theManagerOpensTheServiceKpisOf(String monthName, int year) {
+    context.setLastResponse(
+        given()
+            .auth()
+            .oauth2(context.accessToken())
+            .queryParam("month", month(monthName, year).toString())
+            .when()
+            .get("/api/v1/kpis"));
+  }
+
   @When("the user opens the service KPIs")
   public void theUserOpensTheServiceKpis() {
     openTheServiceKpis();

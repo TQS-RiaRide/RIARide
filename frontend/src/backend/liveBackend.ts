@@ -323,8 +323,9 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       );
     },
 
-    async kpis() {
-      return parseKpis(await call('/api/v1/kpis'));
+    async kpis(month) {
+      const query = month ? `?month=${encodeURIComponent(month)}` : '';
+      return parseKpis(await call(`/api/v1/kpis${query}`));
     },
 
     async techMetrics() {
