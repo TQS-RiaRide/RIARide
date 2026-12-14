@@ -26,7 +26,7 @@ test.describe('Book a bike in advance @RIA-90', { annotation: STORY }, () => {
     await bikes.disconnect();
   });
 
-  test('booking an available bike reserves it for 15 minutes @BR11', async ({ page }) => {
+  test('booking an available bike reserves it for 15 minutes @BR11 @smoke', async ({ page }) => {
     const rider = await riderWithPass();
     const { hub, codes } = await stationWithBikes(bikes, 4, [80]);
     await logIn(page, rider.guest.email, rider.guest.password);
