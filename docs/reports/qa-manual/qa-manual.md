@@ -536,6 +536,8 @@ The QA Engineer maintains them. A pull request that changes a practice in this m
 
 The implementer must not edit the tests written in step 1; any needed change goes back to step 1.
 
+**Recorded deviation (RIA-1142).** [PR #206](https://github.com/TQS-RiaRide/RIARide/pull/206) (`ai:generated`) did not follow the human checkpoint between steps 1 and 2: one agent run wrote the failing tests and then the implementation, with no developer check of the tests in between. The pull request is not counted as one of the two agent-generated stories of AC4/AI4 (section 6.5); the deviation goes into the critical AI analysis.
+
 **How the roles are enforced.** The developer commits each agent step with a trailer naming the agent (`Agent: test-author` or `Agent: implementer`). On a pull request labelled `ai:generated`, the [`Agent boundaries`](../../../.github/workflows/agent-boundaries.yml) check fails when an implementer commit touches `backend/src/test/` or a test-author commit touches `backend/src/main/`. The reviewer agent's tools allow only read-only commands, so it cannot comment, approve, merge or push. The agents need the claude.ai Atlassian connector for Jira; without it, the test author stops instead of guessing the criteria.
 
 ### 6.4 Agent integration with Jira and SonarQube
