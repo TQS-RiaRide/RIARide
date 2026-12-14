@@ -214,7 +214,7 @@ services:
     # The "RiaRide technical metrics" (RIA-123) and "RiaRide deployment" (RIA-175) dashboards and
     # their data sources, provisioned from files; anonymous viewers, local stack only.
     profiles: [monitoring]
-    image: grafana/grafana:12.4@sha256:dd99fc996790aa7d70afa503d81df867f5be799277f5b63386a3e94b6f17181b
+    image: grafana/grafana:13.4@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me}
       GF_AUTH_ANONYMOUS_ENABLED: "true"
