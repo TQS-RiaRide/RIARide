@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Copies the secret Keycloak generated for the riaride-backend client on realm import into
 # infra/.env (KEYCLOAK_BACKEND_CLIENT_SECRET), so the backend can call the Keycloak Admin API
-# (guest sign-up, RIA-51; technicians, RIA-93). Local stack and the end-to-end workflow only;
+# (guest sign-up, RIA-51; technicians, RIA-93), and gives that client the kc-admin-api scope that
+# Keycloak 26.8.2 asks of it. Local stack and the end-to-end workflow only;
 # staging and production take the secret from their GitHub environment (infra/deploy/README.md).
 # The secret is never printed.
 #
@@ -29,6 +30,9 @@ case "$docker_endpoint" in
     exit 1
     ;;
 esac
+
+# shellcheck source=infra/keycloak/admin-api-scope-lib.sh
+source "$INFRA_DIR/keycloak/admin-api-scope-lib.sh"
 
 kcadm() {
   docker compose -f "$INFRA_DIR/compose.yaml" exec -T keycloak /opt/keycloak/bin/kcadm.sh "$@"
@@ -73,4 +77,5 @@ trap 'rm -f "$tmp"' EXIT
 grep -v '^KEYCLOAK_BACKEND_CLIENT_SECRET=' "$ENV_FILE" >"$tmp" || true
 printf 'KEYCLOAK_BACKEND_CLIENT_SECRET=%s\n' "$secret" >>"$tmp"
 cat "$tmp" >"$ENV_FILE"
+grant_admin_api_scope "$client_id"
 echo "KEYCLOAK_BACKEND_CLIENT_SECRET written to $ENV_FILE. Recreate the backend to use it."
