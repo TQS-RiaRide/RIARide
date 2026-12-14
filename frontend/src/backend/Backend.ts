@@ -25,6 +25,7 @@ import type {
   Technician,
   Ticket,
   Trip,
+  UpdateHubRequest,
   UsageRule,
   Vehicle,
   VehicleStatus,
@@ -79,6 +80,10 @@ export interface Backend {
   /** Hub occupancy and the open tickets in one read, for the operator's dashboard (RIA-120). */
   fleetDashboard(): Promise<FleetDashboard>;
   registerHub(request: RegisterHubRequest): Promise<Hub>;
+  /** An operator or admin renames and moves a hub (RIA-1149). */
+  updateHub(hubId: string, request: UpdateHubRequest): Promise<Hub>;
+  /** Takes a hub with no bikes and on no route out of the network (RIA-1149). */
+  removeHub(hubId: string): Promise<void>;
   /** A hotel manager (their hotel's hubs) or admin sets how many bikes a hub takes (RIA-96). */
   changeHubCapacity(hubId: string, capacity: number): Promise<HubCapacity>;
   /** The rules of use of the hotel group (RIA-96): the maximum trip duration (BR7). */
@@ -97,14 +102,21 @@ export interface Backend {
   /** The open tickets assigned to the logged-in technician, nearest deadline first (RIA-93). */
   myTickets(): Promise<Ticket[]>;
   /** The logged-in technician closes their ticket after the repair; its bike returns to service
-   * unless another ticket keeps it out (RIA-94). */
-  closeTicket(ticketId: string): Promise<Ticket>;
+   * unless another ticket keeps it out (RIA-94). The note on the repair is optional (RIA-1145). */
+  closeTicket(ticketId: string, resolutionNote?: string): Promise<Ticket>;
+  /** Every closed ticket, the last one closed first; for operators and admins (RIA-1145). */
+  closedTickets(): Promise<Ticket[]>;
+  /** The logged-in technician's closed tickets, the last one closed first (RIA-1145). */
+  myClosedTickets(): Promise<Ticket[]>;
 
   /** The suggested routes; for a guest, those from their hotel first (RIA-116). */
   routes(): Promise<SuggestedRoute[]>;
   route(id: string): Promise<SuggestedRoute>;
   /** A hotel manager, from their own hotel, or an admin publishes a route (RIA-115). */
   publishRoute(request: PublishRouteRequest): Promise<SuggestedRoute>;
+  /** The manager of the route's hotel, or an admin, changes its name and stops (RIA-1149). */
+  updateRoute(id: string, request: PublishRouteRequest): Promise<SuggestedRoute>;
+  deleteRoute(id: string): Promise<void>;
 
   stays(): Promise<Stay[]>;
   registerStay(request: RegisterStayRequest): Promise<Stay>;
@@ -120,8 +132,11 @@ export interface Backend {
   /** Deactivates or reactivates an account; a deactivated account cannot log in (RIA-113). */
   changeAccountStatus(accountId: string, active: boolean): Promise<Account>;
 
-  /** Last month's service KPIs per hotel the caller sees (RIA-122); null when unavailable. */
-  kpis(): Promise<Kpis | null>;
+  /**
+   * The service KPIs of a month (YYYY-MM; last month when left out) per hotel the caller sees
+   * (RIA-122, RIA-1151); null when unavailable.
+   */
+  kpis(month?: string): Promise<Kpis | null>;
   /** Null when the platform cannot report them yet (RIA-123). */
   techMetrics(): Promise<TechMetrics | null>;
 }

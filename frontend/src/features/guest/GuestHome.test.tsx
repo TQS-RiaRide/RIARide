@@ -170,6 +170,42 @@ describe('GuestHome', () => {
     expect(screen.getByText('EB-101')).toBeInTheDocument();
   });
 
+  // The button is only disabled once React has drawn the pending request, so a double tap that
+  // lands before that sends the start twice: the first is accepted and the second refused, and the
+  // guest is told the bike is not available although the trip started.
+  it('starts one trip when the guest taps Unlock twice before the screen updates', async () => {
+    requirement('RIA-54');
+    const demo = createDemoBackend({ latencyMs: 0 });
+    await demo.buyPass('STAY', 'pm_card_visa', 'key-1');
+    const startTrip = vi.fn((code: string) => demo.startTrip(code));
+    await renderApp({ path: '/guest', user: 'guest', backend: { ...demo, startTrip } });
+    const unlock = await screen.findByRole('button', { name: 'Unlock EB-101' });
+
+    fireEvent.click(unlock);
+    fireEvent.click(unlock);
+
+    expect(await screen.findByText('Unlocking')).toBeInTheDocument();
+    expect(startTrip).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts one trip when the guest taps Use a bike code twice before the screen updates', async () => {
+    requirement('RIA-54');
+    const demo = createDemoBackend({ latencyMs: 0 });
+    await demo.buyPass('STAY', 'pm_card_visa', 'key-1');
+    const startTrip = vi.fn((code: string) => demo.startTrip(code));
+    await renderApp({ path: '/guest', user: 'guest', backend: { ...demo, startTrip } });
+    fireEvent.click(screen.getByRole('button', { name: 'Use a bike code' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Start with a bike code' });
+    fireEvent.change(within(sheet).getByLabelText('Bike code'), { target: { value: 'EB-401' } });
+    const unlock = within(sheet).getByRole('button', { name: 'Unlock' });
+
+    fireEvent.click(unlock);
+    fireEvent.click(unlock);
+
+    expect(await screen.findByText('Unlocking')).toBeInTheDocument();
+    expect(startTrip).toHaveBeenCalledTimes(1);
+  });
+
   it('starts a trip from a bike code typed in the sheet', async () => {
     const backend = createDemoBackend({ latencyMs: 0 });
     await backend.buyPass('STAY', 'pm_card_visa', 'key-1');
@@ -284,6 +320,21 @@ describe('GuestHome: booking a bike', () => {
     expect(held).toHaveTextContent(/EB-101[\s\S]*15 min/);
     expect(within(held).getByRole('button', { name: 'Unlock EB-101' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Book / })).not.toBeInTheDocument();
+  });
+
+  it('books once when the guest taps Book twice before the screen updates', async () => {
+    requirement('RIA-90');
+    const demo = createDemoBackend({ latencyMs: 0 });
+    await demo.buyPass('STAY', 'pm_card_visa', 'key-1');
+    const bookBike = vi.fn((code: string) => demo.bookBike(code));
+    await renderApp({ path: '/guest', user: 'guest', backend: { ...demo, bookBike } });
+    const book = await screen.findByRole('button', { name: 'Book EB-101' });
+
+    fireEvent.click(book);
+    fireEvent.click(book);
+
+    expect(await screen.findByRole('region', { name: 'Your booking' })).toBeInTheDocument();
+    expect(bookBike).toHaveBeenCalledTimes(1);
   });
 
   it('shows a booking made on another device', async () => {

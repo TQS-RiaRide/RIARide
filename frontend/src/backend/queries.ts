@@ -14,6 +14,7 @@ import type {
   RegisterStayRequest,
   Ticket,
   Trip,
+  UpdateHubRequest,
   VehicleStatus,
 } from './types';
 
@@ -33,11 +34,13 @@ export const keys = {
   fleetDashboard: ['fleetDashboard'] as const,
   tickets: ['tickets'] as const,
   myTickets: ['tickets', 'mine'] as const,
+  // Under 'tickets', so whatever refreshes the tickets refreshes these too (RIA-1145).
+  closedTickets: (own: boolean) => ['tickets', 'closed', own ? 'mine' : 'all'] as const,
   technicians: ['technicians'] as const,
   stays: ['stays'] as const,
   routes: ['routes'] as const,
   route: (id: string) => ['routes', id] as const,
-  kpis: ['kpis'] as const,
+  kpis: (month: string) => ['kpis', month] as const,
   usageRule: ['usageRule'] as const,
   accounts: ['accounts'] as const,
   accountSearch: (search: string) => ['accounts', search] as const,
@@ -192,6 +195,15 @@ export function useMyTickets(enabled = true) {
   });
 }
 
+/** The closed tickets (RIA-1145): the technician's own, or every one. */
+export function useClosedTickets(own: boolean) {
+  const backend = useBackend();
+  return useQuery({
+    queryKey: keys.closedTickets(own),
+    queryFn: () => (own ? backend.myClosedTickets() : backend.closedTickets()),
+  });
+}
+
 /** The technicians a ticket can be given to (RIA-93); only operators and admins may read them. */
 export function useTechnicians(enabled: boolean) {
   const backend = useBackend();
@@ -225,7 +237,8 @@ export function useCloseTicket() {
   const backend = useBackend();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (ticketId: string) => backend.closeTicket(ticketId),
+    mutationFn: ({ ticketId, note }: { ticketId: string; note: string | undefined }) =>
+      backend.closeTicket(ticketId, note),
     onSuccess: (ticket) => {
       client.setQueryData<Ticket[]>(keys.myTickets, (current) =>
         current?.filter((t) => t.id !== ticket.id),
@@ -243,9 +256,9 @@ export function useStays() {
   return useQuery({ queryKey: keys.stays, queryFn: () => backend.stays() });
 }
 
-export function useKpis() {
+export function useKpis(month: string) {
   const backend = useBackend();
-  return useQuery({ queryKey: keys.kpis, queryFn: () => backend.kpis() });
+  return useQuery({ queryKey: keys.kpis(month), queryFn: () => backend.kpis(month) });
 }
 
 export function useTechMetrics() {
@@ -313,6 +326,31 @@ export function useRegisterHub() {
       void client.invalidateQueries({ queryKey: keys.hubs });
       void client.invalidateQueries({ queryKey: keys.fleetDashboard });
     },
+  });
+}
+
+/** Renames and moves a hub (RIA-1149); the routes and the fleet show its name. */
+export function useUpdateHub() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ hubId, ...request }: UpdateHubRequest & { hubId: string }) =>
+      backend.updateHub(hubId, request),
+    onSuccess: () =>
+      Promise.all(
+        [keys.hubs, keys.routes, keys.fleet].map((queryKey) =>
+          client.invalidateQueries({ queryKey }),
+        ),
+      ),
+  });
+}
+
+export function useRemoveHub() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (hubId: string) => backend.removeHub(hubId),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.hubs }),
   });
 }
 
@@ -404,6 +442,26 @@ export function usePublishRoute() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (request: PublishRouteRequest) => backend.publishRoute(request),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.routes }),
+  });
+}
+
+/** The manager of the route's hotel, or an admin, changes it (RIA-1149). */
+export function useUpdateRoute() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...request }: PublishRouteRequest & { id: string }) =>
+      backend.updateRoute(id, request),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.routes }),
+  });
+}
+
+export function useDeleteRoute() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => backend.deleteRoute(id),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.routes }),
   });
 }

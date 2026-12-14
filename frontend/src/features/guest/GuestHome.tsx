@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
@@ -53,6 +53,11 @@ export default function GuestHome() {
   const errorText = useErrorText();
   const [buyOpen, setBuyOpen] = useState(false);
   const [codeOpen, setCodeOpen] = useState(false);
+  // A button is disabled only once React has drawn the pending request, so a double tap can reach
+  // the handler twice first. The second request would be refused (409) and its error shown over a
+  // trip that did start, so a tap is ignored while a request of its kind is in flight.
+  const startInFlight = useRef(false);
+  const bookInFlight = useRef(false);
 
   const firstName = state.status === 'authenticated' ? (state.user.name ?? '').split(' ')[0] : '';
   const activeTrip = trips.data?.find(isActiveTrip);
@@ -75,7 +80,12 @@ export default function GuestHome() {
       setBuyOpen(true);
       return;
     }
+    if (startInFlight.current) return;
+    startInFlight.current = true;
     start.mutate(vehicleCode, {
+      onSettled: () => {
+        startInFlight.current = false;
+      },
       onSuccess: (trip) => {
         setCodeOpen(false);
         void navigate(PATHS.guestTrip(trip.id), { viewTransition: true });
@@ -108,7 +118,12 @@ export default function GuestHome() {
       setBuyOpen(true);
       return;
     }
+    if (bookInFlight.current) return;
+    bookInFlight.current = true;
     book.mutate(vehicleCode, {
+      onSettled: () => {
+        bookInFlight.current = false;
+      },
       onSuccess: (booking) => toast.success(t('booking.booked', { code: booking.vehicleCode })),
       onError: (error) =>
         toast.error(

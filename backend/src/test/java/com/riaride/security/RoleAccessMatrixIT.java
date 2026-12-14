@@ -100,6 +100,17 @@ class RoleAccessMatrixIT {
           new Endpoint(
               "GET", "/api/v1/stays", "/api/v1/stays", Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
           new Endpoint("POST", "/api/v1/hubs", "/api/v1/hubs", Set.of(Role.OPERATOR, Role.ADMIN)),
+          // Renaming, moving and removing a hub (RIA-1149): the unknown id is a 404 or 400.
+          new Endpoint(
+              "PUT",
+              "/api/v1/hubs/{hubId}",
+              "/api/v1/hubs/" + ANY_ID,
+              Set.of(Role.OPERATOR, Role.ADMIN)),
+          new Endpoint(
+              "DELETE",
+              "/api/v1/hubs/{hubId}",
+              "/api/v1/hubs/" + ANY_ID,
+              Set.of(Role.OPERATOR, Role.ADMIN)),
           new Endpoint(
               "GET",
               "/api/v1/hubs",
@@ -157,6 +168,17 @@ class RoleAccessMatrixIT {
               "/api/v1/routes/{id}",
               "/api/v1/routes/" + ANY_ID,
               Set.of(Role.GUEST, Role.HOTEL_MANAGER, Role.ADMIN)),
+          // Editing and deleting a route (RIA-1149).
+          new Endpoint(
+              "PUT",
+              "/api/v1/routes/{id}",
+              "/api/v1/routes/" + ANY_ID,
+              Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
+          new Endpoint(
+              "DELETE",
+              "/api/v1/routes/{id}",
+              "/api/v1/routes/" + ANY_ID,
+              Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
           new Endpoint("POST", "/api/v1/passes", "/api/v1/passes", Set.of(Role.GUEST)),
           // The guest's passes, closed ones included (bug RIA-1140).
           new Endpoint("GET", "/api/v1/passes", "/api/v1/passes", Set.of(Role.GUEST)),
@@ -209,6 +231,18 @@ class RoleAccessMatrixIT {
               "/api/v1/tickets/{id}/close",
               "/api/v1/tickets/" + ANY_ID + "/close",
               Set.of(Role.TECHNICIAN)),
+          // Closed tickets with their resolution notes (RIA-1145): every one for operators and
+          // admins, and their own for technicians.
+          new Endpoint(
+              "GET",
+              "/api/v1/tickets/closed",
+              "/api/v1/tickets/closed",
+              Set.of(Role.OPERATOR, Role.ADMIN)),
+          new Endpoint(
+              "GET",
+              "/api/v1/tickets/assigned-to-me/closed",
+              "/api/v1/tickets/assigned-to-me/closed",
+              Set.of(Role.TECHNICIAN)),
           // The tickets page's open tickets with their out-of-SLA mark (RIA-95).
           new Endpoint(
               "GET", "/api/v1/tickets", "/api/v1/tickets", Set.of(Role.OPERATOR, Role.ADMIN)),
@@ -257,6 +291,21 @@ class RoleAccessMatrixIT {
               "PUT",
               "/api/v1/hubs/{hubId}/capacity",
               "/api/v1/hubs/not-a-uuid/capacity",
+              Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
+          new Endpoint(
+              "PUT",
+              "/api/v1/hubs/{hubId}",
+              "/api/v1/hubs/not-a-uuid",
+              Set.of(Role.OPERATOR, Role.ADMIN)),
+          new Endpoint(
+              "DELETE",
+              "/api/v1/hubs/{hubId}",
+              "/api/v1/hubs/not-a-uuid",
+              Set.of(Role.OPERATOR, Role.ADMIN)),
+          new Endpoint(
+              "DELETE",
+              "/api/v1/routes/{id}",
+              "/api/v1/routes/not-a-uuid",
               Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
           new Endpoint(
               "PUT",

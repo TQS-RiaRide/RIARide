@@ -30,6 +30,8 @@ public class MaintenanceTicket implements Persistable<UUID> {
 
   public static final int MAX_DESCRIPTION_LENGTH = 500;
 
+  public static final int MAX_RESOLUTION_NOTE_LENGTH = 500;
+
   private static final int MAX_FAULT_CODE_LENGTH = 20;
 
   // A Keycloak user id: a canonical lowercase UUID, 36 characters with hyphens (RIA-93).
@@ -69,6 +71,11 @@ public class MaintenanceTicket implements Persistable<UUID> {
   // compute the time to repair from it (RIA-118).
   @Column(name = "resolved_at")
   private Instant resolvedAt;
+
+  // What the technician wrote about the repair when closing the ticket; null while it is open and
+  // when nothing was written (RIA-1145).
+  @Column(name = "resolution_note", length = MAX_RESOLUTION_NOTE_LENGTH)
+  private String resolutionNote;
 
   // Null until the ticket is marked out of SLA (RIA-95): by SlaBreachJob while it is open, or when
   // it is closed at or after its deadline. Never changed once set.
@@ -183,6 +190,23 @@ public class MaintenanceTicket implements Persistable<UUID> {
   }
 
   /**
+   * Checks a resolution note (RIA-1145) and returns it stripped of surrounding whitespace, or null
+   * when there is none: the note is optional.
+   *
+   * @throws InvalidTicketException when the note is longer than {@link #MAX_RESOLUTION_NOTE_LENGTH}
+   *     characters once stripped, or holds the NUL character, which the database cannot store
+   */
+  public static String validResolutionNote(String note) {
+    var trimmed = note == null ? "" : note.strip();
+    if (trimmed.length() > MAX_RESOLUTION_NOTE_LENGTH || trimmed.indexOf('\0') >= 0) {
+      throw new InvalidTicketException(
+          "resolutionNote",
+          "A resolution note has at most " + MAX_RESOLUTION_NOTE_LENGTH + " characters.");
+    }
+    return trimmed.isEmpty() ? null : trimmed;
+  }
+
+  /**
    * Checks a technician id and returns it unchanged.
    *
    * <p>A technician id comes from the request and goes into the identity provider's request path,
@@ -232,11 +256,13 @@ public class MaintenanceTicket implements Persistable<UUID> {
    * resolution time, which the time-to-repair KPI uses. Whether the bike returns to service is
    * decided by CloseTicketService.
    *
+   * @param resolutionNote what was repaired, or null or blank for no note (RIA-1145)
    * @throws IllegalArgumentException when the technician or the time is null
+   * @throws InvalidTicketException when the note is not a valid resolution note
    * @throws NotAssignedTechnicianException when the ticket is not assigned to this technician
    * @throws TicketNotOpenException when the ticket is already closed
    */
-  public void close(String technicianId, Instant now) {
+  public void close(String technicianId, Instant now, String resolutionNote) {
     if (technicianId == null || now == null) {
       throw new IllegalArgumentException("A close needs a technician and a time");
     }
@@ -246,6 +272,7 @@ public class MaintenanceTicket implements Persistable<UUID> {
     if (status != TicketStatus.OPEN) {
       throw new TicketNotOpenException("Only an open ticket can be closed.");
     }
+    this.resolutionNote = validResolutionNote(resolutionNote);
     this.status = TicketStatus.CLOSED;
     this.resolvedAt = now;
     // Closed late before the job marked it: still out of SLA, never counted as in time (RIA-95).
@@ -349,5 +376,9 @@ public class MaintenanceTicket implements Persistable<UUID> {
 
   public Instant getResolvedAt() {
     return resolvedAt;
+  }
+
+  public String getResolutionNote() {
+    return resolutionNote;
   }
 }

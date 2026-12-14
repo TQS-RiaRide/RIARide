@@ -55,7 +55,10 @@ test.describe('Assign a ticket to a technician @RIA-93', { annotation: STORY }, 
     await expect(
       technicianPage.getByRole('region', { name: 'My open tickets' }).getByText(code),
     ).toBeVisible();
+    // Closing asks for confirmation (RIA-1145); the context closes only once the platform answered.
     await technicianPage.getByRole('button', { name: `Close ticket for ${code}` }).click();
+    await technicianPage.getByRole('button', { name: 'Confirm close' }).click();
+    await expect(technicianPage.getByText(`Ticket for ${code} closed.`)).toBeVisible();
     await context.close();
   });
 
