@@ -4,6 +4,7 @@ import com.riaride.fleet.FaultHandling;
 import com.riaride.fleet.ServiceReturn;
 import com.riaride.fleet.VehicleBatteryTooLowException;
 import com.riaride.fleet.VehicleNotBookableException;
+import com.riaride.telemetry.VehicleTelemetryReceived;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -35,9 +36,10 @@ public class Vehicle implements Persistable<UUID> {
 
   /**
    * How far ahead of the server clock a telemetry timestamp may be (clock skew between the
-   * simulator and the platform); a reading further ahead is ignored.
+   * simulator and the platform); a reading further ahead is ignored. The telemetry module owns the
+   * value, so the telemetry lag applies the same limit (RIA-1159).
    */
-  public static final Duration MAX_CLOCK_AHEAD = Duration.ofMinutes(1);
+  public static final Duration MAX_CLOCK_AHEAD = VehicleTelemetryReceived.MAX_CLOCK_AHEAD;
 
   public static final int MAX_CODE_LENGTH = 32;
 

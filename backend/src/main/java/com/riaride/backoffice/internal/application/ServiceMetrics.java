@@ -22,7 +22,9 @@ import org.springframework.stereotype.Component;
  * platform's current state; the error rate covers the time since startup. The telemetry lag is the
  * latest reading's, until more than {@link #QUIET_LIMIT} passes with no reading: then the feed has
  * stopped, and the lag is the age of the latest reading (RIA-1136). A reading stamped after its
- * reception counts as emitted when it was received, so a clock ahead never hides a stopped feed
+ * reception counts as emitted when it was received, so a clock ahead never hides a stopped feed; a
+ * reading stamped more than {@link VehicleTelemetryReceived#MAX_CLOCK_AHEAD} ahead is left out, as
+ * the fleet ignores it too, so a simulator whose clock is that far ahead shows as a stopped feed
  * (RIA-1159).
  */
 @Component
@@ -67,10 +69,16 @@ public class ServiceMetrics {
     }
   }
 
-  /** Keeps the latest telemetry reading's emission time and when it was received. */
+  /**
+   * Keeps the latest telemetry reading's emission time and when it was received, unless the reading
+   * is stamped too far ahead to be used.
+   */
   @EventListener
   void on(VehicleTelemetryReceived reading) {
     var receivedAt = clock.instant();
+    if (reading.isStampedTooFarAhead(receivedAt)) {
+      return;
+    }
     var emittedAt = reading.emittedAt().isAfter(receivedAt) ? receivedAt : reading.emittedAt();
     latestReading.set(new LatestReading(emittedAt, receivedAt));
   }
