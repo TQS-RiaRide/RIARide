@@ -32,7 +32,9 @@
     "mineTitle": "My open tickets",
     "mineEmptyTitle": "No tickets assigned to you",
     "mineEmptyBody": "Tickets an operator gives you appear here, nearest deadline first.",
-    "loadError": "We could not load the tickets."
+    "loadError": "We could not load the tickets.",
+    "hub": "Hub: {{hub}}",
+    "noHub": "No hub"
   },
   "pending": "The bike is on a trip: it moves to maintenance when the trip ends.",
   "assign": {
@@ -64,6 +66,23 @@
       "unavailable": "The ticket could not be closed right now. Try again in a moment.",
       "sessionExpired": "Your session has ended. Log in again to close the ticket.",
       "unexpected": "The ticket could not be closed. Try again."
+    },
+    "dialog": {
+      "title": "Close ticket for {{code}}?",
+      "description": "Confirm that the repair is done. A closed ticket cannot be reopened.",
+      "note": "Resolution note (optional)",
+      "cancel": "Cancel",
+      "confirm": "Confirm close"
     }
+  },
+  "history": {
+    "title": "Closed tickets",
+    "show": "Show closed tickets",
+    "hide": "Hide closed tickets",
+    "emptyTitle": "No closed tickets",
+    "emptyBody": "Tickets appear here once their repair is done.",
+    "closedOn": "Closed {{date}}",
+    "noNote": "No resolution note",
+    "loadError": "We could not load the closed tickets."
   }
 }

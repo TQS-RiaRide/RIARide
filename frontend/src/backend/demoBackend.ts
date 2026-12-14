@@ -102,6 +102,13 @@ function find<T extends { id: string | null }>(items: readonly T[], id: string, 
   return found;
 }
 
+// The closed tickets, the last one closed first (RIA-1145).
+function closedOf(tickets: readonly Ticket[]): Ticket[] {
+  return tickets
+    .filter((t) => t.status === 'CLOSED')
+    .sort((a, b) => (b.resolvedAt ?? '').localeCompare(a.resolvedAt ?? ''));
+}
+
 export function createDemoBackend({
   latencyMs = 380,
   now = Date.now,
@@ -120,6 +127,13 @@ export function createDemoBackend({
     stays: demoStays(now()).map(parseStay),
     accounts: demoAccounts().map(parseAccount),
     routes: demoRoutes(now()).map(parseRoute),
+  };
+
+  // The hub the ticket's bike is docked at now, as the API names it (RIA-1145).
+  const withHub = (ticket: Ticket): Ticket => {
+    const hubId = state.vehicles.find((v) => v.code === ticket.vehicleCode)?.hubId;
+    const hubName = state.hubs.find((h) => h.id === hubId)?.name;
+    return hubName ? { ...ticket, hubName } : ticket;
   };
 
   const settle = <T>(value: () => T): Promise<T> =>
@@ -373,7 +387,7 @@ export function createDemoBackend({
       });
     },
 
-    tickets: () => settle(() => state.tickets.filter((t) => t.status === 'OPEN')),
+    tickets: () => settle(() => state.tickets.filter((t) => t.status === 'OPEN').map(withHub)),
 
     fleetDashboard: () =>
       settle(() => ({
@@ -429,10 +443,17 @@ export function createDemoBackend({
 
     myTickets: () =>
       settle(() =>
-        state.tickets.filter((t) => t.status === 'OPEN' && t.technicianId === DEMO_TECHNICIAN_ID),
+        state.tickets
+          .filter((t) => t.status === 'OPEN' && t.technicianId === DEMO_TECHNICIAN_ID)
+          .map(withHub),
       ),
 
-    closeTicket(ticketId) {
+    closedTickets: () => settle(() => closedOf(state.tickets)),
+
+    myClosedTickets: () =>
+      settle(() => closedOf(state.tickets).filter((t) => t.technicianId === DEMO_TECHNICIAN_ID)),
+
+    closeTicket(ticketId, resolutionNote) {
       return settle(() => {
         const current = find(state.tickets, ticketId, 'Ticket');
         const vehicle = state.vehicles.find((v) => v.code === current.vehicleCode);
@@ -443,6 +464,7 @@ export function createDemoBackend({
           resolvedAt: at(),
           vehicleStatus: 'AVAILABLE',
           maintenancePending: false,
+          ...(resolutionNote ? { resolutionNote } : {}),
         };
         state.tickets = replace(state.tickets, closed);
         return closed;
@@ -519,7 +541,8 @@ export function createDemoBackend({
       });
     },
 
-    kpis: () => settle(() => DEMO_KPIS),
+    // The sample figures stand for whichever month is asked.
+    kpis: (month = DEMO_KPIS.month) => settle(() => ({ ...DEMO_KPIS, month })),
     techMetrics: () => settle(() => parseTechMetrics(DEMO_TECH_METRICS)),
   };
 }

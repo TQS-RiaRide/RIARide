@@ -10,6 +10,7 @@ import { expectNoSeriousAccessibilityViolations, logIn, switchLanguage } from '.
 // annotations link each result to its story in Xray.
 const KPIS = { type: 'requirements', description: 'RIA-122' };
 const METRICS = { type: 'requirements', description: 'RIA-123' };
+const MONTH = { type: 'requirements', description: 'RIA-1151' };
 
 const BUSINESS = ['Utilization', 'Availability against the SLA', 'Trips per day', 'time to repair'];
 const TECHNICAL = ['API latency, p95', 'Error rate', 'Telemetry lag'];
@@ -68,6 +69,47 @@ test.describe('Service KPIs @RIA-122', { annotation: KPIS }, () => {
 
     await switchLanguage(page, 'pt');
     await expect(page.getByRole('region', { name: 'Indicadores do serviço' })).toBeVisible();
+    await expectNoSeriousAccessibilityViolations(page);
+  });
+});
+
+// The month as Vila Ria counts it, so many months back: "2026-11".
+function monthInVilaRia(monthsBack: number): string {
+  const [year, month] = new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    timeZone: 'Europe/Lisbon',
+  })
+    .format(new Date())
+    .split('-')
+    .map(Number);
+  return new Date(Date.UTC(year, month - 1 - monthsBack, 1)).toISOString().slice(0, 7);
+}
+
+test.describe('Choosing the month @RIA-1151', { annotation: MONTH }, () => {
+  test('the manager chooses the month with the keyboard', async ({ page }) => {
+    await logIn(page, MANAGER_PRAIA);
+    const select = indicators(page).getByRole('combobox', { name: 'Month' });
+    await expect(select).toHaveValue(monthInVilaRia(1));
+    await expect(select.getByRole('option')).toHaveCount(13);
+
+    await select.focus();
+    await page.keyboard.press('ArrowUp');
+
+    await expect(select).toHaveValue(monthInVilaRia(0));
+    await expect(select).toBeFocused();
+    await expect(indicators(page).getByRole('table', { name: /so far/ })).toBeVisible();
+  });
+
+  test('a month without data says so', async ({ page }) => {
+    await logIn(page, MANAGER_PRAIA);
+
+    // A year back is before the platform had any bike or trip.
+    await indicators(page)
+      .getByRole('combobox', { name: 'Month' })
+      .selectOption(monthInVilaRia(12));
+
+    await expect(indicators(page).getByText('There is no data for this month')).toBeVisible();
     await expectNoSeriousAccessibilityViolations(page);
   });
 });
