@@ -17,12 +17,12 @@ REQUIRED_SETTINGS=(
   KEYCLOAK_ADMIN_PASSWORD
   KEYCLOAK_BACKEND_CLIENT_SECRET
   STRIPE_SECRET_KEY
-  GRAFANA_ADMIN_PASSWORD
   DEMO_GUEST_PASSWORD
 )
 # The demo staff accounts (create-demo-users.sh): all required in staging. In production each is
 # optional, so a privileged account exists only where the team chose to set its password.
 STAGING_SETTINGS=(
+  GRAFANA_ADMIN_PASSWORD
   DEMO_ADMIN_PASSWORD
   DEMO_OPERATOR_PASSWORD
   DEMO_TECHNICIAN_PASSWORD
@@ -43,7 +43,8 @@ check_demo_passwords_differ() {
   done
 }
 
-# Sets ENV_NAME, ENV_DIR, TLS_DIR, COMPOSE_PROJECT and DOCKER_SOCKET, and fails if a required setting is missing.
+# Sets ENV_NAME, ENV_DIR, TLS_DIR, COMPOSE_PROJECT, MONITORING_ENABLED and DOCKER_SOCKET, and fails if a
+# required setting is missing.
 load_environment() {
   ENV_NAME="$1"
   case "$ENV_NAME" in
@@ -55,8 +56,16 @@ load_environment() {
   esac
   ENV_DIR="$RIARIDE_ROOT/$ENV_NAME"
   export COMPOSE_PROJECT="riaride-$ENV_NAME"
+  # Monitoring (RIA-175, ADR 0015) runs in staging only until its memory is measured there:
+  # staging and production share a 3.7 GB VM, and the four containers add about 800 MB per stack.
+  # To enable it in production, make this true for production after recording the numbers.
+  MONITORING_ENABLED=false
+  [[ "$ENV_NAME" == staging ]] && MONITORING_ENABLED=true
   if [[ "${DOCKER_HOST:-}" == unix://* ]]; then
     export DOCKER_SOCKET="${DOCKER_HOST#unix://}"
+  elif [[ "$MONITORING_ENABLED" == true ]]; then
+    echo "DOCKER_HOST must be a unix:// URL (the rootless Docker's socket): Alloy needs it to collect logs." >&2
+    exit 1
   fi
   export TLS_DIR="${TLS_DIR:-$ENV_DIR/tls}"
   if [[ ! -f "$TLS_DIR/cert.pem" || ! -f "$TLS_DIR/key.pem" ]]; then
@@ -77,12 +86,17 @@ load_environment() {
   check_demo_passwords_differ
 }
 
-# Docker Compose on the environment's stack, with the deploy override and every profile.
+# Docker Compose on the environment's stack, with the deploy override and its profiles (monitoring
+# only where MONITORING_ENABLED).
 # Alloy collects the logs of this project's containers, through the Docker daemon's socket: the
 # rootless daemon's, which DOCKER_HOST names, not /var/run/docker.sock.
 # --env-file /dev/null: only the process environment counts, never a stray infra/.env.
 stack() {
+  local profiles=(--profile app --profile sim)
+  if [[ "$MONITORING_ENABLED" == true ]]; then
+    profiles+=(--profile monitoring)
+  fi
   docker compose -p "$COMPOSE_PROJECT" --env-file /dev/null \
     -f "$INFRA_DIR/compose.yaml" -f "$INFRA_DIR/compose.deploy.yaml" \
-    --profile app --profile sim --profile monitoring "$@"
+    "${profiles[@]}" "$@"
 }

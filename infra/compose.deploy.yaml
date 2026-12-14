@@ -9,8 +9,8 @@
 #   routes /auth/ to Keycloak and everything else to the frontend (which forwards /api/v1);
 # - Keycloak runs in production mode under /auth, behind the proxy, with PUBLIC_URL as hostname.
 # - the backend runs with the `demo` profile;
-# - the `monitoring` profile (Prometheus, Loki, Alloy, Grafana; RIA-175, ADR 0015) runs per stack,
-#   with no published port: the proxy serves Grafana under /grafana/, with its own login;
+# - the `monitoring` profile (Prometheus, Loki, Alloy, Grafana; RIA-175, ADR 0015) runs in staging
+#   only for now (infra/deploy/lib.sh), with no published port: the proxy serves Grafana under /grafana/, with its own login;
 # - heaps are capped, so both stacks fit the VM (3.7 GB, ADR 0011): without a cap each JVM sizes
 #   its heap from the host's memory, not the container's;
 # Every value comes from the process environment: the Deploy workflow maps the GitHub
@@ -130,9 +130,10 @@ services:
     <<: *deployed
     mem_limit: 192m
     environment:
-      # Not the default "admin", which every login guess starts with.
+      # Required by lib.sh where monitoring runs (staging); empty here so a stack without the
+      # profile (production) still renders. Not the default "admin", which every login guess starts with.
       GF_SECURITY_ADMIN_USER: riaride-admin
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
       # Behind the proxy, under /grafana, and only for who has the login.
       GF_AUTH_ANONYMOUS_ENABLED: "false"
       # No password in an Authorization header: the API takes the session of the login form,
