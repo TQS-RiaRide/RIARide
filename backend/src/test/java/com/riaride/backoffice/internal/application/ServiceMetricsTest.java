@@ -120,15 +120,16 @@ class ServiceMetricsTest {
     assertThat(observedRegistry.get("riaride.telemetry.lag").gauge().value()).isEqualTo(152.4);
   }
 
-  // RIA-1159: a reading stamped ahead of the server clock counts as received now, so once the feed
-  // stops the lag grows from its reception, not from its future emission time.
+  // RIA-1159: a reading stamped ahead of the server clock, within the minute the fleet accepts,
+  // counts as received now, so once the feed stops the lag grows from its reception, not from its
+  // future emission time.
   @Test
   @Requirement("RIA-123")
   void shouldLetTheLagGrowAfterAReadingStampedInTheFutureOnceTelemetryStops() {
     var clock = new TestClock();
     var observedRegistry = new SimpleMeterRegistry();
     var observed = new ServiceMetrics(observedRegistry, clock);
-    observed.on(reading(clock.instant().plus(Duration.ofMinutes(3))));
+    observed.on(reading(clock.instant().plusSeconds(50)));
 
     var received = observed.snapshot().telemetryLagSeconds();
     clock.advance(Duration.ofSeconds(31));
@@ -140,6 +141,39 @@ class ServiceMetricsTest {
     assertThat(stopped).isEqualByComparingTo("31.0");
     assertThat(later).isEqualByComparingTo("151.0");
     assertThat(observedRegistry.get("riaride.telemetry.lag").gauge().value()).isEqualTo(151.0);
+  }
+
+  // RIA-1159: a reading from more than a minute ahead is dropped by the fleet, so it is not a
+  // reading for the lag either. With the simulator's clock that far ahead, no vehicle state changes
+  // and the lag grows from the last reading the fleet could use, as if the feed had stopped.
+  @Test
+  @Requirement("RIA-123")
+  void shouldLeaveOutOfTheLagAReadingStampedMoreThanAMinuteAhead() {
+    var clock = new TestClock();
+    var observedRegistry = new SimpleMeterRegistry();
+    var observed = new ServiceMetrics(observedRegistry, clock);
+    observed.on(reading(clock.instant().minusMillis(1400)));
+
+    clock.advance(Duration.ofSeconds(20));
+    observed.on(reading(clock.instant().plus(Duration.ofMinutes(3))));
+    clock.advance(Duration.ofSeconds(11));
+
+    assertThat(observed.snapshot().telemetryLagSeconds()).isEqualByComparingTo("32.4");
+    assertThat(observedRegistry.get("riaride.telemetry.lag").gauge().value()).isEqualTo(32.4);
+  }
+
+  @Test
+  @Requirement("RIA-123")
+  void shouldKeepInTheLagAReadingStampedExactlyAMinuteAhead() {
+    var clock = new TestClock();
+    var observed = new ServiceMetrics(new SimpleMeterRegistry(), clock);
+    observed.on(reading(clock.instant().minusMillis(1400)));
+
+    clock.advance(Duration.ofSeconds(20));
+    observed.on(reading(clock.instant().plus(Duration.ofMinutes(1))));
+    clock.advance(Duration.ofSeconds(11));
+
+    assertThat(observed.snapshot().telemetryLagSeconds()).isEqualByComparingTo(BigDecimal.ZERO);
   }
 
   @Test

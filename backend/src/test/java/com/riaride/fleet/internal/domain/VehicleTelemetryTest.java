@@ -125,8 +125,6 @@ class VehicleTelemetryTest {
     assertThat(vehicle.isBookable(policy)).isTrue();
   }
 
-  // The ride's last readings say UNLOCKED; once docked, the bike is offered again before the
-  // next reading arrives, as it is locked at the hub when the trip ends.
   // RIA-1159: the listener learns why a reading was not applied, so the clock rule lives here only.
   @Requirement("RIA-58")
   @Test
@@ -180,6 +178,8 @@ class VehicleTelemetryTest {
     assertThat(outcome).isEqualTo(TelemetryOutcome.APPLIED);
   }
 
+  // The ride's last readings say UNLOCKED; once docked, the bike is offered again before the
+  // next reading arrives, as it is locked at the hub when the trip ends.
   @Requirement("RIA-58")
   @Test
   void shouldBeBookableOnceItsRideEndsBeforeTheNextReading() {
