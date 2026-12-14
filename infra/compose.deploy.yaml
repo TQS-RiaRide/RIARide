@@ -135,6 +135,9 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD}
       # Behind the proxy, under /grafana, and only for who has the login.
       GF_AUTH_ANONYMOUS_ENABLED: "false"
+      # No password in an Authorization header: the API takes the session of the login form,
+      # which the proxy rate-limits, so /grafana/api/ cannot be used to guess the password.
+      GF_AUTH_BASIC_ENABLED: "false"
       GF_SERVER_ROOT_URL: ${PUBLIC_URL:?set the PUBLIC_URL variable of the GitHub environment}/grafana/
       GF_SERVER_SERVE_FROM_SUB_PATH: "true"
     volumes:
