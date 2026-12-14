@@ -82,6 +82,25 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
       """)
   List<MaintenanceTicket> findOpen();
 
+  /** Returns every closed ticket, the last one closed first and then by id (RIA-1145). */
+  @Query(
+      """
+      select t from MaintenanceTicket t
+      where t.status = com.riaride.maintenance.internal.domain.TicketStatus.CLOSED
+      order by t.resolvedAt desc, t.id asc
+      """)
+  List<MaintenanceTicket> findClosed();
+
+  /** Returns a technician's closed tickets, in the order of {@link #findClosed} (RIA-1145). */
+  @Query(
+      """
+      select t from MaintenanceTicket t
+      where t.technicianId = :technicianId
+        and t.status = com.riaride.maintenance.internal.domain.TicketStatus.CLOSED
+      order by t.resolvedAt desc, t.id asc
+      """)
+  List<MaintenanceTicket> findClosedByTechnicianId(@Param("technicianId") String technicianId);
+
   /**
    * Returns whether a ticket was already opened for this fault message (RIA-97): a fault is
    * delivered at least once, so a redelivery must not open a second ticket.

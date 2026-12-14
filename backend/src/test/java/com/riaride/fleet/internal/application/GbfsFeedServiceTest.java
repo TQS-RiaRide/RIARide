@@ -49,7 +49,7 @@ class GbfsFeedServiceTest {
     return vehicle;
   }
 
-  @Requirement("RIA-1116")
+  @Requirement("RIA-53")
   @Test
   void shouldCountOnlyTheBikesAGuestCanBookAsAvailable() {
     var reserved = at(farol, "EB-704", 90);
@@ -76,7 +76,7 @@ class GbfsFeedServiceTest {
             new Station(farol.getId(), "Farol da Barra", 40.6431, -8.7476, 6, 2, 3, 1));
   }
 
-  @Requirement("RIA-1116")
+  @Requirement("RIA-53")
   @Test
   void shouldReadNoBikeWhenThereIsNoHub() {
     when(hubs.findAll()).thenReturn(List.of());
@@ -86,7 +86,7 @@ class GbfsFeedServiceTest {
   }
 
   // The stations' fixed details need no bike.
-  @Requirement("RIA-1116")
+  @Requirement("RIA-53")
   @Test
   void shouldGiveTheHubsDetailsWithoutReadingTheirBikes() {
     when(hubs.findAll()).thenReturn(List.of(farol, centro));
@@ -101,7 +101,7 @@ class GbfsFeedServiceTest {
     verifyNoInteractions(vehicles);
   }
 
-  @Requirement("RIA-1116")
+  @Requirement("RIA-53")
   @Test
   void shouldGiveTheTimeToTheSecond() {
     assertThat(service.now()).isEqualTo(READ_AT);
