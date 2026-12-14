@@ -1,0 +1,114 @@
+name: E2E smoke
+
+# The core guest flow in the real UI, against the Compose stack, on every pull request to main
+# (the release of dev): sign up, buy a pass, book a bike, start a trip and end it at a hub. Five
+# Playwright tests tagged @smoke, a few minutes instead of the full suite of e2e.yml, which stays
+# nightly, on demand and on each iteration tag (QA Manual 5.3). Being a required check of main
+# (QA Manual 4.1), a release that breaks the main flow cannot be merged. Pull requests to dev
+# are not slowed by it. Every password is generated for the run and never leaves it.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: E2E smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Generate infra/.env with passwords for this run only
+        run: |
+          secret() { openssl rand -hex 24; }
+          dev_password="$(secret)"
+          echo "::add-mask::$dev_password"
+          {
+            echo "POSTGRES_PASSWORD=$(secret)"
+            echo "KEYCLOAK_DB_PASSWORD=$(secret)"
+            echo "KEYCLOAK_ADMIN_USERNAME=admin"
+            echo "KEYCLOAK_ADMIN_PASSWORD=$(secret)"
+            echo "DEV_USER_PASSWORD=$dev_password"
+          } > infra/.env
+          echo "DEV_USER_PASSWORD=$dev_password" >> "$GITHUB_ENV"
+
+      - name: Start the stack (database, Keycloak, broker, backend, frontend)
+        run: docker compose -f infra/compose.yaml --profile app up -d --build --wait --wait-timeout 300
+
+      - name: Create the synthetic dev users
+        run: infra/keycloak/create-dev-users.sh
+
+      # Guest sign-up goes through the Keycloak Admin API with the riaride-backend client, whose
+      # secret Keycloak generates on realm import; the backend is started again to read it.
+      - name: Give the backend its Keycloak client secret
+        run: |
+          infra/keycloak/backend-client-secret.sh
+          echo "::add-mask::$(sed -n 's/^KEYCLOAK_BACKEND_CLIENT_SECRET=//p' infra/.env)"
+          docker compose -f infra/compose.yaml --profile app up -d --wait --wait-timeout 120 backend
+
+      # Buying a pass needs a Stripe test mode key (ADR 0008). A repository secret, since the
+      # staging environment's secret is only for deployments from main. Without it the purchase
+      # tests fail, as they should. Only a test mode key is accepted: a pull request labelled `e2e`
+      # runs its branch's code with it, which can charge nothing real. Keep it a key of its own,
+      # never the one of staging, so anyone who can label a pull request reads nothing else.
+      - name: Give the backend the Stripe test mode key
+        env:
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+        run: |
+          if [[ "$STRIPE_SECRET_KEY" != sk_test_* ]]; then
+            echo "::warning::STRIPE_SECRET_KEY is not a test mode key; the tests that buy a pass will fail."
+            exit 0
+          fi
+          printf 'STRIPE_SECRET_KEY=%s\n' "$STRIPE_SECRET_KEY" >> infra/.env
+          docker compose -f infra/compose.yaml --profile app up -d --wait --wait-timeout 120 backend
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      # No dependency needs an install script, so none runs; the browser comes from the Playwright
+      # version locked in package-lock.json, never from a package npx would fetch.
+      - name: Install Playwright and Chromium
+        working-directory: e2e
+        # No dependency needs an install script, and the Playwright CLI is the locked one in
+        # node_modules, so nothing is fetched or run beyond package-lock.json.
+        run: |
+          npm ci --ignore-scripts
+          ./node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Type check
+        working-directory: e2e
+        run: npm run typecheck
+
+      - name: Run the smoke tests
+        working-directory: e2e
+        run: npm run test:smoke
+
+      - name: Upload the Playwright report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-smoke-report
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+          retention-days: 14
+
+      - name: Show the logs of the stack
+        if: failure()
+        run: docker compose -f infra/compose.yaml --profile app logs --no-color --tail 200
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose -f infra/compose.yaml --profile app down -v
