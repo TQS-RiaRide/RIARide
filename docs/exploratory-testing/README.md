@@ -55,7 +55,7 @@ A member does not explore their own story when another charter is available, so 
 | Inês | [Pass activation, expiry and overtime](charters/i3-ines-pass-expiry-and-overtime.md) | Done: RIA-190, RIA-191 |
 | Maria | [Trips under contention](charters/i3-maria-trips-under-contention.md) | Done by an agent through the API: no bugs |
 | Martim | [Guest flow with the keyboard only](charters/i3-martim-keyboard-only-guest-flow.md) | Keyboard part done by an agent; VoiceOver part to do |
-| Tomás | [Roles and the bike lifecycle](charters/i3-tomas-roles-and-bike-lifecycle.md) | Planned |
+| Tomás | [Roles and the bike lifecycle](charters/i3-tomas-roles-and-bike-lifecycle.md) | Agent run (about 25 min) through the API, not the member's 60-minute session, which is still to do: no bugs, three questions for the Product Owner |
 
 ### I4
 
@@ -64,13 +64,13 @@ A member does not explore their own story when another charter is available, so 
 | Inês | [The hotel backoffice, its rules and its KPIs](charters/i4-ines-hotel-backoffice.md) | Agent run (about 15 min), not the member's 60-minute session, which is still to do: RIA-1130, RIA-1131, RIA-1132, RIA-1133 |
 | Maria | [Faults from telemetry, tickets and the SLA](charters/i4-maria-faults-tickets-and-sla.md) | Planned |
 | Martim | [The guest's pass, trips and charges with a screen reader](charters/i4-martim-guest-money-with-a-screen-reader.md) | Planned |
-| Tomás | [Booking and riding with the keyboard only, in Portuguese](charters/i4-tomas-keyboard-only-booking-in-portuguese.md) (this iteration's keyboard-only guest session) | Planned |
+| Tomás | [Booking and riding with the keyboard only, in Portuguese](charters/i4-tomas-keyboard-only-booking-in-portuguese.md) (this iteration's keyboard-only guest session) | Agent run in Playwright (about 15 min), not the member's 60-minute session, which is still to do: two medium findings (radio and tab lists without arrow keys, the end-of-trip dialog when a hub fills), four low |
 
 ### I5
 
 | Member | Charter | Status |
 |---|---|---|
 | Inês | [The bike's state from telemetry](charters/i5-ines-telemetry-state-from-the-simulator.md) | Agent run (about 10 min) and a session conducted by Inês with AI (about 22 min), not the member's 60-minute session, which is still to do: RIA-1134, RIA-1135, RIA-1136, RIA-1137, RIA-1158, RIA-1159 |
-| Maria | [Suggested routes and a full hub, with the keyboard only](charters/i5-maria-keyboard-only-routes-and-full-hubs.md) (this iteration's keyboard-only guest session) | Planned |
+| Maria | [Suggested routes and a full hub, with the keyboard only](charters/i5-maria-keyboard-only-routes-and-full-hubs.md) (this iteration's keyboard-only guest session) | Agent run in Playwright at 195 px (about 10 min), not the member's 60-minute session, which is still to do: one low finding, one question |
 | Martim | [A whole stay on staging](charters/i5-martim-a-whole-stay-on-staging.md) | Planned |
 | Tomás | [Account administration and live sessions](charters/i5-tomas-account-administration-and-roles.md) | Planned |

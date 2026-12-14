@@ -3,6 +3,7 @@ package com.riaride.trips.internal.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -247,6 +248,7 @@ class StartTripApiIT {
     assertThat(statuses).containsExactlyInAnyOrder(202, 409);
     assertThat(tripsInProgress()).isEqualTo(1);
     assertThat(bikeStatus("EB-201")).isEqualTo("RESERVED");
+    verify(vehicleCommands, times(1)).unlock("EB-201");
   }
 
   private List<Integer> startTogether(

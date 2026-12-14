@@ -47,6 +47,9 @@ public class CloseTicketService {
    * <p>None of the exceptions changes the ticket or the bike.
    *
    * @param technicianId the Keycloak user id of the technician closing the ticket
+   * @param resolutionNote what was repaired, or null for no note (RIA-1145)
+   * @throws com.riaride.maintenance.internal.domain.InvalidTicketException when the note is not a
+   *     valid resolution note, checked before anything is read
    * @throws TicketNotFoundException when no ticket has this id
    * @throws com.riaride.maintenance.internal.domain.NotAssignedTechnicianException when the ticket
    *     is not assigned to this technician
@@ -54,14 +57,15 @@ public class CloseTicketService {
    *     already closed
    */
   @Transactional
-  public MaintenanceTicket close(UUID ticketId, String technicianId) {
+  public MaintenanceTicket close(UUID ticketId, String technicianId, String resolutionNote) {
+    var note = MaintenanceTicket.validResolutionNote(resolutionNote);
     var vehicleId = tickets.findVehicleIdById(ticketId).orElseThrow(TicketNotFoundException::new);
     fleet.lock(vehicleId);
     // The ticket may have been removed while the bike's lock was awaited: still a 404.
     var ticket = tickets.findByIdForUpdate(ticketId).orElseThrow(TicketNotFoundException::new);
     // Read once the rows are locked; timestamptz keeps microseconds, so the answer shows the time
     // as it is stored.
-    ticket.close(technicianId, clock.instant().truncatedTo(ChronoUnit.MICROS));
+    ticket.close(technicianId, clock.instant().truncatedTo(ChronoUnit.MICROS), note);
     if (!tickets.existsByVehicleIdAndStatusAndIdNot(
         ticket.getVehicleId(), TicketStatus.OPEN, ticket.getId())) {
       fleet.returnToService(ticket.getVehicleId());

@@ -32,6 +32,7 @@ Nothing secret is stored on the VM or in the repository. Each GitHub environment
 | `KEYCLOAK_ADMIN_PASSWORD` | secret | `openssl rand -hex 24` | another one |
 | `KEYCLOAK_BACKEND_CLIENT_SECRET` | secret | `openssl rand -hex 24` | another one |
 | `STRIPE_SECRET_KEY` | secret | Stripe **test mode** key (`sk_test_...`) | same or another test key |
+| `GRAFANA_ADMIN_PASSWORD` | secret | admin login of Grafana at `<PUBLIC_URL>/grafana/`, for example `openssl rand -base64 18` | not used: monitoring is off in production for now |
 | `DEMO_GUEST_PASSWORD` | secret | password of `guest.demo`, for example `openssl rand -base64 18` | another one |
 | `DEMO_ADMIN_PASSWORD` | secret | password of `admin.riaride` | another one, optional |
 | `DEMO_OPERATOR_PASSWORD` | secret | password of `operator.rodaleve` | another one, optional |
@@ -97,7 +98,7 @@ sudo infra/deploy/bootstrap-vm.sh <vm-hostname>
 - installs Docker Engine and the Compose plugin from Docker's apt repository;
 - creates the user `riaride-deploy`, with no sudo, and runs **rootless Docker** for it. It also disables the root daemon, so neither the runner nor its jobs are root-equivalent;
 - allows unprivileged ports from 443 (`net.ipv4.ip_unprivileged_port_start=443`);
-- creates `/srv/riaride/{staging,production}/tls` (mode 700) with a self-signed certificate for the hostname;
+- creates `/srv/riaride/{staging,production}/tls` with a self-signed certificate for the hostname. The edge proxy runs as the unprivileged `nginx` user, so on every run the script sets the directory to mode 750 and `key.pem` to mode 640, group-owned by the host gid that rootless Docker maps to the container's gid 101 (`/etc/subgid` start + 100). **Rerun the script on the VM once before deploying a proxy image that runs as `nginx`**, so the keys already there become readable;
 - installs the GitHub Actions runner (checksum verified) as a service running as `riaride-deploy`, in the organization's runner group `riaride-deploy` (`RUNNER_GROUP`) with the label `riaride-deploy`;
 - checks memory and outbound HTTPS to GitHub and GHCR.
 
@@ -134,3 +135,7 @@ Most tasks need no SSH: "Run workflow" on Deploy (redeploy or roll back to an im
 | Renew a certificate | Remove `/srv/riaride/<env>/tls/*.pem`, rerun `bootstrap-vm.sh`, then redeploy |
 
 The VM (`deti-tqs-10.ua.pt`) has 3.7 GB of memory and 2 vCPUs. To fit both stacks, `compose.deploy.yaml` caps the JVM heaps (backend 384 MB, Keycloak 448 MB), `bootstrap-vm.sh` adds 4 GB of swap, and Release stops staging once production is deployed; the next commit on `main` starts it again (ADR 0011).
+
+## Monitoring
+
+Staging runs the `monitoring` profile (ADR 0015); production does not yet (`MONITORING_ENABLED` in `lib.sh`), because staging and production share a 3.7 GB VM and the real memory is unmeasured: measure on staging, record it in the architecture's section 13, then enable it for production. The profile is Prometheus, Loki, Alloy and Grafana, with no published port. Grafana is at `<PUBLIC_URL>/grafana/`, login `riaride-admin` with `GRAFANA_ADMIN_PASSWORD`, with the "RiaRide technical metrics" and "RiaRide deployment" dashboards. Alloy reads the logs of the stack's containers through the rootless Docker socket (`DOCKER_HOST`), and `deploy.sh` checks `/grafana/api/health` in its smoke test. Staging deploys fail until the secret exists in the `staging` environment, and when `DOCKER_HOST` is not a `unix://` URL. Each deploy resets Grafana's password to the secret's value, so rotating it needs only a redeploy. Alloy has no access to the Docker socket: a `docker-socket-proxy` container holds it and answers only read requests for containers, and shares an internal network with Alloy alone (it can read every container's environment). Grafana's basic auth is off, so the password goes only through the rate-limited login form. The proxy limits login attempts to 5 a minute per address. Prometheus keeps 7 days of metrics and Loki 7 days of logs; the four containers are capped at about 800 MB together.

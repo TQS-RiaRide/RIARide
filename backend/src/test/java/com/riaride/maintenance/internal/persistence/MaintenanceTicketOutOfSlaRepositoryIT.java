@@ -98,7 +98,7 @@ class MaintenanceTicketOutOfSlaRepositoryIT {
     tickets.saveAndFlush(marked);
     var closed = openTicket(OPENED_AT);
     closed.assignTo(BRUNO, OPENED_AT.plusSeconds(60));
-    closed.close(BRUNO, OPENED_AT.plus(Duration.ofHours(2)));
+    closed.close(BRUNO, OPENED_AT.plus(Duration.ofHours(2)), null);
     tickets.saveAndFlush(closed);
 
     assertThat(tickets.findIdsOfOpenUnmarkedDueBy(OPENED_AT.plus(Duration.ofHours(30)))).isEmpty();
@@ -109,7 +109,7 @@ class MaintenanceTicketOutOfSlaRepositoryIT {
   void shouldListOnlyOpenTicketsEarliestDeadlineFirst() {
     var closed = openTicket(OPENED_AT.minus(Duration.ofHours(1)));
     closed.assignTo(BRUNO, OPENED_AT);
-    closed.close(BRUNO, OPENED_AT.plus(Duration.ofHours(1)));
+    closed.close(BRUNO, OPENED_AT.plus(Duration.ofHours(1)), null);
     tickets.saveAndFlush(closed);
     var later = openTicket(OPENED_AT.plus(Duration.ofHours(2)));
     var earlier = openTicket(OPENED_AT);
