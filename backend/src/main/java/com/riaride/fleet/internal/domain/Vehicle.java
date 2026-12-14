@@ -363,7 +363,8 @@ public class Vehicle implements Persistable<UUID> {
    * never make a low-battery bike bookable again (BR12). A reading stamped more than
    * MAX_CLOCK_AHEAD (1 minute) after the server's now is ignored too: the timestamp comes from the
    * simulator's clock, and a reading from the future would otherwise hide every correct reading
-   * until that time.
+   * until that time. A reading up to that minute ahead is applied, but its time is kept as the
+   * server's now at most, so the correct readings after it are not ignored as older (RIA-1158).
    *
    * @param level the reported battery level
    * @param readAt when the simulator took the reading
@@ -374,7 +375,7 @@ public class Vehicle implements Persistable<UUID> {
       return;
     }
     this.batteryPct = level.percent();
-    this.lastTelemetryAt = readAt;
+    this.lastTelemetryAt = boundedByNow(readAt, now);
   }
 
   /**
@@ -391,7 +392,7 @@ public class Vehicle implements Persistable<UUID> {
       return;
     }
     this.batteryPct = reading.battery().percent();
-    this.lastTelemetryAt = reading.readAt();
+    this.lastTelemetryAt = boundedByNow(reading.readAt(), now);
     this.lastTelemetryMessageId = reading.messageId();
     this.lockState = reading.lockState();
     this.reportedHubId = reading.reportedHubId();
@@ -403,6 +404,11 @@ public class Vehicle implements Persistable<UUID> {
   private boolean isCurrent(Instant readAt, Instant now) {
     return !readAt.isAfter(now.plus(MAX_CLOCK_AHEAD))
         && (lastTelemetryAt == null || !readAt.isBefore(lastTelemetryAt));
+  }
+
+  // A clock slightly ahead must not hide the readings after it (RIA-1158).
+  private static Instant boundedByNow(Instant readAt, Instant now) {
+    return readAt.isAfter(now) ? now : readAt;
   }
 
   /** Returns the latest battery reading, or null before the first telemetry reading. */
