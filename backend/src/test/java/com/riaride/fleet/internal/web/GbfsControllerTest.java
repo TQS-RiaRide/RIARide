@@ -41,7 +41,7 @@ class GbfsControllerTest {
     return controller.discovery().data().feeds().stream().map(GbfsController.Feed::url).toList();
   }
 
-  @Requirement("RIA-1116")
+  @Requirement("RIA-53")
   @Test
   void shouldLinkEveryFileAtThePublicAddressWhenItIsSet() {
     when(feed.now()).thenReturn(NOW);
@@ -56,7 +56,7 @@ class GbfsControllerTest {
 
   // Without a public address the links name the host the request reached, here the backend's
   // internal one, which is why the deployment must set it.
-  @Requirement("RIA-1116")
+  @Requirement("RIA-53")
   @Test
   void shouldLinkEveryFileAtTheRequestsAddressWhenNoPublicAddressIsSet() {
     when(feed.now()).thenReturn(NOW);
@@ -71,7 +71,7 @@ class GbfsControllerTest {
   }
 
   // GBFS v3.0: every translatable field in each language of system_information (pt and en).
-  @Requirement("RIA-1116")
+  @Requirement("RIA-53")
   @Test
   void shouldNameEachStationInEveryLanguageOfTheSystem() {
     when(feed.now()).thenReturn(NOW);
@@ -90,7 +90,7 @@ class GbfsControllerTest {
 
   // Only station_status needs the bikes; the other files are public too, so they read no more
   // than they show.
-  @Requirement("RIA-1116")
+  @Requirement("RIA-53")
   @Test
   void shouldReadTheBikesOnlyForTheStationStatus() {
     when(feed.now()).thenReturn(NOW);

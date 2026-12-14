@@ -58,7 +58,7 @@ Details in [`infra/deploy/README.md`](infra/deploy/README.md). When CI passes on
 | One-time VM setup (over SSH, eduroam or VPN) | `sudo infra/deploy/bootstrap-vm.sh <vm-hostname>` |
 | Redeploy or roll back | Run the `Deploy` workflow (environment, image tag `sha-<commit>` or `iter<n>`) |
 | Logs or take a stack down | Run the `Logs` or `Clean` workflow |
-| Lint the workflows and deploy scripts | `actionlint` and `shellcheck -x infra/deploy/*.sh` |
+| Lint the workflows and deploy scripts (the `Infra lint` workflow also checks the Dockerfiles with hadolint, that both Compose stacks resolve, and the Prometheus config and Grafana dashboards, on every change to them; it is not part of `CI result`) | `actionlint` and `shellcheck -x infra/deploy/*.sh` |
 
 ### Frontend commands
 
@@ -88,6 +88,7 @@ Run from `e2e/` against the Compose stack started with the `app` profile, after 
 |---|---|
 | Install | `npm ci` then `npx playwright install chromium` |
 | Run (Playwright and axe) | `npm test` |
+| Smoke (5 tests tagged `@smoke`: sign-up, buy a pass, book, start, end; runs in CI on every pull request to `main`) | `npm run test:smoke` |
 | On demand in CI | Add the label `e2e` to the pull request, or `gh workflow run e2e.yml --ref <branch>` once the workflow is on `main`; it also runs on each iteration tag. It reads the repository secret `STRIPE_SECRET_KEY` (test mode) |
 
 ### Load tests

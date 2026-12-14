@@ -9,7 +9,8 @@
 # - Docker Engine with the Compose plugin, in rootless mode for the user riaride-deploy, so the
 #   runner is not root-equivalent; the system-wide (root) daemon is disabled;
 # - unprivileged ports from 443, so the rootless edge proxies can listen on 443 and 8443;
-# - /srv/riaride/{staging,production}/tls with a self-signed certificate (the secrets are not
+# - /srv/riaride/{staging,production}/tls with a self-signed certificate, readable by the proxy's
+#   nginx user through the group (the secrets are not
 #   on the VM: they are GitHub environment secrets, passed to each deploy job);
 # - the GitHub Actions runner, as a service running as riaride-deploy, in the runner group
 #   RUNNER_GROUP (default riaride-deploy; see infra/deploy/README.md) with the label riaride-deploy.
@@ -108,6 +109,15 @@ as_deploy_user systemctl --user enable --now docker
 DOCKER_HOST="unix:///run/user/$deploy_uid/docker.sock"
 
 step "Environment directories and self-signed certificates"
+# Rootless Docker maps container gid N (N >= 1) to the host gid SUBGID_START + N - 1, taken from the
+# deploy user's range in /etc/subgid. The nginx group of the proxy image is gid 101.
+NGINX_CONTAINER_GID=101
+subgid_start="$(awk -F: -v u="$DEPLOY_USER" '$1 == u { print $2; exit }' /etc/subgid)"
+if [[ -z "$subgid_start" ]]; then
+  echo "No subordinate gid range for $DEPLOY_USER in /etc/subgid." >&2
+  exit 1
+fi
+NGINX_GID=$((subgid_start + NGINX_CONTAINER_GID - 1))
 for env in staging production; do
   dir="$RIARIDE_ROOT/$env"
   install -d -m 700 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$dir" "$dir/tls"
@@ -119,6 +129,12 @@ for env in staging production; do
     chmod 600 "$dir/tls/key.pem"
     echo "Created a self-signed certificate for $VM_HOSTNAME in $dir/tls"
   fi
+  # The edge proxy runs as the nginx user (uid/gid 101 in the image). Under rootless Docker that
+  # gid is the host gid NGINX_GID (see above), so the group, not the owner, must read the key. Done
+  # on every run, so keys created by earlier runs are fixed too.
+  chgrp "$NGINX_GID" "$dir/tls" "$dir/tls/key.pem" "$dir/tls/cert.pem"
+  chmod 750 "$dir/tls"
+  chmod 640 "$dir/tls/key.pem"
 done
 
 step "GitHub Actions runner"

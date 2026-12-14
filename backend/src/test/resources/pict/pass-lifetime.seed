@@ -1,0 +1,3 @@
+PassType	StayEndsAfter	Used	ProbeMinutes
+THREE_DAY	4321	yes	0
+THREE_DAY	12000	yes	-1
