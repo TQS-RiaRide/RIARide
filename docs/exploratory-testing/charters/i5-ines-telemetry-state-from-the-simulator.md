@@ -59,3 +59,25 @@ Questions for the Product Owner:
 | Next charter | The fleet's telemetry over a longer run on staging: the simulator restarted or the broker down while trips are in progress |
 
 Everything else matched the rules: no booking below 20 % and none after a trip that ended below it (BR12); an unanswered unlock fails the trip and keeps the booking, and a late unlock is locked again (BR13); repeated, older, far-future and invalid readings are ignored or dropped with a warning; a fault older than the last reading still opens one ticket, once per fault id; and a fault on a reserved bike sends it to maintenance and cancels the booking.
+
+## Debrief: second session
+
+**Conducted by Inês with AI.** Inês chose the direction at each checkpoint, and Claude (`ai:assisted`) ran the steps and reported the results.
+- Method: as in the first session, with the simulator stopped, we answered as the bikes with `mosquitto_pub` and `mosquitto_sub`. We restarted the simulator for the full flow at the end.
+- Checks: the API, the database, Prometheus, and screenshots of the operator's Fleet page and the hotel backoffice (Playwright).
+- Date and build: 13 December 2026, `dev` at `e8359027`, demo data.
+
+| Field | Value |
+|---|---|
+| Session notes | [RIA-142, comment of 13 December](https://riaride.atlassian.net/browse/RIA-142?focusedCommentId=10228) |
+| Time spent on the charter / off it / on setup | About 22 / 0 / 10 min (two idle gaps not counted) |
+| Bugs | [RIA-1158](https://riaride.atlassian.net/browse/RIA-1158) (High): a reading stamped up to 1 minute ahead hides the correct readings after it, so a bike below 20 % stays bookable (BR12). [RIA-1159](https://riaride.atlassian.net/browse/RIA-1159): a reading stamped in the future keeps the telemetry lag at 0 s while telemetry is stopped |
+| New automated tests | To come with the fixes: a reading ahead of the server clock followed by a current one (RIA-1158), and the lag after a future reading with no later one (RIA-1159). Also not yet tested: the adapter accepts a telemetry message with no `hubId`, which the schema requires |
+| Open questions | For the Product Owner, in the session notes: <ul><li>the guest held to the same bike for 15 min after a failed unlock;</li><li>no alert for a bike unlocked away from any hub with no trip;</li><li>"Available" shown for bikes that cannot be booked;</li><li>a fleet-wide lag;</li><li>no low-battery bike in the demo while the simulator runs;</li><li>"E2E hub" hubs in the data</li></ul> |
+| Next charter | The same as the first session's |
+
+Checked again and matching the rules:
+- The fixes for RIA-1134, RIA-1135 and RIA-1136 work.
+- BR12 and BR13 work, including a stale UNLOCKED reading that does not confirm an unlock.
+- Faults work, including a fault in the middle of a trip, which sends the bike to maintenance when the trip ends.
+- The full flow with the simulator works: book, start, end at another hub.
