@@ -13,7 +13,7 @@
 #   its heap from the host's memory, not the container's;
 # - with MONITORING_ENABLED=true (a variable of the GitHub environment) Prometheus, Loki, Alloy
 #   and Grafana run too (profile `monitoring`, RIA-1684): Grafana is served by the edge proxy
-#   under /grafana/ and the others publish nothing. Their Go memory is capped with GOMEMLIMIT.
+#   under /grafana/, behind its login, and the others publish nothing. Their Go memory is capped with GOMEMLIMIT.
 # Every value comes from the process environment: the Deploy workflow maps the GitHub
 # environment's secrets and variables into the job (infra/deploy/README.md).
 
@@ -129,6 +129,9 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
       GF_SERVER_ROOT_URL: ${PUBLIC_URL}/grafana/
       GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      # The base compose.yaml allows anonymous viewers for the local stack; deployed, the logs
+      # and metrics need a login: the admin, or a Viewer user the admin creates (deploy/README.md).
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
       GF_SECURITY_COOKIE_SECURE: "true"
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
