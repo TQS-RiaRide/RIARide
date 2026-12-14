@@ -199,7 +199,7 @@ services:
     # Reads the logs of this Compose project's containers from Docker and sends them to Loki,
     # labelled with their service (RIA-175).
     profiles: [monitoring]
-    image: grafana/alloy:v1.10.0
+    image: grafana/alloy:v1.22.1
     command: ["run", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
     volumes:
       - ./monitoring/alloy.alloy:/etc/alloy/config.alloy:ro
