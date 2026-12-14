@@ -126,8 +126,8 @@ class TechniciansApiIT {
             .getResponse()
             .getContentAsString();
 
-    // The trace id is random hex and can hold "403", so only the texts of the problem are checked.
-    String texts = JsonPath.<String>read(body, "$.title") + JsonPath.<String>read(body, "$.detail");
-    assertThat(texts).doesNotContain("Keycloak").doesNotContain("403");
+    // The trace id is random hex and can hold "403", so only that field is left out of the check.
+    String problem = JsonPath.parse(body).delete("$.traceId").jsonString();
+    assertThat(problem).doesNotContain("Keycloak").doesNotContain("403");
   }
 }
