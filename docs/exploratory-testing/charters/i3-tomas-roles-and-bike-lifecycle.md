@@ -31,6 +31,8 @@
 - Users and data: tokens for the synthetic users from `infra/keycloak/create-dev-users.sh` (`riaride-dev-cli` client); hubs and bikes registered as `operator.rodaleve`
 - Tools: REST client, JWT decoder, backend logs
 
+## Debrief
+
 **Run by an agent.** This session was run by Claude (`ai:assisted`) on Tomás's charter, on 14 December 2026, through the REST API with a driver script and one token per synthetic role (`riaride-dev-cli`). It is not the member's own 60-minute session, which is still to do: a person finds what an agent does not look for. Build: `dev` at `df7c280b` with the fix of [PR #254](https://github.com/TQS-RiaRide/RIARide/pull/254) applied locally (`e57565ba`), since Keycloak 26.8.2 refuses guest sign-up without it; local Compose stack with `--profile app --profile sim` and `SPRING_PROFILES_ACTIVE=demo`. Nothing was posted to Jira: the findings below are for the team to open as bugs.
 
 | Field | Value |
