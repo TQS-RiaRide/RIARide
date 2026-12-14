@@ -6,6 +6,7 @@ feeds a JUnit parameterized test.
 | Model | Cases | Test |
 |---|---|---|
 | `overtime.pict` | `overtime-cases.csv` | `OvertimePairwiseTest`: BR7 to BR9, the overtime of a trip, from the maximum trip duration, the grace period, the pass expiry and the trip length |
+| `pass-lifetime.pict` | `pass-lifetime-cases.csv` | `PassLifetimePairwiseTest`: BR1, BR2 and BR4, when a pass ends, is usable and is closed, from its type, the end of the stay, whether the first trip happened and when it is looked at |
 
 ## Regenerate
 
@@ -13,7 +14,8 @@ Install [PICT](https://github.com/microsoft/pict) (build with `make`) and Python
 directory:
 
 ```bash
-./generate.sh
+./generate.sh                 # overtime
+./generate-pass-lifetime.sh   # pass lifetime
 ```
 
 `generate.sh` runs PICT with pairwise (order 2) coverage and adds the expected blocks and amount of
@@ -22,6 +24,9 @@ results never come from the code under test. Commit the model and the CSV togeth
 Product Owner review the expected columns when the rules change.
 
 PICT is deterministic for a given model, so the same model always gives the same CSV.
+
+`pass-lifetime.seed` seeds two rows (`/e:`) that pairs alone leave out: a used three-day pass whose stay
+ends after 72 h, where the type, the end of the stay and the first trip together decide the end.
 
 ## What each factor must do
 
