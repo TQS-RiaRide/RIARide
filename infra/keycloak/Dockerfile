@@ -44,7 +44,10 @@ RUN curl -fsSL --proto '=https' --tlsv1.2 -o /guava.jar "https://repo1.maven.org
 FROM keycloak-base
 USER 0
 COPY --from=os-fixes /delta/ /
-# Keycloak's class path names the jar file, so the new Guava keeps the old file name.
+# Keycloak's class path names the jar file, so the new Guava keeps the old file name. If a Keycloak
+# bump changes the Guava file name, this fails the build instead of leaving a second, stale jar.
+RUN test -f /opt/keycloak/lib/lib/main/com.google.guava.guava-33.6.0-jre.jar \
+    || { echo "Base image has no Guava 33.6.0: remove or update the guava stage" >&2; exit 1; }
 COPY --from=guava --chown=1000:0 /guava.jar /opt/keycloak/lib/lib/main/com.google.guava.guava-33.6.0-jre.jar
 COPY --from=theme /app/dist_keycloak/riaride-keycloak-theme.jar /opt/keycloak/providers/
 # Keycloak's own unprivileged user, as in the base image.
