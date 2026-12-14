@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Backend } from '../../backend/Backend';
 import { createDemoBackend } from '../../backend/demoBackend';
 import { NetworkError, ProblemError } from '../../backend/problem';
@@ -13,6 +13,15 @@ import { renderApp } from '../../testing/renderApp';
 // admins cannot close tickets.
 
 requirement('RIA-94');
+
+// jsdom never ends vaul's closing animation, so a closed dialog would stay mounted and keep the
+// page behind it hidden from role queries. A browser removes it once the animation ends.
+beforeAll(() => {
+  const style = document.createElement('style');
+  style.textContent =
+    '[data-vaul-drawer], [data-vaul-overlay] { animation-name: none !important; }';
+  document.head.append(style);
+});
 
 const HOUR = 3_600_000;
 
@@ -66,6 +75,13 @@ async function click(button: HTMLElement) {
   });
 }
 
+// RIA-1145: a close is confirmed in a dialog before anything is sent.
+async function closeTicketFor(code: string) {
+  await click(await closeButtonFor(code));
+  const dialog = await screen.findByRole('dialog', { name: `Close ticket for ${code}?` });
+  await click(within(dialog).getByRole('button', { name: 'Confirm close' }));
+}
+
 describe('closing a ticket (technician)', () => {
   it('offers to close each of the technician’s tickets', async () => {
     const backend = demoWith({
@@ -87,9 +103,9 @@ describe('closing a ticket (technician)', () => {
     const backend = demoWith({ myTickets: async () => mine, closeTicket });
     await renderApp({ path: '/maintenance', user: 'technician', backend });
 
-    await click(await closeButtonFor('EB-602'));
+    await closeTicketFor('EB-602');
 
-    expect(closeTicket).toHaveBeenCalledWith('t-1');
+    expect(closeTicket).toHaveBeenCalledWith('t-1', undefined);
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Ticket for EB-602 closed. The bike is available again.',
     );
@@ -106,7 +122,7 @@ describe('closing a ticket (technician)', () => {
     });
     await renderApp({ path: '/maintenance', user: 'technician', backend });
 
-    await click(await closeButtonFor('EB-602'));
+    await closeTicketFor('EB-602');
 
     const status = await screen.findByRole('status');
     expect(status).toHaveTextContent('Ticket for EB-602 closed.');
@@ -128,7 +144,7 @@ describe('closing a ticket (technician)', () => {
     });
     await renderApp({ path: '/maintenance', user: 'technician', backend });
 
-    await click(await closeButtonFor('EB-602'));
+    await closeTicketFor('EB-602');
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(message);
@@ -144,7 +160,7 @@ describe('closing a ticket (technician)', () => {
     });
     await renderApp({ path: '/maintenance', user: 'technician', backend });
 
-    await click(await closeButtonFor('EB-602'));
+    await closeTicketFor('EB-602');
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'The ticket could not be closed right now. Try again in a moment.',
@@ -164,7 +180,7 @@ describe('closing a ticket (technician)', () => {
     await renderApp({ path: '/maintenance', user: 'technician', backend });
 
     const button = await closeButtonFor('EB-602');
-    await click(button);
+    await closeTicketFor('EB-602');
     await click(button);
 
     expect(button).toBeDisabled();
@@ -191,7 +207,7 @@ describe('closing a ticket (technician)', () => {
     });
     await renderApp({ path: '/maintenance', user: 'technician', backend });
 
-    await click(await closeButtonFor('EB-602'));
+    await closeTicketFor('EB-602');
     const other = await closeButtonFor('EB-233');
     await click(other);
 
@@ -202,6 +218,72 @@ describe('closing a ticket (technician)', () => {
     });
     expect(await screen.findByRole('status')).toHaveTextContent('Ticket for EB-602 closed.');
     expect(await closeButtonFor('EB-233')).toBeEnabled();
+  });
+});
+
+describe('confirming a close', () => {
+  requirement('RIA-1145');
+
+  async function openDialog(overrides: Partial<Backend> = {}) {
+    const closeTicket = vi.fn(async () => closed(ticket('t-1', 'EB-602')));
+    const backend = demoWith({
+      myTickets: async () => [ticket('t-1', 'EB-602')],
+      closeTicket,
+      ...overrides,
+    });
+    await renderApp({ path: '/maintenance', user: 'technician', backend });
+    await click(await closeButtonFor('EB-602'));
+    const dialog = await screen.findByRole('dialog', { name: 'Close ticket for EB-602?' });
+    return { closeTicket, dialog };
+  }
+
+  function noteField(dialog: HTMLElement) {
+    return within(dialog).getByRole('textbox', { name: 'Resolution note (optional)' });
+  }
+
+  it('sends nothing until the close is confirmed', async () => {
+    const { closeTicket } = await openDialog();
+
+    expect(closeTicket).not.toHaveBeenCalled();
+  });
+
+  it('closes nothing when the technician cancels', async () => {
+    const { closeTicket, dialog } = await openDialog();
+
+    await click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    expect(closeTicket).not.toHaveBeenCalled();
+    expect(await closeButtonFor('EB-602')).toBeEnabled();
+  });
+
+  it('sends the resolution note without surrounding spaces', async () => {
+    const { closeTicket, dialog } = await openDialog();
+
+    fireEvent.change(noteField(dialog), { target: { value: '  Replaced the chain. ' } });
+    await click(within(dialog).getByRole('button', { name: 'Confirm close' }));
+
+    expect(closeTicket).toHaveBeenCalledWith('t-1', 'Replaced the chain.');
+  });
+
+  it('limits the note to 500 characters', async () => {
+    const { dialog } = await openDialog();
+
+    expect(noteField(dialog)).toHaveAttribute('maxlength', '500');
+  });
+
+  it('keeps the note when the close fails, so it need not be written again', async () => {
+    const closeTicket = vi.fn(async () => {
+      throw new NetworkError();
+    });
+    const { dialog } = await openDialog({ closeTicket });
+
+    fireEvent.change(noteField(dialog), { target: { value: 'Replaced the chain.' } });
+    await click(within(dialog).getByRole('button', { name: 'Confirm close' }));
+    await screen.findByRole('alert');
+    await click(await closeButtonFor('EB-602'));
+
+    const again = await screen.findByRole('dialog', { name: 'Close ticket for EB-602?' });
+    expect(noteField(again)).toHaveValue('Replaced the chain.');
   });
 });
 
