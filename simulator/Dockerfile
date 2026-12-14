@@ -5,9 +5,16 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONPATH=/app/src
 
 WORKDIR /app
+
+# Debian fixes published after the base image was built, so Publish's Trivy scan passes.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY requirements.txt .
 # Wheels only, so no setup script runs, and every file is checked against its hash.
-RUN pip install --no-cache-dir --only-binary :all: --require-hashes -r requirements.txt
+RUN pip install --no-cache-dir --only-binary :all: --require-hashes -r requirements.txt \
+    # pip and setuptools (and the libraries they vendor) are not needed at runtime.
+    && pip uninstall -y pip setuptools wheel
 
 COPY src ./src
 # Readable by the unprivileged user below, whatever the permissions on the host.
