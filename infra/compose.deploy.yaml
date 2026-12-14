@@ -9,11 +9,10 @@
 #   routes /auth/ to Keycloak and everything else to the frontend (which forwards /api/v1);
 # - Keycloak runs in production mode under /auth, behind the proxy, with PUBLIC_URL as hostname.
 # - the backend runs with the `demo` profile;
+# - the `monitoring` profile (Prometheus, Loki, Alloy, Grafana; RIA-175, ADR 0015) runs in staging
+#   only for now (infra/deploy/lib.sh), with no published port: the proxy serves Grafana under /grafana/, with its own login;
 # - heaps are capped, so both stacks fit the VM (3.7 GB, ADR 0011): without a cap each JVM sizes
 #   its heap from the host's memory, not the container's;
-# - with MONITORING_ENABLED=true (a variable of the GitHub environment) Prometheus, Loki, Alloy
-#   and Grafana run too (profile `monitoring`, RIA-1684): Grafana is served by the edge proxy
-#   under /grafana/, behind its login, and the others publish nothing. Their Go memory is capped with GOMEMLIMIT.
 # Every value comes from the process environment: the Deploy workflow maps the GitHub
 # environment's secrets and variables into the job (infra/deploy/README.md).
 
@@ -101,39 +100,53 @@ services:
       timeout: 3s
       retries: 10
 
-  # Monitoring (RIA-1684): started only with the `monitoring` profile (see stack() in lib.sh).
+  # Monitoring (RIA-175): one set per stack, with the memory capped so both stacks fit the VM.
   prometheus:
     <<: *deployed
+    mem_limit: 192m
+    # The image's default arguments, plus 7 days of retention (the default is 15 days).
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
-      - --storage.tsdb.retention.time=3d
-    environment:
-      GOMEMLIMIT: 160MiB
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
     ports: !reset []
 
   loki:
     <<: *deployed
-    environment:
-      GOMEMLIMIT: 200MiB
+    mem_limit: 256m
 
   alloy:
     <<: *deployed
-    environment:
-      GOMEMLIMIT: 100MiB
+    mem_limit: 128m
+
+  docker-socket-proxy:
+    <<: *deployed
+    mem_limit: 32m
 
   grafana:
     <<: *deployed
+    mem_limit: 192m
     environment:
-      # Empty without monitoring: load_environment requires it when MONITORING_ENABLED is true.
+      # Required by lib.sh where monitoring runs (staging); empty here so a stack without the
+      # profile (production) still renders. Not the default "admin", which every login guess starts with.
+      GF_SECURITY_ADMIN_USER: riaride-admin
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
-      GF_SERVER_ROOT_URL: ${PUBLIC_URL}/grafana/
-      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
-      # The base compose.yaml allows anonymous viewers for the local stack; deployed, the logs
-      # and metrics need a login: the admin, or a Viewer user the admin creates (deploy/README.md).
+      # Behind the proxy, under /grafana, and only for who has the login.
       GF_AUTH_ANONYMOUS_ENABLED: "false"
-      GF_SECURITY_COOKIE_SECURE: "true"
-      GF_USERS_ALLOW_SIGN_UP: "false"
-      GF_ANALYTICS_REPORTING_ENABLED: "false"
-      GOMEMLIMIT: 200MiB
+      # No password in an Authorization header: the API takes the session of the login form,
+      # which the proxy rate-limits, so /grafana/api/ cannot be used to guess the password.
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_SERVER_ROOT_URL: ${PUBLIC_URL:?set the PUBLIC_URL variable of the GitHub environment}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
     ports: !reset []
+
+volumes:
+  prometheus-data:
+  grafana-data:

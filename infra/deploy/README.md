@@ -27,13 +27,12 @@ Nothing secret is stored on the VM or in the repository. Each GitHub environment
 |---|---|---|---|
 | `PUBLIC_URL` | variable | `https://<vm-hostname>:8443` | `https://<vm-hostname>` |
 | `HTTPS_PORT` | variable | `8443` | `443` |
-| `MONITORING_ENABLED` | variable | `true`: runs Prometheus, Loki, Alloy and Grafana, which is served at `<PUBLIC_URL>/grafana/` | unset, until the VM's memory with both stacks is measured |
 | `POSTGRES_PASSWORD` | secret | `openssl rand -hex 24` | another one |
 | `KEYCLOAK_DB_PASSWORD` | secret | `openssl rand -hex 24` | another one |
 | `KEYCLOAK_ADMIN_PASSWORD` | secret | `openssl rand -hex 24` | another one |
 | `KEYCLOAK_BACKEND_CLIENT_SECRET` | secret | `openssl rand -hex 24` | another one |
 | `STRIPE_SECRET_KEY` | secret | Stripe **test mode** key (`sk_test_...`) | same or another test key |
-| `GRAFANA_ADMIN_PASSWORD` | secret | `openssl rand -hex 24`; required only where `MONITORING_ENABLED` is `true` | another one, if enabled |
+| `GRAFANA_ADMIN_PASSWORD` | secret | admin login of Grafana at `<PUBLIC_URL>/grafana/`, for example `openssl rand -base64 18` | not used: monitoring is off in production for now |
 | `DEMO_GUEST_PASSWORD` | secret | password of `guest.demo`, for example `openssl rand -base64 18` | another one |
 | `DEMO_ADMIN_PASSWORD` | secret | password of `admin.riaride` | another one, optional |
 | `DEMO_OPERATOR_PASSWORD` | secret | password of `operator.rodaleve` | another one, optional |
@@ -54,7 +53,6 @@ Environment protection rules, required because the repository is public:
 - the backend, frontend, simulator, Keycloak and edge proxy run the GHCR images tagged `IMAGE_TAG`;
 - only the edge proxy publishes a port. Its image is built from [`proxy/Dockerfile`](../proxy/Dockerfile), with [`proxy/nginx.conf`](../proxy/nginx.conf) baked in. It serves HTTPS and routes `/auth/` to Keycloak and the rest to the frontend, whose nginx forwards `/api/v1` to the backend;
 - Keycloak runs in production mode under `/auth`, with `PUBLIC_URL` as its hostname;
-- where `MONITORING_ENABLED` is `true`, the `monitoring` profile adds Prometheus, Loki, Alloy and Grafana (RIA-1684). The proxy routes `/grafana/` to Grafana, which requires a login (no anonymous access): `admin` with `GRAFANA_ADMIN_PASSWORD`, or a Viewer user. The admin creates one in Grafana (*Administration → Users and access → Users → New user*, role Viewer) for each person who needs to look, so the password of `admin` is not handed out; the others publish nothing. Alloy reads the logs of its own project (`riaride-<env>`) through the rootless Docker socket, and each service's Go memory is capped with `GOMEMLIMIT`, so the four add roughly 0.5 GB. Without the variable the proxy answers 502 at `/grafana/`. Metrics and logs are not kept across a Clean;
 - PostgreSQL, Keycloak, Mosquitto and the backend are reachable only on each stack's Compose network. Mosquitto still allows anonymous clients, which are only the backend and the simulator of the same stack.
 
 The realm file allows redirects to `localhost` only and is imported only on the first start. On every deploy, `configure-realm.sh` points `riaride-spa` at `PUBLIC_URL` and sets the `riaride-backend` secret to `KEYCLOAK_BACKEND_CLIENT_SECRET`, so no generated secret has to be copied by hand.
@@ -137,3 +135,7 @@ Most tasks need no SSH: "Run workflow" on Deploy (redeploy or roll back to an im
 | Renew a certificate | Remove `/srv/riaride/<env>/tls/*.pem`, rerun `bootstrap-vm.sh`, then redeploy |
 
 The VM (`deti-tqs-10.ua.pt`) has 3.7 GB of memory and 2 vCPUs. To fit both stacks, `compose.deploy.yaml` caps the JVM heaps (backend 384 MB, Keycloak 448 MB), `bootstrap-vm.sh` adds 4 GB of swap, and Release stops staging once production is deployed; the next commit on `main` starts it again (ADR 0011).
+
+## Monitoring
+
+Staging runs the `monitoring` profile (ADR 0015); production does not yet (`MONITORING_ENABLED` in `lib.sh`), because staging and production share a 3.7 GB VM and the real memory is unmeasured: measure on staging, record it in the architecture's section 13, then enable it for production. The profile is Prometheus, Loki, Alloy and Grafana, with no published port. Grafana is at `<PUBLIC_URL>/grafana/`, login `riaride-admin` with `GRAFANA_ADMIN_PASSWORD`, with the "RiaRide technical metrics" and "RiaRide deployment" dashboards. Alloy reads the logs of the stack's containers through the rootless Docker socket (`DOCKER_HOST`), and `deploy.sh` checks `/grafana/api/health` in its smoke test. Staging deploys fail until the secret exists in the `staging` environment, and when `DOCKER_HOST` is not a `unix://` URL. Each deploy resets Grafana's password to the secret's value, so rotating it needs only a redeploy. Alloy has no access to the Docker socket: a `docker-socket-proxy` container holds it and answers only read requests for containers, and shares an internal network with Alloy alone (it can read every container's environment). Grafana's basic auth is off, so the password goes only through the rate-limited login form. The proxy limits login attempts to 5 a minute per address. Prometheus keeps 7 days of metrics and Loki 7 days of logs; the four containers are capped at about 800 MB together.
