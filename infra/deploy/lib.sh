@@ -17,6 +17,7 @@ REQUIRED_SETTINGS=(
   KEYCLOAK_ADMIN_PASSWORD
   KEYCLOAK_BACKEND_CLIENT_SECRET
   STRIPE_SECRET_KEY
+  GRAFANA_ADMIN_PASSWORD
   DEMO_GUEST_PASSWORD
 )
 # The demo staff accounts (create-demo-users.sh): all required in staging. In production each is
@@ -42,7 +43,7 @@ check_demo_passwords_differ() {
   done
 }
 
-# Sets ENV_NAME, ENV_DIR and TLS_DIR, and fails if a required setting is missing.
+# Sets ENV_NAME, ENV_DIR, TLS_DIR, COMPOSE_PROJECT and DOCKER_SOCKET, and fails if a required setting is missing.
 load_environment() {
   ENV_NAME="$1"
   case "$ENV_NAME" in
@@ -53,6 +54,10 @@ load_environment() {
       ;;
   esac
   ENV_DIR="$RIARIDE_ROOT/$ENV_NAME"
+  export COMPOSE_PROJECT="riaride-$ENV_NAME"
+  if [[ "${DOCKER_HOST:-}" == unix://* ]]; then
+    export DOCKER_SOCKET="${DOCKER_HOST#unix://}"
+  fi
   export TLS_DIR="${TLS_DIR:-$ENV_DIR/tls}"
   if [[ ! -f "$TLS_DIR/cert.pem" || ! -f "$TLS_DIR/key.pem" ]]; then
     echo "Missing $TLS_DIR/cert.pem or key.pem: run infra/deploy/bootstrap-vm.sh on the VM." >&2
@@ -73,9 +78,11 @@ load_environment() {
 }
 
 # Docker Compose on the environment's stack, with the deploy override and every profile.
+# Alloy collects the logs of this project's containers, through the Docker daemon's socket: the
+# rootless daemon's, which DOCKER_HOST names, not /var/run/docker.sock.
 # --env-file /dev/null: only the process environment counts, never a stray infra/.env.
 stack() {
-  docker compose -p "riaride-$ENV_NAME" --env-file /dev/null \
+  docker compose -p "$COMPOSE_PROJECT" --env-file /dev/null \
     -f "$INFRA_DIR/compose.yaml" -f "$INFRA_DIR/compose.deploy.yaml" \
-    --profile app --profile sim "$@"
+    --profile app --profile sim --profile monitoring "$@"
 }

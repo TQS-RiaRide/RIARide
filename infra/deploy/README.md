@@ -32,6 +32,7 @@ Nothing secret is stored on the VM or in the repository. Each GitHub environment
 | `KEYCLOAK_ADMIN_PASSWORD` | secret | `openssl rand -hex 24` | another one |
 | `KEYCLOAK_BACKEND_CLIENT_SECRET` | secret | `openssl rand -hex 24` | another one |
 | `STRIPE_SECRET_KEY` | secret | Stripe **test mode** key (`sk_test_...`) | same or another test key |
+| `GRAFANA_ADMIN_PASSWORD` | secret | admin login of Grafana at `<PUBLIC_URL>/grafana/`, for example `openssl rand -base64 18` | another one |
 | `DEMO_GUEST_PASSWORD` | secret | password of `guest.demo`, for example `openssl rand -base64 18` | another one |
 | `DEMO_ADMIN_PASSWORD` | secret | password of `admin.riaride` | another one, optional |
 | `DEMO_OPERATOR_PASSWORD` | secret | password of `operator.rodaleve` | another one, optional |
@@ -134,3 +135,7 @@ Most tasks need no SSH: "Run workflow" on Deploy (redeploy or roll back to an im
 | Renew a certificate | Remove `/srv/riaride/<env>/tls/*.pem`, rerun `bootstrap-vm.sh`, then redeploy |
 
 The VM (`deti-tqs-10.ua.pt`) has 3.7 GB of memory and 2 vCPUs. To fit both stacks, `compose.deploy.yaml` caps the JVM heaps (backend 384 MB, Keycloak 448 MB), `bootstrap-vm.sh` adds 4 GB of swap, and Release stops staging once production is deployed; the next commit on `main` starts it again (ADR 0011).
+
+## Monitoring
+
+Each stack runs the `monitoring` profile (ADR 0015): Prometheus, Loki, Alloy and Grafana, with no published port. Grafana is at `<PUBLIC_URL>/grafana/`, login `admin` with `GRAFANA_ADMIN_PASSWORD`, with the "RiaRide technical metrics" and "RiaRide deployment" dashboards. Alloy reads the logs of the stack's containers through the rootless Docker socket (`DOCKER_HOST`), and `deploy.sh` checks `/grafana/api/health` in its smoke test. Deploys fail until the secret exists in both GitHub environments. Prometheus keeps 7 days of metrics and Loki 7 days of logs; the four containers are capped at about 770 MB together, per stack.

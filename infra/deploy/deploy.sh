@@ -27,10 +27,11 @@ stack up -d --remove-orphans --wait --wait-timeout "$WAIT_TIMEOUT_SECONDS"
 "$DEPLOY_DIR/create-demo-users.sh" "$ENV_NAME"
 
 # Smoke test through the edge proxy, as a browser reaches the stack: the backend's health
-# through the frontend's nginx, and Keycloak's realm under /auth. -k: self-signed certificate.
+# through the frontend's nginx, Keycloak's realm under /auth and Grafana's health under /grafana. -k: self-signed certificate.
 base="https://127.0.0.1:$HTTPS_PORT"
 curl -fsSk --retry 10 --retry-delay 3 --retry-all-errors "$base/api/v1/health" >/dev/null
 curl -fsSk --retry 10 --retry-delay 3 --retry-all-errors "$base/auth/realms/riaride" >/dev/null
+curl -fsSk --retry 10 --retry-delay 3 --retry-all-errors "$base/grafana/api/health" >/dev/null
 echo "Smoke test passed at $base"
 
 # Only this project's images that neither stack runs; a rollback pulls its tag again.

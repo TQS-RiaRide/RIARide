@@ -1,12 +1,13 @@
 // Grafana Alloy for the "monitoring" profile of infra/compose.yaml (RIA-175): sends the logs of
-// this Compose project's containers to Loki, labelled with their Compose service.
+// the containers of the Compose project named by COMPOSE_PROJECT (riaride locally, riaride-staging
+// or riaride-production on the VM) to Loki, labelled with their Compose service.
 
 discovery.docker "riaride" {
   host = "unix:///var/run/docker.sock"
 
   filter {
     name   = "label"
-    values = ["com.docker.compose.project=riaride"]
+    values = ["com.docker.compose.project=" + sys.env("COMPOSE_PROJECT")]
   }
 }
 
