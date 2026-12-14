@@ -201,10 +201,14 @@ services:
     profiles: [monitoring]
     image: grafana/alloy:v1.10.0
     command: ["run", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    environment:
+      # The Compose project whose containers it reads; the deployed stacks are riaride-<env>.
+      COMPOSE_PROJECT: ${COMPOSE_PROJECT:-riaride}
     volumes:
       - ./monitoring/alloy.alloy:/etc/alloy/config.alloy:ro
-      # Read-only: Alloy lists the containers and reads their logs, nothing else.
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Read-only: Alloy lists the containers and reads their logs, nothing else. Under the
+      # rootless Docker of the VM the socket is DOCKER_SOCKET (infra/deploy/lib.sh).
+      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock:ro
     depends_on:
       loki:
         condition: service_healthy

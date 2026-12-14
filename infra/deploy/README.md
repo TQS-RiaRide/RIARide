@@ -27,11 +27,13 @@ Nothing secret is stored on the VM or in the repository. Each GitHub environment
 |---|---|---|---|
 | `PUBLIC_URL` | variable | `https://<vm-hostname>:8443` | `https://<vm-hostname>` |
 | `HTTPS_PORT` | variable | `8443` | `443` |
+| `MONITORING_ENABLED` | variable | `true`: runs Prometheus, Loki, Alloy and Grafana, which is served at `<PUBLIC_URL>/grafana/` | unset, until the VM's memory with both stacks is measured |
 | `POSTGRES_PASSWORD` | secret | `openssl rand -hex 24` | another one |
 | `KEYCLOAK_DB_PASSWORD` | secret | `openssl rand -hex 24` | another one |
 | `KEYCLOAK_ADMIN_PASSWORD` | secret | `openssl rand -hex 24` | another one |
 | `KEYCLOAK_BACKEND_CLIENT_SECRET` | secret | `openssl rand -hex 24` | another one |
 | `STRIPE_SECRET_KEY` | secret | Stripe **test mode** key (`sk_test_...`) | same or another test key |
+| `GRAFANA_ADMIN_PASSWORD` | secret | `openssl rand -hex 24`; required only where `MONITORING_ENABLED` is `true` | another one, if enabled |
 | `DEMO_GUEST_PASSWORD` | secret | password of `guest.demo`, for example `openssl rand -base64 18` | another one |
 | `DEMO_ADMIN_PASSWORD` | secret | password of `admin.riaride` | another one, optional |
 | `DEMO_OPERATOR_PASSWORD` | secret | password of `operator.rodaleve` | another one, optional |
@@ -52,6 +54,7 @@ Environment protection rules, required because the repository is public:
 - the backend, frontend, simulator, Keycloak and edge proxy run the GHCR images tagged `IMAGE_TAG`;
 - only the edge proxy publishes a port. Its image is built from [`proxy/Dockerfile`](../proxy/Dockerfile), with [`proxy/nginx.conf`](../proxy/nginx.conf) baked in. It serves HTTPS and routes `/auth/` to Keycloak and the rest to the frontend, whose nginx forwards `/api/v1` to the backend;
 - Keycloak runs in production mode under `/auth`, with `PUBLIC_URL` as its hostname;
+- where `MONITORING_ENABLED` is `true`, the `monitoring` profile adds Prometheus, Loki, Alloy and Grafana (RIA-1684). The proxy routes `/grafana/` to Grafana, with anonymous viewers and the admin login `admin` with `GRAFANA_ADMIN_PASSWORD`; the others publish nothing. Alloy reads the logs of its own project (`riaride-<env>`) through the rootless Docker socket, and each service's Go memory is capped with `GOMEMLIMIT`, so the four add roughly 0.5 GB. Without the variable the proxy answers 502 at `/grafana/`. Metrics and logs are not kept across a Clean;
 - PostgreSQL, Keycloak, Mosquitto and the backend are reachable only on each stack's Compose network. Mosquitto still allows anonymous clients, which are only the backend and the simulator of the same stack.
 
 The realm file allows redirects to `localhost` only and is imported only on the first start. On every deploy, `configure-realm.sh` points `riaride-spa` at `PUBLIC_URL` and sets the `riaride-backend` secret to `KEYCLOAK_BACKEND_CLIENT_SECRET`, so no generated secret has to be copied by hand.

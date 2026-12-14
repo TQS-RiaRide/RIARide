@@ -11,6 +11,9 @@
 # - the backend runs with the `demo` profile;
 # - heaps are capped, so both stacks fit the VM (3.7 GB, ADR 0011): without a cap each JVM sizes
 #   its heap from the host's memory, not the container's;
+# - with MONITORING_ENABLED=true (a variable of the GitHub environment) Prometheus, Loki, Alloy
+#   and Grafana run too (profile `monitoring`, RIA-1684): Grafana is served by the edge proxy
+#   under /grafana/ and the others publish nothing. Their Go memory is capped with GOMEMLIMIT.
 # Every value comes from the process environment: the Deploy workflow maps the GitHub
 # environment's secrets and variables into the job (infra/deploy/README.md).
 
@@ -97,3 +100,37 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # Monitoring (RIA-1684): started only with the `monitoring` profile (see stack() in lib.sh).
+  prometheus:
+    <<: *deployed
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=3d
+    environment:
+      GOMEMLIMIT: 160MiB
+    ports: !reset []
+
+  loki:
+    <<: *deployed
+    environment:
+      GOMEMLIMIT: 200MiB
+
+  alloy:
+    <<: *deployed
+    environment:
+      GOMEMLIMIT: 100MiB
+
+  grafana:
+    <<: *deployed
+    environment:
+      # Empty without monitoring: load_environment requires it when MONITORING_ENABLED is true.
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
+      GF_SERVER_ROOT_URL: ${PUBLIC_URL}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_SECURITY_COOKIE_SECURE: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GOMEMLIMIT: 200MiB
+    ports: !reset []

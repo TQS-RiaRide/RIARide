@@ -31,6 +31,10 @@ stack up -d --remove-orphans --wait --wait-timeout "$WAIT_TIMEOUT_SECONDS"
 base="https://127.0.0.1:$HTTPS_PORT"
 curl -fsSk --retry 10 --retry-delay 3 --retry-all-errors "$base/api/v1/health" >/dev/null
 curl -fsSk --retry 10 --retry-delay 3 --retry-all-errors "$base/auth/realms/riaride" >/dev/null
+if monitoring_enabled; then
+  # Grafana through the edge proxy, under /grafana/ (RIA-1684).
+  curl -fsSk --retry 10 --retry-delay 3 --retry-all-errors "$base/grafana/api/health" >/dev/null
+fi
 echo "Smoke test passed at $base"
 
 # Only this project's images that neither stack runs; a rollback pulls its tag again.

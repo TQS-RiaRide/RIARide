@@ -19,6 +19,12 @@ REQUIRED_SETTINGS=(
   STRIPE_SECRET_KEY
   DEMO_GUEST_PASSWORD
 )
+# Monitoring (Prometheus, Loki, Alloy, Grafana; RIA-1684) runs in an environment whose variable
+# MONITORING_ENABLED is "true", and then needs the Grafana admin password. The VM's memory is tight
+# (two stacks in 3.7 GB), so each environment chooses.
+MONITORING_SETTINGS=(
+  GRAFANA_ADMIN_PASSWORD
+)
 # The demo staff accounts (create-demo-users.sh): all required in staging. In production each is
 # optional, so a privileged account exists only where the team chose to set its password.
 STAGING_SETTINGS=(
@@ -42,6 +48,11 @@ check_demo_passwords_differ() {
   done
 }
 
+# True when this environment runs the monitoring profile.
+monitoring_enabled() {
+  [[ "${MONITORING_ENABLED:-}" == true ]]
+}
+
 # Sets ENV_NAME, ENV_DIR and TLS_DIR, and fails if a required setting is missing.
 load_environment() {
   ENV_NAME="$1"
@@ -62,6 +73,9 @@ load_environment() {
   if [[ "$ENV_NAME" == staging ]]; then
     required+=("${STAGING_SETTINGS[@]}")
   fi
+  if monitoring_enabled; then
+    required+=("${MONITORING_SETTINGS[@]}")
+  fi
   for name in "${required[@]}"; do
     [[ -n "${!name:-}" ]] || missing+=("$name")
   done
@@ -72,10 +86,17 @@ load_environment() {
   check_demo_passwords_differ
 }
 
-# Docker Compose on the environment's stack, with the deploy override and every profile.
+# Docker Compose on the environment's stack, with the deploy override and every profile
+# (monitoring only where MONITORING_ENABLED is true).
 # --env-file /dev/null: only the process environment counts, never a stray infra/.env.
+# Alloy reads the containers' logs of this project through the rootless Docker socket.
 stack() {
-  docker compose -p "riaride-$ENV_NAME" --env-file /dev/null \
+  local profiles=(--profile app --profile sim) socket="${DOCKER_HOST:-unix:///run/user/$(id -u)/docker.sock}"
+  if monitoring_enabled; then
+    profiles+=(--profile monitoring)
+  fi
+  COMPOSE_PROJECT="riaride-$ENV_NAME" DOCKER_SOCKET="${socket#unix://}" \
+    docker compose -p "riaride-$ENV_NAME" --env-file /dev/null \
     -f "$INFRA_DIR/compose.yaml" -f "$INFRA_DIR/compose.deploy.yaml" \
-    --profile app --profile sim "$@"
+    "${profiles[@]}" "$@"
 }
