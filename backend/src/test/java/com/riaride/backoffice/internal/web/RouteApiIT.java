@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -34,7 +36,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 // Integration test (Failsafe): POST /api/v1/routes (RIA-115), GET /api/v1/routes and
-// GET /api/v1/routes/{id} (RIA-116), through the real security filter chain, with PostgreSQL in
+// GET /api/v1/routes/{id} (RIA-116), PUT and DELETE /api/v1/routes/{id} (RIA-1149), through the
+// real security filter chain, with PostgreSQL in
 // Testcontainers. Hotel managers publish routes from their own hotel, admins from any hotel;
 // guests,
 // hotel managers and admins read them. Each test adds its own hubs and removes what it added.
@@ -340,5 +343,102 @@ class RouteApiIT {
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
         .andExpect(jsonPath("$.title").value("Invalid route id"))
         .andExpect(jsonPath("$.detail").value("The route id must be a UUID."));
+  }
+
+  private static MockHttpServletRequestBuilder change(String id, String json) {
+    return put(ROUTES + "/" + id).contentType(MediaType.APPLICATION_JSON).content(json);
+  }
+
+  private String familyRoute() throws Exception {
+    return publishedId(
+        MANAGER_PRAIA, route("Ria em família", praiaHub, historic, saltPans, praiaHub));
+  }
+
+  @Requirement("RIA-1149")
+  @ParameterizedTest
+  @ValueSource(strings = {MANAGER_PRAIA, ADMIN})
+  void shouldChangeARoutesNameAndStops(String token) throws Exception {
+    var id = familyRoute();
+
+    mvc.perform(as(token, change(id, route("Volta curta", praiaHub, saltPans, praiaHub))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(id))
+        .andExpect(jsonPath("$.name").value("Volta curta"))
+        .andExpect(jsonPath("$.stops.length()").value(3));
+
+    mvc.perform(as(GUEST, get(ROUTES + "/" + id)))
+        .andExpect(jsonPath("$.name").value("Volta curta"))
+        .andExpect(jsonPath("$.stops[1].name").value("Salinas de Vila Ria"))
+        .andExpect(jsonPath("$.stops.length()").value(3));
+  }
+
+  @Requirement("RIA-1149")
+  @Test
+  void shouldRefuseInvalidChangesKeepingTheRoute() throws Exception {
+    var id = familyRoute();
+
+    mvc.perform(as(MANAGER_PRAIA, change(id, route("Volta", praiaHub, historic))))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.invalid-params[*].name").value(hasItem("hubIds")));
+    mvc.perform(as(MANAGER_PRAIA, change(id, route("", praiaHub, historic, praiaHub))))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.invalid-params[*].name").value(hasItem("name")));
+
+    mvc.perform(as(GUEST, get(ROUTES + "/" + id)))
+        .andExpect(jsonPath("$.name").value("Ria em família"))
+        .andExpect(jsonPath("$.stops.length()").value(4));
+  }
+
+  @Requirement("RIA-1149")
+  @Test
+  void shouldRefuseAnotherHotelsManager() throws Exception {
+    var id = familyRoute();
+
+    mvc.perform(as(MANAGER_CENTRO, change(id, route("Volta", centroHub, historic, centroHub))))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.title").value("Hotel not managed"));
+    mvc.perform(as(MANAGER_CENTRO, delete(ROUTES + "/" + id)))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.title").value("Hotel not managed"));
+
+    mvc.perform(as(GUEST, get(ROUTES + "/" + id)))
+        .andExpect(jsonPath("$.name").value("Ria em família"));
+  }
+
+  @Requirement("RIA-1149")
+  @Test
+  void shouldRefuseAManagerMovingTheirRouteToAnotherHotel() throws Exception {
+    var id = familyRoute();
+
+    mvc.perform(as(MANAGER_PRAIA, change(id, route("Volta", centroHub, historic, centroHub))))
+        .andExpect(status().isForbidden());
+  }
+
+  @Requirement("RIA-1149")
+  @Test
+  void shouldDeleteARouteSoThatItIsNoLongerListedOrFound() throws Exception {
+    var id = familyRoute();
+
+    mvc.perform(as(MANAGER_PRAIA, delete(ROUTES + "/" + id))).andExpect(status().isNoContent());
+
+    mvc.perform(as(GUEST, get(ROUTES))).andExpect(jsonPath("$.length()").value(0));
+    mvc.perform(as(GUEST, get(ROUTES + "/" + id))).andExpect(status().isNotFound());
+    mvc.perform(as(MANAGER_PRAIA, delete(ROUTES + "/" + id))).andExpect(status().isNotFound());
+    mvc.perform(as(ADMIN, change(id, route("Volta", praiaHub, historic, praiaHub))))
+        .andExpect(status().isNotFound());
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from suggested_route where removed_at is not null", Integer.class))
+        .isEqualTo(1);
+  }
+
+  @Requirement("RIA-1149")
+  @Test
+  void shouldNotPublishThroughARemovedHub() throws Exception {
+    jdbc.update("update hub set removed_at = now() where id = ?", historic);
+
+    mvc.perform(as(MANAGER_PRAIA, publish(route("Volta", praiaHub, historic, praiaHub))))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.invalid-params[*].name").value(hasItem("hubIds")));
   }
 }
