@@ -9,6 +9,7 @@
   "scripts": {
     "test": "npm run test:core; core=$?; npm run test:global-settings && exit $core",
     "test:core": "E2E_RUN=core playwright test --project=chromium",
+    "test:smoke": "E2E_RUN=smoke playwright test --project=chromium --grep @smoke",
     "test:global-settings": "E2E_RUN=global-settings playwright test --project=global-settings",
     "lighthouse": "node lighthouse/run.ts",
     "typecheck": "tsc --noEmit",
