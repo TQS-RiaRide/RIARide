@@ -93,7 +93,7 @@ class GbfsFeedIT {
     }
   }
 
-  @Requirement("RIA-1116")
+  @Requirement("RIA-53")
   @ParameterizedTest(name = "{0}.json is valid against the GBFS v3.0 schema")
   @ValueSource(
       strings = {
@@ -108,7 +108,7 @@ class GbfsFeedIT {
   }
 
   // The discovery file lists every other file, and each link answers with a valid file.
-  @Requirement("RIA-1116")
+  @Requirement("RIA-53")
   @Test
   void shouldLinkEveryFileFromTheDiscoveryFile() throws Exception {
     List<Map<String, String>> feeds = JsonPath.read(read(FEED + "gbfs.json"), "$.data.feeds");
@@ -124,7 +124,7 @@ class GbfsFeedIT {
     }
   }
 
-  @Requirement("RIA-1116")
+  @Requirement("RIA-53")
   @Test
   void shouldDescribeTheHubAsAStation() throws Exception {
     var json = read(FEED + "station_information.json");
@@ -140,7 +140,7 @@ class GbfsFeedIT {
 
   // BR12: only a bike a guest could book now is available, so a reserved one is disabled too; BR10:
   // the free docks are free slots.
-  @Requirement("RIA-1116")
+  @Requirement("RIA-53")
   @Test
   void shouldCountOnlyBookableBikesAsAvailable() throws Exception {
     var json = read(FEED + "station_status.json");
@@ -158,7 +158,7 @@ class GbfsFeedIT {
   }
 
   // BR10: a full hub takes no bike back until a slot frees.
-  @Requirement("RIA-1116")
+  @Requirement("RIA-53")
   @Test
   void shouldNotTakeBikesBackAtAFullHub() throws Exception {
     TestRows.vehicle(jdbc, "GB-006", "AVAILABLE", hubId);

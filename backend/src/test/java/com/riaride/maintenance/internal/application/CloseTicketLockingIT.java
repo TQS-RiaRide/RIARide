@@ -101,7 +101,7 @@ class CloseTicketLockingIT {
   @Requirement("RIA-94")
   @Test
   void shouldStoreTheClosedTicketAndTheBikeBackInServiceTogether() {
-    closeTicket.close(ticketId, BRUNO);
+    closeTicket.close(ticketId, BRUNO, null);
 
     assertThat(
             jdbc.queryForMap(
@@ -116,7 +116,7 @@ class CloseTicketLockingIT {
   void shouldKeepTheBikeInMaintenanceWhileAnotherOfItsTicketsIsOpen() {
     ticketAssignedToBruno();
 
-    closeTicket.close(ticketId, BRUNO);
+    closeTicket.close(ticketId, BRUNO, null);
 
     assertThat(bikeStatus()).isEqualTo("MAINTENANCE");
   }
@@ -153,7 +153,7 @@ class CloseTicketLockingIT {
         CompletableFuture.runAsync(() -> {
           awaitLatch(held);
           try {
-            closeTicket.close(ticketId, BRUNO);
+            closeTicket.close(ticketId, BRUNO, null);
           } finally {
             closed.countDown();
           }
@@ -179,7 +179,7 @@ class CloseTicketLockingIT {
   void shouldReturnTheBikeToServiceWhenItsLastTwoTicketsAreClosedAtTheSameTime() throws Exception {
     var otherTicket = ticketAssignedToBruno();
 
-    runAlongsideAClose(() -> closeTicket.close(otherTicket, BRUNO));
+    runAlongsideAClose(() -> closeTicket.close(otherTicket, BRUNO, null));
 
     assertThat(statusOf(ticketId)).isEqualTo("CLOSED");
     assertThat(statusOf(otherTicket)).isEqualTo("CLOSED");
@@ -216,7 +216,7 @@ class CloseTicketLockingIT {
         CompletableFuture.runAsync(() -> {
           awaitLatch(changed);
           try {
-            closeTicket.close(ticketId, BRUNO);
+            closeTicket.close(ticketId, BRUNO, null);
           } finally {
             closed.countDown();
           }

@@ -19,6 +19,7 @@ import { usePageCommands } from '../command/commands';
 import { useAuth } from '../auth/useAuth';
 import TicketList from '../maintenance/TicketList';
 import HubOccupancy from './HubOccupancy';
+import ManageHubsSheet from './ManageHubsSheet';
 import RegisterBikeSheet from './RegisterBikeSheet';
 import RegisterHubSheet from './RegisterHubSheet';
 import VehiclesTable, { type StatusFilter } from './VehiclesTable';
@@ -55,6 +56,7 @@ export default function FleetPage() {
   const searchRef = useRef<HTMLInputElement>(null);
   const [hubOpen, setHubOpen] = useState(false);
   const [bikeOpen, setBikeOpen] = useState(false);
+  const [manageOpen, setManageOpen] = useState(false);
 
   const canOpenTickets =
     state.status === 'authenticated' && state.user.workspaces.includes('MAINTENANCE_TICKETS');
@@ -172,6 +174,7 @@ export default function FleetPage() {
           </p>
         </div>
         <div className="page-actions">
+          <Button onClick={() => setManageOpen(true)}>{t('actions.manageHubs')}</Button>
           <Button onClick={() => setHubOpen(true)} shortcut="n">
             {t('actions.registerHub')}
           </Button>
@@ -247,6 +250,7 @@ export default function FleetPage() {
       </div>
 
       <RegisterHubSheet open={hubOpen} onOpenChange={setHubOpen} />
+      <ManageHubsSheet open={manageOpen} onOpenChange={setManageOpen} />
       <RegisterBikeSheet
         open={bikeOpen}
         onOpenChange={setBikeOpen}
