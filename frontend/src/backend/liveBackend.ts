@@ -204,6 +204,19 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       );
     },
 
+    async updateHub(hubId, request) {
+      return parseHub(
+        await call(`/api/v1/hubs/${encodeURIComponent(hubId)}`, {
+          method: 'PUT',
+          body: requestBody('UpdateHubRequest', request),
+        }),
+      );
+    },
+
+    async removeHub(hubId) {
+      await call(`/api/v1/hubs/${encodeURIComponent(hubId)}`, { method: 'DELETE' });
+    },
+
     async registerVehicle(hubId, code) {
       return parseVehicle(
         await call(`/api/v1/hubs/${encodeURIComponent(hubId)}/vehicles`, {
@@ -258,10 +271,25 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       return list(await call('/api/v1/tickets/assigned-to-me'), parseTicket, 'tickets');
     },
 
-    async closeTicket(ticketId) {
+    async closeTicket(ticketId, resolutionNote) {
+      // No note, no body (RIA-1145).
+      const body = resolutionNote
+        ? { body: requestBody('CloseTicketRequest', { resolutionNote }) }
+        : {};
       return parseTicket(
-        await call(`/api/v1/tickets/${encodeURIComponent(ticketId)}/close`, { method: 'POST' }),
+        await call(`/api/v1/tickets/${encodeURIComponent(ticketId)}/close`, {
+          method: 'POST',
+          ...body,
+        }),
       );
+    },
+
+    async closedTickets() {
+      return list(await call('/api/v1/tickets/closed'), parseTicket, 'tickets');
+    },
+
+    async myClosedTickets() {
+      return list(await call('/api/v1/tickets/assigned-to-me/closed'), parseTicket, 'tickets');
     },
 
     async routes() {
@@ -279,6 +307,19 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
           body: requestBody('PublishRouteRequest', request),
         }),
       );
+    },
+
+    async updateRoute(id, request) {
+      return parseRoute(
+        await call(`/api/v1/routes/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          body: requestBody('PublishRouteRequest', request),
+        }),
+      );
+    },
+
+    async deleteRoute(id) {
+      await call(`/api/v1/routes/${encodeURIComponent(id)}`, { method: 'DELETE' });
     },
 
     // RIA-1106: the stays that have not ended, registered on any device. The codes are only
@@ -335,8 +376,9 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       );
     },
 
-    async kpis() {
-      return parseKpis(await call('/api/v1/kpis'));
+    async kpis(month) {
+      const query = month ? `?month=${encodeURIComponent(month)}` : '';
+      return parseKpis(await call(`/api/v1/kpis${query}`));
     },
 
     async techMetrics() {

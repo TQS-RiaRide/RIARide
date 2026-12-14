@@ -38,6 +38,7 @@ import {
   type HubVehicle,
   type Pass,
   type PassPrice,
+  type PublishRouteRequest,
   type PassRecord,
   type Reservation,
   type Stay,
@@ -97,10 +98,21 @@ function notFound(what: string): ProblemError {
   return new ProblemError(404, `${what} not found`, `No ${what.toLowerCase()} has this id.`, []);
 }
 
+function conflict(title: string): ProblemError {
+  return new ProblemError(409, title, null, []);
+}
+
 function find<T extends { id: string | null }>(items: readonly T[], id: string, what: string): T {
   const found = items.find((item) => item.id === id);
   if (!found) throw notFound(what);
   return found;
+}
+
+// The closed tickets, the last one closed first (RIA-1145).
+function closedOf(tickets: readonly Ticket[]): Ticket[] {
+  return tickets
+    .filter((t) => t.status === 'CLOSED')
+    .sort((a, b) => (b.resolvedAt ?? '').localeCompare(a.resolvedAt ?? ''));
 }
 
 export function createDemoBackend({
@@ -121,6 +133,13 @@ export function createDemoBackend({
     stays: demoStays(now()).map(parseStay),
     accounts: demoAccounts().map(parseAccount),
     routes: demoRoutes(now()).map(parseRoute),
+  };
+
+  // The hub the ticket's bike is docked at now, as the API names it (RIA-1145).
+  const withHub = (ticket: Ticket): Ticket => {
+    const hubId = state.vehicles.find((v) => v.code === ticket.vehicleCode)?.hubId;
+    const hubName = state.hubs.find((h) => h.id === hubId)?.name;
+    return hubName ? { ...ticket, hubName } : ticket;
   };
 
   const settle = <T>(value: () => T): Promise<T> =>
@@ -180,6 +199,19 @@ export function createDemoBackend({
       };
     }
     return started;
+  };
+
+  // A route's name, hotel and named stops, as the platform derives them from the request.
+  const routeDetails = (request: PublishRouteRequest) => {
+    const hotel = state.hubs.find((hub) => hub.id === request.hubIds[0])?.hotel;
+    return {
+      name: request.name.trim(),
+      hotelId: HOTELS.find((h) => h.name === hotel)?.id ?? '',
+      stops: request.hubIds.map((hubId) => ({
+        hubId,
+        name: state.hubs.find((hub) => hub.id === hubId)?.name ?? '',
+      })),
+    };
   };
 
   return {
@@ -334,6 +366,36 @@ export function createDemoBackend({
       });
     },
 
+    updateHub(hubId, request) {
+      return settle(() => {
+        const current = find(state.hubs, hubId, 'Hub');
+        const name = request.name.trim();
+        if (state.hubs.some((hub) => hub.id !== hubId && hub.name === name)) {
+          throw conflict('Hub name already in use');
+        }
+        const hub: Hub = { ...current, ...request, name };
+        state.hubs = state.hubs.map((h) => (h.id === hubId ? hub : h));
+        state.routes = state.routes.map((route) => ({
+          ...route,
+          stops: route.stops.map((stop) => (stop.hubId === hubId ? { ...stop, name } : stop)),
+        }));
+        return hub;
+      });
+    },
+
+    removeHub(hubId) {
+      return settle(() => {
+        const hub = find(state.hubs, hubId, 'Hub');
+        if (hub.dockedBikes > 0 || state.vehicles.some((v) => v.hubId === hubId)) {
+          throw conflict('Hub has bikes');
+        }
+        if (state.routes.some((route) => route.stops.some((stop) => stop.hubId === hubId))) {
+          throw conflict('Hub on a route');
+        }
+        state.hubs = state.hubs.filter((h) => h.id !== hubId);
+      });
+    },
+
     registerVehicle(hubId, code) {
       return settle(() => {
         const vehicle: Vehicle = {
@@ -363,7 +425,7 @@ export function createDemoBackend({
       });
     },
 
-    tickets: () => settle(() => state.tickets.filter((t) => t.status === 'OPEN')),
+    tickets: () => settle(() => state.tickets.filter((t) => t.status === 'OPEN').map(withHub)),
 
     fleetDashboard: () =>
       settle(() => ({
@@ -419,10 +481,17 @@ export function createDemoBackend({
 
     myTickets: () =>
       settle(() =>
-        state.tickets.filter((t) => t.status === 'OPEN' && t.technicianId === DEMO_TECHNICIAN_ID),
+        state.tickets
+          .filter((t) => t.status === 'OPEN' && t.technicianId === DEMO_TECHNICIAN_ID)
+          .map(withHub),
       ),
 
-    closeTicket(ticketId) {
+    closedTickets: () => settle(() => closedOf(state.tickets)),
+
+    myClosedTickets: () =>
+      settle(() => closedOf(state.tickets).filter((t) => t.technicianId === DEMO_TECHNICIAN_ID)),
+
+    closeTicket(ticketId, resolutionNote) {
       return settle(() => {
         const current = find(state.tickets, ticketId, 'Ticket');
         const vehicle = state.vehicles.find((v) => v.code === current.vehicleCode);
@@ -433,6 +502,7 @@ export function createDemoBackend({
           resolvedAt: at(),
           vehicleStatus: 'AVAILABLE',
           maintenancePending: false,
+          ...(resolutionNote ? { resolutionNote } : {}),
         };
         state.tickets = replace(state.tickets, closed);
         return closed;
@@ -445,21 +515,29 @@ export function createDemoBackend({
 
     publishRoute(request) {
       return settle(() => {
-        const stops = request.hubIds.map((hubId) => ({
-          hubId,
-          name: state.hubs.find((hub) => hub.id === hubId)?.name ?? '',
-        }));
-        const hotel = state.hubs.find((hub) => hub.id === request.hubIds[0])?.hotel;
         const route: SuggestedRoute = {
           id: crypto.randomUUID(),
-          name: request.name.trim(),
-          hotelId: HOTELS.find((h) => h.name === hotel)?.id ?? '',
+          ...routeDetails(request),
           publishedAt: at(),
-          stops,
           bookableBikesAtStart: 0,
         };
         state.routes = [...state.routes, route];
         return route;
+      });
+    },
+
+    updateRoute(id, request) {
+      return settle(() => {
+        const route = { ...find(state.routes, id, 'Route'), ...routeDetails(request) };
+        state.routes = state.routes.map((r) => (r.id === id ? route : r));
+        return route;
+      });
+    },
+
+    deleteRoute(id) {
+      return settle(() => {
+        find(state.routes, id, 'Route');
+        state.routes = state.routes.filter((route) => route.id !== id);
       });
     },
 
@@ -526,7 +604,8 @@ export function createDemoBackend({
       });
     },
 
-    kpis: () => settle(() => DEMO_KPIS),
+    // The sample figures stand for whichever month is asked.
+    kpis: (month = DEMO_KPIS.month) => settle(() => ({ ...DEMO_KPIS, month })),
     techMetrics: () => settle(() => parseTechMetrics(DEMO_TECH_METRICS)),
   };
 }

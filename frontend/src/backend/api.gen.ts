@@ -52,6 +52,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/routes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["route"];
+        put: operations["change_2"];
+        post?: never;
+        delete: operations["remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pass-prices/{passType}": {
         parameters: {
             query?: never;
@@ -60,9 +76,25 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["change_2"];
+        put: operations["change_3"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hubs/{hubId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update"];
+        post?: never;
+        delete: operations["remove_1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -76,7 +108,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["change_3"];
+        put: operations["change_4"];
         post?: never;
         delete?: never;
         options?: never;
@@ -356,6 +388,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tickets/closed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["closedTickets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tickets/assigned-to-me": {
         parameters: {
             query?: never;
@@ -364,6 +412,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["assignedToMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tickets/assigned-to-me/closed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myClosedTickets"];
         put?: never;
         post?: never;
         delete?: never;
@@ -396,22 +460,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["techMetrics"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/routes/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["route"];
         put?: never;
         post?: never;
         delete?: never;
@@ -682,6 +730,29 @@ export interface components {
             outOfSla?: boolean;
             /** Format: date-time */
             outOfSlaAt?: string;
+            hubName?: string;
+            resolutionNote?: string;
+        };
+        PublishRouteRequest: {
+            name?: string;
+            hubIds?: string[];
+        };
+        RouteResponse: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** Format: uuid */
+            hotelId?: string;
+            /** Format: date-time */
+            publishedAt?: string;
+            stops?: components["schemas"]["Stop"][];
+            /** Format: int32 */
+            bookableBikesAtStart?: number;
+        };
+        Stop: {
+            /** Format: uuid */
+            hubId?: string;
+            name?: string;
         };
         PassPriceRequest: {
             /** Format: int32 */
@@ -695,6 +766,31 @@ export interface components {
             /** Format: int32 */
             depositCents?: number;
             currency?: string;
+        };
+        UpdateHubRequest: {
+            name?: string;
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+        };
+        HubResponse: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            /** @enum {string} */
+            kind?: "HOTEL" | "TOURIST_SPOT";
+            hotel?: string;
+            /** Format: double */
+            latitude?: number;
+            /** Format: double */
+            longitude?: number;
+            /** Format: int32 */
+            capacity?: number;
+            /** Format: int32 */
+            dockedBikes?: number;
+            /** Format: int32 */
+            freeSlots?: number;
         };
         ChangeHubCapacityRequest: {
             /** Format: int32 */
@@ -773,6 +869,9 @@ export interface components {
             vehicleStatus?: string;
             maintenancePending?: boolean;
         };
+        CloseTicketRequest: {
+            resolutionNote?: string;
+        };
         RegisterStayRequest: {
             /** Format: uuid */
             hotelId: string;
@@ -795,27 +894,6 @@ export interface components {
             checkOut?: string;
             /** @enum {string} */
             status?: "ACTIVE" | "CHECKED_OUT" | "CANCELLED";
-        };
-        PublishRouteRequest: {
-            name?: string;
-            hubIds?: string[];
-        };
-        RouteResponse: {
-            /** Format: uuid */
-            id?: string;
-            name?: string;
-            /** Format: uuid */
-            hotelId?: string;
-            /** Format: date-time */
-            publishedAt?: string;
-            stops?: components["schemas"]["Stop"][];
-            /** Format: int32 */
-            bookableBikesAtStart?: number;
-        };
-        Stop: {
-            /** Format: uuid */
-            hubId?: string;
-            name?: string;
         };
         BookBikeRequest: {
             vehicleCode: string;
@@ -873,24 +951,6 @@ export interface components {
             longitude: number;
             /** Format: int32 */
             capacity: number;
-        };
-        HubResponse: {
-            /** Format: uuid */
-            id?: string;
-            name?: string;
-            /** @enum {string} */
-            kind?: "HOTEL" | "TOURIST_SPOT";
-            hotel?: string;
-            /** Format: double */
-            latitude?: number;
-            /** Format: double */
-            longitude?: number;
-            /** Format: int32 */
-            capacity?: number;
-            /** Format: int32 */
-            dockedBikes?: number;
-            /** Format: int32 */
-            freeSlots?: number;
         };
         RegisterVehicleRequest: {
             code?: string;
@@ -1202,7 +1262,75 @@ export interface operations {
             };
         };
     };
+    route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RouteResponse"];
+                };
+            };
+        };
+    };
     change_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishRouteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RouteResponse"];
+                };
+            };
+        };
+    };
+    remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    change_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -1228,7 +1356,53 @@ export interface operations {
             };
         };
     };
-    change_3: {
+    update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateHubRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HubResponse"];
+                };
+            };
+        };
+    };
+    remove_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hubId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    change_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -1429,7 +1603,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CloseTicketRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -1804,7 +1982,47 @@ export interface operations {
             };
         };
     };
+    closedTickets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AssignedTicketResponse"][];
+                };
+            };
+        };
+    };
     assignedToMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AssignedTicketResponse"][];
+                };
+            };
+        };
+    };
+    myClosedTickets: {
         parameters: {
             query?: never;
             header?: never;
@@ -1860,28 +2078,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TechMetrics"];
-                };
-            };
-        };
-    };
-    route: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["RouteResponse"];
                 };
             };
         };

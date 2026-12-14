@@ -131,10 +131,90 @@
         }
       }
     },
+    "/api/v1/routes/{id}" : {
+      "get" : {
+        "tags" : [ "route-controller" ],
+        "operationId" : "route",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "route-controller" ],
+        "operationId" : "change_2",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PublishRouteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "route-controller" ],
+        "operationId" : "remove",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
     "/api/v1/pass-prices/{passType}" : {
       "put" : {
         "tags" : [ "pass-price-controller" ],
-        "operationId" : "change_2",
+        "operationId" : "change_3",
         "parameters" : [ {
           "name" : "passType",
           "in" : "path",
@@ -168,10 +248,65 @@
         }
       }
     },
+    "/api/v1/hubs/{hubId}" : {
+      "put" : {
+        "tags" : [ "hub-controller" ],
+        "operationId" : "update",
+        "parameters" : [ {
+          "name" : "hubId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateHubRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HubResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "hub-controller" ],
+        "operationId" : "remove_1",
+        "parameters" : [ {
+          "name" : "hubId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
     "/api/v1/hubs/{hubId}/capacity" : {
       "put" : {
         "tags" : [ "hub-capacity-controller" ],
-        "operationId" : "change_3",
+        "operationId" : "change_4",
         "parameters" : [ {
           "name" : "hubId",
           "in" : "path",
@@ -421,6 +556,15 @@
             "format" : "uuid"
           }
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CloseTicketRequest"
+              }
+            }
+          }
+        },
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -865,10 +1009,52 @@
         }
       }
     },
+    "/api/v1/tickets/closed" : {
+      "get" : {
+        "tags" : [ "closed-ticket-controller" ],
+        "operationId" : "closedTickets",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AssignedTicketResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/tickets/assigned-to-me" : {
       "get" : {
         "tags" : [ "ticket-assignment-controller" ],
         "operationId" : "assignedToMe",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AssignedTicketResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/assigned-to-me/closed" : {
+      "get" : {
+        "tags" : [ "closed-ticket-controller" ],
+        "operationId" : "myClosedTickets",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -918,33 +1104,6 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/TechMetrics"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/routes/{id}" : {
-      "get" : {
-        "tags" : [ "route-controller" ],
-        "operationId" : "route",
-        "parameters" : [ {
-          "name" : "id",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/RouteResponse"
                 }
               }
             }
@@ -1362,6 +1521,69 @@
           "outOfSlaAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "hubName" : {
+            "type" : "string"
+          },
+          "resolutionNote" : {
+            "type" : "string"
+          }
+        }
+      },
+      "PublishRouteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "hubIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            }
+          }
+        }
+      },
+      "RouteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "hotelId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "publishedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "stops" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Stop"
+            }
+          },
+          "bookableBikesAtStart" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "Stop" : {
+        "type" : "object",
+        "properties" : {
+          "hubId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
           }
         }
       },
@@ -1392,6 +1614,62 @@
           },
           "currency" : {
             "type" : "string"
+          }
+        }
+      },
+      "UpdateHubRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "latitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        },
+        "required" : [ "latitude", "longitude" ]
+      },
+      "HubResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "HOTEL", "TOURIST_SPOT" ]
+          },
+          "hotel" : {
+            "type" : "string"
+          },
+          "latitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "capacity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "dockedBikes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "freeSlots" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       },
@@ -1597,6 +1875,14 @@
           }
         }
       },
+      "CloseTicketRequest" : {
+        "type" : "object",
+        "properties" : {
+          "resolutionNote" : {
+            "type" : "string"
+          }
+        }
+      },
       "RegisterStayRequest" : {
         "type" : "object",
         "properties" : {
@@ -1649,63 +1935,6 @@
           "status" : {
             "type" : "string",
             "enum" : [ "ACTIVE", "CHECKED_OUT", "CANCELLED" ]
-          }
-        }
-      },
-      "PublishRouteRequest" : {
-        "type" : "object",
-        "properties" : {
-          "name" : {
-            "type" : "string"
-          },
-          "hubIds" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string",
-              "format" : "uuid"
-            }
-          }
-        }
-      },
-      "RouteResponse" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "name" : {
-            "type" : "string"
-          },
-          "hotelId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "publishedAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "stops" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/Stop"
-            }
-          },
-          "bookableBikesAtStart" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
-        }
-      },
-      "Stop" : {
-        "type" : "object",
-        "properties" : {
-          "hubId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "name" : {
-            "type" : "string"
           }
         }
       },
@@ -1846,45 +2075,6 @@
           }
         },
         "required" : [ "capacity", "latitude", "longitude" ]
-      },
-      "HubResponse" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "name" : {
-            "type" : "string"
-          },
-          "kind" : {
-            "type" : "string",
-            "enum" : [ "HOTEL", "TOURIST_SPOT" ]
-          },
-          "hotel" : {
-            "type" : "string"
-          },
-          "latitude" : {
-            "type" : "number",
-            "format" : "double"
-          },
-          "longitude" : {
-            "type" : "number",
-            "format" : "double"
-          },
-          "capacity" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "dockedBikes" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "freeSlots" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
-        }
       },
       "RegisterVehicleRequest" : {
         "type" : "object",
