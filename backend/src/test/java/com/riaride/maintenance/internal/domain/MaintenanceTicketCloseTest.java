@@ -8,7 +8,12 @@ import com.riaride.FixedClockConfiguration;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 // Unit test (Surefire): the technician assigned to an open ticket closes it after the repair
 // (RIA-94). Closing records when the ticket was resolved, from which the KPIs compute the time to
@@ -49,7 +54,7 @@ class MaintenanceTicketCloseTest {
   void shouldCloseTheTicketAndRecordWhenItWasResolvedWhenTheAssignedTechnicianClosesIt() {
     var ticket = ticketAssignedToBruno();
 
-    ticket.close(BRUNO, RESOLVED_AT);
+    ticket.close(BRUNO, RESOLVED_AT, null);
 
     assertThat(ticket.getStatus()).isEqualTo(TicketStatus.CLOSED);
     assertThat(ticket.getResolvedAt()).isEqualTo(RESOLVED_AT);
@@ -62,7 +67,7 @@ class MaintenanceTicketCloseTest {
   void shouldRefuseToCloseWhenTheTechnicianIsNotTheAssignedOne() {
     var ticket = ticketAssignedToBruno();
 
-    assertThatThrownBy(() -> ticket.close(CARLA, RESOLVED_AT))
+    assertThatThrownBy(() -> ticket.close(CARLA, RESOLVED_AT, null))
         .isInstanceOf(NotAssignedTechnicianException.class);
     assertThat(ticket.getStatus()).isEqualTo(TicketStatus.OPEN);
     assertThat(ticket.getResolvedAt()).isNull();
@@ -73,7 +78,7 @@ class MaintenanceTicketCloseTest {
   void shouldRefuseToCloseATicketAssignedToNobody() {
     var ticket = openTicket();
 
-    assertThatThrownBy(() -> ticket.close(BRUNO, RESOLVED_AT))
+    assertThatThrownBy(() -> ticket.close(BRUNO, RESOLVED_AT, null))
         .isInstanceOf(NotAssignedTechnicianException.class);
     assertThat(ticket.getStatus()).isEqualTo(TicketStatus.OPEN);
     assertThat(ticket.getResolvedAt()).isNull();
@@ -84,9 +89,10 @@ class MaintenanceTicketCloseTest {
   @Test
   void shouldRefuseASecondCloseAndKeepTheFirstResolutionTime() {
     var ticket = ticketAssignedToBruno();
-    ticket.close(BRUNO, RESOLVED_AT);
+    ticket.close(BRUNO, RESOLVED_AT, null);
 
-    assertThatThrownBy(() -> ticket.close(BRUNO, LATER)).isInstanceOf(TicketNotOpenException.class);
+    assertThatThrownBy(() -> ticket.close(BRUNO, LATER, null))
+        .isInstanceOf(TicketNotOpenException.class);
     assertThat(ticket.getStatus()).isEqualTo(TicketStatus.CLOSED);
     assertThat(ticket.getResolvedAt()).isEqualTo(RESOLVED_AT);
   }
@@ -95,9 +101,9 @@ class MaintenanceTicketCloseTest {
   @Test
   void shouldRefuseAnotherTechnicianAsNotAssignedEvenWhenTheTicketIsClosed() {
     var ticket = ticketAssignedToBruno();
-    ticket.close(BRUNO, RESOLVED_AT);
+    ticket.close(BRUNO, RESOLVED_AT, null);
 
-    assertThatThrownBy(() -> ticket.close(CARLA, LATER))
+    assertThatThrownBy(() -> ticket.close(CARLA, LATER, null))
         .isInstanceOf(NotAssignedTechnicianException.class);
     assertThat(ticket.getResolvedAt()).isEqualTo(RESOLVED_AT);
   }
@@ -106,7 +112,7 @@ class MaintenanceTicketCloseTest {
   @Test
   void shouldRefuseToAssignAClosedTicket() {
     var ticket = ticketAssignedToBruno();
-    ticket.close(BRUNO, RESOLVED_AT);
+    ticket.close(BRUNO, RESOLVED_AT, null);
 
     assertThatThrownBy(() -> ticket.assignTo(CARLA, LATER))
         .isInstanceOf(TicketNotOpenException.class);
@@ -119,11 +125,66 @@ class MaintenanceTicketCloseTest {
   void shouldRefuseToCloseWithoutATechnicianOrATime() {
     var ticket = ticketAssignedToBruno();
 
-    assertThatThrownBy(() -> ticket.close(null, RESOLVED_AT))
+    assertThatThrownBy(() -> ticket.close(null, RESOLVED_AT, null))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(() -> ticket.close(BRUNO, null))
+    assertThatThrownBy(() -> ticket.close(BRUNO, null, null))
         .isInstanceOf(IllegalArgumentException.class);
     assertThat(ticket.getStatus()).isEqualTo(TicketStatus.OPEN);
     assertThat(ticket.getResolvedAt()).isNull();
+  }
+
+  // RIA-1145: the optional resolution note.
+  @Requirement("RIA-1145")
+  @Test
+  void shouldKeepTheResolutionNoteWithoutSurroundingSpaces() {
+    var ticket = ticketAssignedToBruno();
+
+    ticket.close(BRUNO, RESOLVED_AT, "  Replaced the chain.\n ");
+
+    assertThat(ticket.getResolutionNote()).isEqualTo("Replaced the chain.");
+  }
+
+  @Requirement("RIA-1145")
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(strings = {"", "   ", "\n\t"})
+  void shouldCloseWithoutANoteWhenNoneIsWritten(String note) {
+    var ticket = ticketAssignedToBruno();
+
+    ticket.close(BRUNO, RESOLVED_AT, note);
+
+    assertThat(ticket.getStatus()).isEqualTo(TicketStatus.CLOSED);
+    assertThat(ticket.getResolutionNote()).isNull();
+  }
+
+  @Requirement("RIA-1145")
+  @ParameterizedTest
+  @ValueSource(ints = {1, 499, 500})
+  void shouldAcceptANoteOfUpTo500Characters(int length) {
+    var ticket = ticketAssignedToBruno();
+
+    ticket.close(BRUNO, RESOLVED_AT, "x".repeat(length));
+
+    assertThat(ticket.getResolutionNote()).hasSize(length);
+  }
+
+  // PostgreSQL text cannot hold the NUL character.
+  @Requirement("RIA-1145")
+  @ParameterizedTest
+  @MethodSource("invalidNotes")
+  void shouldRefuseAnInvalidNoteAndLeaveTheTicketOpen(String note) {
+    var ticket = ticketAssignedToBruno();
+
+    assertThatThrownBy(() -> ticket.close(BRUNO, RESOLVED_AT, note))
+        .isInstanceOfSatisfying(
+            InvalidTicketException.class,
+            refused -> assertThat(refused.getField()).isEqualTo("resolutionNote"));
+    assertThat(ticket.getStatus()).isEqualTo(TicketStatus.OPEN);
+    assertThat(ticket.getResolvedAt()).isNull();
+    assertThat(ticket.getResolutionNote()).isNull();
+  }
+
+  static Stream<String> invalidNotes() {
+    return Stream.of("x".repeat(501), "Replaced\u0000the chain");
   }
 }

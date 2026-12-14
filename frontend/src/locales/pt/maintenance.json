@@ -32,7 +32,9 @@
     "mineTitle": "Os meus pedidos abertos",
     "mineEmptyTitle": "Não tem pedidos atribuídos",
     "mineEmptyBody": "Os pedidos que um operador lhe atribuir aparecem aqui, o prazo mais próximo primeiro.",
-    "loadError": "Não foi possível carregar os tickets."
+    "loadError": "Não foi possível carregar os tickets.",
+    "hub": "Hub: {{hub}}",
+    "noHub": "Sem hub"
   },
   "pending": "A bicicleta está numa viagem: passa a manutenção quando a viagem terminar.",
   "assign": {
@@ -64,6 +66,23 @@
       "unavailable": "Não foi possível fechar o pedido agora. Tente novamente daqui a pouco.",
       "sessionExpired": "A sua sessão terminou. Inicie sessão de novo para fechar o pedido.",
       "unexpected": "Não foi possível fechar o pedido. Tente novamente."
+    },
+    "dialog": {
+      "title": "Fechar o pedido de {{code}}?",
+      "description": "Confirme que a reparação está feita. Um pedido fechado não pode ser reaberto.",
+      "note": "Nota de resolução (opcional)",
+      "cancel": "Cancelar",
+      "confirm": "Confirmar fecho"
     }
+  },
+  "history": {
+    "title": "Pedidos fechados",
+    "show": "Mostrar pedidos fechados",
+    "hide": "Ocultar pedidos fechados",
+    "emptyTitle": "Sem pedidos fechados",
+    "emptyBody": "Os pedidos aparecem aqui depois de a reparação estar feita.",
+    "closedOn": "Fechado a {{date}}",
+    "noNote": "Sem nota de resolução",
+    "loadError": "Não foi possível carregar os pedidos fechados."
   }
 }
