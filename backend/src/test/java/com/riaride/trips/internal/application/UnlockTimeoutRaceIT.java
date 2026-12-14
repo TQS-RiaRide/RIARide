@@ -32,7 +32,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 // whichever commits second sees the other's result: a trip is failed or in use, never both, and the
 // bike, the reservation and the pass follow the trip. The trip is requested exactly 30 s before the
 // fixed clock, which is the first instant it counts as overdue. A transaction that waits for the
-// row is detected in pg_locks, so there is no fixed sleep.
+// trip's row is detected in pg_stat_activity (waiting on a lock, on a statement about trip), so
+// there is no fixed sleep.
 @IntegrationTest
 class UnlockTimeoutRaceIT {
 
@@ -172,7 +173,15 @@ class UnlockTimeoutRaceIT {
   private boolean aTransactionWaitsForALock() {
     return Boolean.TRUE.equals(
         jdbc.queryForObject(
-            "select exists (select 1 from pg_locks where not granted)", Boolean.class));
+            """
+            select exists (
+              select 1 from pg_stat_activity
+              where datname = current_database()
+                and pid <> pg_backend_pid()
+                and wait_event_type = 'Lock'
+                and query ilike '%trip%')
+            """,
+            Boolean.class));
   }
 
   private static void awaitLatch(CountDownLatch latch) {

@@ -113,9 +113,15 @@ class DepositSettlementRaceIT {
             jdbc.queryForObject(
                 "select deposit_status from pass where id = ?", String.class, passId))
         .isEqualTo("REFUNDED");
-    stripe.verify(
-        stripe.countRequestsMatching(postRequestedFor(urlPathEqualTo(REFUNDS)).build()).getCount(),
-        postRequestedFor(urlPathEqualTo(REFUNDS)).withHeader("Idempotency-Key", equalTo(key)));
+    var refundCalls =
+        stripe.countRequestsMatching(postRequestedFor(urlPathEqualTo(REFUNDS)).build());
+    var keyedCalls =
+        stripe.countRequestsMatching(
+            postRequestedFor(urlPathEqualTo(REFUNDS))
+                .withHeader("Idempotency-Key", equalTo(key))
+                .build());
+    assertThat(refundCalls.getCount()).isBetween(1, 2);
+    assertThat(keyedCalls.getCount()).isEqualTo(refundCalls.getCount());
   }
 
   private void run(CountDownLatch go) {
