@@ -4,8 +4,8 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Who registers or lists stays: an admin may do so at any hotel of the group, a hotel manager only
- * at the hotel they manage.
+ * Who registers, lists or changes stays: an admin may do so at any hotel of the group, a hotel
+ * manager only at the hotel they manage.
  */
 public final class StayRegistrar {
 
