@@ -40,6 +40,22 @@ class VehicleTelemetryListenerTest {
   private final VehicleTelemetryListener listener =
       new VehicleTelemetryListener(vehicles, events, Clock.fixed(EMITTED_AT, ZoneOffset.UTC));
 
+  private static final String MESSAGE_1 = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e51";
+  private static final String MESSAGE_2 = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e52";
+  private static final String MESSAGE_3 = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e53";
+
+  private static VehicleTelemetryReceived stamped(String code, String messageId, Instant at) {
+    return new VehicleTelemetryReceived(code, messageId, at, 64, null, "LOCKED", 40.6405, -8.6538);
+  }
+
+  private static long warningsAhead(CapturedOutput output) {
+    return output
+        .getAll()
+        .lines()
+        .filter(line -> line.contains("WARN") && line.contains("ahead of the server clock"))
+        .count();
+  }
+
   private static VehicleTelemetryReceived reading(String code, int batteryPct) {
     return new VehicleTelemetryReceived(
         code,
@@ -116,6 +132,49 @@ class VehicleTelemetryListenerTest {
         .contains("WARN")
         .contains("EB-601")
         .contains("ahead of the server clock");
+  }
+
+  // RIA-1159: a simulator with a wrong clock sends a reading per bike every 5 s; one warning per
+  // bike is enough until its readings are applied again.
+  @Requirement("RIA-59")
+  @Test
+  void shouldWarnOnceWhileAVehicleKeepsSendingReadingsAheadOfTheServerClock(CapturedOutput output) {
+    var vehicle = Vehicle.register("EB-601", VehicleType.E_BIKE, UUID.randomUUID());
+    when(vehicles.findByCodeForUpdate("EB-601")).thenReturn(Optional.of(vehicle));
+
+    listener.on(stamped("EB-601", MESSAGE_1, EMITTED_AT.plusSeconds(180)));
+    listener.on(stamped("EB-601", MESSAGE_2, EMITTED_AT.plusSeconds(185)));
+    listener.on(stamped("EB-601", MESSAGE_3, EMITTED_AT.plusSeconds(190)));
+
+    assertThat(warningsAhead(output)).isEqualTo(1);
+  }
+
+  @Requirement("RIA-59")
+  @Test
+  void shouldWarnAgainWhenAVehicleIsAheadAfterAReadingWasApplied(CapturedOutput output) {
+    var vehicle = Vehicle.register("EB-601", VehicleType.E_BIKE, UUID.randomUUID());
+    when(vehicles.findByCodeForUpdate("EB-601")).thenReturn(Optional.of(vehicle));
+
+    listener.on(stamped("EB-601", MESSAGE_1, EMITTED_AT.plusSeconds(180)));
+    listener.on(stamped("EB-601", MESSAGE_2, EMITTED_AT));
+    listener.on(stamped("EB-601", MESSAGE_3, EMITTED_AT.plusSeconds(180)));
+
+    assertThat(vehicle.battery()).isEqualTo(BatteryLevel.of(64));
+    assertThat(warningsAhead(output)).isEqualTo(2);
+  }
+
+  @Requirement("RIA-59")
+  @Test
+  void shouldWarnOnceForEachVehicleAheadOfTheServerClock(CapturedOutput output) {
+    when(vehicles.findByCodeForUpdate("EB-601"))
+        .thenReturn(Optional.of(Vehicle.register("EB-601", VehicleType.E_BIKE, UUID.randomUUID())));
+    when(vehicles.findByCodeForUpdate("EB-602"))
+        .thenReturn(Optional.of(Vehicle.register("EB-602", VehicleType.E_BIKE, UUID.randomUUID())));
+
+    listener.on(stamped("EB-601", MESSAGE_1, EMITTED_AT.plusSeconds(180)));
+    listener.on(stamped("EB-602", MESSAGE_2, EMITTED_AT.plusSeconds(180)));
+
+    assertThat(warningsAhead(output)).isEqualTo(2);
   }
 
   @Requirement("RIA-58")
