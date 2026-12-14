@@ -24,13 +24,24 @@ echo "Deploying $IMAGE_TAG to $ENV_NAME"
 stack pull --quiet --ignore-buildable
 stack up -d --remove-orphans --wait --wait-timeout "$WAIT_TIMEOUT_SECONDS"
 "$DEPLOY_DIR/configure-realm.sh" "$ENV_NAME"
+if [[ "$MONITORING_ENABLED" != true ]]; then
+  remove_monitoring
+else
+  # Grafana keeps the password of its first start in grafana-data, so a rotated secret is applied
+  # here. The password goes in through the container's environment, never an argument.
+  # shellcheck disable=SC2016 # $GF_SECURITY_ADMIN_PASSWORD expands inside the container
+  stack exec -T grafana sh -c 'grafana cli admin reset-admin-password "$GF_SECURITY_ADMIN_PASSWORD"' >/dev/null
+fi
 "$DEPLOY_DIR/create-demo-users.sh" "$ENV_NAME"
 
 # Smoke test through the edge proxy, as a browser reaches the stack: the backend's health
-# through the frontend's nginx, and Keycloak's realm under /auth. -k: self-signed certificate.
+# through the frontend's nginx, Keycloak's realm under /auth and, where monitoring runs, Grafana's health under /grafana. -k: self-signed certificate.
 base="https://127.0.0.1:$HTTPS_PORT"
 curl -fsSk --retry 10 --retry-delay 3 --retry-all-errors "$base/api/v1/health" >/dev/null
 curl -fsSk --retry 10 --retry-delay 3 --retry-all-errors "$base/auth/realms/riaride" >/dev/null
+if [[ "$MONITORING_ENABLED" == true ]]; then
+  curl -fsSk --retry 10 --retry-delay 3 --retry-all-errors "$base/grafana/api/health" >/dev/null
+fi
 echo "Smoke test passed at $base"
 
 # Only this project's images that neither stack runs; a rollback pulls its tag again.

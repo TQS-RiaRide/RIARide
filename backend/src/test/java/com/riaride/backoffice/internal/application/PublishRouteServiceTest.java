@@ -56,7 +56,7 @@ class PublishRouteServiceTest {
   }
 
   private void givenTheHubsExist() {
-    when(hubs.find(anyCollection())).thenReturn(List.of(HISTORIC, PRAIA_HUB));
+    when(hubs.findAndLock(anyCollection())).thenReturn(List.of(HISTORIC, PRAIA_HUB));
   }
 
   @Requirement("RIA-115")
@@ -108,7 +108,7 @@ class PublishRouteServiceTest {
   @Requirement("RIA-115")
   @Test
   void shouldRefuseAStopThatIsNotAHubOfTheNetwork() {
-    when(hubs.find(anyCollection())).thenReturn(List.of(PRAIA_HUB));
+    when(hubs.findAndLock(anyCollection())).thenReturn(List.of(PRAIA_HUB));
 
     assertThatThrownBy(() -> service.publish(praiaRoute(), RoutePublisher.admin()))
         .isInstanceOf(InvalidRouteException.class)
@@ -121,7 +121,7 @@ class PublishRouteServiceTest {
   @Requirement("RIA-115")
   @Test
   void shouldRefuseARouteThatBreaksItsRulesBeforeCheckingTheHotel() {
-    when(hubs.find(anyCollection())).thenReturn(List.of(HISTORIC, PRAIA_HUB));
+    when(hubs.findAndLock(anyCollection())).thenReturn(List.of(HISTORIC, PRAIA_HUB));
     var command = new PublishRouteCommand("Volta", List.of(PRAIA_HUB.id(), HISTORIC.id()));
 
     assertThatThrownBy(() -> service.publish(command, RoutePublisher.managerOf(CENTRO)))

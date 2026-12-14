@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { tokenFor } from '../support/api';
+import { passPrices, tokenFor } from '../support/api';
 import { MANAGER_CENTRO, MANAGER_PRAIA } from '../support/env';
 import {
   HOTELS,
@@ -56,7 +56,9 @@ test.describe('Buy a pass @RIA-52', { annotation: STORY }, () => {
     manager = await tokenFor(MANAGER_PRAIA);
   });
 
-  test('a guest buys a stay pass and it is not active yet @BR3 @BR4 @BR5', async ({ page }) => {
+  test('a guest buys a stay pass and it is not active yet @BR3 @BR4 @BR5 @smoke', async ({
+    page,
+  }) => {
     const guest = await guestWithStay(manager, HOTELS.praia.id);
     await openBuyDialog(page, guest);
 
@@ -94,7 +96,9 @@ test.describe('Buy a pass @RIA-52', { annotation: STORY }, () => {
           .filter({ hasText: /^Charged today/ })
           .innerText(),
       );
-      expect(price).toBeGreaterThan(0);
+      // The price shown is the group's base price for this pass type (BR3), not just any amount.
+      const base = (await passPrices()).find((p) => p.passType === pass.type);
+      expect(price).toBe(base?.priceCents);
       expect(deposit).toBeGreaterThan(0);
       expect(total).toBe(price + deposit);
     });

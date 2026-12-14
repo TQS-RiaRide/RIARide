@@ -9,6 +9,7 @@
   "scripts": {
     "test": "npm run test:core; core=$?; npm run test:global-settings && exit $core",
     "test:core": "E2E_RUN=core playwright test --project=chromium",
+    "test:smoke": "E2E_RUN=smoke playwright test --project=chromium --grep @smoke",
     "test:global-settings": "E2E_RUN=global-settings playwright test --project=global-settings",
     "lighthouse": "node lighthouse/run.ts",
     "typecheck": "tsc --noEmit",
@@ -17,10 +18,10 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@playwright/test": "^1.65.2",
-    "@types/node": "^26.6.11",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
     "lighthouse": "^13.8.0",
-    "mqtt": "5.16.1",
+    "mqtt": "5.17.0",
     "prettier": "^3.10.2",
     "typescript": "^7.0.2"
   }

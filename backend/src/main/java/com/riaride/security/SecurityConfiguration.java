@@ -71,6 +71,10 @@ class SecurityConfiguration {
                 // The stays that have not ended (RIA-1106), for the backoffice.
                 .requestMatchers(HttpMethod.GET, "/api/v1/stays")
                 .hasAnyRole("HOTEL_MANAGER", "ADMIN")
+                // Early check-out and cancellation of a stay (RIA-1147).
+                .requestMatchers(
+                    HttpMethod.POST, "/api/v1/stays/*/check-out", "/api/v1/stays/*/cancel")
+                .hasAnyRole("HOTEL_MANAGER", "ADMIN")
                 // Vehicles at a hub (RIA-53, RIA-59): guests choose a bike, operators and admins
                 // follow the fleet.
                 .requestMatchers(HttpMethod.GET, "/api/v1/hubs/*/vehicles")
@@ -81,6 +85,17 @@ class SecurityConfiguration {
                 // Hub registration (RIA-56): operators and admins only.
                 .requestMatchers(HttpMethod.POST, "/api/v1/hubs")
                 .hasAnyRole("OPERATOR", "ADMIN")
+                // Renaming, moving and removing a hub (RIA-1149): operators and admins. One path
+                // segment only, so the capacity of a hub keeps its own rule below.
+                .requestMatchers(HttpMethod.PUT, "/api/v1/hubs/*")
+                .hasAnyRole("OPERATOR", "ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/v1/hubs/*")
+                .hasAnyRole("OPERATOR", "ADMIN")
+                // Editing and deleting a suggested route (RIA-1149): hotel managers and admins.
+                .requestMatchers(HttpMethod.PUT, "/api/v1/routes/*")
+                .hasAnyRole("HOTEL_MANAGER", "ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/v1/routes/*")
+                .hasAnyRole("HOTEL_MANAGER", "ADMIN")
                 // Rules of use (RIA-96): hotel managers and admins set the hub capacity and the
                 // maximum trip duration.
                 .requestMatchers(HttpMethod.PUT, "/api/v1/hubs/*/capacity")
@@ -136,6 +151,12 @@ class SecurityConfiguration {
                 // A technician's own open tickets (RIA-93). Must stay before any later rule for
                 // GET /api/v1/tickets/*, which would also match this path.
                 .requestMatchers(HttpMethod.GET, "/api/v1/tickets/assigned-to-me")
+                .hasRole("TECHNICIAN")
+                // Closed tickets (RIA-1145): every one for operators and admins, and their own
+                // for technicians.
+                .requestMatchers(HttpMethod.GET, "/api/v1/tickets/closed")
+                .hasAnyRole("OPERATOR", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/v1/tickets/assigned-to-me/closed")
                 .hasRole("TECHNICIAN")
                 // The technicians an operator can give a ticket to (RIA-93).
                 .requestMatchers(HttpMethod.GET, "/api/v1/technicians")

@@ -22,7 +22,29 @@
   "stays": {
     "title": "Estadias",
     "emptyTitle": "Ainda sem estadias",
-    "loadError": "Não foi possível carregar as estadias."
+    "loadError": "Não foi possível carregar as estadias.",
+    "checkOut": {
+      "action": "Check-out antecipado",
+      "label": "Check-out antecipado: {{name}}",
+      "title": "Fazer hoje o check-out de {{name}}?",
+      "body": "A estadia acaba no fim do dia de hoje, e o passe do hóspede, se o tiver, também. Uma bicicleta não devolvida até lá é cobrada como tempo extra. O preço do passe não é reembolsado.",
+      "confirm": "Fazer check-out",
+      "done": "O check-out de {{name}} passou para hoje."
+    },
+    "cancel": {
+      "action": "Cancelar estadia",
+      "label": "Cancelar estadia: {{name}}",
+      "title": "Cancelar a estadia de {{name}}?",
+      "body": "O código da estadia deixa de funcionar. Não pode ser anulado.",
+      "confirm": "Cancelar estadia",
+      "done": "A estadia de {{name}} foi cancelada. O código já não funciona."
+    },
+    "keep": "Manter estadia",
+    "errors": {
+      "hasPass": "Este hóspede já comprou um passe, que não pode ser reembolsado, por isso a estadia não pode ser cancelada.",
+      "changed": "A estadia mudou entretanto. Feche e confirme na lista.",
+      "generic": "Não foi possível alterar a estadia. Tente daqui a pouco."
+    }
   },
   "kpis": {
     "title": "Indicadores do serviço",
@@ -32,6 +54,9 @@
     "tripsPerDay": "Viagens por dia",
     "repair": "Tempo médio de reparação",
     "hours": "{{value}} h",
+    "month": "Mês",
+    "soFar": "{{month}} (até agora)",
+    "noData": "Não há dados neste mês: nem viagens nem tickets fechados.",
     "noHotelsTitle": "Nenhum hotel para mostrar",
     "noHotelsBody": "A sua conta não gere nenhum hotel do grupo.",
     "apiP95": "Latência da API, p95",
@@ -40,7 +65,7 @@
     "seconds": "{{value}} s",
     "unavailableTitle": "Os indicadores ainda não estão disponíveis",
     "unavailableBody": "Aparecem aqui quando a plataforma os calcular.",
-    "availabilityNote": "Disponibilidade face ao SLA: percentagem dos tickets fechados no mês passado dentro do prazo de 24 horas (100 % se nenhum foi fechado).",
+    "availabilityNote": "Disponibilidade face ao SLA: percentagem dos tickets fechados no mês apresentado dentro do prazo de 24 horas (100 % se nenhum foi fechado).",
     "loadError": "Não foi possível carregar os indicadores.",
     "techLoadError": "Não foi possível carregar as métricas técnicas."
   },
@@ -108,8 +133,20 @@
       "stops": "Adicione pelo menos uma paragem entre a partida e o regresso.",
       "repeated": "Duas paragens seguidas não podem ser o mesmo hub.",
       "refused": "A plataforma recusou esta rota. Confirme que começa e acaba no mesmo hotel.",
-      "otherHotel": "Só pode publicar rotas que começam no hotel que gere."
+      "otherHotel": "Só pode publicar rotas que começam no hotel que gere.",
+      "cannotChange": "Só pode alterar as rotas do hotel que gere."
     },
+    "edit": "Editar",
+    "editLabel": "Editar a rota {{name}}",
+    "delete": "Apagar",
+    "deleteLabel": "Apagar a rota {{name}}",
+    "confirm": "Apagar “{{name}}”? Os hóspedes deixam de a ver.",
+    "confirmDelete": "Apagar rota",
+    "keep": "Manter",
+    "save": "Guardar alterações",
+    "cancel": "Cancelar",
+    "saved": "Rota “{{name}}” guardada.",
+    "deleted": "Rota “{{name}}” apagada.",
     "loadError": "Não foi possível carregar os percursos."
   }
 }

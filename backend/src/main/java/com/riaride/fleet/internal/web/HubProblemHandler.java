@@ -2,8 +2,10 @@ package com.riaride.fleet.internal.web;
 
 import com.riaride.fleet.internal.application.CapacityBelowDockedBikesException;
 import com.riaride.fleet.internal.application.HubAccessDeniedException;
+import com.riaride.fleet.internal.application.HubHasBikesException;
 import com.riaride.fleet.internal.application.HubNameAlreadyInUseException;
 import com.riaride.fleet.internal.application.HubNotFoundException;
+import com.riaride.fleet.internal.application.HubOnRouteException;
 import com.riaride.fleet.internal.domain.InvalidHubException;
 import java.util.List;
 import java.util.Map;
@@ -22,8 +24,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import tools.jackson.core.JacksonException;
 
-// Maps hub registration (RIA-56) and capacity change (RIA-96) errors to RFC 9457 problem details. A
-// 400 names each invalid field in
+// Maps hub registration (RIA-56), capacity change (RIA-96), edit and removal (RIA-1149) errors to
+// RFC 9457 problem details. A 400 names each invalid field in
 // "invalid-params" (RFC 9457, section 3). Details never repeat the submitted values.
 // Ordered first so it handles validation and unreadable bodies before Spring Boot's default
 // handler.
@@ -87,6 +89,16 @@ class HubProblemHandler {
     return problem(HttpStatus.FORBIDDEN, "Forbidden", exception.getMessage());
   }
 
+  @ExceptionHandler(HubHasBikesException.class)
+  ProblemDetail hubHasBikes(HubHasBikesException exception) {
+    return problem(HttpStatus.CONFLICT, "Hub has bikes", exception.getMessage());
+  }
+
+  @ExceptionHandler(HubOnRouteException.class)
+  ProblemDetail hubOnRoute(HubOnRouteException exception) {
+    return problem(HttpStatus.CONFLICT, "Hub on a route", exception.getMessage());
+  }
+
   // dockedBikes is the hub's own state, so the client can tell how many bikes must move first.
   @ExceptionHandler(CapacityBelowDockedBikesException.class)
   ProblemDetail capacityBelowDockedBikes(CapacityBelowDockedBikesException exception) {
@@ -102,7 +114,7 @@ class HubProblemHandler {
   @ExceptionHandler(DataIntegrityViolationException.class)
   ProblemDetail dataIntegrityViolation(DataIntegrityViolationException exception) {
     log.warn(
-        "Hub registration rejected by a database constraint ({})",
+        "Hub change rejected by a database constraint ({})",
         exception.getMostSpecificCause().getClass().getSimpleName());
     if (violatesHubNameConstraint(exception)) {
       return hubNameAlreadyInUse(new HubNameAlreadyInUseException());

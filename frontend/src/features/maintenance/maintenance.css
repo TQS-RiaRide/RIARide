@@ -158,3 +158,46 @@
     justify-self: start;
   }
 }
+
+/* Where the bike is, readable on an overdue ticket too (RIA-1145). */
+.ticket-overdue .ticket-sub {
+  color: var(--color-on-action);
+}
+
+/* Confirming a close, and the closed tickets (RIA-1145). */
+.close-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.ticket-history {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+  margin-top: var(--space-6);
+}
+
+.ticket-history > section {
+  justify-self: stretch;
+}
+
+.ticket-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ticket-closed .ticket-desc {
+  white-space: normal;
+}
+
+/* On a phone the close date goes under the note, which keeps the row's width. */
+@media (max-width: 560px) {
+  .ticket-closed {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+
+  .ticket-closed .ticket-due {
+    grid-column: 2;
+  }
+}

@@ -131,6 +131,12 @@ describe('live backend: requests', () => {
     expect(await backend.kpis()).toEqual({ month: '2026-10', hotels: [salinas] });
   });
 
+  it('asks for the service KPIs of the chosen month (RIA-1151)', async () => {
+    route('GET', '/api/v1/kpis?month=2026-08', json({ month: '2026-08', hotels: [] }));
+
+    expect(await backend.kpis('2026-08')).toEqual({ month: '2026-08', hotels: [] });
+  });
+
   it('rejects KPIs whose hotel lacks an indicator', async () => {
     route(
       'GET',
@@ -699,6 +705,25 @@ describe('live backend: tickets and stays', () => {
     expect(await backend.stays()).toEqual([stay, elsewhere]);
   });
 
+  // RIA-1147: early check-out and cancellation are POSTs on the stay.
+  it('checks a stay out early and cancels a stay', async () => {
+    const stay = {
+      id: 's-1',
+      hotelId: 'hotel-1',
+      guestName: 'Ana Ficticia',
+      stayCode: 'PRAIA-7K4Q',
+      checkIn: '2026-11-24',
+      checkOut: '2026-11-25',
+      status: 'ACTIVE',
+    };
+    const cancelled = { ...stay, status: 'CANCELLED' };
+    route('POST', '/api/v1/stays/s-1/check-out', json(stay));
+    route('POST', '/api/v1/stays/s-1/cancel', json(cancelled));
+
+    expect(await backend.checkOutStay('s-1')).toEqual(stay);
+    expect(await backend.cancelStay('s-1')).toEqual(cancelled);
+  });
+
   it('rejects a stay list that is not an array', async () => {
     route('GET', '/api/v1/stays', json({ not: 'a list' }));
 
@@ -822,6 +847,35 @@ describe('live backend: closing a ticket (RIA-94)', () => {
     expect(await backend.closeTicket('t-1')).toEqual({ ...CLOSED, outOfSla: false });
 
     expect(requestTo('POST', '/api/v1/tickets/t-1/close').body).toBeUndefined();
+  });
+
+  it('sends the resolution note and reads it back (RIA-1145)', async () => {
+    const noted = { ...CLOSED, resolutionNote: 'Replaced the chain.' };
+    route('POST', '/api/v1/tickets/t-1/close', json(noted));
+
+    expect(await backend.closeTicket('t-1', 'Replaced the chain.')).toEqual({
+      ...noted,
+      outOfSla: false,
+    });
+
+    expect(requestTo('POST', '/api/v1/tickets/t-1/close').body).toBe(
+      JSON.stringify({ resolutionNote: 'Replaced the chain.' }),
+    );
+  });
+
+  it.each([
+    ['every closed ticket (RIA-1145)', '/api/v1/tickets/closed', 'closedTickets'],
+    [
+      'the technician’s closed tickets (RIA-1145)',
+      '/api/v1/tickets/assigned-to-me/closed',
+      'myClosedTickets',
+    ],
+  ] as const)('lists %s', async (_, path, method) => {
+    route('GET', path, json([{ ...CLOSED, hubName: 'Marés Centro' }]));
+
+    expect(await backend[method]()).toEqual([
+      { ...CLOSED, hubName: 'Marés Centro', outOfSla: false },
+    ]);
   });
 
   it('reports a refused close as a problem', async () => {
