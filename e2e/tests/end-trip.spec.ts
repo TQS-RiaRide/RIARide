@@ -54,7 +54,7 @@ test.describe('End a trip at a hub @RIA-55', { annotation: STORY }, () => {
     await bikes.disconnect();
   });
 
-  test('the guest ends the trip at a hub with a free slot @BR10', async ({ page }) => {
+  test('the guest ends the trip at a hub with a free slot @BR10 @smoke', async ({ page }) => {
     const rider = await riderWithPass();
     const start = await stationWithBikes(bikes, 4, [80]);
     const destination = await stationWithBikes(bikes, 10, [80, 80, 80, 80, 80, 80, 80, 80, 80]);

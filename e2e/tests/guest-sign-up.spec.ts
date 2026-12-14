@@ -56,7 +56,7 @@ test.describe('Guest sign-up with a stay code @RIA-51', { annotation: STORY }, (
     manager = await tokenFor(MANAGER_CENTRO);
   });
 
-  test('a guest with a stay code for an active stay signs up @BR1', async ({ page }) => {
+  test('a guest with a stay code for an active stay signs up @BR1 @smoke', async ({ page }) => {
     const stay = await stayAt(manager, HOTELS.centro.id, lisbonDate(-2), lisbonDate(2));
 
     const email = newGuestEmail();
