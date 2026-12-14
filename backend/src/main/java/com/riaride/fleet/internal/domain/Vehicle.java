@@ -387,10 +387,17 @@ public class Vehicle implements Persistable<UUID> {
    *
    * @param reading the reading, as the telemetry adapter parsed it
    * @param now the server's current instant
+   * @return whether the reading was applied and, if not, why
    */
-  public void recordTelemetry(TelemetryReading reading, Instant now) {
-    if (reading.messageId().equals(lastTelemetryMessageId) || !isCurrent(reading.readAt(), now)) {
-      return;
+  public TelemetryOutcome recordTelemetry(TelemetryReading reading, Instant now) {
+    if (reading.messageId().equals(lastTelemetryMessageId)) {
+      return TelemetryOutcome.REPEATED;
+    }
+    if (isAheadOfClock(reading.readAt(), now)) {
+      return TelemetryOutcome.AHEAD_OF_CLOCK;
+    }
+    if (!isCurrent(reading.readAt(), now)) {
+      return TelemetryOutcome.OUT_OF_ORDER;
     }
     this.batteryPct = reading.battery().percent();
     this.lastTelemetryAt = reading.readAt();
@@ -399,11 +406,17 @@ public class Vehicle implements Persistable<UUID> {
     this.reportedHubId = reading.reportedHubId();
     this.latitude = reading.latitude();
     this.longitude = reading.longitude();
+    return TelemetryOutcome.APPLIED;
+  }
+
+  // More than MAX_CLOCK_AHEAD after the server's now: the simulator's clock is wrong (RIA-1159).
+  private static boolean isAheadOfClock(Instant readAt, Instant now) {
+    return readAt.isAfter(now.plus(MAX_CLOCK_AHEAD));
   }
 
   // Neither from more than MAX_CLOCK_AHEAD after now nor older than the last reading applied.
   private boolean isCurrent(Instant readAt, Instant now) {
-    return !readAt.isAfter(now.plus(MAX_CLOCK_AHEAD))
+    return !isAheadOfClock(readAt, now)
         && (lastTelemetryAt == null || !readAt.isBefore(lastTelemetryAt));
   }
 
