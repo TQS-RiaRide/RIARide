@@ -4,7 +4,8 @@
 # backend's tests) allows redirects to localhost only. This script sets, on every deploy:
 # - riaride-spa: redirect URIs, web origins and post-logout redirects to PUBLIC_URL;
 # - riaride-backend: the client secret, to the KEYCLOAK_BACKEND_CLIENT_SECRET setting,
-#   so the backend and Keycloak always agree without copying a generated secret by hand.
+#   so the backend and Keycloak always agree without copying a generated secret by hand, and the
+#   kc-admin-api scope Keycloak 26.8.2 asks of a client that calls its Admin API.
 # Run by deploy.sh, with the environment's settings in the process environment (lib.sh).
 # Idempotent. Secrets reach kcadm through stdin or the container's environment, never as
 # process arguments (visible with ps).
@@ -21,6 +22,8 @@ compose_cmd() {
 KC_SERVER=http://localhost:8080/auth
 # shellcheck source=infra/keycloak/users-lib.sh
 source "$INFRA_DIR/keycloak/users-lib.sh"
+# shellcheck source=infra/keycloak/admin-api-scope-lib.sh
+source "$INFRA_DIR/keycloak/admin-api-scope-lib.sh"
 
 client_uuid() {
   local id
@@ -47,3 +50,4 @@ kcadm update "clients/$(client_uuid riaride-backend)" -r "$REALM" -f - <<JSON
 {"secret": "$(json_escape "$KEYCLOAK_BACKEND_CLIENT_SECRET")"}
 JSON
 echo "riaride-backend secret set from KEYCLOAK_BACKEND_CLIENT_SECRET"
+grant_admin_api_scope "$(client_uuid riaride-backend)"
