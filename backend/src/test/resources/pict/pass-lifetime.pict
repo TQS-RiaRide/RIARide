@@ -14,5 +14,5 @@ StayEndsAfter:   30, 1439, 1440, 1441, 4320, 4321, 12000
 # own and lasts until the end of the stay.
 Used:            yes, no
 
-# When the pass is looked at, relative to the moment it ends (BR8, BR9): before, at and after.
+# When the pass is looked at, relative to the moment it ends (BR2, BR4): before, at and after.
 ProbeMinutes:    -1, 0, 1

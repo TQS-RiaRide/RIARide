@@ -6,9 +6,13 @@
 # a used pass ends 24 h (one-day) or 72 h (three-day) after its first trip, but never after the end
 # of the stay, and a stay pass ends with the stay; a pass never used ends with the stay. It can be
 # used strictly before it ends, and is closed from the moment it ends.
+#
+# pass-lifetime.seed adds the rows pairs alone leave out: the end of a used pass is decided by three
+# factors together (type, end of the stay, first trip), so a used three-day pass must be seen with a
+# stay that outlasts its 72 h. Order 3 on those three factors would give the full 126 cases.
 set -euo pipefail
 
-pict pass-lifetime.pict /o:2 | python3 -c '
+pict pass-lifetime.pict /o:2 /e:pass-lifetime.seed | python3 -c '
 import sys
 
 DURATION_MINUTES = {"ONE_DAY": 24 * 60, "THREE_DAY": 72 * 60, "STAY": None}
