@@ -12,10 +12,9 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends \
 
 COPY requirements.txt .
 # Wheels only, so no setup script runs, and every file is checked against its hash.
-# pip is removed afterwards: the simulator does not need it at run time, and the packages it
-# vendors (urllib3, msgpack, pkg_resources from setuptools) had HIGH CVEs in the Trivy scan.
 RUN pip install --no-cache-dir --only-binary :all: --require-hashes -r requirements.txt \
-    && pip uninstall -y pip
+    # pip and setuptools (and the libraries they vendor) are not needed at runtime.
+    && pip uninstall -y pip setuptools wheel
 
 COPY src ./src
 # Readable by the unprivileged user below, whatever the permissions on the host.

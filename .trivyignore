@@ -1,8 +1,0 @@
-# Accepted Trivy findings, read by the edge proxy scan in .github/workflows/publish.yml.
-# Each entry needs a reason and a date to review it again. Remove it once a fixed image exists.
-
-# BusyBox httpd serves files outside an unconfigured document root. The proxy runs nginx and
-# never starts the busybox httpd applet. nginx:1.31-alpine still ships busybox 1.37.0-r31; the fix
-# (r32) is not in a published nginx image yet. Accepted on 2026-12-13 for the iter4 release
-# (RIA-132); review when Dependabot proposes a newer nginx digest.
-CVE-2026-140044
