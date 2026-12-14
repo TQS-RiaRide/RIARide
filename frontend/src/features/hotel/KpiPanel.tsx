@@ -102,11 +102,10 @@ function MonthChoice({
   );
 }
 
-// No trip started and no ticket was closed: every indicator of every hotel is zero.
+// No trip started and no ticket was closed. Availability is not used: the backend reports 100 %
+// when no ticket was closed (RIA-1131), so a mean repair time of 0 stands for "no closed ticket".
 function hasNoData(hotels: HotelKpis[]): boolean {
-  return hotels.every(
-    (hotel) => hotel.trips === 0 && hotel.availabilityPct === 0 && hotel.avgHoursToRepair === 0,
-  );
+  return hotels.every((hotel) => hotel.trips === 0 && hotel.avgHoursToRepair === 0);
 }
 
 function KpiTable({

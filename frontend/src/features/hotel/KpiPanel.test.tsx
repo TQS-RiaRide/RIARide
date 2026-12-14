@@ -85,7 +85,7 @@ describe('KpiPanel', () => {
             hotelName: 'Marés Praia',
             trips: 0,
             utilizationPct: 0,
-            availabilityPct: 0,
+            availabilityPct: 100,
             tripsPerDay: 0,
             avgHoursToRepair: 0,
           },
@@ -137,7 +137,7 @@ describe('KpiPanel month', () => {
     hotelName: 'Marés Praia',
     trips: 0,
     utilizationPct: 0,
-    availabilityPct: 0,
+    availabilityPct: 100,
     tripsPerDay: 0,
     avgHoursToRepair: 0,
   };
