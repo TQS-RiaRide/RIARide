@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { devUserPassword } from './env';
 import type { TestData } from './global-setup';
@@ -110,4 +110,22 @@ async function waitForFiniteAnimations(page: Page): Promise<void> {
         .map((animation) => animation.finished.catch(() => undefined)),
     ),
   );
+}
+
+/**
+ * The row of the open tickets list that names the code, paging forward until it is found. The list
+ * pages by deadline, and other tests and runs leave older open tickets before a new one.
+ */
+export async function pageListing(list: Locator, code: string): Promise<Locator> {
+  const next = list.page().getByRole('button', { name: 'Next page' });
+  // The list is busy until the platform answers; only then can a missing row be told apart.
+  await expect(list.getByRole('list')).toHaveAttribute('aria-busy', 'false');
+  for (;;) {
+    const row = list.getByRole('listitem').filter({ hasText: code });
+    if ((await row.count()) > 0) return row;
+    if ((await next.count()) === 0 || (await next.isDisabled())) {
+      throw new Error(`${code} is not on any page of the ticket list`);
+    }
+    await next.click();
+  }
 }

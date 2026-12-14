@@ -40,6 +40,7 @@ class StripePaymentGatewayIT {
   private static final String CUSTOMERS = "/v1/customers";
   private static final String PAYMENT_INTENTS = "/v1/payment_intents";
   private static final String REFUNDS = "/v1/refunds";
+  private static final String SEARCH = "/v1/payment_intents/search";
 
   private static final String CUSTOMER =
       """
@@ -607,5 +608,193 @@ class StripePaymentGatewayIT {
             assertThat(String.valueOf(cause.getMessage())).doesNotContain(API_KEY);
           }
         });
+  }
+
+  // RIA-174: a purchase left pending is asked about by the reference it was sent with.
+  private static String searchResult(String... intents) {
+    return """
+    {"object": "search_result", "url": "/v1/payment_intents/search", "has_more": false,
+     "data": [%s]}
+    """
+        .formatted(String.join(", ", intents));
+  }
+
+  // The list of recent payment intents, which confirms an empty search (review of #192).
+  private static void listAnswers(String... intents) {
+    stripe.stubFor(
+        get(urlPathEqualTo(PAYMENT_INTENTS))
+            .willReturn(
+                okJson(
+                    """
+                    {"object": "list", "url": "/v1/payment_intents", "has_more": false,
+                     "data": [%s]}
+                    """
+                        .formatted(String.join(", ", intents)))));
+  }
+
+  // An intent as the list returns it: with the reference the purchase was sent with, and its
+  // latest charge expanded.
+  private static String listed(String id, String status, String reference, boolean refunded) {
+    return """
+    {"id": "%s", "object": "payment_intent", "status": "%s", "amount": 7500, "currency": "eur",
+     "customer": "cus_rita", "payment_method": "pm_saved_card",
+     "metadata": {"reference": "%s"},
+     "latest_charge": {"id": "ch_%s", "object": "charge", "refunded": %s,
+                       "amount_refunded": %d}}
+    """
+        .formatted(id, status, reference, id, refunded, refunded ? 7500 : 0);
+  }
+
+  @Requirement("RIA-174")
+  @Test
+  void shouldFindTheSucceededPurchaseByItsReference() {
+    stripe.stubFor(get(urlPathEqualTo(SEARCH)).willReturn(okJson(searchResult(SUCCEEDED))));
+
+    var found = gateway.findSucceededPurchase("pass-7f3c2a");
+
+    assertThat(found)
+        .hasValueSatisfying(result -> {
+          assertThat(result.paymentRef()).isEqualTo("pi_purchase");
+          assertThat(result.customerRef()).isEqualTo("cus_rita");
+          assertThat(result.paymentMethodRef()).isEqualTo("pm_saved_card");
+        });
+    stripe.verify(
+        getRequestedFor(urlPathEqualTo(SEARCH))
+            .withQueryParam("query", equalTo("metadata['reference']:'pass-7f3c2a'")));
+  }
+
+  // A refused attempt and a later successful one with the same reference: the success counts.
+  @Requirement("RIA-174")
+  @Test
+  void shouldPreferTheSucceededPaymentOverAFailedAttempt() {
+    stripe.stubFor(
+        get(urlPathEqualTo(SEARCH))
+            .willReturn(okJson(searchResult(REQUIRES_PAYMENT_METHOD, SUCCEEDED))));
+
+    assertThat(gateway.findSucceededPurchase("pass-7f3c2a"))
+        .map(result -> result.paymentRef())
+        .contains("pi_purchase");
+  }
+
+  @Requirement("RIA-174")
+  @Test
+  void shouldFindNothingWhenNoPaymentHasTheReference() {
+    stripe.stubFor(get(urlPathEqualTo(SEARCH)).willReturn(okJson(searchResult())));
+    listAnswers();
+
+    assertThat(gateway.findSucceededPurchase("pass-7f3c2a")).isEmpty();
+  }
+
+  @Requirement("RIA-174")
+  @Test
+  void shouldFindNothingWhenEveryPaymentWithTheReferenceFailed() {
+    stripe.stubFor(
+        get(urlPathEqualTo(SEARCH))
+            .willReturn(okJson(searchResult(REQUIRES_PAYMENT_METHOD, CANCELED))));
+    listAnswers();
+
+    assertThat(gateway.findSucceededPurchase("pass-7f3c2a")).isEmpty();
+  }
+
+  // A payment still processing may yet succeed, so the purchase is asked about again later.
+  @Requirement("RIA-174")
+  @Test
+  void shouldTreatAProcessingPaymentAsTransient() {
+    stripe.stubFor(get(urlPathEqualTo(SEARCH)).willReturn(okJson(searchResult(PROCESSING))));
+
+    assertThatThrownBy(() -> gateway.findSucceededPurchase("pass-7f3c2a"))
+        .isInstanceOf(TransientPaymentException.class);
+  }
+
+  @Requirement("RIA-174")
+  @Test
+  void shouldTreatAServerErrorDuringTheLookupAsTransient() {
+    stripe.stubFor(
+        get(urlPathEqualTo(SEARCH))
+            .willReturn(
+                aResponse()
+                    .withStatus(500)
+                    .withHeader("Content-Type", "application/json")
+                    .withBody(SERVER_ERROR)));
+
+    assertThatThrownBy(() -> gateway.findSucceededPurchase("pass-7f3c2a"))
+        .isInstanceOf(TransientPaymentException.class);
+  }
+
+  // The reference goes inside a quoted value of Stripe's query language.
+  @Requirement("RIA-174")
+  @Test
+  void shouldEscapeAQuoteInTheReference() {
+    stripe.stubFor(get(urlPathEqualTo(SEARCH)).willReturn(okJson(searchResult())));
+    listAnswers();
+
+    gateway.findSucceededPurchase("pass-o'neil");
+
+    stripe.verify(
+        getRequestedFor(urlPathEqualTo(SEARCH))
+            .withQueryParam("query", equalTo("metadata['reference']:'pass-o\\'neil'")));
+  }
+
+  // Review of #192: a refund leaves the intent succeeded and is only on its charge. A purchase
+  // refunded because its pass could not be stored is not paid, so its reservation can be released.
+  @Requirement("RIA-174")
+  @Test
+  void shouldNotCountAPaymentThatWasRefunded() {
+    stripe.stubFor(
+        get(urlPathEqualTo(SEARCH))
+            .willReturn(
+                okJson(searchResult(listed("pi_purchase", "succeeded", "pass-7f3c2a", true)))));
+    listAnswers(listed("pi_purchase", "succeeded", "pass-7f3c2a", true));
+
+    assertThat(gateway.findSucceededPurchase("pass-7f3c2a")).isEmpty();
+  }
+
+  @Requirement("RIA-174")
+  @Test
+  void shouldCountASucceededPaymentWhoseChargeWasNotRefunded() {
+    stripe.stubFor(
+        get(urlPathEqualTo(SEARCH))
+            .willReturn(
+                okJson(searchResult(listed("pi_purchase", "succeeded", "pass-7f3c2a", false)))));
+
+    assertThat(gateway.findSucceededPurchase("pass-7f3c2a"))
+        .map(result -> result.paymentRef())
+        .contains("pi_purchase");
+  }
+
+  // Review of #192: Stripe's search can lag behind a payment during an outage, so an empty search
+  // is checked against the list of recent payment intents, which is current.
+  @Requirement("RIA-174")
+  @Test
+  void shouldFindAPaymentThatTheSearchDoesNotShowYet() {
+    stripe.stubFor(get(urlPathEqualTo(SEARCH)).willReturn(okJson(searchResult())));
+    listAnswers(
+        listed("pi_other", "succeeded", "pass-0a1b2c", false),
+        listed("pi_late", "succeeded", "pass-7f3c2a", false));
+
+    assertThat(gateway.findSucceededPurchase("pass-7f3c2a"))
+        .map(result -> result.paymentRef())
+        .contains("pi_late");
+    stripe.verify(getRequestedFor(urlPathEqualTo(PAYMENT_INTENTS)));
+  }
+
+  // The list holds every recent intent: one with another reference is another purchase.
+  @Requirement("RIA-174")
+  @Test
+  void shouldNotTakeAListedPaymentOfAnotherPurchase() {
+    stripe.stubFor(get(urlPathEqualTo(SEARCH)).willReturn(okJson(searchResult())));
+    listAnswers(listed("pi_other", "succeeded", "pass-0a1b2c", false));
+
+    assertThat(gateway.findSucceededPurchase("pass-7f3c2a")).isEmpty();
+  }
+
+  @Requirement("RIA-174")
+  @Test
+  void shouldTreatAListedPaymentStillProcessingAsTransient() {
+    stripe.stubFor(get(urlPathEqualTo(SEARCH)).willReturn(okJson(searchResult())));
+    listAnswers(listed("pi_late", "processing", "pass-7f3c2a", false));
+
+    assertThatThrownBy(() -> gateway.findSucceededPurchase("pass-7f3c2a"))
+        .isInstanceOf(TransientPaymentException.class);
   }
 }

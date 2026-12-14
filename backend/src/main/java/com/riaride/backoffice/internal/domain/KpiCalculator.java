@@ -4,7 +4,6 @@ import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 
 /**
@@ -12,15 +11,16 @@ import java.util.List;
  * (RIA-127).
  *
  * <ul>
- *   <li>Utilization: trip time of the trips started at the hotel's hubs over the time its bikes
- *       were in the fleet during the month (a bike registered during the month counts from then).
+ *   <li>Utilization: trip time of the trips started at the hotel's hubs over the time bikes of the
+ *       fleet spent at its hubs during the month (BikeWhereabouts, RIA-1130).
  *   <li>Availability against the SLA: the share of the tickets closed in the month that were closed
- *       by their deadline.
+ *       by their deadline, and 100 % when none was closed, since none was late (RIA-1131).
  *   <li>Trips per day: the trips started at the hotel's hubs over the days of the month.
  *   <li>Time to repair: the mean time from opening to closing of the tickets closed in the month.
  * </ul>
  *
- * <p>A month with nothing in it gives zero, never an error.
+ * <p>A month with nothing in it gives zero, never an error, except for the availability against the
+ * SLA, which is then full.
  */
 public final class KpiCalculator {
 
@@ -40,27 +40,20 @@ public final class KpiCalculator {
         BigDecimal.valueOf(activity.trips()).divide(BigDecimal.valueOf(month.days()), PRECISION);
     return new HotelKpis(
         activity.trips(),
-        rounded(utilization(month, activity)),
+        rounded(utilization(activity)),
         rounded(availability(activity.tickets())),
         rounded(tripsPerDay),
         rounded(averageRepairHours(activity.tickets())));
   }
 
-  private static BigDecimal utilization(ReportingMonth month, HotelActivity activity) {
-    Duration fleetTime =
-        activity.bikesRegisteredAt().stream()
-            .map(registeredAt -> timeInFleet(month, registeredAt))
-            .reduce(Duration.ZERO, Duration::plus);
-    return percent(seconds(activity.tripTime()), seconds(fleetTime));
-  }
-
-  // The part of the month after the bike was registered.
-  private static Duration timeInFleet(ReportingMonth month, Instant registeredAt) {
-    Instant from = registeredAt.isAfter(month.from()) ? registeredAt : month.from();
-    return from.isBefore(month.to()) ? Duration.between(from, month.to()) : Duration.ZERO;
+  private static BigDecimal utilization(HotelActivity activity) {
+    return percent(seconds(activity.tripTime()), seconds(activity.fleetTime()));
   }
 
   private static BigDecimal availability(List<ClosedTicket> tickets) {
+    if (tickets.isEmpty()) {
+      return HUNDRED;
+    }
     long onTime = tickets.stream().filter(ClosedTicket::isWithinSla).count();
     return percent(BigDecimal.valueOf(onTime), BigDecimal.valueOf(tickets.size()));
   }

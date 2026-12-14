@@ -1,0 +1,63 @@
+// Grafana Alloy for the "monitoring" profile of infra/compose.yaml (RIA-175): sends the logs of
+// this Compose project's containers to Loki, labelled with their Compose service.
+
+discovery.docker "riaride" {
+  host = "unix:///var/run/docker.sock"
+
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=riaride"]
+  }
+}
+
+discovery.relabel "riaride" {
+  targets = []
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "riaride" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.riaride.targets
+  relabel_rules = discovery.relabel.riaride.rules
+  forward_to    = [loki.process.backend.receiver]
+}
+
+// The backend logs one JSON object per line (Elastic Common Schema). Its level becomes a label,
+// for the dashboard's level filter, and its traceId structured metadata, so a search by trace id
+// needs no new stream per request.
+loki.process "backend" {
+  stage.match {
+    selector = "{service=\"backend\"}"
+
+    stage.json {
+      expressions = {
+        level   = "log.level",
+        traceId = "traceId",
+      }
+    }
+
+    stage.labels {
+      values = {
+        level = "",
+      }
+    }
+
+    stage.structured_metadata {
+      values = {
+        traceId = "",
+      }
+    }
+  }
+
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

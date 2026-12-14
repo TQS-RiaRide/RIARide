@@ -1,6 +1,6 @@
 package com.riaride.fleet.internal.persistence;
 
-import com.riaride.fleet.HotelBike;
+import com.riaride.fleet.FleetBike;
 import com.riaride.fleet.internal.domain.Vehicle;
 import jakarta.persistence.LockModeType;
 import java.util.Collection;
@@ -67,16 +67,15 @@ public interface VehicleRepository extends JpaRepository<Vehicle, UUID> {
   Optional<Vehicle> findByIdForUpdate(@Param("id") UUID id);
 
   /**
-   * Returns the bikes of the hotels' fleets, for the service KPIs (RIA-122): docked at a hotel's
-   * hub, and neither retired nor deactivated by an operator.
+   * Returns the bikes of the fleet for the service KPIs (RIA-122, RIA-1130): neither retired nor
+   * deactivated by an operator, wherever they are now.
    */
   @Query(
       """
-      select new com.riaride.fleet.HotelBike(v.id, h.hotelId, v.createdAt)
-      from Vehicle v join Hub h on h.id = v.hubId
-      where h.hotelId is not null
-        and v.status <> com.riaride.fleet.internal.domain.VehicleStatus.RETIRED
+      select new com.riaride.fleet.FleetBike(v.id, v.hubId, v.createdAt)
+      from Vehicle v
+      where v.status <> com.riaride.fleet.internal.domain.VehicleStatus.RETIRED
         and v.deactivatedByOperator = false
       """)
-  List<HotelBike> findBikesAtHotelHubs();
+  List<FleetBike> findFleetBikes();
 }
