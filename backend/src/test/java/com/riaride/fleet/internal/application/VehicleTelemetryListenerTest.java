@@ -22,11 +22,15 @@ import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
 // Unit test (Surefire): the fleet keeps each vehicle's latest battery (RIA-59), lock state,
 // position and reported hub (RIA-58) from telemetry, and sends a docked bike locked at another hub
 // back to its own (RIA-1135).
+@ExtendWith(OutputCaptureExtension.class)
 class VehicleTelemetryListenerTest {
 
   private static final Instant EMITTED_AT = Instant.parse("2026-11-30T10:00:05Z");
@@ -85,6 +89,55 @@ class VehicleTelemetryListenerTest {
 
     assertThat(vehicle.battery()).isEqualTo(BatteryLevel.of(80));
     assertThat(vehicle.getLastTelemetryAt()).isEqualTo(EMITTED_AT.minusSeconds(5));
+  }
+
+  // RIA-1159: a reading dropped as far-future leaves a WARN, so a simulator with a wrong clock is
+  // seen in the logs and not only as missing readings.
+  @Requirement("RIA-58")
+  @Test
+  void shouldLogAWarningWhenAReadingIsTooFarAheadOfTheServerClock(CapturedOutput output) {
+    var vehicle = Vehicle.register("EB-601", VehicleType.E_BIKE, UUID.randomUUID());
+    when(vehicles.findByCodeForUpdate("EB-601")).thenReturn(Optional.of(vehicle));
+    var fromTheFuture =
+        new VehicleTelemetryReceived(
+            "EB-601",
+            "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+            EMITTED_AT.plusSeconds(180),
+            64,
+            null,
+            "LOCKED",
+            40.6405,
+            -8.6538);
+
+    listener.on(fromTheFuture);
+
+    assertThat(vehicle.battery()).isNull();
+    assertThat(output.getAll())
+        .contains("WARN")
+        .contains("EB-601")
+        .contains("ahead of the server clock");
+  }
+
+  @Requirement("RIA-58")
+  @Test
+  void shouldNotLogAWarningForAReadingWithinAMinuteAhead(CapturedOutput output) {
+    var vehicle = Vehicle.register("EB-601", VehicleType.E_BIKE, UUID.randomUUID());
+    when(vehicles.findByCodeForUpdate("EB-601")).thenReturn(Optional.of(vehicle));
+    var slightlyAhead =
+        new VehicleTelemetryReceived(
+            "EB-601",
+            "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+            EMITTED_AT.plusSeconds(60),
+            64,
+            null,
+            "LOCKED",
+            40.6405,
+            -8.6538);
+
+    listener.on(slightlyAhead);
+
+    assertThat(vehicle.battery()).isEqualTo(BatteryLevel.of(64));
+    assertThat(output.getAll()).doesNotContain("ahead of the server clock");
   }
 
   @Requirement("RIA-59")

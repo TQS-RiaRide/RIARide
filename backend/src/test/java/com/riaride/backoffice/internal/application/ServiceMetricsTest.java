@@ -120,6 +120,28 @@ class ServiceMetricsTest {
     assertThat(observedRegistry.get("riaride.telemetry.lag").gauge().value()).isEqualTo(152.4);
   }
 
+  // RIA-1159: a reading stamped ahead of the server clock counts as received now, so once the feed
+  // stops the lag grows from its reception, not from its future emission time.
+  @Test
+  @Requirement("RIA-123")
+  void shouldLetTheLagGrowAfterAReadingStampedInTheFutureOnceTelemetryStops() {
+    var clock = new TestClock();
+    var observedRegistry = new SimpleMeterRegistry();
+    var observed = new ServiceMetrics(observedRegistry, clock);
+    observed.on(reading(clock.instant().plus(Duration.ofMinutes(3))));
+
+    var received = observed.snapshot().telemetryLagSeconds();
+    clock.advance(Duration.ofSeconds(31));
+    var stopped = observed.snapshot().telemetryLagSeconds();
+    clock.advance(Duration.ofMinutes(2));
+    var later = observed.snapshot().telemetryLagSeconds();
+
+    assertThat(received).isEqualByComparingTo(BigDecimal.ZERO);
+    assertThat(stopped).isEqualByComparingTo("31.0");
+    assertThat(later).isEqualByComparingTo("151.0");
+    assertThat(observedRegistry.get("riaride.telemetry.lag").gauge().value()).isEqualTo(151.0);
+  }
+
   @Test
   @Requirement("RIA-123")
   void shouldPublishTheTelemetryLagAsAGaugeInSeconds() {
