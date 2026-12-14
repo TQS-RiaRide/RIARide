@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBackend } from './BackendContext';
 import { isProblem } from './problem';
 import type {
@@ -125,6 +125,29 @@ export function useHubVehicles(hubId: string | undefined) {
     queryFn: () => backend.hubVehicles(hubId ?? ''),
     enabled: hubId !== undefined,
     refetchInterval: LIVE_REFRESH_MS,
+  });
+}
+
+/**
+ * How many bikes a guest can book at each hub, by hub id. A hub is missing from the result while
+ * its bikes load and when they could not be read, so callers never show a false zero.
+ */
+export function useBookableCounts(hubIds: readonly string[]): ReadonlyMap<string, number> {
+  const backend = useBackend();
+  return useQueries({
+    queries: hubIds.map((hubId) => ({
+      queryKey: keys.hubVehicles(hubId),
+      queryFn: () => backend.hubVehicles(hubId),
+      refetchInterval: LIVE_REFRESH_MS,
+    })),
+    combine: (results) =>
+      new Map(
+        results.flatMap((result, index) =>
+          result.data
+            ? [[hubIds[index], result.data.filter((vehicle) => vehicle.bookable).length] as const]
+            : [],
+        ),
+      ),
   });
 }
 

@@ -192,6 +192,28 @@
     "loadError": "Não foi possível carregar as suas viagens.",
     "chargesError": "Não foi possível carregar os seus pagamentos."
   },
+  "map": {
+    "title": "Mapa",
+    "intro": "Escolha uma estação para ver as bicicletas. Não contam as bicicletas com bateria abaixo de 20 % nem as já reservadas.",
+    "mapLabel": "Mapa das estações",
+    "listLabel": "Todas as estações",
+    "emptyTitle": "Ainda sem estações",
+    "emptyBody": "As estações aparecem aqui quando o operador as registar.",
+    "loadError": "Não foi possível carregar as estações.",
+    "bikesUnknown": "Bicicletas desconhecidas",
+    "bikes_zero": "{{count}} bicicletas disponíveis",
+    "bikes_one": "{{count}} bicicleta disponível",
+    "bikes_other": "{{count}} bicicletas disponíveis",
+    "slots_zero": "{{count}} lugares livres",
+    "slots_one": "{{count}} lugar livre",
+    "slots_other": "{{count}} lugares livres",
+    "item": "{{name}}: {{bikes}}, {{slots}}",
+    "short": "{{bikes}} bic. · {{slots}} livres",
+    "kind": {
+      "HOTEL": "Hotel",
+      "TOURIST_SPOT": "Ponto turístico"
+    }
+  },
   "routes": {
     "title": "Rotas sugeridas",
     "intro": "Passeios sugeridos pelo grupo hoteleiro, cada um de volta ao hotel onde começa. O seu passe vale em todas as estações.",
