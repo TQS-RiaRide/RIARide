@@ -427,6 +427,8 @@ button.occupancy-row:hover {
 
 .occupancy-map {
   padding: 0 var(--space-4) var(--space-3);
+}
+
 /* RIA-1149: the hubs an operator renames, moves or removes. */
 .manage-hubs {
   margin: 0;
