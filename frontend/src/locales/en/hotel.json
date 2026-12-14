@@ -32,6 +32,9 @@
     "tripsPerDay": "Trips per day",
     "repair": "Average time to repair",
     "hours": "{{value}} h",
+    "month": "Month",
+    "soFar": "{{month}} (so far)",
+    "noData": "There is no data for this month: no trips and no closed tickets.",
     "noHotelsTitle": "No hotel to show",
     "noHotelsBody": "Your account manages no hotel of the group.",
     "apiP95": "API latency, p95",
@@ -40,7 +43,7 @@
     "seconds": "{{value}} s",
     "unavailableTitle": "The indicators are not available yet",
     "unavailableBody": "They appear here once the platform computes them.",
-    "availabilityNote": "Availability against the SLA: share of the tickets closed last month within their 24-hour deadline (100 % if none was closed).",
+    "availabilityNote": "Availability against the SLA: share of the tickets closed in the month shown within their 24-hour deadline (100 % if none was closed).",
     "loadError": "We could not load the indicators.",
     "techLoadError": "We could not load the technical metrics."
   },
@@ -108,8 +111,20 @@
       "stops": "Add at least one stop between the start and the return.",
       "repeated": "Two stops in a row cannot be the same hub.",
       "refused": "The platform refused this route. Check that it starts and ends at the same hotel.",
-      "otherHotel": "You can only publish routes that start at the hotel you manage."
+      "otherHotel": "You can only publish routes that start at the hotel you manage.",
+      "cannotChange": "You can only change the routes of the hotel you manage."
     },
+    "edit": "Edit",
+    "editLabel": "Edit route {{name}}",
+    "delete": "Delete",
+    "deleteLabel": "Delete route {{name}}",
+    "confirm": "Delete “{{name}}”? Guests will no longer see it.",
+    "confirmDelete": "Delete route",
+    "keep": "Keep it",
+    "save": "Save changes",
+    "cancel": "Cancel",
+    "saved": "Route “{{name}}” saved.",
+    "deleted": "Route “{{name}}” deleted.",
     "loadError": "We could not load the routes."
   }
 }

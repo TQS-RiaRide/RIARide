@@ -8,7 +8,9 @@ import java.util.UUID;
 // is assigned to and since when (RIA-93). Both are null for a ticket assigned to nobody.
 // resolvedAt is when its technician closed it (RIA-94), null while it is open. outOfSla says
 // whether the ticket went past its SLA deadline, and outOfSlaAt when the platform marked it
-// (RIA-95), null for a ticket within its deadline or resolved in time.
+// (RIA-95), null for a ticket within its deadline or resolved in time. hubName is the hub the bike
+// is docked at now, null for a bike with no hub, and resolutionNote what its technician wrote when
+// closing it, null if nothing (RIA-1145).
 record AssignedTicketResponse(
     UUID id,
     String vehicleCode,
@@ -22,7 +24,9 @@ record AssignedTicketResponse(
     Instant assignedAt,
     Instant resolvedAt,
     boolean outOfSla,
-    Instant outOfSlaAt) {
+    Instant outOfSlaAt,
+    String hubName,
+    String resolutionNote) {
 
   static AssignedTicketResponse from(TicketView view) {
     var ticket = view.ticket();
@@ -40,6 +44,8 @@ record AssignedTicketResponse(
         ticket.getAssignedAt(),
         ticket.getResolvedAt(),
         ticket.isOutOfSla(),
-        ticket.getOutOfSlaAt());
+        ticket.getOutOfSlaAt(),
+        vehicle.hubName(),
+        ticket.getResolutionNote());
   }
 }

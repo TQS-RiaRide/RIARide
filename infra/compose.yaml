@@ -199,15 +199,37 @@ services:
     # Reads the logs of this Compose project's containers from Docker and sends them to Loki,
     # labelled with their service (RIA-175).
     profiles: [monitoring]
-    image: grafana/alloy:v1.10.0
+    image: grafana/alloy:v1.22.1
     command: ["run", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    environment:
+      # The Compose project whose containers' logs are collected: the deployed stacks are
+      # riaride-staging and riaride-production (infra/deploy/lib.sh).
+      COMPOSE_PROJECT: ${COMPOSE_PROJECT:-riaride}
     volumes:
       - ./monitoring/alloy.alloy:/etc/alloy/config.alloy:ro
-      # Read-only: Alloy lists the containers and reads their logs, nothing else.
-      - /var/run/docker.sock:/var/run/docker.sock:ro
     depends_on:
       loki:
         condition: service_healthy
+      docker-socket-proxy:
+        condition: service_started
+    # default reaches Loki; docker-api reaches the socket proxy and nothing else does.
+    networks: [default, docker-api]
+
+  docker-socket-proxy:
+    # The only container with the Docker socket. It lets Alloy list containers and read their
+    # logs (GET on /containers) and refuses everything else, including every POST, so a
+    # compromised Alloy cannot start or change containers. No published port.
+    profiles: [monitoring]
+    image: tecnativa/docker-socket-proxy:0.3.0@sha256:9e4b9e7517a6b660f2cc903a19b257b1852d5b3344794e3ea334ff00ae677ac2
+    environment:
+      CONTAINERS: 1
+      POST: 0
+    volumes:
+      # DOCKER_SOCKET is the rootless Docker's socket on the VM (infra/deploy/lib.sh).
+      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock:ro
+    # Only Alloy shares this network: the proxy can read every container's environment
+    # (GET /containers/{id}/json), so no other service may reach it.
+    networks: [docker-api]
 
   grafana:
     # The "RiaRide technical metrics" (RIA-123) and "RiaRide deployment" (RIA-175) dashboards and
@@ -227,6 +249,10 @@ services:
       - prometheus
       - loki
 
+
+networks:
+  docker-api:
+    internal: true
 
 volumes:
   postgres-data:

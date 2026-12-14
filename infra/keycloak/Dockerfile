@@ -1,7 +1,7 @@
 # Keycloak with the RiaRide login theme: the frontend's own components, packed by Keycloakify
 # (frontend/src/keycloak-theme). Built from the frontend folder, see infra/compose.yaml.
 
-FROM node:24-alpine AS theme
+FROM node:26-alpine AS theme
 # Keycloakify packs the theme jar with Maven.
 RUN apk add --no-cache maven openjdk21-jdk
 WORKDIR /app
