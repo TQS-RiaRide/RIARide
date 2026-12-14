@@ -171,6 +171,7 @@ public class TicketAssignmentSteps {
         given()
             .auth()
             .oauth2(technician("Bruno Costa").accessToken())
+            .contentType(ContentType.JSON)
             .when()
             .post("/api/v1/tickets/{id}/close", ticketId);
     assertThat(closed.statusCode()).as("ticket closed").isEqualTo(200);

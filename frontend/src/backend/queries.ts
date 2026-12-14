@@ -32,6 +32,8 @@ export const keys = {
   fleetDashboard: ['fleetDashboard'] as const,
   tickets: ['tickets'] as const,
   myTickets: ['tickets', 'mine'] as const,
+  // Under 'tickets', so whatever refreshes the tickets refreshes these too (RIA-1145).
+  closedTickets: (own: boolean) => ['tickets', 'closed', own ? 'mine' : 'all'] as const,
   technicians: ['technicians'] as const,
   stays: ['stays'] as const,
   routes: ['routes'] as const,
@@ -191,6 +193,15 @@ export function useMyTickets(enabled = true) {
   });
 }
 
+/** The closed tickets (RIA-1145): the technician's own, or every one. */
+export function useClosedTickets(own: boolean) {
+  const backend = useBackend();
+  return useQuery({
+    queryKey: keys.closedTickets(own),
+    queryFn: () => (own ? backend.myClosedTickets() : backend.closedTickets()),
+  });
+}
+
 /** The technicians a ticket can be given to (RIA-93); only operators and admins may read them. */
 export function useTechnicians(enabled: boolean) {
   const backend = useBackend();
@@ -224,7 +235,8 @@ export function useCloseTicket() {
   const backend = useBackend();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (ticketId: string) => backend.closeTicket(ticketId),
+    mutationFn: ({ ticketId, note }: { ticketId: string; note: string | undefined }) =>
+      backend.closeTicket(ticketId, note),
     onSuccess: (ticket) => {
       client.setQueryData<Ticket[]>(keys.myTickets, (current) =>
         current?.filter((t) => t.id !== ticket.id),
