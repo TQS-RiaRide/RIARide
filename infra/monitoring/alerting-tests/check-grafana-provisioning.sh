@@ -4,7 +4,9 @@
 # - the five SLO rules, each with the very query of slo-rules.yaml: Grafana replaces $NAME in
 #   provisioning files, so a query that lost part of itself would show here;
 # - the email contact point, with its addresses taken from ALERT_EMAIL_TO, not the literal name;
-# - the notification policy that sends every alert to it.
+# - the notification policy that sends every alert to it;
+# - and that Grafana's own log holds none of the SMTP settings or recipients: the Logs workflow
+#   prints the containers' logs in public Actions runs.
 # A broken file stops Grafana at startup, which this finds before a deploy does.
 #
 # It runs as its own Compose project on its own ports, so it never touches the local "riaride"
@@ -16,8 +18,12 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 export GRAFANA_PORT=13000 PROMETHEUS_PORT=19090
 base="http://127.0.0.1:$GRAFANA_PORT"
-# The Compose default of ALERT_EMAIL_TO, and the example admin password.
-expected_addresses="riaride-alerts@example.invalid"
+# Synthetic email settings, as staging sets them, so the log check has values to look for.
+export SMTP_HOST=smtp.riaride-check.invalid:587 SMTP_USER=smtp-user@riaride-check.invalid
+export SMTP_PASSWORD=not-a-secret SMTP_FROM=alerts-from@riaride-check.invalid
+export ALERT_EMAIL_TO=team@riaride-check.invalid
+expected_addresses="$ALERT_EMAIL_TO"
+# The example admin password.
 admin="admin:change-me"
 
 compose() {
@@ -55,7 +61,7 @@ expected_rules="$(slo_rules_json | jq -c '[.groups[].rules[] |
 # Grafana may answer /api/health before it has provisioned the alerting files: wait up to a
 # minute for every rule and the contact point to be there before comparing them.
 for _ in $(seq 30); do
-  loaded_rules="$(loaded)"
+  loaded_rules="$(loaded || echo '[]')"
   if [[ "$(jq length <<<"$loaded_rules")" == "$(jq length <<<"$expected_rules")" ]] &&
     api /api/v1/provisioning/contact-points | jq -e 'any(.[]; .name == "riaride-team")' >/dev/null; then
     break
@@ -81,3 +87,13 @@ if [[ "$receiver" != "riaride-team" ]]; then
   fail "the notification policy sends to '$receiver', not riaride-team"
 fi
 echo "Every alert goes to riaride-team"
+
+# Read the log first: with pipefail, "compose logs | grep -q" would count grep's early exit as a
+# failed pipeline, and miss the very match it looks for.
+grafana_log="$(compose logs grafana 2>/dev/null)"
+for value in "$SMTP_HOST" "$SMTP_USER" "$SMTP_PASSWORD" "$SMTP_FROM" "$ALERT_EMAIL_TO"; do
+  if grep -qF "$value" <<<"$grafana_log"; then
+    fail "Grafana's log shows the email setting '$value'"
+  fi
+done
+echo "Grafana's log shows none of the email settings"
