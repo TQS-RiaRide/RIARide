@@ -136,12 +136,7 @@ export default function VehiclesTable(props: VehiclesTableProps) {
           );
         })}
         {hub && (
-          <button
-            type="button"
-            className="filter-chip filter-chip-hub"
-            aria-pressed="true"
-            onClick={props.onClearHub}
-          >
+          <button type="button" className="filter-chip filter-chip-hub" onClick={props.onClearHub}>
             {hub.name}
             <Icon name="close" size={14} />
             <span className="visually-hidden">{t('table.clearHub')}</span>
