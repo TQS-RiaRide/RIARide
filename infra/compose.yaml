@@ -252,6 +252,9 @@ services:
       GF_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       GF_SMTP_FROM_ADDRESS: ${SMTP_FROM:-}
       GF_SMTP_FROM_NAME: RiaRide alerts
+      # Grafana logs every GF_ setting it reads at startup, masking only passwords; the Logs
+      # workflow prints these logs in public Actions runs, so the settings logger stays at warn.
+      GF_LOG_FILTERS: settings:warn
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
