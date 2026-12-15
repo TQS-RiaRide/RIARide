@@ -36,7 +36,7 @@ jobs:
         run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
 
       - name: shellcheck
-        run: shellcheck -x infra/deploy/*.sh infra/keycloak/*.sh
+        run: shellcheck -x infra/deploy/*.sh infra/keycloak/*.sh infra/monitoring/alerting-tests/*.sh
 
   dockerfiles:
     name: Dockerfiles
@@ -88,6 +88,11 @@ jobs:
           docker run --rm --entrypoint promtool -v "$PWD/infra/monitoring:/monitoring:ro" \
             prom/prometheus:v3@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06 \
             check config /monitoring/prometheus.yml
+
+      # The Grafana alert rules on the SLOs (RIA-143), as Prometheus rules, with promtool's unit
+      # tests: each SLO fires above its target, after its pending period, and not at the target.
+      - name: SLO alert rules fire at their thresholds
+        run: infra/monitoring/alerting-tests/run.sh
 
       - name: Grafana dashboards are valid JSON
         run: |

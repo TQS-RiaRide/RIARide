@@ -1,0 +1,176 @@
+# Grafana alert rules on the SLOs (RIA-143; targets in the Product Specification, section 4.2;
+# alerts in the QA Manual, section 4.3), provisioned on start. Each rule is a Prometheus query (A)
+# and a threshold on it (C), held for its pending period ("for"); infra/monitoring/alerting-tests
+# turns them into Prometheus rules and tests them with promtool, so keep that shape.
+#
+# Grafana replaces $NAME and ${NAME} in provisioning files with environment variables: never write
+# a dollar sign here (a "math" expression on $A would lose its $A), use threshold expressions.
+# Prometheus scrapes two backend targets and one of them is always down (prometheus.yml), so every
+# query aggregates with max() or sum() over the job.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: slo
+    folder: RiaRide SLOs
+    interval: 1m
+    rules:
+      - uid: slo1-book-start-latency
+        title: "SLO1: book and start p95 above 500 ms"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri=~"/api/v1/reservations|/api/v1/trips"}[5m])))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0.5]
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          slo: SLO1
+        annotations:
+          summary: "SLO1: book and start p95 above 500 ms"
+          description: The p95 latency of booking (POST /api/v1/reservations) and starting a trip (POST /api/v1/trips) over the last 5 minutes has been above the 500 ms target for 5 minutes. Open the RiaRide deployment dashboard for the latency per endpoint and the logs.
+
+      - uid: slo2-server-error-rate
+        title: "SLO2: server errors above 1 % of requests"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: sum(rate(http_server_requests_seconds_count{job="riaride-backend", uri!~"/actuator.*", status=~"5.."}[5m])) / sum(rate(http_server_requests_seconds_count{job="riaride-backend", uri!~"/actuator.*"}[5m]))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0.01]
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          slo: SLO2
+        annotations:
+          summary: "SLO2: server errors above 1 % of requests"
+          description: Server errors (5xx) have been above 1 % of the API requests over the last 5 minutes, for 5 minutes; business rejections (4xx) do not count. Open the RiaRide deployment dashboard for the failed requests per endpoint, and search the logs by trace id.
+
+      - uid: slo3-telemetry-lag
+        title: "SLO3: telemetry lag p95 above 5 s"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: histogram_quantile(0.95, sum by (le) (rate(riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend"}[5m])))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [5]
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          slo: SLO3
+        annotations:
+          summary: "SLO3: telemetry lag p95 above 5 s"
+          description: The p95 of the time from a telemetry reading's emission to its processing has been above 5 s over the last 5 minutes, for 5 minutes. Open the RiaRide technical metrics dashboard, and check the MQTT broker and the backend's health.
+
+      - uid: slo3-telemetry-stopped
+        title: "SLO3: no telemetry reading for over a minute"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: max(riaride_telemetry_lag_seconds{job="riaride-backend"})
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [60]
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          slo: SLO3
+        annotations:
+          summary: "SLO3: no telemetry reading for over a minute"
+          description: The latest telemetry reading is over 60 s old, for a minute; the simulator reports every 5 s, so the feed has stopped. Check the simulator, the MQTT broker and the backend's MQTT health on the RiaRide deployment dashboard.
+
+      - uid: slo4-backend-unavailable
+        title: "SLO4: backend unreachable or unhealthy"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: max(up{job="riaride-backend"}) * on() (max(riaride_health_up{job="riaride-backend", component="backend"}) or on() vector(0))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator:
+                    type: lt
+                    params: [1]
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          slo: SLO4
+        annotations:
+          summary: "SLO4: backend unreachable or unhealthy"
+          description: For 2 minutes Prometheus could not scrape the backend, or the backend's overall health (database, Keycloak and MQTT) was not UP. Open the RiaRide deployment dashboard for the health of each component and the logs.
