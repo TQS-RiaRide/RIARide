@@ -11,6 +11,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 
 // Unit test (Surefire): the technical metrics of the platform (RIA-123): API latency (p95), error
@@ -156,5 +157,39 @@ class ServiceMetricsTest {
     metrics.on(reading(NOW.plusSeconds(5)));
 
     assertThat(registry.get("riaride.telemetry.lag").gauge().value()).isZero();
+  }
+
+  // RIA-143: SLO3 is the p95 of the telemetry lag, so every reading's lag goes into a histogram,
+  // which Prometheus turns into a percentile; the gauge alone only knows the latest reading.
+  @Test
+  @Requirement("RIA-143")
+  void shouldRecordTheLagOfEveryReadingInAHistogram() {
+    metrics.on(reading(NOW.minusSeconds(2)));
+    metrics.on(reading(NOW.minusSeconds(7)));
+
+    var timer = registry.get("riaride.telemetry.reading.lag").timer();
+    assertThat(timer.count()).isEqualTo(2);
+    assertThat(timer.totalTime(TimeUnit.SECONDS)).isEqualTo(9.0);
+  }
+
+  @Test
+  @Requirement("RIA-143")
+  void shouldRecordAReadingStampedInTheFutureAsZeroLagInTheHistogram() {
+    metrics.on(reading(NOW.plusSeconds(3)));
+
+    var timer = registry.get("riaride.telemetry.reading.lag").timer();
+    assertThat(timer.count()).isEqualTo(1);
+    assertThat(timer.totalTime(TimeUnit.SECONDS)).isZero();
+  }
+
+  @Test
+  @Requirement("RIA-143")
+  void shouldPublishAHistogramBucketAtTheFiveSecondTarget() {
+    metrics.on(reading(NOW.minusSeconds(2)));
+
+    var buckets =
+        registry.get("riaride.telemetry.reading.lag").timer().takeSnapshot().histogramCounts();
+
+    assertThat(buckets).extracting(bucket -> bucket.bucket(TimeUnit.SECONDS)).contains(5.0);
   }
 }
