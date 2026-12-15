@@ -20,6 +20,9 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
   /** Returns whether the pass has a trip in one of these statuses. */
   boolean existsByPassIdAndStatusIn(UUID passId, Collection<TripStatus> statuses);
 
+  /** Counts the trips in one of these statuses, for the active trips gauge (RIA-143). */
+  long countByStatusIn(Collection<TripStatus> statuses);
+
   /** Returns every trip of a pass, to tell whether they are all settled (RIA-114). */
   List<Trip> findByPassId(UUID passId);
 

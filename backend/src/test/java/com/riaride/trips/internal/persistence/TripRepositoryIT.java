@@ -351,7 +351,6 @@ class TripRepositoryIT {
   @Requirement("RIA-143")
   @Test
   void shouldCountOnlyStartingAndInUseTrips() {
-    var bike203 = bike("EB-203");
     var starting = reservation(passId, bike201, "EB-201", NOW);
     startingTrip(starting, NOW);
     var failed = Trip.requestStart(starting, guestId, NOW.minusSeconds(60));
@@ -361,6 +360,7 @@ class TripRepositoryIT {
         Trip.requestStart(reservation(pass("CLOSED"), bike202, "EB-202", NOW), guestId, NOW);
     inUse.confirmUnlock(NOW.plusSeconds(5), NOW.plusSeconds(5), UNLOCK_TIMEOUT);
     trips.saveAndFlush(inUse);
+    var bike203 = bike("EB-203");
     var ended =
         Trip.requestStart(reservation(pass("CLOSED"), bike203, "EB-203", NOW), guestId, NOW);
     ended.confirmUnlock(NOW.plusSeconds(5), NOW.plusSeconds(5), UNLOCK_TIMEOUT);
