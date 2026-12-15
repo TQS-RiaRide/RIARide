@@ -2,10 +2,12 @@
 
 Evidence for QA Manual practice D6 (section 4.3): the Grafana alert rules on the SLOs, provisioned from the repository, stay quiet while the platform runs normally, fire when an SLO is broken, email the team, and resolve. This run used the local Compose stack. The same check on staging is still to be recorded (`ria-143-alert-staging.md`).
 
+> **Recorded with the first version of the stopped-telemetry rule.** This run used `slo3-telemetry-stopped` as it was at commit `c855f2c2`: the latest reading older than 60 s, for 1 minute. The branch review then found that this rule stays silent after a backend restart that receives no reading, because the gauge starts at 0. So the rule now counts the readings received: no reading in 2 minutes, for 1 minute, titled *SLO3: no telemetry reading for 2 minutes* (commit `fd479020`). Its promtool tests cover both cases. This local run has not been repeated with the new rule; the staging record will use it.
+
 - **Date:** 15 December 2026, 01:51 to 02:11 UTC.
 - **Code:** branch `feat/RIA-143-slo-alerts` at commit `c855f2c2`, with the backend image built from it.
 - **Stack:** `infra/compose.yaml` with the `app`, `sim` and `monitoring` profiles and the `demo` Spring profile. It ran as its own Compose project (`-p riaride-alerts`) with fresh volumes, because the developer's local database held migrations from another branch.
-- **Mail:** a Mailpit container on the stack's network caught the email, with `SMTP_HOST=mailpit:1025`, `SMTP_FROM=alerts@riaride.test` and `ALERT_EMAIL_TO=team@riaride.test`, all synthetic. These were passed through a separate env file, as `infra/README.md` ("SLO alerts") describes.
+- **Mail:** a Mailpit container on the stack's network caught the email, with `SMTP_HOST=mailpit:1025`, `SMTP_FROM=alerts@riaride.test` and `ALERT_EMAIL_TO=team@riaride.test`, all synthetic. These were passed through a separate env file (`--env-file infra/.env --env-file <extra>`), so the developer's `infra/.env` stayed untouched. `infra/README.md` ("SLO alerts") puts the same settings in `infra/.env`.
 
 The record is the output of Grafana's rule API (`/api/prometheus/grafana/api/v1/rules`), Prometheus' query API and Mailpit's message API. There are no screenshots: the run had no browser.
 
