@@ -188,6 +188,7 @@ export default function FleetPage() {
         <div className="page-grid-2">
           <HubOccupancy
             hubs={dashboard.data?.hubs}
+            positions={hubs.data}
             loading={dashboard.isPending}
             selectedHubId={hubId}
             onSelect={(id) => setParam('hub', id)}
