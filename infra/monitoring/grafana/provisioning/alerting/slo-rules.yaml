@@ -112,7 +112,7 @@ groups:
           description: The p95 of the time from a telemetry reading's emission to its processing has been above 5 s over the last 5 minutes, for 5 minutes. Open the RiaRide technical metrics dashboard, and check the MQTT broker and the backend's health.
 
       - uid: slo3-telemetry-stopped
-        title: "SLO3: no telemetry reading for over a minute"
+        title: "SLO3: no telemetry reading for 2 minutes"
         condition: C
         data:
           - refId: A
@@ -123,7 +123,7 @@ groups:
             model:
               refId: A
               instant: true
-              expr: max(riaride_telemetry_lag_seconds{job="riaride-backend"})
+              expr: sum(increase(riaride_telemetry_reading_lag_seconds_count{job="riaride-backend"}[2m]))
           - refId: C
             datasourceUid: __expr__
             model:
@@ -132,16 +132,16 @@ groups:
               expression: A
               conditions:
                 - evaluator:
-                    type: gt
-                    params: [60]
+                    type: lt
+                    params: [1]
         for: 1m
         noDataState: OK
         execErrState: Error
         labels:
           slo: SLO3
         annotations:
-          summary: "SLO3: no telemetry reading for over a minute"
-          description: The latest telemetry reading is over 60 s old, for a minute; the simulator reports every 5 s, so the feed has stopped. Check the simulator, the MQTT broker and the backend's MQTT health on the RiaRide deployment dashboard.
+          summary: "SLO3: no telemetry reading for 2 minutes"
+          description: The backend has received no telemetry reading for 2 minutes, for a minute; the simulator reports every 5 s, so the feed has stopped, or never started since the backend did. Check the simulator, the MQTT broker and the backend's MQTT health on the RiaRide deployment dashboard.
 
       - uid: slo4-backend-unavailable
         title: "SLO4: backend unreachable or unhealthy"
