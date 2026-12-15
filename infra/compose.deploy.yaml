@@ -9,6 +9,8 @@
 #   routes /auth/ to Keycloak and everything else to the frontend (which forwards /api/v1);
 # - Keycloak runs in production mode under /auth, behind the proxy, with PUBLIC_URL as hostname.
 # - the backend runs with the `demo` profile;
+# - the `monitoring` profile (Prometheus, Loki, Alloy, Grafana; RIA-175, ADR 0015) runs in staging
+#   only for now (infra/deploy/lib.sh), with no published port: the proxy serves Grafana under /grafana/, with its own login;
 # - heaps are capped, so both stacks fit the VM (3.7 GB, ADR 0011): without a cap each JVM sizes
 #   its heap from the host's memory, not the container's;
 # Every value comes from the process environment: the Deploy workflow maps the GitHub
@@ -97,3 +99,56 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # Monitoring (RIA-175): one set per stack, with the memory capped so both stacks fit the VM.
+  prometheus:
+    <<: *deployed
+    mem_limit: 192m
+    # The image's default arguments, plus 7 days of retention (the default is 15 days).
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports: !reset []
+
+  loki:
+    <<: *deployed
+    mem_limit: 256m
+
+  alloy:
+    <<: *deployed
+    mem_limit: 128m
+
+  docker-socket-proxy:
+    <<: *deployed
+    mem_limit: 32m
+
+  grafana:
+    <<: *deployed
+    # It uses about 330 MiB once started; under 192m it was killed for lack of memory before it
+    # answered, and the deploy's password reset runs a second process inside the same limit.
+    mem_limit: 512m
+    environment:
+      # Required by lib.sh where monitoring runs (staging); empty here so a stack without the
+      # profile (production) still renders. Not the default "admin", which every login guess starts with.
+      GF_SECURITY_ADMIN_USER: riaride-admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
+      # Behind the proxy, under /grafana, and only for who has the login.
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      # No password in an Authorization header: the API takes the session of the login form,
+      # which the proxy rate-limits, so /grafana/api/ cannot be used to guess the password.
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_SERVER_ROOT_URL: ${PUBLIC_URL:?set the PUBLIC_URL variable of the GitHub environment}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: !reset []
+
+volumes:
+  prometheus-data:
+  grafana-data:

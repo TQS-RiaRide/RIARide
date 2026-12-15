@@ -1,0 +1,106 @@
+name: Infra lint
+
+# Static checks of the infrastructure as code (QA Manual 3.1): the workflows and the deploy scripts,
+# the Dockerfiles, the Compose files and the monitoring configuration, with the SLO alert rules.
+# They need no secrets and no deployed stack (the alerting checks start Prometheus and Grafana in
+# containers of their own), so they run on every change to those files, and they are not part of "CI result":
+# a broken deploy file is found here, before the self-hosted runner deploys it.
+
+on:
+  push:
+    branches: [main, dev]
+    paths: &infra-paths
+      - ".github/workflows/**"
+      - "infra/**"
+      - "**/Dockerfile"
+      - "frontend/nginx.conf"
+  pull_request:
+    branches: [main, dev]
+    paths: *infra-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-lint-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  workflows-and-scripts:
+    name: Workflows and shell scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
+
+      - name: shellcheck
+        run: shellcheck -x infra/deploy/*.sh infra/keycloak/*.sh infra/monitoring/alerting-tests/*.sh
+
+  dockerfiles:
+    name: Dockerfiles
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Errors fail the job; the warnings and notes (unpinned apt packages, a user by name) are shown.
+      - name: hadolint
+        run: |
+          status=0
+          for file in backend/Dockerfile frontend/Dockerfile simulator/Dockerfile infra/keycloak/Dockerfile infra/proxy/Dockerfile; do
+            echo "::group::$file"
+            docker run --rm -i hadolint/hadolint@sha256:e34c5043282e5d76212d5aff8e0cf002fb9348d6ccf19bd487b4a4675a16ff6d \
+              hadolint --failure-threshold error - < "$file" || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+
+  compose-and-monitoring:
+    name: Compose files and monitoring
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Every profile of the local stack must resolve with the example settings.
+      - name: Local stack resolves
+        run: docker compose --env-file infra/.env.example -f infra/compose.yaml --profile app --profile sim --profile monitoring config --quiet
+
+      # The deployed stack takes its settings from the GitHub environment: dummy values here only
+      # prove that every variable the file requires is one the deploy sets, and that it parses.
+      - name: Deployed stack resolves
+        env:
+          IMAGE_TAG: sha-0000000
+          PUBLIC_URL: https://example.test
+          KEYCLOAK_BACKEND_CLIENT_SECRET: not-a-secret
+          STRIPE_SECRET_KEY: sk_test_not_a_key
+          TLS_DIR: /tmp
+          HTTPS_PORT: "443"
+          POSTGRES_PASSWORD: not-a-secret
+          KEYCLOAK_DB_PASSWORD: not-a-secret
+          KEYCLOAK_ADMIN_PASSWORD: not-a-secret
+        # As infra/deploy/lib.sh stack() runs it: compose.deploy.yaml is applied on top of compose.yaml.
+        run: docker compose --env-file /dev/null -f infra/compose.yaml -f infra/compose.deploy.yaml --profile app --profile sim config --quiet
+
+      # The same image, pinned by digest, that the monitoring profile runs.
+      - name: Prometheus configuration is valid
+        run: |
+          docker run --rm --entrypoint promtool -v "$PWD/infra/monitoring:/monitoring:ro" \
+            prom/prometheus:v3@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06 \
+            check config /monitoring/prometheus.yml
+
+      # The Grafana alert rules on the SLOs (RIA-143), as Prometheus rules, with promtool's unit
+      # tests: each SLO fires above its target, after its pending period, and not at the target.
+      - name: SLO alert rules fire at their thresholds
+        run: infra/monitoring/alerting-tests/run.sh
+
+      # Grafana starts with the alerting provisioning and loads it as written (RIA-143).
+      - name: Grafana loads the alert rules
+        run: infra/monitoring/alerting-tests/check-grafana-provisioning.sh
+
+      - name: Grafana dashboards are valid JSON
+        run: |
+          for file in infra/monitoring/grafana/dashboards/*.json; do
+            jq -e . "$file" > /dev/null
+          done

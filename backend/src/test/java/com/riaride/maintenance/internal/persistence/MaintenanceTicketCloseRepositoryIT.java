@@ -64,7 +64,7 @@ class MaintenanceTicketCloseRepositoryIT {
 
   private MaintenanceTicket closedTicket(UUID vehicle) {
     var ticket = assignedTicket(vehicle);
-    ticket.close(BRUNO, RESOLVED_AT);
+    ticket.close(BRUNO, RESOLVED_AT, null);
     return tickets.saveAndFlush(ticket);
   }
 

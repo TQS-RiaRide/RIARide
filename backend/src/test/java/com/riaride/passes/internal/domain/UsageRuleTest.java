@@ -46,4 +46,25 @@ class UsageRuleTest {
     assertThatThrownBy(() -> UsageRule.from(null, 120))
         .isInstanceOf(IllegalArgumentException.class);
   }
+
+  @Requirement("RIA-96")
+  @Test
+  void shouldGiveEachRuleItsOwnIdAndMaximumInMinutes() {
+    var first = UsageRule.from(NOW, 120);
+    var second = UsageRule.from(NOW, 120);
+
+    assertThat(first.getId()).isNotNull().isNotEqualTo(second.getId());
+    assertThat(first.getMaxTripDurationMinutes()).isEqualTo(120);
+  }
+
+  @Requirement("RIA-96")
+  @Test
+  void shouldBeNewUntilItIsStoredOrLoaded() {
+    var rule = UsageRule.from(NOW, 120);
+    assertThat(rule.isNew()).isTrue();
+
+    rule.markNotNew();
+
+    assertThat(rule.isNew()).isFalse();
+  }
 }

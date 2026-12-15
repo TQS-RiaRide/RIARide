@@ -1,7 +1,7 @@
 # Keycloak with the RiaRide login theme: the frontend's own components, packed by Keycloakify
 # (frontend/src/keycloak-theme). Built from the frontend folder, see infra/compose.yaml.
 
-FROM node:24-alpine AS theme
+FROM node:26-alpine AS theme
 # Keycloakify packs the theme jar with Maven.
 RUN apk add --no-cache maven openjdk21-jdk
 WORKDIR /app
@@ -16,7 +16,7 @@ FROM quay.io/keycloak/keycloak:26.8.2 AS keycloak-base
 # Keycloak's image has no package manager, so the OS fixes it does not carry yet (Trivy fails
 # Publish on a fixed HIGH) are applied to a copy of its root file system with Red Hat's UBI,
 # which has dnf. Only the files of the updated packages and the package database are copied back.
-FROM registry.access.redhat.com/ubi9/ubi@sha256:b53a088876cc7b894a4facb45f9e9833bd13f33c017208932ad24d263314c7b9 AS os-fixes
+FROM registry.access.redhat.com/ubi9/ubi@sha256:74ca8632a1b3464c19ba51a1c3570c6fc0f44e2559c4a2509ac6eec8e6a9c160 AS os-fixes
 COPY --from=keycloak-base / /mnt/kc
 RUN dnf -y --installroot=/mnt/kc --releasever=9 --setopt=install_weak_deps=false \
         --setopt=tsflags=nodocs update glibc glibc-common glibc-langpack-en \
@@ -35,7 +35,7 @@ RUN dnf -y --installroot=/mnt/kc --releasever=9 --setopt=install_weak_deps=false
 
 # Keycloak ships Guava 33.6.0, which has a HIGH vulnerability fixed in 33.7.2; the checksum is the
 # one Maven Central publishes. Remove this stage once the base image carries a fixed Guava.
-FROM registry.access.redhat.com/ubi9/ubi@sha256:b53a088876cc7b894a4facb45f9e9833bd13f33c017208932ad24d263314c7b9 AS guava
+FROM registry.access.redhat.com/ubi9/ubi@sha256:74ca8632a1b3464c19ba51a1c3570c6fc0f44e2559c4a2509ac6eec8e6a9c160 AS guava
 ARG GUAVA_VERSION=33.7.2-jre
 ARG GUAVA_SHA256=b530942257fb935f8b2cfaa5f8eb5bd59c555fd8e8d01b8ce98912e077ea606c
 RUN curl -fsSL --proto '=https' --tlsv1.2 -o /guava.jar "https://repo1.maven.org/maven2/com/google/guava/guava/${GUAVA_VERSION}/guava-${GUAVA_VERSION}.jar" \

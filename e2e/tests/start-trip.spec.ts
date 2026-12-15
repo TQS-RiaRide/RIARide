@@ -40,7 +40,7 @@ test.describe('Start a trip now @RIA-54', { annotation: START }, () => {
     await bikes.disconnect();
   });
 
-  test('starting a trip unlocks the bike and the trip runs once telemetry confirms it @BR6 @BR4', async ({
+  test('starting a trip unlocks the bike and the trip runs once telemetry confirms it @BR6 @BR4 @smoke', async ({
     page,
   }) => {
     const rider = await riderWithPass();

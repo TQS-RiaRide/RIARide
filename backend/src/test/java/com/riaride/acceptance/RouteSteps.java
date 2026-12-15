@@ -14,7 +14,8 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-// Steps for RIA-115 (create a suggested route) and RIA-116 (view one). The hotel manager acts
+// Steps for RIA-115 (create a suggested route), RIA-116 (view one) and RIA-1149 (edit and delete
+// one). The hotel manager acts
 // through the API with a token of their own, so the scenario's logged-in guest keeps theirs.
 public class RouteSteps {
 
@@ -34,7 +35,7 @@ public class RouteSteps {
         """
         insert into hub (id, name, kind, hotel_id, latitude, longitude, capacity)
         values (?, ?, 'TOURIST_SPOT', null, 40.6420, -8.6500, 8)
-        on conflict (name) do nothing
+        on conflict (name) where removed_at is null do nothing
         """,
         UUID.randomUUID(),
         name);
@@ -112,6 +113,58 @@ public class RouteSteps {
             String.class,
             route);
     assertThat(stored).isEqualTo(names(hubs));
+  }
+
+  private String routeId(String route) {
+    return jdbc.queryForObject(
+        "select id::text from suggested_route where name = ?", String.class, route);
+  }
+
+  @When("the hotel manager of {string} changes the route {string} into {string} through {string}")
+  public void theHotelManagerChangesTheRoute(
+      String hotelName, String route, String newName, String hubs) {
+    context.setLastResponse(
+        given()
+            .auth()
+            .oauth2(managerOf(hotelName))
+            .contentType(ContentType.JSON)
+            .body(Map.of("name", newName, "hubIds", hubIds(hubs)))
+            .when()
+            .put("/api/v1/routes/{id}", routeId(route)));
+  }
+
+  @When("the hotel manager of {string} deletes the route {string}")
+  public void theHotelManagerDeletesTheRoute(String hotelName, String route) {
+    context.setLastResponse(
+        given()
+            .auth()
+            .oauth2(managerOf(hotelName))
+            .when()
+            .delete("/api/v1/routes/{id}", routeId(route)));
+  }
+
+  private io.restassured.path.json.JsonPath listedRoutes() {
+    return given()
+        .auth()
+        .oauth2(managerOf("Marés Praia"))
+        .when()
+        .get("/api/v1/routes")
+        .then()
+        .statusCode(200)
+        .extract()
+        .jsonPath();
+  }
+
+  @Then("no route is listed")
+  public void noRouteIsListed() {
+    assertThat(listedRoutes().getList("name", String.class)).isEmpty();
+  }
+
+  @Then("the route {string} still goes through {string}")
+  public void theRouteStillGoesThrough(String route, String hubs) {
+    var routes = listedRoutes();
+    assertThat(routes.getList("name", String.class)).containsExactly(route);
+    assertThat(routes.getList("[0].stops.name", String.class)).isEqualTo(names(hubs));
   }
 
   @Then("no route is published")
