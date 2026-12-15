@@ -110,3 +110,17 @@
   align-items: center;
   gap: var(--space-2);
 }
+
+/* Creating an account (RIA-1148) */
+.admin-new-account {
+  justify-self: start;
+}
+
+.temporary-password {
+  display: block;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-line);
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+  user-select: all;
+}

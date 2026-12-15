@@ -197,12 +197,14 @@ class DepositRefundJobTest {
 
   @Requirement("RIA-114")
   @Test
-  void shouldWaitWhileATripIsStillInUse() {
+  void shouldWaitWhileATripIsStillInUse(CapturedOutput output) {
     givenOnePassWithTrips(trip(TripStatus.IN_USE));
 
     job.settleDeposits();
 
     verify(deposits, never()).settleDeposit(any(), anyLong());
+    // Waiting is not a failure: nothing is logged as an error.
+    assertThat(output.getAll()).doesNotContain("not settled");
   }
 
   // A payment provider down for one pass does not stop the others; the next run tries again.
