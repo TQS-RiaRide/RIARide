@@ -2,11 +2,15 @@ package com.riaride.fleet.internal.application;
 
 import com.riaride.fleet.internal.domain.BatteryLevel;
 import com.riaride.fleet.internal.domain.LockState;
+import com.riaride.fleet.internal.domain.TelemetryOutcome;
 import com.riaride.fleet.internal.domain.TelemetryReading;
+import com.riaride.fleet.internal.domain.Vehicle;
 import com.riaride.fleet.internal.persistence.VehicleRepository;
 import com.riaride.telemetry.VehicleTelemetryReceived;
 import java.time.Clock;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -33,6 +37,8 @@ class VehicleTelemetryListener {
   private final VehicleRepository vehicles;
   private final ApplicationEventPublisher events;
   private final Clock clock;
+  // The vehicles whose last dropped reading was ahead of the clock and already warned about.
+  private final Set<String> vehiclesAheadOfClock = ConcurrentHashMap.newKeySet();
 
   VehicleTelemetryListener(
       VehicleRepository vehicles, ApplicationEventPublisher events, Clock clock) {
@@ -55,7 +61,8 @@ class VehicleTelemetryListener {
         .findByCodeForUpdate(reading.vehicleCode())
         .ifPresentOrElse(
             vehicle -> {
-              vehicle.recordTelemetry(toReading(reading), now);
+              var outcome = vehicle.recordTelemetry(toReading(reading), now);
+              logClockAhead(vehicle.getCode(), reading, outcome);
               if (vehicle.isLockedAtAnotherHub()) {
                 // Debug: every reading of a misplaced bike sends LOCK again until it is docked.
                 log.debug(
@@ -65,6 +72,30 @@ class VehicleTelemetryListener {
               }
             },
             () -> log.debug("Telemetry for unknown vehicle {} ignored", reading.vehicleCode()));
+  }
+
+  // The simulator's clock is wrong and its readings are dropped (RIA-1159). It sends one per bike
+  // every 5 s, so the first is a WARN and the next ones DEBUG, until a reading of that bike is
+  // applied again.
+  private void logClockAhead(
+      String code, VehicleTelemetryReceived reading, TelemetryOutcome outcome) {
+    if (outcome == TelemetryOutcome.APPLIED) {
+      vehiclesAheadOfClock.remove(code);
+    } else if (outcome == TelemetryOutcome.AHEAD_OF_CLOCK) {
+      if (vehiclesAheadOfClock.add(code)) {
+        log.warn(
+            "Telemetry for vehicle {} stamped {}, more than {} s ahead of the server clock;"
+                + " ignored until a reading of it is applied again (later ones logged at DEBUG)",
+            code,
+            reading.emittedAt(),
+            Vehicle.MAX_CLOCK_AHEAD.toSeconds());
+      } else {
+        log.debug(
+            "Telemetry for vehicle {} stamped {}, still ahead of the server clock; ignored",
+            code,
+            reading.emittedAt());
+      }
+    }
   }
 
   private static TelemetryReading toReading(VehicleTelemetryReceived reading) {
