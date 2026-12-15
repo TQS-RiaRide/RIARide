@@ -104,7 +104,8 @@
     "emptyBody": "Experimente outra estação. As bicicletas vão voltando ao longo do dia.",
     "noHubsTitle": "Ainda não há estações para mostrar",
     "noHubsBody": "Está ao lado de uma bicicleta? Comece com o código no quadro.",
-    "loadErrorEmpty": "Não foi possível carregar as bicicletas."
+    "loadErrorEmpty": "Não foi possível carregar as bicicletas.",
+    "offline": "Sem ligação. Mostramos a última lista."
   },
   "booking": {
     "title": "A sua reserva",
