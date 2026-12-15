@@ -33,7 +33,8 @@ class DatabaseUnavailableProblemHandlerTest {
     var lost = new SQLException("terminating connection (synthetic)", "57P01");
 
     var problem =
-        new DatabaseUnavailableProblemHandler().jpaSystemFailure(new JpaSystemException(lost));
+        new DatabaseUnavailableProblemHandler()
+            .jpaSystemFailure(new JpaSystemException(new RuntimeException(lost)));
 
     assertThat(problem.getStatus()).isEqualTo(503);
   }
@@ -44,7 +45,8 @@ class DatabaseUnavailableProblemHandlerTest {
     var closed = new SQLException("This connection has been closed. (synthetic)", "08003");
 
     var problem =
-        new DatabaseUnavailableProblemHandler().jpaSystemFailure(new JpaSystemException(closed));
+        new DatabaseUnavailableProblemHandler()
+            .jpaSystemFailure(new JpaSystemException(new RuntimeException(closed)));
 
     assertThat(problem.getStatus()).isEqualTo(503);
   }
@@ -53,7 +55,7 @@ class DatabaseUnavailableProblemHandlerTest {
   @Test
   void shouldNotHideAnUnrelatedJpaFailure() {
     var other = new SQLException("syntax error (synthetic)", "42601");
-    var failure = new JpaSystemException(other);
+    var failure = new JpaSystemException(new RuntimeException(other));
 
     assertThatThrownBy(() -> new DatabaseUnavailableProblemHandler().jpaSystemFailure(failure))
         .isSameAs(failure);
