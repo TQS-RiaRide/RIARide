@@ -235,4 +235,36 @@ class DepositSettlementServiceTest {
     assertThat(service.settleDeposit(pass.getId(), 0L)).isEqualTo(DepositSettlement.NOT_DUE);
     verifyNoInteractions(refunds);
   }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldRefuseAPassThatDoesNotExist() {
+    var unknown = UUID.randomUUID();
+    when(passes.findById(unknown)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.settleDeposit(unknown, 0))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage("No pass");
+    verifyNoInteractions(refunds);
+  }
+
+  // The same race for a deposit that nothing is left to refund: read without a lock it was held,
+  // under the lock a concurrent run has already settled it, so it is not withheld again.
+  @Requirement("RIA-114")
+  @Test
+  void shouldNotWithholdADepositAConcurrentRunAlreadySettled() {
+    pass.closeIfEndedAt(STAY_ENDS.plusSeconds(60));
+    var settledMeanwhile =
+        Pass.purchase(GUEST, new PassPrice(PassType.STAY, 4000, 5000), GUEST + ":p", STAY_ENDS);
+    settledMeanwhile.confirmPayment();
+    settledMeanwhile.closeIfEndedAt(STAY_ENDS.plusSeconds(60));
+    settledMeanwhile.depositRefunded(5000);
+    when(passes.findById(pass.getId())).thenReturn(Optional.of(pass));
+    when(passes.findByIdForUpdate(pass.getId())).thenReturn(Optional.of(settledMeanwhile));
+
+    // The unpaid overtime takes the whole deposit, so there is nothing to refund.
+    assertThat(service.settleDeposit(pass.getId(), 5000L)).isEqualTo(DepositSettlement.NOT_DUE);
+    assertThat(settledMeanwhile.getDepositStatus()).isEqualTo(DepositStatus.REFUNDED);
+    verifyNoInteractions(refunds);
+  }
 }

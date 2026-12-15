@@ -106,4 +106,14 @@ class MaintenanceTicketTest {
     assertThatThrownBy(() -> MaintenanceTicket.openByOperator(VEHICLE, "Flat tyre", NOW, null))
         .isInstanceOf(IllegalArgumentException.class);
   }
+
+  @Requirement("RIA-92")
+  @Test
+  void shouldNoLongerBeNewOnceItIsStoredOrLoaded() {
+    var ticket = MaintenanceTicket.openByOperator(VEHICLE, "Flat tyre", NOW, SLA);
+
+    ticket.markNotNew();
+
+    assertThat(ticket.isNew()).isFalse();
+  }
 }

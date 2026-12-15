@@ -3,26 +3,34 @@ package com.riaride.accounts.internal.keycloak;
 import com.riaride.accounts.internal.application.Account;
 import com.riaride.accounts.internal.application.AccountDirectory;
 import com.riaride.accounts.internal.application.AccountNotFoundException;
+import com.riaride.accounts.internal.application.EmailAlreadyRegisteredException;
 import com.riaride.accounts.internal.application.IdentityProviderUnavailableException;
+import com.riaride.accounts.internal.application.IdentityRejectedException;
+import com.riaride.accounts.internal.application.NewStaffAccount;
 import com.riaride.accounts.internal.domain.Role;
 import com.riaride.accounts.internal.domain.RoleChange;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpMethod;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
-// Account administration through the Keycloak Admin API (RIA-113), with the backend's service
-// client, whose manage-users role covers role mappings, enabling and logging out users. Roles are
+// Account administration through the Keycloak Admin API (RIA-113, RIA-1148), with the backend's
+// service client, whose manage-users role covers creating and deleting users, role mappings,
+// enabling and logging out users. Roles are
 // the user's direct realm role mappings: those are the ones that can be given or taken away here.
-// A new token is requested for every operation, and nothing is cached.
+// A new token is requested for every operation, and nothing is cached. Request bodies are never
+// logged, so passwords do not reach the logs.
 class KeycloakAccountDirectory implements AccountDirectory {
 
   // A Keycloak user id: a canonical lowercase UUID. The id goes into the request path, so anything
@@ -35,6 +43,8 @@ class KeycloakAccountDirectory implements AccountDirectory {
 
   private static final ParameterizedTypeReference<List<Map<String, Object>>> LIST_OF_OBJECTS =
       new ParameterizedTypeReference<>() {};
+
+  private static final Logger log = LoggerFactory.getLogger(KeycloakAccountDirectory.class);
 
   private final RestClient rest;
   private final KeycloakAdminProperties properties;
@@ -73,6 +83,101 @@ class KeycloakAccountDirectory implements AccountDirectory {
     });
   }
 
+  // A user cannot be created with realm roles, so it takes three calls. The user starts disabled
+  // and is enabled only once it has its role, and is deleted when a step fails: whatever fails,
+  // even the delete, no half-configured account can log in. The role is read first, so a failure
+  // there creates nothing.
+  @Override
+  public Account create(NewStaffAccount account) {
+    return call(() -> {
+      var token = token();
+      var role = representations(token, Set.of(account.role()));
+      var id = createDisabled(token, account);
+      try {
+        send(token, HttpMethod.POST, id, role);
+        setEnabled(token, id, true);
+      } catch (RuntimeException failure) {
+        deleteQuietly(token, id);
+        throw failure;
+      }
+      return new Account(
+          id,
+          account.email(),
+          account.firstName() + " " + account.lastName(),
+          account.email(),
+          true,
+          Set.of(account.role()));
+    });
+  }
+
+  private String createDisabled(String token, NewStaffAccount account) {
+    try {
+      var location =
+          rest.post()
+              .uri(usersPath())
+              .headers(headers -> headers.setBearerAuth(token))
+              .body(representationOf(account))
+              .retrieve()
+              .toBodilessEntity()
+              .getHeaders()
+              .getLocation();
+      if (location == null) {
+        throw new IdentityProviderUnavailableException(
+            "Keycloak did not return the new user's location", null);
+      }
+      var path = location.getPath();
+      return path.substring(path.lastIndexOf('/') + 1);
+    } catch (HttpClientErrorException.Conflict taken) {
+      throw new EmailAlreadyRegisteredException();
+    } catch (HttpClientErrorException.BadRequest refused) {
+      // No cause: the response can repeat what was sent.
+      throw new IdentityRejectedException("Keycloak rejected the user (HTTP 400)", null);
+    }
+  }
+
+  // Only these fields ever reach Keycloak: nothing the caller sends is copied as an attribute.
+  private static Map<String, Object> representationOf(NewStaffAccount account) {
+    var password =
+        Map.of("type", "password", "value", account.temporaryPassword(), "temporary", true);
+    var user = new HashMap<String, Object>();
+    user.put("username", account.email());
+    user.put("email", account.email());
+    user.put("firstName", account.firstName());
+    user.put("lastName", account.lastName());
+    user.put("enabled", false);
+    user.put("emailVerified", false);
+    user.put("requiredActions", List.of("UPDATE_PASSWORD"));
+    user.put("credentials", List.of(password));
+    if (account.hotelId() != null) {
+      user.put("attributes", Map.of("hotel_id", List.of(account.hotelId().toString())));
+    }
+    return user;
+  }
+
+  private void deleteQuietly(String token, String id) {
+    try {
+      rest.delete()
+          .uri(usersPath() + "/{id}", id)
+          .headers(headers -> headers.setBearerAuth(token))
+          .retrieve()
+          .toBodilessEntity();
+    } catch (RestClientException failure) {
+      log.warn(
+          "Could not delete the Keycloak user {} after a failed account creation ({})",
+          id,
+          failure.getClass().getSimpleName());
+    }
+  }
+
+  private void setEnabled(String token, String id, boolean enabled) {
+    rest.put()
+        .uri(usersPath() + "/{id}", id)
+        .headers(headers -> headers.setBearerAuth(token))
+        .body(Map.of("enabled", enabled))
+        .retrieve()
+        .toBodilessEntity();
+  }
+
   @Override
   public void changeRoles(String id, RoleChange change) {
     requireUserId(id);
@@ -100,12 +205,7 @@ class KeycloakAccountDirectory implements AccountDirectory {
     call(() -> {
       var token = token();
       try {
-        rest.put()
-            .uri(usersPath() + "/{id}", id)
-            .headers(headers -> headers.setBearerAuth(token))
-            .body(Map.of("enabled", active))
-            .retrieve()
-            .toBodilessEntity();
+        setEnabled(token, id, active);
         if (!active) {
           rest.post()
               .uri(usersPath() + "/{id}/logout", id)

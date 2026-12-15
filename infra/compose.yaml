@@ -173,7 +173,7 @@ services:
     # Scrapes the backend's /actuator/prometheus on its management port (RIA-123, RIA-175): the one
     # in the "app" profile and one run from the IDE.
     profiles: [monitoring]
-    image: prom/prometheus:v3@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    image: prom/prometheus:v3@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     extra_hosts:

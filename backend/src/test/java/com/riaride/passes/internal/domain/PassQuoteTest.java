@@ -63,4 +63,15 @@ class PassQuoteTest {
     assertThatThrownBy(() -> PassQuote.of(null, NOW)).isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> PassQuote.of(pass, null)).isInstanceOf(IllegalArgumentException.class);
   }
+
+  @Requirement("RIA-121")
+  @Test
+  void shouldNoLongerBeNewOnceItIsStoredOrLoaded() {
+    var pass = Pass.purchase(GUEST, new PassPrice(PassType.STAY, 2500, 5000), KEY, STAY_ENDS);
+    var quote = PassQuote.of(pass, NOW);
+
+    quote.markNotNew();
+
+    assertThat(quote.isNew()).isFalse();
+  }
 }
