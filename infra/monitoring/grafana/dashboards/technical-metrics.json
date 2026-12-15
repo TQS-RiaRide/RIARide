@@ -5,7 +5,7 @@
     "riaride"
   ],
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "editable": false,
   "refresh": "5s",
   "time": {
@@ -86,8 +86,8 @@
     {
       "id": 3,
       "type": "timeseries",
-      "title": "Telemetry lag (latest reading)",
-      "description": "Telemetry lag (latest reading). It keeps its last value when readings stop, so it does not show a stopped simulator. Matches the hotel backoffice's technical metrics (RIA-123).",
+      "title": "Telemetry lag",
+      "description": "Telemetry lag: the latest reading's, which matches the hotel backoffice's technical metrics (RIA-123) and grows while no reading arrives (RIA-1136), and the p95 over 5 minutes of every reading's lag, which the SLO3 alert compares with 5 s (RIA-143).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -114,7 +114,60 @@
             "uid": "prometheus"
           },
           "expr": "max(riaride_telemetry_lag_seconds)",
-          "legendFormat": "lag"
+          "legendFormat": "latest reading"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(riaride_telemetry_reading_lag_seconds_bucket[5m])))",
+          "legendFormat": "p95 (5 min)"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Active trips and bookings",
+      "description": "Trips starting or in use, and reservations holding a bike, as the backend last counted them, every 15 s (RIA-143). A trip that is starting still holds its reservation, so it counts in both.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 0,
+        "y": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(riaride_trips_active)",
+          "legendFormat": "trips"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(riaride_reservations_active)",
+          "legendFormat": "bookings"
         }
       ]
     }
