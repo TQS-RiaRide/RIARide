@@ -118,6 +118,7 @@ jobs:
           docker build -q -t edge-proxy infra/proxy
           tls="$(mktemp -d)"
           openssl req -x509 -newkey rsa:2048 -nodes -keyout "$tls/key.pem" -out "$tls/cert.pem" -days 1 -subj /CN=localhost 2>/dev/null
+          chmod 755 "$tls"
           chmod 644 "$tls"/*.pem
           docker run -d --name edge-proxy -v "$tls:/etc/nginx/tls:ro" -p 18443:8443 edge-proxy
           headers=""
@@ -131,5 +132,6 @@ jobs:
           for name in strict-transport-security x-content-type-options referrer-policy x-frame-options permissions-policy; do
             [ "$(echo "$headers" | grep -c "^$name:")" -eq 1 ] || { echo "::error::$name must be sent exactly once"; status=1; }
           done
+          [ "$status" -eq 0 ] || docker logs edge-proxy
           docker rm -f edge-proxy > /dev/null
           exit $status
