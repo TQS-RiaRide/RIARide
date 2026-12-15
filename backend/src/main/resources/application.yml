@@ -62,6 +62,9 @@ riaride:
     # How often the gauge riaride_health_up reads the health indicators, on a thread of its own so
     # a slow check never delays a Prometheus scrape (RIA-175).
     health-refresh-interval: 10s
+    # How often the gauges riaride_trips_active and riaride_reservations_active count the active
+    # trips and bookings, so a scrape never waits for the database (RIA-143).
+    activity-refresh-interval: 15s
   keycloak:
     # Service client for the Admin API, used by guest sign-up (ADR 0010) and the technician check
     # (RIA-93).
@@ -179,6 +182,10 @@ management:
       # Histogram buckets, so Prometheus can compute the p95 latency per endpoint.
       percentiles-histogram:
         http.server.requests: true
+      # A bucket exactly at the SLO1 target, so the alert compares the p95 of booking and starting
+      # a trip with 500 ms without interpolating between the default buckets (RIA-143).
+      slo:
+        http.server.requests: 500ms
   tracing:
     # Every request gets a trace id for the logs; spans are not exported.
     sampling:
