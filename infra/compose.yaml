@@ -183,7 +183,7 @@ services:
   loki:
     # The containers' logs, kept 7 days (RIA-175, ADR 0015). Read through Grafana; no host port.
     profiles: [monitoring]
-    image: grafana/loki:3.5.3
+    image: grafana/loki:3.7.11
     command: ["-config.file=/etc/loki/loki.yaml"]
     volumes:
       - ./monitoring/loki.yaml:/etc/loki/loki.yaml:ro
