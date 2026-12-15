@@ -231,7 +231,7 @@ tests:
           - exp_labels:
               slo: SLO3
 
-  - name: SLO3 stopped fires after a backend restart when no reading ever arrives
+  - name: SLO3 stopped fires after the backend starts when no reading ever arrives
     interval: 1m
     input_series:
       - series: 'riaride_telemetry_reading_lag_seconds_count{job="riaride-backend"}'
@@ -245,6 +245,24 @@ tests:
         exp_alerts:
           - exp_labels:
               slo: SLO3
+
+  # Scraped every 15 s, as the stack does: readings until 5m, the backend restarts (its series goes
+  # stale, then its counter starts again from 0) and no reading arrives after the restart.
+  - name: SLO3 stopped fires after a backend restart when no reading arrives again
+    interval: 15s
+    input_series:
+      - series: 'riaride_telemetry_reading_lag_seconds_count{job="riaride-backend"}'
+        values: '0+3x20 stale _x3 0x60'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: slo3-telemetry-stopped
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: slo3-telemetry-stopped
+        exp_alerts:
+          - exp_labels:
+              slo: SLO3
+
 
 
   # SLO4: the backend is unreachable, or its overall health is not UP.
