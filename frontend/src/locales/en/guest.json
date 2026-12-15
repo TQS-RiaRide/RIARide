@@ -104,7 +104,8 @@
     "emptyBody": "Try another hub. Bikes come back all day.",
     "noHubsTitle": "No hubs to show yet",
     "noHubsBody": "Standing next to a bike? Start with the code on its frame.",
-    "loadErrorEmpty": "We could not load the bikes."
+    "loadErrorEmpty": "We could not load the bikes.",
+    "offline": "You are offline. Showing the last list we had."
   },
   "booking": {
     "title": "Your booking",
@@ -191,6 +192,28 @@
     },
     "loadError": "We could not load your trips.",
     "chargesError": "We could not load your charges."
+  },
+  "map": {
+    "title": "Map",
+    "intro": "Choose a station to see its bikes. Bikes below 20 % battery or already booked are not counted.",
+    "mapLabel": "Map of stations",
+    "listLabel": "All stations",
+    "emptyTitle": "No stations yet",
+    "emptyBody": "The stations show here once the operator registers them.",
+    "loadError": "The stations could not be loaded.",
+    "bikesUnknown": "Bikes unknown",
+    "bikes_zero": "{{count}} bikes available",
+    "bikes_one": "{{count}} bike available",
+    "bikes_other": "{{count}} bikes available",
+    "slots_zero": "{{count}} free slots",
+    "slots_one": "{{count}} free slot",
+    "slots_other": "{{count}} free slots",
+    "item": "{{name}}: {{bikes}}, {{slots}}",
+    "short": "{{bikes}} bikes · {{slots}} free",
+    "kind": {
+      "HOTEL": "Hotel",
+      "TOURIST_SPOT": "Tourist spot"
+    }
   },
   "routes": {
     "title": "Suggested routes",

@@ -137,7 +137,7 @@ class PrometheusMetricsIT {
   // RIA-143: the SLO1 alert takes the p95 of booking and starting a trip from these buckets, and
   // compares it with 500 ms; a bucket exactly at 500 ms makes that comparison exact.
   @Test
-  @Requirement("RIA-143")
+  @Requirement("RIA-123")
   void shouldExposeAnApiLatencyBucketAtTheFiveHundredMillisecondTarget() throws Exception {
     getBody("/api/v1/tech-metrics", MANAGER);
 
@@ -150,7 +150,7 @@ class PrometheusMetricsIT {
 
   // RIA-143: the active trips and bookings, read on a schedule by the trips module.
   @Test
-  @Requirement("RIA-143")
+  @Requirement("RIA-123")
   void shouldExposeTheActiveTripsAndReservations() {
     assertThat(exposition())
         .containsPattern(Pattern.compile("^riaride_trips_active(\\{[^}]*\\})? ", Pattern.MULTILINE))
@@ -161,7 +161,7 @@ class PrometheusMetricsIT {
   // RIA-143: the SLO3 alert takes the p95 of the lag from this histogram, and compares it with
   // 5 s; a bucket exactly at 5 s makes that comparison exact.
   @Test
-  @Requirement("RIA-143")
+  @Requirement("RIA-123")
   void shouldExposeTheTelemetryLagHistogramWithABucketAtFiveSeconds() {
     publishReadingTwoSecondsOld();
 

@@ -87,6 +87,9 @@ class DatabaseUnavailableIT {
             .when()
             .post("/api/v1/guests")
             .then()
+            // Shows the answer when it is not a 503: CI sometimes got a 401 here (RIA-133).
+            .log()
+            .ifValidationFails()
             .statusCode(503)
             .contentType("application/problem+json")
             .body("title", equalTo("Service unavailable"))

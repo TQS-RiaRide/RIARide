@@ -104,3 +104,34 @@ jobs:
           for file in infra/monitoring/grafana/dashboards/*.json; do
             jq -e . "$file" > /dev/null
           done
+
+  edge-headers:
+    name: Edge proxy security headers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The proxy starts with a throwaway certificate and no upstream: its security headers are sent
+      # on every answer (add_header ... always); /auth/ answers 404 itself, so no upstream is needed.
+      - name: Every response carries the security headers
+        run: |
+          docker build -q -t edge-proxy infra/proxy
+          tls="$(mktemp -d)"
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout "$tls/key.pem" -out "$tls/cert.pem" -days 1 -subj /CN=localhost 2>/dev/null
+          chmod 755 "$tls"
+          chmod 644 "$tls"/*.pem
+          docker run -d --name edge-proxy -v "$tls:/etc/nginx/tls:ro" -p 18443:8443 edge-proxy
+          headers=""
+          for _ in $(seq 1 20); do
+            headers="$(curl -ksI --max-time 5 https://localhost:18443/auth/ | tr -d '\r' | tr '[:upper:]' '[:lower:]')" || true
+            [ -n "$headers" ] && break
+            sleep 2
+          done
+          echo "$headers"
+          status=0
+          for name in strict-transport-security x-content-type-options referrer-policy x-frame-options permissions-policy; do
+            [ "$(echo "$headers" | grep -c "^$name:")" -eq 1 ] || { echo "::error::$name must be sent exactly once"; status=1; }
+          done
+          [ "$status" -eq 0 ] || docker logs edge-proxy
+          docker rm -f edge-proxy > /dev/null
+          exit $status
