@@ -46,10 +46,22 @@ api() {
   curl -fsS -u "$admin" "$base$1"
 }
 
+loaded() {
+  api /api/v1/provisioning/alert-rules | jq -c '[.[] |
+    {uid, expr: (.data[] | select(.refId == "A") | .model.expr)}] | sort_by(.uid)'
+}
 expected_rules="$(slo_rules_json | jq -c '[.groups[].rules[] |
   {uid, expr: (.data[] | select(.refId == "A") | .model.expr)}] | sort_by(.uid)')"
-loaded_rules="$(api /api/v1/provisioning/alert-rules | jq -c '[.[] |
-  {uid, expr: (.data[] | select(.refId == "A") | .model.expr)}] | sort_by(.uid)')"
+# Grafana may answer /api/health before it has provisioned the alerting files: wait up to a
+# minute for every rule and the contact point to be there before comparing them.
+for _ in $(seq 30); do
+  loaded_rules="$(loaded)"
+  if [[ "$(jq length <<<"$loaded_rules")" == "$(jq length <<<"$expected_rules")" ]] &&
+    api /api/v1/provisioning/contact-points | jq -e 'any(.[]; .name == "riaride-team")' >/dev/null; then
+    break
+  fi
+  sleep 2
+done
 if [[ "$loaded_rules" != "$expected_rules" ]]; then
   fail "the alert rules Grafana loaded differ from slo-rules.yaml:
 loaded:   $loaded_rules
