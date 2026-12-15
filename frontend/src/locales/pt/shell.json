@@ -8,7 +8,8 @@
   "tabs": {
     "bikes": "Bicicletas",
     "trips": "Viagens",
-    "routes": "Rotas"
+    "routes": "Rotas",
+    "map": "Mapa"
   },
   "roles": {
     "GUEST": "Hóspede",
