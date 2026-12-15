@@ -66,7 +66,7 @@ load_environment() {
   ENV_DIR="$RIARIDE_ROOT/$ENV_NAME"
   export COMPOSE_PROJECT="riaride-$ENV_NAME"
   # Monitoring (RIA-175, ADR 0015) runs in staging only until its memory is measured there:
-  # staging and production share a 3.7 GB VM, and the four containers add about 800 MB per stack.
+  # staging and production share a 3.7 GB VM, and the containers add up to about 1.1 GB per stack.
   # To enable it in production, make this true for production after recording the numbers.
   MONITORING_ENABLED=false
   [[ "$ENV_NAME" == staging ]] && MONITORING_ENABLED=true
