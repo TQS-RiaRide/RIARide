@@ -112,7 +112,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # The proxy starts with a throwaway certificate and no upstream: its security headers are sent
-      # on every answer, the 502 included (add_header ... always), so each one can be checked.
+      # on every answer (add_header ... always); /auth/ answers 404 itself, so no upstream is needed.
       - name: Every response carries the security headers
         run: |
           docker build -q -t edge-proxy infra/proxy
@@ -123,7 +123,7 @@ jobs:
           docker run -d --name edge-proxy -v "$tls:/etc/nginx/tls:ro" -p 18443:8443 edge-proxy
           headers=""
           for _ in $(seq 1 20); do
-            headers="$(curl -ksI --max-time 20 https://localhost:18443/ | tr -d '\r' | tr '[:upper:]' '[:lower:]')" || true
+            headers="$(curl -ksI --max-time 5 https://localhost:18443/auth/ | tr -d '\r' | tr '[:upper:]' '[:lower:]')" || true
             [ -n "$headers" ] && break
             sleep 2
           done
