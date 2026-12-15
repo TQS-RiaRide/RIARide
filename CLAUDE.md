@@ -44,7 +44,7 @@ Run from the repository root; details in [`infra/README.md`](infra/README.md).
 | Start | `docker compose -f infra/compose.yaml up -d` |
 | Start the whole platform in containers (backend, frontend, simulator) | `docker compose -f infra/compose.yaml --profile app --profile sim up -d --build` |
 | Start Prometheus, Grafana, Loki and Alloy (technical metrics and deployment dashboards, logs) | `docker compose -f infra/compose.yaml --profile monitoring up -d`, with the `app` profile for the backend's logs ([`infra/README.md`](infra/README.md), "Monitoring") |
-| Test the Grafana alert rules on the SLOs (promtool unit tests, and that Grafana loads them as written; need Docker and jq, and the second also curl; also in the `Infra lint` workflow) | `infra/monitoring/alerting-tests/run.sh` and `infra/monitoring/alerting-tests/check-grafana-provisioning.sh` |
+| Test the Grafana alert rules on the SLOs (promtool unit tests, and that Grafana loads the rules with their queries and keeps the email settings out of its log; need Docker and jq, and the second also curl; also in the `Infra lint` workflow) | `infra/monitoring/alerting-tests/run.sh` and `infra/monitoring/alerting-tests/check-grafana-provisioning.sh` |
 | Create synthetic users (idempotent) | `infra/keycloak/create-dev-users.sh` |
 | Reset (re-imports the realm) | `docker compose -f infra/compose.yaml down -v` |
 

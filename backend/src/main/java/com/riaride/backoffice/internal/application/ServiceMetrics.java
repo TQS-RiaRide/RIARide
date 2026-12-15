@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
  * latest reading's, until more than {@link #QUIET_LIMIT} passes with no reading: then the feed has
  * stopped, and the lag is the age of the latest reading (RIA-1136). Every reading's lag also goes
  * into a histogram, with a bucket at the 5 s target, from which Prometheus takes the p95 of the
- * SLO3 alert (RIA-143); the gauge is what shows a stopped feed.
+ * SLO3 alert (RIA-143), and whose count of readings shows a stopped feed, also after a restart.
  */
 @Component
 public class ServiceMetrics {
