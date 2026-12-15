@@ -182,6 +182,10 @@ management:
       # Histogram buckets, so Prometheus can compute the p95 latency per endpoint.
       percentiles-histogram:
         http.server.requests: true
+      # A bucket exactly at the SLO1 target, so the alert compares the p95 of booking and starting
+      # a trip with 500 ms without interpolating between the default buckets (RIA-143).
+      slo:
+        http.server.requests: 500ms
   tracing:
     # Every request gets a trace id for the logs; spans are not exported.
     sampling:
