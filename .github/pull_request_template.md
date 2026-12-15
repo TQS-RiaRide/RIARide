@@ -17,7 +17,7 @@ RIA-
 
 - [ ] No AI
 - [ ] AI-assisted change
-- [ ] Agent-generated change from a specification (name the Gherkin scenario or OpenSpec proposal):
+- [ ] Agent-generated change from a specification (name the Gherkin scenario):
 
 ### AI review findings
 

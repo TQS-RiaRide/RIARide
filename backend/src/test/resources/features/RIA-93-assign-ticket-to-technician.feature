@@ -3,9 +3,7 @@ Feature: Assign a ticket to a technician
   As an operator, I want to assign tickets to technicians,
   so that the work is shared.
 
-  # Generated from the OpenSpec change ria-93-assign-ticket-to-technician
-  # (specs/maintenance-ticket-assignment/spec.md). Technicians are Keycloak users with the
-  # TECHNICIAN realm role; the platform checks the role when a ticket is assigned.
+  # Technicians are Keycloak users with the TECHNICIAN realm role; the platform checks the role when a ticket is assigned.
 
   Background:
     Given a hub "Marés Centro" with an available bike "EB-501" with 80 % battery
