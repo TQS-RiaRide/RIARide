@@ -127,7 +127,9 @@ class TechniciansApiIT {
             .getContentAsString();
 
     // The trace id is random hex and can hold "403", so only that field is left out of the check.
-    String problem = JsonPath.parse(body).delete("$.traceId").jsonString();
+    var document = JsonPath.parse(body);
+    assertThat(document.read("$.traceId", String.class)).matches("[0-9a-f]{32}");
+    String problem = document.delete("$.traceId").jsonString();
     assertThat(problem).doesNotContain("Keycloak").doesNotContain("403");
   }
 }
