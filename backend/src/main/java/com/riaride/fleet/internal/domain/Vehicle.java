@@ -4,6 +4,7 @@ import com.riaride.fleet.FaultHandling;
 import com.riaride.fleet.ServiceReturn;
 import com.riaride.fleet.VehicleBatteryTooLowException;
 import com.riaride.fleet.VehicleNotBookableException;
+import com.riaride.telemetry.VehicleTelemetryReceived;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -33,9 +34,12 @@ import org.springframework.data.domain.Persistable;
 @Table(name = "vehicle")
 public class Vehicle implements Persistable<UUID> {
 
-  // How far ahead of the server clock a telemetry timestamp may be (clock skew between the
-  // simulator and the platform).
-  static final Duration MAX_CLOCK_AHEAD = Duration.ofMinutes(1);
+  /**
+   * How far ahead of the server clock a telemetry timestamp may be (clock skew between the
+   * simulator and the platform); a reading further ahead is ignored. The telemetry module owns the
+   * value, so the telemetry lag applies the same limit (RIA-1159).
+   */
+  public static final Duration MAX_CLOCK_AHEAD = VehicleTelemetryReceived.MAX_CLOCK_AHEAD;
 
   public static final int MAX_CODE_LENGTH = 32;
 
@@ -363,7 +367,8 @@ public class Vehicle implements Persistable<UUID> {
    * never make a low-battery bike bookable again (BR12). A reading stamped more than
    * MAX_CLOCK_AHEAD (1 minute) after the server's now is ignored too: the timestamp comes from the
    * simulator's clock, and a reading from the future would otherwise hide every correct reading
-   * until that time.
+   * until that time. A reading up to that minute ahead is applied, but its time is kept as the
+   * server's now at most, so the correct readings after it are not ignored as older (RIA-1158).
    *
    * @param level the reported battery level
    * @param readAt when the simulator took the reading
@@ -374,7 +379,7 @@ public class Vehicle implements Persistable<UUID> {
       return;
     }
     this.batteryPct = level.percent();
-    this.lastTelemetryAt = readAt;
+    this.lastTelemetryAt = boundedByNow(readAt, now);
   }
 
   /**
@@ -385,24 +390,42 @@ public class Vehicle implements Persistable<UUID> {
    *
    * @param reading the reading, as the telemetry adapter parsed it
    * @param now the server's current instant
+   * @return whether the reading was applied and, if not, why
    */
-  public void recordTelemetry(TelemetryReading reading, Instant now) {
-    if (reading.messageId().equals(lastTelemetryMessageId) || !isCurrent(reading.readAt(), now)) {
-      return;
+  public TelemetryOutcome recordTelemetry(TelemetryReading reading, Instant now) {
+    if (reading.messageId().equals(lastTelemetryMessageId)) {
+      return TelemetryOutcome.REPEATED;
+    }
+    if (isAheadOfClock(reading.readAt(), now)) {
+      return TelemetryOutcome.AHEAD_OF_CLOCK;
+    }
+    if (!isCurrent(reading.readAt(), now)) {
+      return TelemetryOutcome.OUT_OF_ORDER;
     }
     this.batteryPct = reading.battery().percent();
-    this.lastTelemetryAt = reading.readAt();
+    this.lastTelemetryAt = boundedByNow(reading.readAt(), now);
     this.lastTelemetryMessageId = reading.messageId();
     this.lockState = reading.lockState();
     this.reportedHubId = reading.reportedHubId();
     this.latitude = reading.latitude();
     this.longitude = reading.longitude();
+    return TelemetryOutcome.APPLIED;
+  }
+
+  // More than MAX_CLOCK_AHEAD after the server's now: the simulator's clock is wrong (RIA-1159).
+  private static boolean isAheadOfClock(Instant readAt, Instant now) {
+    return readAt.isAfter(now.plus(MAX_CLOCK_AHEAD));
   }
 
   // Neither from more than MAX_CLOCK_AHEAD after now nor older than the last reading applied.
   private boolean isCurrent(Instant readAt, Instant now) {
-    return !readAt.isAfter(now.plus(MAX_CLOCK_AHEAD))
+    return !isAheadOfClock(readAt, now)
         && (lastTelemetryAt == null || !readAt.isBefore(lastTelemetryAt));
+  }
+
+  // A clock slightly ahead must not hide the readings after it (RIA-1158).
+  private static Instant boundedByNow(Instant readAt, Instant now) {
+    return readAt.isAfter(now) ? now : readAt;
   }
 
   /** Returns the latest battery reading, or null before the first telemetry reading. */
