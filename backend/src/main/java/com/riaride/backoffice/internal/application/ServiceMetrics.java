@@ -21,9 +21,13 @@ import org.springframework.stereotype.Component;
  * Prometheus format. The latency percentile covers Micrometer's recent window, so it follows the
  * platform's current state; the error rate covers the time since startup. The telemetry lag is the
  * latest reading's, until more than {@link #QUIET_LIMIT} passes with no reading: then the feed has
- * stopped, and the lag is the age of the latest reading (RIA-1136). Every reading's lag also goes
- * into a histogram, with a bucket at the 5 s target, from which Prometheus takes the p95 of the
- * SLO3 alert (RIA-143), and whose count of readings shows a stopped feed, also after a restart.
+ * stopped, and the lag is the age of the latest reading (RIA-1136). A reading stamped after its
+ * reception counts as emitted when it was received, so a clock ahead never hides a stopped feed; a
+ * reading stamped more than {@link VehicleTelemetryReceived#MAX_CLOCK_AHEAD} ahead is left out, as
+ * the fleet ignores it too, so a simulator whose clock is that far ahead shows as a stopped feed
+ * (RIA-1159). Every reading's lag also goes into a histogram, with a bucket at the 5 s target, from
+ * which Prometheus takes the p95 of the SLO3 alert (RIA-143), and whose count of readings shows a
+ * stopped feed, also after a restart.
  */
 @Component
 public class ServiceMetrics {
@@ -79,13 +83,19 @@ public class ServiceMetrics {
     }
   }
 
-  /** Keeps the latest telemetry reading's emission time and when it was received. */
+  /**
+   * Keeps the latest telemetry reading's emission time and when it was received, and records its
+   * lag, unless the reading is stamped too far ahead to be used.
+   */
   @EventListener
   void on(VehicleTelemetryReceived reading) {
     var receivedAt = clock.instant();
-    latestReading.set(new LatestReading(reading.emittedAt(), receivedAt));
-    var lag = Duration.between(reading.emittedAt(), receivedAt);
-    readingLag.record(lag.isNegative() ? Duration.ZERO : lag);
+    if (reading.isStampedTooFarAhead(receivedAt)) {
+      return;
+    }
+    var emittedAt = reading.emittedAt().isAfter(receivedAt) ? receivedAt : reading.emittedAt();
+    latestReading.set(new LatestReading(emittedAt, receivedAt));
+    readingLag.record(Duration.between(emittedAt, receivedAt));
   }
 
   /** The metrics as observed now. */
