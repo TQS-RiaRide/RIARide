@@ -1,6 +1,8 @@
 import type {
   Account,
   AccountRole,
+  CreatedAccount,
+  NewAccountRequest,
   FleetDashboard,
   FleetVehicle,
   Hub,
@@ -118,10 +120,18 @@ export interface Backend {
 
   stays(): Promise<Stay[]>;
   registerStay(request: RegisterStayRequest): Promise<Stay>;
+  /** A manager of the stay's hotel makes today its check-out day (RIA-1147). */
+  checkOutStay(stayId: string): Promise<Stay>;
+  /** Cancels a stay that has not started: its code no longer works (RIA-1147). Refused with 409
+   * "Stay has a pass" once its guest bought one. */
+  cancelStay(stayId: string): Promise<Stay>;
 
   /** The accounts whose username, name or email contains the search; all when it is blank
    * (RIA-113, admins only). */
   accounts(search: string): Promise<Account[]>;
+  /** Creates a staff or hotel manager account; the answer is the only one with its temporary
+   * password (RIA-1148, admins only). */
+  createAccount(request: NewAccountRequest): Promise<CreatedAccount>;
   /** Sets the staff roles the account has; the roles that are not given here are kept (RIA-113). */
   changeAccountRoles(accountId: string, roles: AccountRole[]): Promise<Account>;
   /** Deactivates or reactivates an account; a deactivated account cannot log in (RIA-113). */

@@ -4,6 +4,7 @@ import { isProblem } from './problem';
 import {
   list,
   parseAccount,
+  parseCreatedAccount,
   parseFleetDashboard,
   parseHub,
   parseHubCapacity,
@@ -328,6 +329,18 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       return list(await call('/api/v1/stays'), parseStay, 'stays');
     },
 
+    async checkOutStay(stayId) {
+      return parseStay(
+        await call(`/api/v1/stays/${encodeURIComponent(stayId)}/check-out`, { method: 'POST' }),
+      );
+    },
+
+    async cancelStay(stayId) {
+      return parseStay(
+        await call(`/api/v1/stays/${encodeURIComponent(stayId)}/cancel`, { method: 'POST' }),
+      );
+    },
+
     async registerStay(request) {
       return parseStay(
         await call('/api/v1/stays', {
@@ -343,6 +356,15 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
         await call(`/api/v1/admin/accounts?${query.toString()}`),
         parseAccount,
         'accounts',
+      );
+    },
+
+    async createAccount(request) {
+      return parseCreatedAccount(
+        await call('/api/v1/admin/accounts', {
+          method: 'POST',
+          body: requestBody('NewAccountRequest', request),
+        }),
       );
     },
 

@@ -4,6 +4,7 @@ import { isProblem } from './problem';
 import type {
   Account,
   AccountRole,
+  NewAccountRequest,
   FleetVehicle,
   OpenTicketRequest,
   PassPrice,
@@ -468,6 +469,18 @@ export function usePublishRoute() {
   });
 }
 
+/** Checks a guest out early or cancels a stay (RIA-1147). */
+export function useChangeStay() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ stayId, kind }: { stayId: string; kind: 'checkOut' | 'cancel' }) =>
+      kind === 'checkOut' ? backend.checkOutStay(stayId) : backend.cancelStay(stayId),
+    // Also after a refusal: the list may be what was out of date.
+    onSettled: () => client.invalidateQueries({ queryKey: keys.stays }),
+  });
+}
+
 /** The manager of the route's hotel, or an admin, changes it (RIA-1149). */
 export function useUpdateRoute() {
   const backend = useBackend();
@@ -547,6 +560,19 @@ function useAccountMutation<V>(run: (variables: V) => Promise<Account>) {
       client.setQueriesData<Account[]>({ queryKey: keys.accounts }, (current) =>
         current?.map((a) => (a.id === account.id ? account : a)),
       );
+      void client.invalidateQueries({ queryKey: keys.accounts });
+    },
+  });
+}
+
+// The answer holds a temporary password, so it leaves the cache as soon as nothing shows it.
+export function useCreateAccount() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (request: NewAccountRequest) => backend.createAccount(request),
+    gcTime: 0,
+    onSuccess: () => {
       void client.invalidateQueries({ queryKey: keys.accounts });
     },
   });

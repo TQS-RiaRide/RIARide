@@ -1,6 +1,7 @@
 import type {
   Account,
   AccountRole,
+  CreatedAccount,
   HotelKpis,
   DashboardHub,
   FleetDashboard,
@@ -294,6 +295,14 @@ export function parseAccount(value: unknown): Account {
   };
 }
 
+export function parseCreatedAccount(value: unknown): CreatedAccount {
+  const r = object<'CreatedAccountResponse'>(value, 'new account');
+  return {
+    account: parseAccount(r.account),
+    temporaryPassword: str(r, 'temporaryPassword', 'new account'),
+  };
+}
+
 export function parseTechnician(value: unknown): Technician {
   const r = object<'TechnicianResponse'>(value, 'technician');
   return { id: str(r, 'id', 'technician'), name: str(r, 'name', 'technician') };
@@ -327,7 +336,7 @@ export function parseStay(value: unknown): Stay {
     stayCode: str(r, 'stayCode', 'stay'),
     checkIn: str(r, 'checkIn', 'stay'),
     checkOut: str(r, 'checkOut', 'stay'),
-    status: oneOf(r, 'status', ['ACTIVE', 'CHECKED_OUT'] as const, 'stay'),
+    status: oneOf(r, 'status', ['ACTIVE', 'CHECKED_OUT', 'CANCELLED'] as const, 'stay'),
   };
 }
 

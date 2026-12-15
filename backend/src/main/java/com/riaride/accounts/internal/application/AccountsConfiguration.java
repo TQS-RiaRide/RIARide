@@ -1,6 +1,7 @@
 package com.riaride.accounts.internal.application;
 
 import com.riaride.accounts.internal.domain.StayCodeGenerator;
+import com.riaride.accounts.internal.domain.TemporaryPasswordGenerator;
 import java.security.SecureRandom;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -12,5 +13,10 @@ class AccountsConfiguration {
   @Bean
   StayCodeGenerator stayCodeGenerator() {
     return new StayCodeGenerator(new SecureRandom());
+  }
+
+  @Bean
+  TemporaryPasswordGenerator temporaryPasswordGenerator() {
+    return new TemporaryPasswordGenerator(new SecureRandom());
   }
 }
