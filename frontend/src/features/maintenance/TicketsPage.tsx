@@ -222,7 +222,12 @@ export default function TicketsPage() {
         {ownTicketsOnly ? (
           <section aria-label={t('list.mineTitle')} className="panel sq tickets-panel">
             {closeOutcome?.kind === 'closed' && (
-              <p ref={outcomeRef} tabIndex={-1} role="status" className="ticket-assign-status">
+              <p
+                ref={outcomeRef}
+                tabIndex={-1}
+                role="status"
+                className="form-success ticket-assign-status"
+              >
                 {t('close.closed', { code: closeOutcome.code })}
                 {closeOutcome.available && ` ${t('close.available')}`}
               </p>
@@ -250,7 +255,7 @@ export default function TicketsPage() {
               />
             )}
             {outcome?.kind === 'assigned' && (
-              <p role="status" className="ticket-assign-status">
+              <p role="status" className="form-success ticket-assign-status">
                 {t('assign.assigned', { code: outcome.code, name: outcome.name })}
               </p>
             )}
