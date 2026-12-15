@@ -347,6 +347,47 @@ class TripRepositoryIT {
     assertThat(reservations.findByIdForUpdate(reservation.getId())).isPresent();
   }
 
+  // The active trips gauge (RIA-143): a trip holds a bike while it starts and while it is in use.
+  @Requirement("RIA-143")
+  @Test
+  void shouldCountOnlyStartingAndInUseTrips() {
+    var starting = reservation(passId, bike201, "EB-201", NOW);
+    startingTrip(starting, NOW);
+    var failed = Trip.requestStart(starting, guestId, NOW.minusSeconds(60));
+    failed.failIfUnlockOverdue(NOW, UNLOCK_TIMEOUT);
+    trips.saveAndFlush(failed);
+    var inUse =
+        Trip.requestStart(reservation(pass("CLOSED"), bike202, "EB-202", NOW), guestId, NOW);
+    inUse.confirmUnlock(NOW.plusSeconds(5), NOW.plusSeconds(5), UNLOCK_TIMEOUT);
+    trips.saveAndFlush(inUse);
+    var bike203 = bike("EB-203");
+    var ended =
+        Trip.requestStart(reservation(pass("CLOSED"), bike203, "EB-203", NOW), guestId, NOW);
+    ended.confirmUnlock(NOW.plusSeconds(5), NOW.plusSeconds(5), UNLOCK_TIMEOUT);
+    ended.end(hubId, NOW.plusSeconds(600));
+    trips.saveAndFlush(ended);
+
+    assertThat(trips.countByStatusIn(TripStatus.ACTIVE)).isEqualTo(2);
+  }
+
+  // The active bookings gauge (RIA-143): only an active reservation holds a bike.
+  @Requirement("RIA-143")
+  @Test
+  void shouldCountOnlyActiveReservations() {
+    var used = reservation(passId, bike202, "EB-202", NOW);
+    used.markUsed();
+    reservations.saveAndFlush(used);
+    var expired = reservation(passId, bike202, "EB-202", NOW);
+    expired.expire();
+    reservations.saveAndFlush(expired);
+    var cancelled = reservation(passId, bike202, "EB-202", NOW);
+    cancelled.cancel();
+    reservations.saveAndFlush(cancelled);
+    reservation(pass("CLOSED"), bike201, "EB-201", NOW);
+
+    assertThat(reservations.countByStatus(ReservationStatus.ACTIVE)).isEqualTo(1);
+  }
+
   // Two trips requested at the same instant keep the same order on every call: the id breaks the
   // tie (RIA-118). PostgreSQL orders uuids byte by byte, as their lowercase text sorts.
   @Requirement("RIA-118")
