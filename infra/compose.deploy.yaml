@@ -128,7 +128,9 @@ services:
 
   grafana:
     <<: *deployed
-    mem_limit: 192m
+    # It uses about 330 MiB once started; under 192m it was killed for lack of memory before it
+    # answered, and the deploy's password reset runs a second process inside the same limit.
+    mem_limit: 512m
     environment:
       # Required by lib.sh where monitoring runs (staging); empty here so a stack without the
       # profile (production) still renders. Not the default "admin", which every login guess starts with.

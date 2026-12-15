@@ -1,9 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBackend } from './BackendContext';
 import { isProblem } from './problem';
 import type {
   Account,
   AccountRole,
+  NewAccountRequest,
   FleetVehicle,
   OpenTicketRequest,
   PassPrice,
@@ -148,6 +149,29 @@ export function useHubVehicles(hubId: string | undefined) {
     queryFn: () => backend.hubVehicles(hubId ?? ''),
     enabled: hubId !== undefined,
     refetchInterval: LIVE_REFRESH_MS,
+  });
+}
+
+/**
+ * How many bikes a guest can book at each hub, by hub id. A hub is missing from the result while
+ * its bikes load and when they could not be read, so callers never show a false zero.
+ */
+export function useBookableCounts(hubIds: readonly string[]): ReadonlyMap<string, number> {
+  const backend = useBackend();
+  return useQueries({
+    queries: hubIds.map((hubId) => ({
+      queryKey: keys.hubVehicles(hubId),
+      queryFn: () => backend.hubVehicles(hubId),
+      refetchInterval: LIVE_REFRESH_MS,
+    })),
+    combine: (results) =>
+      new Map(
+        results.flatMap((result, index) =>
+          result.data
+            ? [[hubIds[index], result.data.filter((vehicle) => vehicle.bookable).length] as const]
+            : [],
+        ),
+      ),
   });
 }
 
@@ -556,6 +580,19 @@ function useAccountMutation<V>(run: (variables: V) => Promise<Account>) {
       client.setQueriesData<Account[]>({ queryKey: keys.accounts }, (current) =>
         current?.map((a) => (a.id === account.id ? account : a)),
       );
+      void client.invalidateQueries({ queryKey: keys.accounts });
+    },
+  });
+}
+
+// The answer holds a temporary password, so it leaves the cache as soon as nothing shows it.
+export function useCreateAccount() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (request: NewAccountRequest) => backend.createAccount(request),
+    gcTime: 0,
+    onSuccess: () => {
       void client.invalidateQueries({ queryKey: keys.accounts });
     },
   });

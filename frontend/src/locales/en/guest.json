@@ -208,6 +208,28 @@
     "loadError": "We could not load your trips.",
     "chargesError": "We could not load your charges."
   },
+  "map": {
+    "title": "Map",
+    "intro": "Choose a station to see its bikes. Bikes below 20 % battery or already booked are not counted.",
+    "mapLabel": "Map of stations",
+    "listLabel": "All stations",
+    "emptyTitle": "No stations yet",
+    "emptyBody": "The stations show here once the operator registers them.",
+    "loadError": "The stations could not be loaded.",
+    "bikesUnknown": "Bikes unknown",
+    "bikes_zero": "{{count}} bikes available",
+    "bikes_one": "{{count}} bike available",
+    "bikes_other": "{{count}} bikes available",
+    "slots_zero": "{{count}} free slots",
+    "slots_one": "{{count}} free slot",
+    "slots_other": "{{count}} free slots",
+    "item": "{{name}}: {{bikes}}, {{slots}}",
+    "short": "{{bikes}} bikes · {{slots}} free",
+    "kind": {
+      "HOTEL": "Hotel",
+      "TOURIST_SPOT": "Tourist spot"
+    }
+  },
   "routes": {
     "title": "Suggested routes",
     "intro": "Rides the hotel group suggests, each one back to the hotel it starts at. Your pass covers every hub.",
