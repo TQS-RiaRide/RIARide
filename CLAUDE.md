@@ -44,7 +44,7 @@ Run from the repository root; details in [`infra/README.md`](infra/README.md).
 | Start | `docker compose -f infra/compose.yaml up -d` |
 | Start the whole platform in containers (backend, frontend, simulator) | `docker compose -f infra/compose.yaml --profile app --profile sim up -d --build` |
 | Start Prometheus, Grafana, Loki and Alloy (technical metrics and deployment dashboards, logs) | `docker compose -f infra/compose.yaml --profile monitoring up -d`, with the `app` profile for the backend's logs ([`infra/README.md`](infra/README.md), "Monitoring") |
-| Test the Grafana alert rules on the SLOs (promtool unit tests, and that Grafana loads them as written; need Docker and jq; also in the `Infra lint` workflow) | `infra/monitoring/alerting-tests/run.sh` and `infra/monitoring/alerting-tests/check-grafana-provisioning.sh` |
+| Test the Grafana alert rules on the SLOs (promtool unit tests, and that Grafana loads them as written; need Docker and jq, and the second also curl; also in the `Infra lint` workflow) | `infra/monitoring/alerting-tests/run.sh` and `infra/monitoring/alerting-tests/check-grafana-provisioning.sh` |
 | Create synthetic users (idempotent) | `infra/keycloak/create-dev-users.sh` |
 | Reset (re-imports the realm) | `docker compose -f infra/compose.yaml down -v` |
 
@@ -59,7 +59,7 @@ Details in [`infra/deploy/README.md`](infra/deploy/README.md). When CI passes on
 | One-time VM setup (over SSH, eduroam or VPN) | `sudo infra/deploy/bootstrap-vm.sh <vm-hostname>` |
 | Redeploy or roll back | Run the `Deploy` workflow (environment, image tag `sha-<commit>` or `iter<n>`) |
 | Logs or take a stack down | Run the `Logs` or `Clean` workflow |
-| Lint the workflows and deploy scripts (the `Infra lint` workflow also checks the Dockerfiles with hadolint, that both Compose stacks resolve, and the Prometheus config and Grafana dashboards, on every change to them; it is not part of `CI result`) | `actionlint` and `shellcheck -x infra/deploy/*.sh` |
+| Lint the workflows and deploy scripts (the `Infra lint` workflow also checks the Dockerfiles with hadolint, that both Compose stacks resolve, the Prometheus config and Grafana dashboards, and the SLO alert rules, on every change to them; it is not part of `CI result`) | `actionlint` and `shellcheck -x infra/deploy/*.sh infra/keycloak/*.sh infra/monitoring/alerting-tests/*.sh` |
 
 ### Frontend commands
 

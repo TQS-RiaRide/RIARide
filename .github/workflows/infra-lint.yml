@@ -1,8 +1,9 @@
 name: Infra lint
 
 # Static checks of the infrastructure as code (QA Manual 3.1): the workflows and the deploy scripts,
-# the Dockerfiles, the Compose files and the monitoring configuration. They need no secrets and
-# no running stack, so they run on every change to those files, and they are not part of "CI result":
+# the Dockerfiles, the Compose files and the monitoring configuration, with the SLO alert rules.
+# They need no secrets and no deployed stack (the alerting checks start Prometheus and Grafana in
+# containers of their own), so they run on every change to those files, and they are not part of "CI result":
 # a broken deploy file is found here, before the self-hosted runner deploys it.
 
 on:
