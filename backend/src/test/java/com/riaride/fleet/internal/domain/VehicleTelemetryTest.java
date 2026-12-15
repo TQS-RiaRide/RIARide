@@ -97,6 +97,22 @@ class VehicleTelemetryTest {
     assertThat(vehicle.getLastTelemetryAt()).isNull();
   }
 
+  // RIA-1158: a reading up to a minute ahead is applied with the server's now as its time, so the
+  // reading that follows it, stamped by a correct clock, is applied too.
+  @Requirement("RIA-58")
+  @Test
+  void shouldApplyACurrentReadingAfterOneStampedAheadOfTheServerClock() {
+    vehicle.recordTelemetry(
+        reading(MESSAGE_X, NOW.plusSeconds(50), 52, LockState.LOCKED, HUB_A), NOW);
+
+    vehicle.recordTelemetry(
+        reading(MESSAGE_Y, NOW.plusSeconds(1), 15, LockState.UNLOCKED, null), NOW.plusSeconds(1));
+
+    assertThat(vehicle.battery()).isEqualTo(BatteryLevel.of(15));
+    assertThat(vehicle.getLockState()).isEqualTo(LockState.UNLOCKED);
+    assertThat(vehicle.getLastTelemetryAt()).isEqualTo(NOW.plusSeconds(1));
+  }
+
   @Requirement("RIA-58")
   @Test
   void shouldNeverChangeStatusOrDockedHub() {
