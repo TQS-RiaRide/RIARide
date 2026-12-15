@@ -28,6 +28,15 @@ STAGING_SETTINGS=(
   DEMO_TECHNICIAN_PASSWORD
   DEMO_MANAGER_PASSWORD
 )
+# The SLO alerts' email (RIA-143): required wherever monitoring runs. Kept apart from
+# STAGING_SETTINGS, whose values must all differ: the sender may well be one of the recipients.
+ALERT_SETTINGS=(
+  SMTP_HOST
+  SMTP_USER
+  SMTP_PASSWORD
+  SMTP_FROM
+  ALERT_EMAIL_TO
+)
 
 # Fails when two roles' demo passwords are equal, which would give one role's holder the other's
 # access. Compared in the shell only, so no password reaches a process argument or the output.
@@ -75,6 +84,9 @@ load_environment() {
   local name missing=() required=("${REQUIRED_SETTINGS[@]}")
   if [[ "$ENV_NAME" == staging ]]; then
     required+=("${STAGING_SETTINGS[@]}")
+  fi
+  if [[ "$MONITORING_ENABLED" == true ]]; then
+    required+=("${ALERT_SETTINGS[@]}")
   fi
   for name in "${required[@]}"; do
     [[ -n "${!name:-}" ]] || missing+=("$name")

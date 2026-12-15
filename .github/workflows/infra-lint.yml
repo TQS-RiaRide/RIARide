@@ -94,6 +94,10 @@ jobs:
       - name: SLO alert rules fire at their thresholds
         run: infra/monitoring/alerting-tests/run.sh
 
+      # Grafana starts with the alerting provisioning and loads it as written (RIA-143).
+      - name: Grafana loads the alert rules
+        run: infra/monitoring/alerting-tests/check-grafana-provisioning.sh
+
       - name: Grafana dashboards are valid JSON
         run: |
           for file in infra/monitoring/grafana/dashboards/*.json; do
