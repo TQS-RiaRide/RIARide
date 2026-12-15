@@ -15,6 +15,9 @@ import org.springframework.data.repository.query.Param;
 /** Stores the reservations; the lookups that decide a hold lock its row. */
 public interface ReservationRepository extends JpaRepository<Reservation, UUID> {
 
+  /** Counts the reservations in this status, for the active bookings gauge (RIA-143). */
+  long countByStatus(ReservationStatus status);
+
   /**
    * Finds the pass's reservation in this status, locked (SELECT ... FOR UPDATE).
    *

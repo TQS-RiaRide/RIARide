@@ -21,7 +21,13 @@ import org.springframework.stereotype.Component;
  * Prometheus format. The latency percentile covers Micrometer's recent window, so it follows the
  * platform's current state; the error rate covers the time since startup. The telemetry lag is the
  * latest reading's, until more than {@link #QUIET_LIMIT} passes with no reading: then the feed has
- * stopped, and the lag is the age of the latest reading (RIA-1136).
+ * stopped, and the lag is the age of the latest reading (RIA-1136). A reading stamped after its
+ * reception counts as emitted when it was received, so a clock ahead never hides a stopped feed; a
+ * reading stamped more than {@link VehicleTelemetryReceived#MAX_CLOCK_AHEAD} ahead is left out, as
+ * the fleet ignores it too, so a simulator whose clock is that far ahead shows as a stopped feed
+ * (RIA-1159). Every reading's lag also goes into a histogram, with a bucket at the 5 s target, from
+ * which Prometheus takes the p95 of the SLO3 alert (RIA-143), and whose count of readings shows a
+ * stopped feed, also after a restart.
  */
 @Component
 public class ServiceMetrics {
@@ -33,9 +39,13 @@ public class ServiceMetrics {
   /** How long with no reading counts as a stopped feed; the simulator reports every 5 s. */
   static final Duration QUIET_LIMIT = Duration.ofSeconds(30);
 
+  /** The SLO3 target: the p95 of the telemetry lag stays below it. */
+  private static final Duration LAG_TARGET = Duration.ofSeconds(5);
+
   private final Timer latency;
   private final Counter requests;
   private final Counter serverErrors;
+  private final Timer readingLag;
   private final Clock clock;
   private final AtomicReference<LatestReading> latestReading = new AtomicReference<>();
 
@@ -54,6 +64,14 @@ public class ServiceMetrics {
             "Seconds between the emission and the reception of the latest telemetry reading, or"
                 + " its age once telemetry has stopped")
         .register(registry);
+    this.readingLag =
+        Timer.builder("riaride.telemetry.reading.lag")
+            .description("Time between the emission and the reception of each telemetry reading")
+            .publishPercentileHistogram()
+            .serviceLevelObjectives(LAG_TARGET)
+            .minimumExpectedValue(Duration.ofMillis(10))
+            .maximumExpectedValue(Duration.ofMinutes(2))
+            .register(registry);
   }
 
   /** Records one answered API request. */
@@ -65,10 +83,19 @@ public class ServiceMetrics {
     }
   }
 
-  /** Keeps the latest telemetry reading's emission time and when it was received. */
+  /**
+   * Keeps the latest telemetry reading's emission time and when it was received, and records its
+   * lag, unless the reading is stamped too far ahead to be used.
+   */
   @EventListener
   void on(VehicleTelemetryReceived reading) {
-    latestReading.set(new LatestReading(reading.emittedAt(), clock.instant()));
+    var receivedAt = clock.instant();
+    if (reading.isStampedTooFarAhead(receivedAt)) {
+      return;
+    }
+    var emittedAt = reading.emittedAt().isAfter(receivedAt) ? receivedAt : reading.emittedAt();
+    latestReading.set(new LatestReading(emittedAt, receivedAt));
+    readingLag.record(Duration.between(emittedAt, receivedAt));
   }
 
   /** The metrics as observed now. */

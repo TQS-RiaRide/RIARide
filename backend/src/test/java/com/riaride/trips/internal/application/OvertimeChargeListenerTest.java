@@ -193,4 +193,16 @@ class OvertimeChargeListenerTest {
 
     verifyNoInteractions(charges, passes, rules);
   }
+
+  @Requirement("RIA-88")
+  @Test
+  void shouldFailLoudlyWhenAnEndedTripNoLongerExists() {
+    var gone = UUID.randomUUID();
+    when(trips.findById(gone)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> listener.on(new TripEnded(gone, "EB-301", END_HUB)))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("An ended trip no longer exists");
+    verifyNoInteractions(charges);
+  }
 }

@@ -141,6 +141,59 @@ class VehicleTelemetryTest {
     assertThat(vehicle.isBookable(policy)).isTrue();
   }
 
+  // RIA-1159: the listener learns why a reading was not applied, so the clock rule lives here only.
+  @Requirement("RIA-58")
+  @Test
+  void shouldTellThatAReadingWasApplied() {
+    var outcome =
+        vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 64, LockState.LOCKED, HUB_A), NOW);
+
+    assertThat(outcome).isEqualTo(TelemetryOutcome.APPLIED);
+  }
+
+  @Requirement("RIA-58")
+  @Test
+  void shouldTellThatARepeatedMessageWasNotApplied() {
+    vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 64, LockState.LOCKED, HUB_A), NOW);
+
+    var outcome =
+        vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 64, LockState.LOCKED, HUB_A), NOW);
+
+    assertThat(outcome).isEqualTo(TelemetryOutcome.REPEATED);
+  }
+
+  @Requirement("RIA-58")
+  @Test
+  void shouldTellThatAnOlderReadingWasNotApplied() {
+    vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 64, LockState.LOCKED, HUB_A), NOW);
+
+    var outcome =
+        vehicle.recordTelemetry(
+            reading(MESSAGE_Y, NOW.minusSeconds(1), 90, LockState.LOCKED, HUB_A), NOW);
+
+    assertThat(outcome).isEqualTo(TelemetryOutcome.OUT_OF_ORDER);
+  }
+
+  @Requirement("RIA-58")
+  @Test
+  void shouldTellThatAReadingFromMoreThanAMinuteAheadWasNotApplied() {
+    var outcome =
+        vehicle.recordTelemetry(
+            reading(MESSAGE_X, NOW.plusSeconds(61), 64, LockState.LOCKED, HUB_A), NOW);
+
+    assertThat(outcome).isEqualTo(TelemetryOutcome.AHEAD_OF_CLOCK);
+  }
+
+  @Requirement("RIA-58")
+  @Test
+  void shouldTellThatAReadingExactlyAMinuteAheadWasApplied() {
+    var outcome =
+        vehicle.recordTelemetry(
+            reading(MESSAGE_X, NOW.plusSeconds(60), 64, LockState.LOCKED, HUB_A), NOW);
+
+    assertThat(outcome).isEqualTo(TelemetryOutcome.APPLIED);
+  }
+
   // The ride's last readings say UNLOCKED; once docked, the bike is offered again before the
   // next reading arrives, as it is locked at the hub when the trip ends.
   @Requirement("RIA-58")
