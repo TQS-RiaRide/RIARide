@@ -118,4 +118,16 @@ class PassTest {
     assertThat(PassStatus.ACTIVE.isOpen()).isTrue();
     assertThat(PassStatus.CLOSED.isOpen()).isFalse();
   }
+
+  // Spring Data inserts a new entity and merges one it loaded: a pass is new until it is stored.
+  @Requirement("RIA-52")
+  @Test
+  void shouldBeNewUntilItIsStoredOrLoaded() {
+    var pass = Pass.purchase(GUEST, STAY_PRICE, KEY, STAY_ENDS);
+    assertThat(pass.isNew()).isTrue();
+
+    pass.markNotNew();
+
+    assertThat(pass.isNew()).isFalse();
+  }
 }
