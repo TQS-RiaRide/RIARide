@@ -154,7 +154,7 @@ function AssignSelect({ ticket, assignment }: { ticket: Ticket; assignment: Tick
   const pending = assignment.pendingTicketId === ticket.id;
   return (
     <select
-      className="ticket-assign"
+      className="input sq ticket-assign"
       aria-label={t('assign.label', { code: ticket.vehicleCode })}
       value={current}
       disabled={assignment.unavailable || !assignment.technicians || pending}
