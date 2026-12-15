@@ -11,25 +11,16 @@
 # Needs Docker and jq. Run from anywhere: infra/monitoring/alerting-tests/run.sh
 set -euo pipefail
 
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-rules="$here/../grafana/provisioning/alerting/slo-rules.yaml"
-
-# The images are pinned by digest; Prometheus is the one infra-lint.yml checks its config with.
-YQ_IMAGE=mikefarah/yq@sha256:fa87b3ad7c976c0bed64906caf15d7038da29b47d70259a613aa7694de6dc71b
-PROMETHEUS_IMAGE=prom/prometheus:v3@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
-
-if [[ ! -f "$rules" ]]; then
-  echo "Missing $rules" >&2
-  exit 1
-fi
+# shellcheck source=infra/monitoring/alerting-tests/lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 # promtool runs as the image's unprivileged user, which must read the files.
 chmod 755 "$work"
 
-# YAML to JSON with yq, then the conversion with jq. JSON is valid YAML, so promtool reads it.
-docker run --rm -i "$YQ_IMAGE" -o=json '.' <"$rules" | jq '
+# JSON is valid YAML, so promtool reads the generated file as it is.
+slo_rules_json | jq '
   def query($ref): [.data[] | select(.refId == $ref)] |
     if length == 1 then .[0] else error("rule needs exactly one query \($ref)") end;
   {groups: [{name: "slo", rules: [.groups[].rules[] |
@@ -47,7 +38,7 @@ docker run --rm -i "$YQ_IMAGE" -o=json '.' <"$rules" | jq '
       labels: {slo: .labels.slo}
     }
   ]}]}' >"$work/slo-rules.generated.yml"
-cp "$here/slo-rules.test.yml" "$work/"
+cp "$ALERTING_TESTS_DIR/slo-rules.test.yml" "$work/"
 chmod 644 "$work"/*
 
 promtool() {

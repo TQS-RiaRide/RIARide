@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Checks that Grafana loads the alerting provisioning as written (RIA-143): it starts Prometheus,
+# Loki and Grafana from infra/compose.yaml with the example settings, and asks Grafana's API for
+# - the five SLO rules, each with the very query of slo-rules.yaml: Grafana replaces $NAME in
+#   provisioning files, so a query that lost part of itself would show here;
+# - the email contact point, with its addresses taken from ALERT_EMAIL_TO, not the literal name;
+# - the notification policy that sends every alert to it.
+# A broken file stops Grafana at startup, which this finds before a deploy does.
+#
+# It runs as its own Compose project on its own ports, so it never touches the local "riaride"
+# stack. Needs Docker, curl and jq. Run from anywhere.
+set -euo pipefail
+
+# shellcheck source=infra/monitoring/alerting-tests/lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+export GRAFANA_PORT=13000 PROMETHEUS_PORT=19090
+base="http://127.0.0.1:$GRAFANA_PORT"
+# The Compose default of ALERT_EMAIL_TO, and the example admin password.
+expected_addresses="riaride-alerts@example.invalid"
+admin="admin:change-me"
+
+compose() {
+  docker compose -p riaride-alerting-check --env-file "$INFRA_DIR/.env.example" \
+    -f "$INFRA_DIR/compose.yaml" --profile monitoring "$@"
+}
+cleanup() {
+  compose down -v --remove-orphans >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+fail() {
+  echo "FAILED: $*" >&2
+  compose logs grafana 2>/dev/null | tail -n 40 >&2
+  exit 1
+}
+
+if ! started="$(compose up -d --quiet-pull prometheus loki grafana 2>&1)"; then
+  echo "$started" >&2
+  fail "the monitoring services did not start"
+fi
+curl -fs --retry 30 --retry-delay 2 --retry-all-errors "$base/api/health" >/dev/null ||
+  fail "Grafana did not start"
+
+api() {
+  curl -fsS -u "$admin" "$base$1"
+}
+
+expected_rules="$(slo_rules_json | jq -c '[.groups[].rules[] |
+  {uid, expr: (.data[] | select(.refId == "A") | .model.expr)}] | sort_by(.uid)')"
+loaded_rules="$(api /api/v1/provisioning/alert-rules | jq -c '[.[] |
+  {uid, expr: (.data[] | select(.refId == "A") | .model.expr)}] | sort_by(.uid)')"
+if [[ "$loaded_rules" != "$expected_rules" ]]; then
+  fail "the alert rules Grafana loaded differ from slo-rules.yaml:
+loaded:   $loaded_rules
+expected: $expected_rules"
+fi
+echo "Grafana loaded the $(jq length <<<"$loaded_rules") SLO alert rules as written"
+
+addresses="$(api /api/v1/provisioning/contact-points |
+  jq -r '[.[] | select(.name == "riaride-team" and .type == "email")] | first | .settings.addresses // empty')"
+if [[ "$addresses" != "$expected_addresses" ]]; then
+  fail "the riaride-team email contact point sends to '$addresses', not '$expected_addresses'"
+fi
+echo "The riaride-team contact point emails ALERT_EMAIL_TO"
+
+receiver="$(api /api/v1/provisioning/policies | jq -r '.receiver')"
+if [[ "$receiver" != "riaride-team" ]]; then
+  fail "the notification policy sends to '$receiver', not riaride-team"
+fi
+echo "Every alert goes to riaride-team"
