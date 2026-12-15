@@ -56,6 +56,10 @@ function GuestFrame() {
           <Icon name="bike" size={22} />
           {t('tabs.bikes')}
         </NavLink>
+        <NavLink to={PATHS.guestMap} viewTransition className="guest-tab">
+          <Icon name="hub" size={22} />
+          {t('tabs.map')}
+        </NavLink>
         <NavLink to={PATHS.guestTrips} viewTransition className="guest-tab">
           <Icon name="clock" size={22} />
           {t('tabs.trips')}
