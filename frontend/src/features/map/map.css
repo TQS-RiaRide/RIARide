@@ -1,0 +1,65 @@
+/* Schematic map of hubs (RIA-1150). Sizes are percentages of the map, so it fits any width. */
+.hubmap {
+  position: relative;
+  width: 100%;
+  border-radius: 16px;
+  background: var(--color-surface-sunk);
+  overflow: hidden;
+}
+
+.hubmap-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.hubmap-lines line {
+  stroke: var(--color-line-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.hubmap-lines circle {
+  fill: var(--color-ink-3);
+}
+
+.hubmap-card {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 var(--space-2);
+  transform: translate(-50%, -50%);
+  border-radius: 10px;
+  background: var(--color-ground);
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+  color: var(--color-ink);
+  font-size: var(--text-xs);
+  line-height: 1.2;
+  text-decoration: none;
+  overflow: hidden;
+}
+
+.hubmap-card:hover,
+.hubmap-card[aria-current='true'] {
+  box-shadow: inset 0 0 0 2px var(--color-ink);
+}
+
+.hubmap-card.hubmap-full {
+  color: var(--color-danger);
+}
+
+.hubmap-card.hubmap-low {
+  color: var(--color-warn);
+}
+
+/* The name on the first line, the figures on the second; each is cut short, never wrapped. */
+.hubmap-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

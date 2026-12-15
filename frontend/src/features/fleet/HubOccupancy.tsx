@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { DashboardHub, OccupancyLevel } from '../../backend/types';
+import type { DashboardHub, Hub, OccupancyLevel } from '../../backend/types';
 import { EmptyState, Panel, Skeleton } from '../../components/ui/ui';
+import HubOccupancyMap from './HubOccupancyMap';
 import { suggestRedistribution } from './occupancy';
 
 const CLASS: Record<OccupancyLevel, 'full' | 'low' | 'ok'> = {
@@ -12,6 +13,8 @@ const CLASS: Record<OccupancyLevel, 'full' | 'low' | 'ok'> = {
 
 interface HubOccupancyProps {
   hubs: DashboardHub[] | undefined;
+  /** Where the hubs are, for the map. */
+  positions?: Hub[];
   loading: boolean;
   selectedHubId: string | null;
   onSelect: (hubId: string | null) => void;
@@ -24,6 +27,7 @@ interface HubOccupancyProps {
 // bike table to that hub.
 export default function HubOccupancy({
   hubs,
+  positions = [],
   loading,
   selectedHubId,
   onSelect,
@@ -35,6 +39,16 @@ export default function HubOccupancy({
 
   return (
     <Panel title={t('hubs.title')} titleId="hubs-title">
+      {hubs && hubs.length > 0 && positions.length > 0 && (
+        <div className="occupancy-map">
+          <HubOccupancyMap
+            hubs={hubs}
+            positions={positions}
+            selectedHubId={selectedHubId}
+            onSelect={onSelect}
+          />
+        </div>
+      )}
       {error}
       <ul className="occupancy" aria-busy={loading}>
         {loading &&
