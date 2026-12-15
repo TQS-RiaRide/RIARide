@@ -103,7 +103,21 @@ class VehicleTest {
     vehicle.recordBattery(BatteryLevel.of(18), READ_AT.plusSeconds(60), READ_AT);
 
     assertThat(vehicle.battery()).isEqualTo(BatteryLevel.of(18));
-    assertThat(vehicle.getLastTelemetryAt()).isEqualTo(READ_AT.plusSeconds(60));
+    assertThat(vehicle.getLastTelemetryAt()).isEqualTo(READ_AT);
+  }
+
+  // RIA-1158: a reading from a clock slightly ahead is applied, but its time is bounded by the
+  // server's now, so the correct readings that follow it are not ignored as older (BR12).
+  @Requirement("RIA-59")
+  @Test
+  void shouldApplyACurrentReadingAfterOneStampedAheadOfTheServerClock() {
+    var vehicle = availableWithBattery(80);
+    vehicle.recordBattery(BatteryLevel.of(52), READ_AT.plusSeconds(50), READ_AT);
+
+    vehicle.recordBattery(BatteryLevel.of(15), READ_AT.plusSeconds(1), READ_AT.plusSeconds(1));
+
+    assertThat(vehicle.battery()).isEqualTo(BatteryLevel.of(15));
+    assertThat(vehicle.isBookable(POLICY)).isFalse();
   }
 
   @Requirement("RIA-59")

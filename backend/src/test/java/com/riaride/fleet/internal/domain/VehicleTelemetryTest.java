@@ -97,6 +97,22 @@ class VehicleTelemetryTest {
     assertThat(vehicle.getLastTelemetryAt()).isNull();
   }
 
+  // RIA-1158: a reading up to a minute ahead is applied with the server's now as its time, so the
+  // reading that follows it, stamped by a correct clock, is applied too.
+  @Requirement("RIA-58")
+  @Test
+  void shouldApplyACurrentReadingAfterOneStampedAheadOfTheServerClock() {
+    vehicle.recordTelemetry(
+        reading(MESSAGE_X, NOW.plusSeconds(50), 52, LockState.LOCKED, HUB_A), NOW);
+
+    vehicle.recordTelemetry(
+        reading(MESSAGE_Y, NOW.plusSeconds(1), 15, LockState.UNLOCKED, null), NOW.plusSeconds(1));
+
+    assertThat(vehicle.battery()).isEqualTo(BatteryLevel.of(15));
+    assertThat(vehicle.getLockState()).isEqualTo(LockState.UNLOCKED);
+    assertThat(vehicle.getLastTelemetryAt()).isEqualTo(NOW.plusSeconds(1));
+  }
+
   @Requirement("RIA-58")
   @Test
   void shouldNeverChangeStatusOrDockedHub() {
@@ -123,6 +139,59 @@ class VehicleTelemetryTest {
         reading(MESSAGE_Y, NOW.plusSeconds(5), 80, LockState.LOCKED, HUB_A), NOW.plusSeconds(5));
 
     assertThat(vehicle.isBookable(policy)).isTrue();
+  }
+
+  // RIA-1159: the listener learns why a reading was not applied, so the clock rule lives here only.
+  @Requirement("RIA-58")
+  @Test
+  void shouldTellThatAReadingWasApplied() {
+    var outcome =
+        vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 64, LockState.LOCKED, HUB_A), NOW);
+
+    assertThat(outcome).isEqualTo(TelemetryOutcome.APPLIED);
+  }
+
+  @Requirement("RIA-58")
+  @Test
+  void shouldTellThatARepeatedMessageWasNotApplied() {
+    vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 64, LockState.LOCKED, HUB_A), NOW);
+
+    var outcome =
+        vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 64, LockState.LOCKED, HUB_A), NOW);
+
+    assertThat(outcome).isEqualTo(TelemetryOutcome.REPEATED);
+  }
+
+  @Requirement("RIA-58")
+  @Test
+  void shouldTellThatAnOlderReadingWasNotApplied() {
+    vehicle.recordTelemetry(reading(MESSAGE_X, NOW, 64, LockState.LOCKED, HUB_A), NOW);
+
+    var outcome =
+        vehicle.recordTelemetry(
+            reading(MESSAGE_Y, NOW.minusSeconds(1), 90, LockState.LOCKED, HUB_A), NOW);
+
+    assertThat(outcome).isEqualTo(TelemetryOutcome.OUT_OF_ORDER);
+  }
+
+  @Requirement("RIA-58")
+  @Test
+  void shouldTellThatAReadingFromMoreThanAMinuteAheadWasNotApplied() {
+    var outcome =
+        vehicle.recordTelemetry(
+            reading(MESSAGE_X, NOW.plusSeconds(61), 64, LockState.LOCKED, HUB_A), NOW);
+
+    assertThat(outcome).isEqualTo(TelemetryOutcome.AHEAD_OF_CLOCK);
+  }
+
+  @Requirement("RIA-58")
+  @Test
+  void shouldTellThatAReadingExactlyAMinuteAheadWasApplied() {
+    var outcome =
+        vehicle.recordTelemetry(
+            reading(MESSAGE_X, NOW.plusSeconds(60), 64, LockState.LOCKED, HUB_A), NOW);
+
+    assertThat(outcome).isEqualTo(TelemetryOutcome.APPLIED);
   }
 
   // The ride's last readings say UNLOCKED; once docked, the bike is offered again before the

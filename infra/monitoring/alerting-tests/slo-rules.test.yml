@@ -1,0 +1,323 @@
+# Unit tests of the Grafana alert rules on the SLOs (RIA-143), run by run.sh with promtool against
+# the Prometheus rules it generates from grafana/provisioning/alerting/slo-rules.yaml.
+#
+# Every input is one sample a minute, as Prometheus' rule evaluation. A rule fires once its
+# condition has held for its pending period: 5 min for SLO1, SLO2 and the SLO3 p95, 1 min for the
+# stopped telemetry, and 2 min for SLO4. "exp_alerts: []" means not firing (it may be pending).
+# A rate over 5 minutes has a value from the second sample, at 1m, so a 5-minute rule broken from
+# the start is pending at 5m and firing at 6m: the tests check both, which pins the period.
+#
+# Each target is pinned from both sides: exactly at the target stays quiet, just above it fires.
+# The histograms have a finite bucket just above the target (0.55 s; 5.5 s): a p95 that falls in
+# +Inf would be reported as the bucket below, and could never be above the target.
+
+rule_files:
+  - slo-rules.generated.yml
+
+evaluation_interval: 1m
+
+tests:
+  # SLO1: p95 of booking and starting a trip above 500 ms.
+
+  - name: SLO1 stays quiet while every booking and start answers within 500 ms
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/trips", status="201", le="0.5"}'
+        values: '0+100x15'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/trips", status="201", le="0.55"}'
+        values: '0+100x15'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/trips", status="201", le="+Inf"}'
+        values: '0+100x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: slo1-book-start-latency
+        exp_alerts: []
+
+  - name: SLO1 stays quiet when the p95 is exactly 500 ms
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/reservations", status="201", le="0.5"}'
+        values: '0+95x15'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/reservations", status="201", le="0.55"}'
+        values: '0+100x15'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/reservations", status="201", le="+Inf"}'
+        values: '0+100x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: slo1-book-start-latency
+        exp_alerts: []
+
+  - name: SLO1 fires once the p95 has been just above 500 ms for 5 minutes
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/trips", status="201", le="0.5"}'
+        values: '0+94x15'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/trips", status="201", le="0.55"}'
+        values: '0+100x15'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/trips", status="201", le="+Inf"}'
+        values: '0+100x15'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: slo1-book-start-latency
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: slo1-book-start-latency
+        exp_alerts:
+          - exp_labels:
+              slo: SLO1
+
+  - name: SLO1 ignores slow requests to other endpoints and methods
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="GET", uri="/api/v1/trips", status="200", le="0.5"}'
+        values: '0+90x15'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="GET", uri="/api/v1/trips", status="200", le="0.55"}'
+        values: '0+100x15'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="GET", uri="/api/v1/trips", status="200", le="+Inf"}'
+        values: '0+100x15'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/trips/{id}/end", status="200", le="0.5"}'
+        values: '0+90x15'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/trips/{id}/end", status="200", le="0.55"}'
+        values: '0+100x15'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/trips/{id}/end", status="200", le="+Inf"}'
+        values: '0+100x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: slo1-book-start-latency
+        exp_alerts: []
+
+  - name: SLO1 stays quiet with no bookings or starts at all
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/trips", status="201", le="0.5"}'
+        values: '0x15'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/trips", status="201", le="0.55"}'
+        values: '0x15'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/trips", status="201", le="+Inf"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: slo1-book-start-latency
+        exp_alerts: []
+
+
+  # SLO2: server errors (5xx) above 1 % of the requests; 4xx and Actuator do not count.
+
+  - name: SLO2 stays quiet at exactly 1 % of server errors
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="riaride-backend", method="GET", uri="/api/v1/hubs", status="200"}'
+        values: '0+99x15'
+      - series: 'http_server_requests_seconds_count{job="riaride-backend", method="GET", uri="/api/v1/hubs", status="500"}'
+        values: '0+1x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: slo2-server-error-rate
+        exp_alerts: []
+
+  - name: SLO2 fires once server errors have been just above 1 % for 5 minutes
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="riaride-backend", method="GET", uri="/api/v1/hubs", status="200"}'
+        values: '0+988x15'
+      - series: 'http_server_requests_seconds_count{job="riaride-backend", method="GET", uri="/api/v1/hubs", status="503"}'
+        values: '0+12x15'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: slo2-server-error-rate
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: slo2-server-error-rate
+        exp_alerts:
+          - exp_labels:
+              slo: SLO2
+
+  - name: SLO2 does not count business rejections (4xx)
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="riaride-backend", method="POST", uri="/api/v1/trips", status="201"}'
+        values: '0+50x15'
+      - series: 'http_server_requests_seconds_count{job="riaride-backend", method="POST", uri="/api/v1/trips", status="409"}'
+        values: '0+50x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: slo2-server-error-rate
+        exp_alerts: []
+
+  - name: SLO2 does not count the Actuator endpoints
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="riaride-backend", method="GET", uri="/api/v1/hubs", status="200"}'
+        values: '0+100x15'
+      - series: 'http_server_requests_seconds_count{job="riaride-backend", method="GET", uri="/actuator/health", status="503"}'
+        values: '0+10x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: slo2-server-error-rate
+        exp_alerts: []
+
+
+  # SLO3: p95 of the telemetry lag above 5 s, and a feed that has stopped.
+
+  - name: SLO3 stays quiet when the lag p95 is exactly 5 s
+    interval: 1m
+    input_series:
+      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", le="5.0"}'
+        values: '0+570x15'
+      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", le="5.5"}'
+        values: '0+600x15'
+      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", le="+Inf"}'
+        values: '0+600x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: slo3-telemetry-lag
+        exp_alerts: []
+
+  - name: SLO3 fires once the lag p95 has been just above 5 s for 5 minutes
+    interval: 1m
+    input_series:
+      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", le="5.0"}'
+        values: '0+564x15'
+      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", le="5.5"}'
+        values: '0+600x15'
+      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", le="+Inf"}'
+        values: '0+600x15'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: slo3-telemetry-lag
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: slo3-telemetry-lag
+        exp_alerts:
+          - exp_labels:
+              slo: SLO3
+
+  - name: SLO3 lag stays quiet with no readings in the window
+    interval: 1m
+    input_series:
+      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", le="5.0"}'
+        values: '0x15'
+      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", le="5.5"}'
+        values: '0x15'
+      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", le="+Inf"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: slo3-telemetry-lag
+        exp_alerts: []
+
+  - name: SLO3 stopped stays quiet while readings arrive
+    interval: 1m
+    input_series:
+      - series: 'riaride_telemetry_reading_lag_seconds_count{job="riaride-backend"}'
+        values: '0+12x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: slo3-telemetry-stopped
+        exp_alerts: []
+
+  - name: SLO3 stopped fires once no reading has arrived for 2 minutes, for a minute
+    interval: 1m
+    input_series:
+      - series: 'riaride_telemetry_reading_lag_seconds_count{job="riaride-backend"}'
+        values: '0+12x4 48x11'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: slo3-telemetry-stopped
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: slo3-telemetry-stopped
+        exp_alerts:
+          - exp_labels:
+              slo: SLO3
+
+  - name: SLO3 stopped fires after the backend starts when no reading ever arrives
+    interval: 1m
+    input_series:
+      - series: 'riaride_telemetry_reading_lag_seconds_count{job="riaride-backend"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: slo3-telemetry-stopped
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: slo3-telemetry-stopped
+        exp_alerts:
+          - exp_labels:
+              slo: SLO3
+
+  # Scraped every 15 s, as the stack does: readings until 5m, the backend restarts (its series goes
+  # stale, then its counter starts again from 0) and no reading arrives after the restart.
+  - name: SLO3 stopped fires after a backend restart when no reading arrives again
+    interval: 15s
+    input_series:
+      - series: 'riaride_telemetry_reading_lag_seconds_count{job="riaride-backend"}'
+        values: '0+3x20 stale _x3 0x60'
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: slo3-telemetry-stopped
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: slo3-telemetry-stopped
+        exp_alerts:
+          - exp_labels:
+              slo: SLO3
+
+
+
+  # SLO4: the backend is unreachable, or its overall health is not UP.
+
+  - name: SLO4 stays quiet while the backend is up and healthy, with the IDE target down
+    interval: 1m
+    input_series:
+      - series: 'up{job="riaride-backend", instance="backend:9081"}'
+        values: '1x15'
+      - series: 'up{job="riaride-backend", instance="host.docker.internal:9081"}'
+        values: '0x15'
+      - series: 'riaride_health_up{job="riaride-backend", instance="backend:9081", component="backend"}'
+        values: '1x15'
+      - series: 'riaride_health_up{job="riaride-backend", instance="backend:9081", component="mqtt"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: slo4-backend-unavailable
+        exp_alerts: []
+
+  - name: SLO4 fires once the backend has been unreachable for 2 minutes
+    interval: 1m
+    input_series:
+      - series: 'up{job="riaride-backend", instance="backend:9081"}'
+        values: '0x15'
+      - series: 'up{job="riaride-backend", instance="host.docker.internal:9081"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: slo4-backend-unavailable
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: slo4-backend-unavailable
+        exp_alerts:
+          - exp_labels:
+              slo: SLO4
+
+  - name: SLO4 fires while the backend is unhealthy, and resolves once it is healthy again
+    interval: 1m
+    input_series:
+      - series: 'up{job="riaride-backend", instance="backend:9081"}'
+        values: '1x15'
+      - series: 'up{job="riaride-backend", instance="host.docker.internal:9081"}'
+        values: '0x15'
+      - series: 'riaride_health_up{job="riaride-backend", instance="backend:9081", component="backend"}'
+        values: '0x3 1x11'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: slo4-backend-unavailable
+        exp_alerts: []
+      - eval_time: 2m
+        alertname: slo4-backend-unavailable
+        exp_alerts:
+          - exp_labels:
+              slo: SLO4
+      - eval_time: 5m
+        alertname: slo4-backend-unavailable
+        exp_alerts: []
