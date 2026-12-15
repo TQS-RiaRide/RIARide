@@ -44,6 +44,7 @@ Run from the repository root; details in [`infra/README.md`](infra/README.md).
 | Start | `docker compose -f infra/compose.yaml up -d` |
 | Start the whole platform in containers (backend, frontend, simulator) | `docker compose -f infra/compose.yaml --profile app --profile sim up -d --build` |
 | Start Prometheus, Grafana, Loki and Alloy (technical metrics and deployment dashboards, logs) | `docker compose -f infra/compose.yaml --profile monitoring up -d`, with the `app` profile for the backend's logs ([`infra/README.md`](infra/README.md), "Monitoring") |
+| Test the Grafana alert rules on the SLOs (promtool unit tests, and that Grafana loads them as written; need Docker and jq; also in the `Infra lint` workflow) | `infra/monitoring/alerting-tests/run.sh` and `infra/monitoring/alerting-tests/check-grafana-provisioning.sh` |
 | Create synthetic users (idempotent) | `infra/keycloak/create-dev-users.sh` |
 | Reset (re-imports the realm) | `docker compose -f infra/compose.yaml down -v` |
 
@@ -51,7 +52,7 @@ The Keycloak realm is `infra/keycloak/riaride-realm.json`; the Cucumber tests im
 
 ### Deployment (staging and production on the university VM)
 
-Details in [`infra/deploy/README.md`](infra/deploy/README.md). When CI passes on `main`, `.github/workflows/publish.yml` builds, scans (Trivy) and pushes images to GHCR, then deploys them to staging through `deploy.yml` on a self-hosted runner on the VM. An iteration tag runs `release.yml`, which tags the same images and deploys them to production after approval. Secrets are GitHub environment secrets (`staging`, `production`), never files on the VM. Both environments load the demo data and create the demo users, once, with one password secret per role (`DEMO_*_PASSWORD`; production creates staff accounts only when theirs is set).
+Details in [`infra/deploy/README.md`](infra/deploy/README.md). When CI passes on `main`, `.github/workflows/publish.yml` builds, scans (Trivy) and pushes images to GHCR, then deploys them to staging through `deploy.yml` on a self-hosted runner on the VM. An iteration tag runs `release.yml`, which tags the same images and deploys them to production after approval. Secrets are GitHub environment secrets (`staging`, `production`), never files on the VM. Both environments load the demo data and create the demo users, once, with one password secret per role (`DEMO_*_PASSWORD`; production creates staff accounts only when theirs is set). Staging also runs the `monitoring` profile, with Grafana at `<PUBLIC_URL>/grafana/`, and emails the SLO alerts through the secrets `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` and `ALERT_EMAIL_TO`, which its deploys require.
 
 | Task | Command |
 |---|---|
