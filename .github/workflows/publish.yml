@@ -127,3 +127,4 @@ jobs:
       environment: staging
       image_tag: sha-${{ github.event.workflow_run.head_sha || github.sha }}
       ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+    secrets: inherit

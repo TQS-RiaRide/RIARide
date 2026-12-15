@@ -63,6 +63,7 @@ jobs:
     with:
       environment: production
       image_tag: ${{ github.ref_name }}
+    secrets: inherit
 
   # Staging is needed only until the release is approved; stopping it frees memory for
   # production (ADR 0011). The next commit on main starts it again.
