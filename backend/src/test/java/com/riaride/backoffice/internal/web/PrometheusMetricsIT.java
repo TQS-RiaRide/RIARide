@@ -134,6 +134,20 @@ class PrometheusMetricsIT {
         .contains("riaride_telemetry_lag_seconds");
   }
 
+  // RIA-143: the SLO3 alert takes the p95 of the lag from this histogram, and compares it with
+  // 5 s; a bucket exactly at 5 s makes that comparison exact.
+  @Test
+  @Requirement("RIA-143")
+  void shouldExposeTheTelemetryLagHistogramWithABucketAtFiveSeconds() {
+    publishReadingTwoSecondsOld();
+
+    assertThat(exposition())
+        .containsPattern(
+            Pattern.compile(
+                "^riaride_telemetry_reading_lag_seconds_bucket\\{[^}]*le=\"5\\.0\"[^}]*\\} ",
+                Pattern.MULTILINE));
+  }
+
   @Test
   @Requirement("RIA-123")
   void shouldServeTheSameTelemetryLagAndServerErrorsAsTheMetricsEndpoint() throws Exception {
