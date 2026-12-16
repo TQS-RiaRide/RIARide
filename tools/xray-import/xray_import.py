@@ -431,7 +431,7 @@ def main(
     except XrayImportError as error:
         _log(f"::error::Xray import of {args.label} failed: {error}")
         return 1
-    _log(f"Imported {len(results)} report(s) as {key} ({args.label}).")
+    _log(f"{args.label}: {len(results)} report(s) in Test Execution {key}.")
     return 0
 
 
