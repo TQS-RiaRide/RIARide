@@ -8,6 +8,7 @@ import { Button } from '../../components/ui/ui';
 import { isSupportedLanguage } from '../../i18n/config';
 import { ProblemError } from '../../backend/problem';
 import { refusedFields, useErrorText } from '../../lib/errors';
+import { normalizeStayCode } from '../../lib/stayCode';
 import { stayStartOptions } from '../../lib/stayStart';
 import { useAuth } from '../auth/useAuth';
 import Wordmark from '../shell/Wordmark';
@@ -19,12 +20,6 @@ type Field = 'email' | 'password' | 'stayCode';
 const FIELDS: readonly Field[] = ['stayCode', 'email', 'password'];
 
 const MIN_PASSWORD = 8;
-
-// Stay codes are 8 characters with no separators (the backend's StayCode); a guest may still type
-// them with spaces or hyphens, or in lower case.
-function normalizeStayCode(value: string): string {
-  return value.replace(/[\s-]/g, '').toUpperCase();
-}
 
 // Refusals of the code itself, which the backend answers without naming a field.
 const STAY_CODE_REFUSALS = new Set(['Invalid stay code', 'Stay already ended', 'Stay not started']);

@@ -11,7 +11,8 @@ import java.util.UUID;
 import org.springframework.data.domain.Persistable;
 
 /**
- * A guest's account: the Keycloak user, linked to the stay whose code they signed up with.
+ * A guest's account: the Keycloak user, linked to the stay whose code they signed up with, or to
+ * the one they added on a later visit (RIA-1142).
  *
  * <p>Credentials live in Keycloak only; this table never holds a password.
  */
@@ -24,7 +25,7 @@ public class Guest implements Persistable<UUID> {
   @Column(name = "keycloak_id", nullable = false, updatable = false)
   private String keycloakId;
 
-  @Column(name = "stay_id", nullable = false, updatable = false)
+  @Column(name = "stay_id", nullable = false)
   private UUID stayId;
 
   @Column(nullable = false)
@@ -60,6 +61,16 @@ public class Guest implements Persistable<UUID> {
    */
   public static Guest signUp(String keycloakId, UUID stayId, String email, String locale) {
     return new Guest(keycloakId, stayId, email, locale);
+  }
+
+  /**
+   * Links the account to the stay of a new visit. The caller checks that the current stay has ended
+   * and that the new one is active and unused.
+   *
+   * @param nextStayId the stay whose code the returning guest typed
+   */
+  public void moveTo(UUID nextStayId) {
+    this.stayId = nextStayId;
   }
 
   @Override

@@ -2,6 +2,7 @@ import type {
   Account,
   AccountRole,
   CreatedAccount,
+  GuestStay,
   HotelKpis,
   DashboardHub,
   FleetDashboard,
@@ -324,6 +325,16 @@ export function parseRoute(value: unknown): SuggestedRoute {
       'route',
     ),
     bookableBikesAtStart: num(r, 'bookableBikesAtStart', 'route'),
+  };
+}
+
+export function parseGuestStay(value: unknown): GuestStay {
+  const r = object<'CurrentStay'>(value, 'guest stay');
+  if (typeof r.ended !== 'boolean') throw new InvalidResponseError('guest stay');
+  return {
+    checkIn: str(r, 'checkIn', 'guest stay'),
+    checkOut: str(r, 'checkOut', 'guest stay'),
+    ended: r.ended,
   };
 }
 

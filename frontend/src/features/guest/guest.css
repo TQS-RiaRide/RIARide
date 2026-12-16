@@ -96,6 +96,31 @@
   margin-top: var(--space-2);
 }
 
+/* A returning guest's new stay (RIA-1142). */
+.stay-card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  box-shadow: var(--shadow-card);
+}
+
+.stay-title {
+  font-size: var(--text-lg);
+}
+
+.stay-body {
+  font-size: var(--text-sm);
+  color: var(--color-ink-3);
+}
+
+.stay-form {
+  display: grid;
+  gap: var(--space-3);
+}
+
 .pass-waves {
   position: absolute;
   right: -30px;

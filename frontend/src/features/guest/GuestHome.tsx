@@ -6,6 +6,7 @@ import { PATHS } from '../../app/paths';
 import { isActiveTrip } from '../../backend/liveBackend';
 import {
   useCurrentPass,
+  useCurrentStay,
   useHubs,
   useMyTrips,
   usePassPrices,
@@ -24,6 +25,7 @@ import BikeCodeSheet from './BikeCodeSheet';
 import BuyPassSheet from './BuyPassSheet';
 import HeldBike from './HeldBike';
 import HubVehicles from './HubVehicles';
+import NewStayCard from './NewStayCard';
 import PassCard from './PassCard';
 import { cheapestPrice } from './prices';
 import './guest.css';
@@ -42,6 +44,7 @@ export default function GuestHome() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const pass = useCurrentPass();
+  const stay = useCurrentStay();
   const passes = useMyPasses();
   const prices = usePassPrices();
   const hubs = useHubs();
@@ -66,6 +69,14 @@ export default function GuestHome() {
   const noHubToShow = hubs.isError && !hubId;
   // Without a pass an unlock can only fail, so buying one is the next step (BR1, BR4).
   const needsPass = pass.isSuccess && (!pass.data || pass.data.status === 'CLOSED');
+  // A returning guest adds the stay of the new visit before anything else (BR1, RIA-1142). A pass
+  // still open from the earlier stay, such as one with a bike not yet returned, stays in sight.
+  const stayEnded = stay.data?.ended === true;
+  const showPass = !stayEnded || !needsPass;
+  const askForPass = () => {
+    if (stayEnded) toast.error(t('start.errors.noStay'));
+    else setBuyOpen(true);
+  };
   // With no open pass, one that closed is shown as ended rather than as none yet (RIA-1140).
   const endedPass =
     pass.data === null ? passes.data?.find((p) => p.status === 'CLOSED') : undefined;
@@ -77,7 +88,7 @@ export default function GuestHome() {
   const startTrip = (vehicleCode: string) => {
     if (needsPass) {
       setCodeOpen(false);
-      setBuyOpen(true);
+      askForPass();
       return;
     }
     if (startInFlight.current) return;
@@ -115,7 +126,7 @@ export default function GuestHome() {
   // RIA-1098: the bike is held for 15 minutes (BR11); without a pass, buying one comes first.
   const bookBike = (vehicleCode: string) => {
     if (needsPass) {
-      setBuyOpen(true);
+      askForPass();
       return;
     }
     if (bookInFlight.current) return;
@@ -171,11 +182,13 @@ export default function GuestHome() {
           </Link>
         )}
 
+        {stayEnded && <NewStayCard />}
+
         {pass.isError && (
           <LoadError message={t('pass.loadError')} onRetry={() => void pass.refetch()} />
         )}
         {/* Without an answer, "no pass yet" would offer a guest a second pass. */}
-        {!(pass.isError && !pass.data) && (
+        {showPass && !(pass.isError && !pass.data) && (
           <PassCard
             pass={endedPass ?? pass.data}
             loading={pass.isPending || (pass.data === null && passes.isPending)}

@@ -13,6 +13,22 @@
       "rule": "Até ao seu check-out."
     }
   },
+  "newStay": {
+    "title": "A sua estadia terminou",
+    "body": "Indique o código da nova estadia para voltar a pedalar. As suas viagens e cobranças continuam nesta conta.",
+    "code": "Código da nova estadia",
+    "hint": "No novo cartão do quarto, ex.: Q7K4MPRA",
+    "submit": "Adicionar estadia",
+    "sending": "A adicionar…",
+    "added": "Nova estadia adicionada.",
+    "errors": {
+      "required": "Indique o código de estadia da receção.",
+      "unknown": "Este código de estadia não é válido. Confirme-o na receção.",
+      "ended": "Essa estadia já terminou. Fale com a receção.",
+      "notStarted": "Essa estadia começa a {{date}}. Pode adicioná-la a partir desse dia.",
+      "notEnded": "A sua estadia atual ainda não terminou."
+    }
+  },
   "pass": {
     "label": "O seu passe",
     "noneTitle": "Ainda sem passe",
