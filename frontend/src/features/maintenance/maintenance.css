@@ -130,31 +130,89 @@
 
 /* Assigning a ticket to a technician (RIA-93). */
 .ticket-assign {
-  max-width: 12rem;
-  font: inherit;
+  width: 12rem;
+  max-width: 100%;
+  min-height: 40px;
+  font-size: var(--text-sm);
+  /* Ink on a light field, also inside an overdue row whose own text is light. */
+  color: var(--color-ink);
 }
 
-.ticket-assign-error,
-.ticket-assign-status {
-  margin: 0 0 0.75rem;
+/* The answer to an assignment or a close, above the list: the shared success message, and its error twin. */
+.ticket-assign-status,
+.ticket-assign-error {
+  margin: var(--space-2) var(--space-2) var(--space-1);
 }
 
 .ticket-assign-error {
-  color: var(--color-danger);
+  padding: var(--space-3) var(--space-4);
+  border-radius: 12px;
+  background: var(--color-action-soft);
+  color: var(--color-danger-strong);
+  font-size: var(--text-sm);
 }
 
 /* Closing a ticket after the repair (RIA-94): the button takes a column of its own. */
-.ticket:has(.ticket-close) {
+.ticket:has(.ticket-close, .ticket-assign) {
   grid-template-columns: 72px minmax(0, 1fr) auto auto;
 }
 
+.ticket-due {
+  min-width: 6.5rem;
+  text-align: right;
+}
+
 @media (max-width: 560px) {
-  .ticket:has(.ticket-close) {
+  .ticket:has(.ticket-close, .ticket-assign) {
     grid-template-columns: 72px minmax(0, 1fr) auto;
   }
 
-  .ticket-close {
+  .ticket-close,
+  .ticket-assign {
     grid-column: 1 / -1;
     justify-self: start;
+  }
+}
+
+/* Where the bike is, readable on an overdue ticket too (RIA-1145). */
+.ticket-overdue .ticket-sub {
+  color: var(--color-on-action);
+}
+
+/* Confirming a close, and the closed tickets (RIA-1145). */
+.close-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.ticket-history {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: start;
+  margin-top: var(--space-6);
+}
+
+.ticket-history > section {
+  justify-self: stretch;
+}
+
+.ticket-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ticket-closed .ticket-desc {
+  white-space: normal;
+}
+
+/* On a phone the close date goes under the note, which keeps the row's width. */
+@media (max-width: 560px) {
+  .ticket-closed {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+
+  .ticket-closed .ticket-due {
+    grid-column: 2;
   }
 }

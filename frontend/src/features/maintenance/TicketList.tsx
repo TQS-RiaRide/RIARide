@@ -93,6 +93,11 @@ export default function TicketList({
               <span className="num ticket-code">{ticket.vehicleCode}</span>
               <span className="ticket-main">
                 <span className="ticket-desc">{ticket.description}</span>
+                {!compact && (
+                  <span className="ticket-sub">
+                    {ticket.hubName ? t('list.hub', { hub: ticket.hubName }) : t('list.noHub')}
+                  </span>
+                )}
                 {!compact && ticket.maintenancePending && (
                   <span className="ticket-sub">{t('pending')}</span>
                 )}
@@ -149,7 +154,7 @@ function AssignSelect({ ticket, assignment }: { ticket: Ticket; assignment: Tick
   const pending = assignment.pendingTicketId === ticket.id;
   return (
     <select
-      className="ticket-assign"
+      className="input sq ticket-assign"
       aria-label={t('assign.label', { code: ticket.vehicleCode })}
       value={current}
       disabled={assignment.unavailable || !assignment.technicians || pending}

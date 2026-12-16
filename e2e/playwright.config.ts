@@ -51,6 +51,21 @@ export default defineConfig({
       outputDir: 'test-results/chromium',
       use: { ...devices['Desktop Chrome'] },
     },
+    // The five @smoke flows in the other engines and on a phone (QA Manual 5.3): Firefox and WebKit
+    // render and schedule differently from Chromium. On demand: `npm run test:cross-browser`.
+    ...(
+      [
+        ['firefox', devices['Desktop Firefox']],
+        ['webkit', devices['Desktop Safari']],
+        ['mobile-chrome', devices['Pixel 5']],
+      ] as const
+    ).map(([name, device]) => ({
+      name,
+      grep: /@smoke/,
+      testIgnore: GLOBAL_SETTINGS,
+      outputDir: `test-results/${name}`,
+      use: { ...device },
+    })),
     {
       name: 'global-settings',
       testMatch: GLOBAL_SETTINGS,

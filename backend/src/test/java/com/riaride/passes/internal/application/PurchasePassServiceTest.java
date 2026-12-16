@@ -560,4 +560,55 @@ class PurchasePassServiceTest {
     // A price changed since the key was first used is not read.
     verifyNoInteractions(prices);
   }
+
+  @Requirement("RIA-52")
+  @Test
+  void shouldFailLoudlyWhenARecordedPurchaseHasNoPass() {
+    var missing = UUID.randomUUID();
+    when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.of(GUEST));
+    when(ledger.findPurchase(SCOPED_KEY))
+        .thenReturn(Optional.of(new RecordedPurchase(missing, "pi_purchase")));
+    when(passes.findById(missing)).thenReturn(Optional.empty());
+    var command = buy(PassType.STAY);
+
+    assertThatThrownBy(() -> service.purchase(command))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("A recorded purchase has no pass");
+    verifyNoInteractions(gateway, book);
+  }
+
+  // A pass under the key that is no longer pending is not charged again as if it were a retry: the
+  // guest holds an open pass, so the purchase is refused before the gateway is called.
+  @Requirement("RIA-52")
+  @Test
+  void shouldRefuseWithoutChargingWhenThePassUnderTheKeyIsNoLongerPending() {
+    givenGuestCanBuy(PassType.STAY, 2500, 5000);
+    var paid = quotedPass(2500, 5000);
+    paid.confirmPayment();
+    when(passes.findById(paid.getId())).thenReturn(Optional.of(paid));
+    when(passes.existsByGuestIdAndStatusIn(GUEST, PassStatus.OPEN)).thenReturn(true);
+    var command = buy(PassType.STAY);
+
+    assertThatThrownBy(() -> service.purchase(command))
+        .isInstanceOf(PassAlreadyOpenException.class);
+    verifyNoInteractions(gateway);
+  }
+
+  @Requirement("RIA-52")
+  @Test
+  void shouldKeepTheOriginalErrorWhenReleasingTheReservationAlsoFails() {
+    givenGuestCanBuy(PassType.STAY, 2500, 5000);
+    when(gateway.purchase(any())).thenReturn(PAID);
+    var failure = new IllegalStateException("database down");
+    doThrow(failure).when(book).confirm(any(Pass.class), any(), any());
+    when(gateway.refund(any())).thenReturn(new RefundResult("re_1", false));
+    var releaseFailure = new IllegalStateException("release failed");
+    doThrow(releaseFailure).when(book).releasePending(any(Pass.class));
+    var command = buy(PassType.STAY);
+
+    assertThatThrownBy(() -> service.purchase(command))
+        .isInstanceOf(PassNotCreatedException.class)
+        .hasCause(failure)
+        .satisfies(thrown -> assertThat(thrown.getSuppressed()).containsExactly(releaseFailure));
+  }
 }

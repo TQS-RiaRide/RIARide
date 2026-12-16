@@ -65,6 +65,11 @@ public class KeycloakTestUsers {
     return logInUser(fullName, role, hotelId).accessToken();
   }
 
+  // A new access token for these credentials (RIA-1148).
+  public String logIn(String username, String password) {
+    return accessToken(username, password);
+  }
+
   // A new access token for the account, carrying the realm roles it has now.
   public String logIn(Account account) {
     return accessToken(account.username(), account.password());
@@ -126,6 +131,29 @@ public class KeycloakTestUsers {
   // The HTTP status of a login attempt: 200 when Keycloak accepts it.
   public int loginStatus(Account account) {
     return tokenRequest(account.username(), account.password()).statusCode();
+  }
+
+  // Why Keycloak refused the login (RIA-1148).
+  public String loginError(String username, String password) {
+    return tokenRequest(username, password).jsonPath().getString("error_description");
+  }
+
+  // What Keycloak's "update password" page does for a temporary password (RIA-1148): the user's
+  // own password replaces it and the required action is done.
+  public void chooseOwnPassword(String email, String password) {
+    var credential = new CredentialRepresentation();
+    credential.setType(CredentialRepresentation.PASSWORD);
+    credential.setValue(password);
+    credential.setTemporary(false);
+    var user = realm.users().get(realm.users().searchByEmail(email, true).getFirst().getId());
+    user.resetPassword(credential);
+    var representation = user.toRepresentation();
+    representation.setRequiredActions(List.of());
+    user.update(representation);
+  }
+
+  public int countWithEmail(String email) {
+    return realm.users().searchByEmail(email, true).size();
   }
 
   // Disables the user's account in Keycloak: they keep their roles but can no longer sign in.

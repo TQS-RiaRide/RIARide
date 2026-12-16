@@ -98,13 +98,13 @@ jobs:
 
       # No dependency needs an install script, so none runs; the browser comes from the Playwright
       # version locked in package-lock.json, never from a package npx would fetch.
-      - name: Install Playwright and Chromium
+      - name: Install Playwright and its browsers
         working-directory: e2e
         # No dependency needs an install script, and the Playwright CLI is the locked one in
         # node_modules, so nothing is fetched or run beyond package-lock.json.
         run: |
           npm ci --ignore-scripts
-          ./node_modules/.bin/playwright install --with-deps chromium
+          ./node_modules/.bin/playwright install --with-deps chromium firefox webkit
 
       - name: Type check
         working-directory: e2e
@@ -122,6 +122,12 @@ jobs:
         if: ${{ !cancelled() && (steps.core.outcome == 'success' || steps.core.outcome == 'failure') }}
         working-directory: e2e
         run: npm run test:global-settings
+
+      # The five smoke flows in Firefox, WebKit and a phone-sized Chrome (QA Manual 5.3).
+      - name: Run the smoke tests in the other browsers
+        if: ${{ !cancelled() && (steps.core.outcome == 'success' || steps.core.outcome == 'failure') }}
+        working-directory: e2e
+        run: npm run test:cross-browser
 
       # Lighthouse on the guest pages (RIA-1117, QA Manual 5.4), against the same stack and after the
       # tests, so it does not slow them. Mobile emulation; budgets in e2e/lighthouse/run.ts. A

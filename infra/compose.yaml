@@ -172,7 +172,7 @@ services:
     # Scrapes the backend's /actuator/prometheus on its management port (RIA-123, RIA-175): the one
     # in the "app" profile and one run from the IDE.
     profiles: [monitoring]
-    image: prom/prometheus:v3@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    image: prom/prometheus:v3@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     extra_hosts:
@@ -183,7 +183,7 @@ services:
   loki:
     # The containers' logs, kept 7 days (RIA-175, ADR 0015). Read through Grafana; no host port.
     profiles: [monitoring]
-    image: grafana/loki:3.5.3
+    image: grafana/loki:3.7.11
     command: ["-config.file=/etc/loki/loki.yaml"]
     volumes:
       - ./monitoring/loki.yaml:/etc/loki/loki.yaml:ro
@@ -199,25 +199,62 @@ services:
     # Reads the logs of this Compose project's containers from Docker and sends them to Loki,
     # labelled with their service (RIA-175).
     profiles: [monitoring]
-    image: grafana/alloy:v1.10.0
+    image: grafana/alloy:v1.22.1
     command: ["run", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    environment:
+      # The Compose project whose containers' logs are collected: the deployed stacks are
+      # riaride-staging and riaride-production (infra/deploy/lib.sh).
+      COMPOSE_PROJECT: ${COMPOSE_PROJECT:-riaride}
     volumes:
       - ./monitoring/alloy.alloy:/etc/alloy/config.alloy:ro
-      # Read-only: Alloy lists the containers and reads their logs, nothing else.
-      - /var/run/docker.sock:/var/run/docker.sock:ro
     depends_on:
       loki:
         condition: service_healthy
+      docker-socket-proxy:
+        condition: service_started
+    # default reaches Loki; docker-api reaches the socket proxy and nothing else does.
+    networks: [default, docker-api]
+
+  docker-socket-proxy:
+    # The only container with the Docker socket. It lets Alloy list containers and read their
+    # logs (GET on /containers) and refuses everything else, including every POST, so a
+    # compromised Alloy cannot start or change containers. No published port.
+    profiles: [monitoring]
+    image: tecnativa/docker-socket-proxy:v0.5.0@sha256:1f5038b54f06c3e18422902cf00ba21803d1c97805aae032e5e6673d532d3459
+    environment:
+      CONTAINERS: 1
+      POST: 0
+    volumes:
+      # DOCKER_SOCKET is the rootless Docker's socket on the VM (infra/deploy/lib.sh).
+      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock:ro
+    # Only Alloy shares this network: the proxy can read every container's environment
+    # (GET /containers/{id}/json), so no other service may reach it.
+    networks: [docker-api]
 
   grafana:
     # The "RiaRide technical metrics" (RIA-123) and "RiaRide deployment" (RIA-175) dashboards and
-    # their data sources, provisioned from files; anonymous viewers, local stack only.
+    # their data sources, and the alert rules on the SLOs with their email contact point (RIA-143),
+    # provisioned from files; anonymous viewers, local stack only.
     profiles: [monitoring]
     image: grafana/grafana:13.4@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me}
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      # Who the SLO alerts are emailed to (provisioning/alerting/notifications.yaml); the default
+      # is a reserved domain, so a local stack never emails anyone by accident.
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-riaride-alerts@example.invalid}
+      # Email goes out only once an SMTP server is set (host:port); without one, the alerts still
+      # show in Grafana. In staging these are GitHub environment secrets (infra/deploy/README.md).
+      GF_SMTP_ENABLED: ${SMTP_HOST:+true}
+      GF_SMTP_HOST: ${SMTP_HOST:-}
+      GF_SMTP_USER: ${SMTP_USER:-}
+      GF_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      GF_SMTP_FROM_ADDRESS: ${SMTP_FROM:-}
+      GF_SMTP_FROM_NAME: RiaRide alerts
+      # Grafana logs every GF_ setting it reads at startup, masking only passwords; the Logs
+      # workflow prints these logs in public Actions runs, so the settings logger stays at warn.
+      GF_LOG_FILTERS: settings:warn
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
@@ -227,6 +264,10 @@ services:
       - prometheus
       - loki
 
+
+networks:
+  docker-api:
+    internal: true
 
 volumes:
   postgres-data:

@@ -176,6 +176,10 @@ export interface Ticket {
   outOfSla: boolean;
   /** When the platform marked it out of SLA; absent while it is within its deadline. */
   outOfSlaAt?: string;
+  /** The hub the bike is docked at now; absent for a bike with no hub (RIA-1145). */
+  hubName?: string;
+  /** What the technician wrote about the repair when closing it; absent if nothing (RIA-1145). */
+  resolutionNote?: string;
 }
 
 /** The platform roles, in the order the backend lists them (RIA-86). */
@@ -196,6 +200,25 @@ export interface Account {
   roles: AccountRole[];
 }
 
+/** The roles an account is created with (RIA-1148); the platform refuses any other. */
+export const CREATABLE_ROLES = ['OPERATOR', 'TECHNICIAN', 'HOTEL_MANAGER'] as const;
+export type CreatableRole = (typeof CREATABLE_ROLES)[number];
+
+export interface NewAccountRequest {
+  firstName: string;
+  lastName: string;
+  email: string;
+  role: CreatableRole;
+  /** A hotel manager's hotel; absent for every other role. */
+  hotelId?: string;
+}
+
+/** A new account and the password its user logs in with once, then has to change (RIA-1148). */
+export interface CreatedAccount {
+  account: Account;
+  temporaryPassword: string;
+}
+
 /** A technician a ticket can be given to (RIA-93): their Keycloak user id and name. */
 export interface Technician {
   id: string;
@@ -209,7 +232,7 @@ export interface Stay {
   stayCode: string;
   checkIn: string;
   checkOut: string;
-  status: 'ACTIVE' | 'CHECKED_OUT';
+  status: 'ACTIVE' | 'CHECKED_OUT' | 'CANCELLED';
 }
 
 /**
@@ -247,6 +270,13 @@ export interface RegisterHubRequest {
   latitude: number;
   longitude: number;
   capacity: number;
+}
+
+/** A hub's new name and position (RIA-1149). */
+export interface UpdateHubRequest {
+  name: string;
+  latitude: number;
+  longitude: number;
 }
 
 export interface RegisterStayRequest {

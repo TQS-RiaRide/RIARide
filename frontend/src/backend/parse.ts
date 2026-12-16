@@ -1,6 +1,7 @@
 import type {
   Account,
   AccountRole,
+  CreatedAccount,
   HotelKpis,
   DashboardHub,
   FleetDashboard,
@@ -239,7 +240,13 @@ export function parseTicket(value: unknown): Ticket {
     ...assignmentOf(r),
     ...resolutionOf(r),
     ...slaBreachOf(r),
+    ...hubOf(r),
   };
+}
+
+function hubOf(r: ApiFields<'AssignedTicketResponse'>): Pick<Ticket, 'hubName'> {
+  const hubName = optStr(r, 'hubName');
+  return hubName ? { hubName } : {};
 }
 
 // The technician and the time of the assignment come together, or not at all (RIA-93).
@@ -251,10 +258,13 @@ function assignmentOf(
   return technicianId && assignedAt ? { technicianId, assignedAt } : {};
 }
 
-// Set once the technician closed the ticket (RIA-94).
-function resolutionOf(r: ApiFields<'AssignedTicketResponse'>): Pick<Ticket, 'resolvedAt'> {
+// Set once the technician closed the ticket (RIA-94); the note is optional (RIA-1145).
+function resolutionOf(
+  r: ApiFields<'AssignedTicketResponse'>,
+): Pick<Ticket, 'resolvedAt' | 'resolutionNote'> {
   const resolvedAt = optStr(r, 'resolvedAt');
-  return resolvedAt ? { resolvedAt } : {};
+  const resolutionNote = optStr(r, 'resolutionNote');
+  return resolvedAt ? { resolvedAt, ...(resolutionNote ? { resolutionNote } : {}) } : {};
 }
 
 // The out-of-SLA mark the platform stored (RIA-95); a ticket without it is within its deadline.
@@ -282,6 +292,14 @@ export function parseAccount(value: unknown): Account {
     email: optStr(r, 'email'),
     active,
     roles: roles.filter(isAccountRole),
+  };
+}
+
+export function parseCreatedAccount(value: unknown): CreatedAccount {
+  const r = object<'CreatedAccountResponse'>(value, 'new account');
+  return {
+    account: parseAccount(r.account),
+    temporaryPassword: str(r, 'temporaryPassword', 'new account'),
   };
 }
 
@@ -318,7 +336,7 @@ export function parseStay(value: unknown): Stay {
     stayCode: str(r, 'stayCode', 'stay'),
     checkIn: str(r, 'checkIn', 'stay'),
     checkOut: str(r, 'checkOut', 'stay'),
-    status: oneOf(r, 'status', ['ACTIVE', 'CHECKED_OUT'] as const, 'stay'),
+    status: oneOf(r, 'status', ['ACTIVE', 'CHECKED_OUT', 'CANCELLED'] as const, 'stay'),
   };
 }
 

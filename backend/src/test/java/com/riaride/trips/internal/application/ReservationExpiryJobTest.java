@@ -132,4 +132,19 @@ class ReservationExpiryJobTest {
     assertThat(expired).isEqualTo(1);
     assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.EXPIRED);
   }
+
+  // A reservation deleted between the query and the lock is not counted as expired.
+  @Requirement("RIA-54")
+  @Test
+  void shouldNotCountAReservationThatIsGoneWhenItsLockIsTaken() {
+    var now = RESERVED.plusSeconds(900);
+    when(reservations.findIdsByStatusAndExpiresAtLessThanEqual(ReservationStatus.ACTIVE, now))
+        .thenReturn(List.of(reservation.getId()));
+    when(reservations.findByIdForUpdate(reservation.getId())).thenReturn(Optional.empty());
+
+    var expired = jobAt(Duration.ofSeconds(900)).expireOverdue();
+
+    assertThat(expired).isZero();
+    verify(vehicles, never()).release(any());
+  }
 }

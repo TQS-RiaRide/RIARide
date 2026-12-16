@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import org.hibernate.annotations.SQLRestriction;
 import org.springframework.data.domain.Persistable;
 
 /**
@@ -23,9 +24,12 @@ import org.springframework.data.domain.Persistable;
  * hotel's hub and comes back to the same hotel (Product Owner, 2 December), published when saved.
  *
  * <p>The stops are checked first, so a request with no stops is told about them before its name.
+ *
+ * <p>A deleted route (RIA-1149) keeps its row and every query of the entity leaves it out.
  */
 @Entity
 @Table(name = "suggested_route")
+@SQLRestriction("removed_at is null")
 public class SuggestedRoute implements Persistable<UUID> {
 
   public static final int MIN_STOPS = 3;
@@ -36,11 +40,11 @@ public class SuggestedRoute implements Persistable<UUID> {
 
   @Id private UUID id;
 
-  @Column(nullable = false, updatable = false, length = MAX_NAME_LENGTH)
+  @Column(nullable = false, length = MAX_NAME_LENGTH)
   private String name;
 
   // The hotel the route starts from and comes back to.
-  @Column(name = "hotel_id", nullable = false, updatable = false)
+  @Column(name = "hotel_id", nullable = false)
   private UUID hotelId;
 
   @Column(name = "published_at", nullable = false, updatable = false)
@@ -51,6 +55,9 @@ public class SuggestedRoute implements Persistable<UUID> {
   @OrderColumn(name = "position")
   @Column(name = "hub_id", nullable = false)
   private List<UUID> hubIds = new ArrayList<>();
+
+  @Column(name = "removed_at")
+  private Instant removedAt;
 
   // The id is assigned in the domain, so JPA cannot tell a new route from an existing one.
   @Transient private boolean isNew;
@@ -91,6 +98,22 @@ public class SuggestedRoute implements Persistable<UUID> {
     }
     return new SuggestedRoute(
         trimmed, stops.getFirst().hotelId(), stops.stream().map(RouteHub::hubId).toList(), at);
+  }
+
+  /**
+   * Takes the name, hotel and stops of a draft, which {@link #publish} has checked (RIA-1149). The
+   * id and the publication time stay.
+   */
+  public void revise(SuggestedRoute draft) {
+    this.name = draft.name;
+    this.hotelId = draft.hotelId;
+    this.hubIds.clear();
+    this.hubIds.addAll(draft.hubIds);
+  }
+
+  /** Deletes the route (RIA-1149). */
+  public void remove(Instant at) {
+    this.removedAt = at;
   }
 
   private static void checkStops(List<RouteHub> stops) {
@@ -137,6 +160,10 @@ public class SuggestedRoute implements Persistable<UUID> {
 
   public Instant getPublishedAt() {
     return publishedAt;
+  }
+
+  public Instant getRemovedAt() {
+    return removedAt;
   }
 
   public List<UUID> getHubIds() {

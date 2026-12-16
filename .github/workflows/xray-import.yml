@@ -197,7 +197,9 @@ jobs:
           testFormat: cucumber
           testPaths: "reports/**/cucumber*.json"
           combineInSingleTestExec: "true"
-          projectKey: RIA
+          # No projectKey here: with it the action also sends a testInfo part, which Xray Cloud's
+          # Cucumber endpoint rejects ("Unexpected field (testInfo)"). The project is already in
+          # fields.project.key of xray/cucumber.json.
           testPlanKey: ${{ vars.XRAY_TEST_PLAN_KEY }}
           testExecutionJson: xray/cucumber.json
           failOnImportError: "true"
