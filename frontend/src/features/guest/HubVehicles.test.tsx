@@ -1,4 +1,5 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { focusManager, onlineManager } from '@tanstack/react-query';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Backend } from '../../backend/Backend';
 import { createDemoBackend } from '../../backend/demoBackend';
@@ -13,6 +14,9 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
+  focusManager.setFocused(undefined);
+  onlineManager.setOnline(true);
   vi.unstubAllGlobals();
   window.localStorage.clear();
 });
@@ -134,6 +138,37 @@ describe('HubVehicles', () => {
     expect(
       await screen.findByText('We could not load the bikes.', {}, { timeout: 4000 }),
     ).toBeInTheDocument();
+  });
+
+  // With no network the refresh waits instead of failing, so no error is raised: the guest still
+  // has to be told the list may be out of date.
+  it('says the list may be out of date while the device is offline, and drops it online again', async () => {
+    const backend = withVehicles(() => Promise.resolve([bike('EB-101')]));
+    await renderApp({ path: '/guest', user: 'guest', backend });
+    await screen.findByRole('button', { name: 'Unlock EB-101' });
+
+    // Only the clock moves, so the list is stale (10 s) when the window gets focus again.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 60_000);
+    act(() => onlineManager.setOnline(false));
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+
+    expect(
+      await screen.findByText('You are offline. Showing the last list we had.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Unlock EB-101' })).toBeInTheDocument();
+
+    vi.useRealTimers();
+    act(() => onlineManager.setOnline(true));
+
+    await vi.waitFor(() =>
+      expect(
+        screen.queryByText('You are offline. Showing the last list we had.'),
+      ).not.toBeInTheDocument(),
+    );
   });
 
   it('marks the bike being unlocked as busy and disables the others', async () => {

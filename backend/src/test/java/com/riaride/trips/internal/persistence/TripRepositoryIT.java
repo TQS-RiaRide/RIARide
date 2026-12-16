@@ -348,7 +348,7 @@ class TripRepositoryIT {
   }
 
   // The active trips gauge (RIA-143): a trip holds a bike while it starts and while it is in use.
-  @Requirement("RIA-143")
+  @Requirement("RIA-123")
   @Test
   void shouldCountOnlyStartingAndInUseTrips() {
     var starting = reservation(passId, bike201, "EB-201", NOW);
@@ -371,7 +371,7 @@ class TripRepositoryIT {
   }
 
   // The active bookings gauge (RIA-143): only an active reservation holds a bike.
-  @Requirement("RIA-143")
+  @Requirement("RIA-123")
   @Test
   void shouldCountOnlyActiveReservations() {
     var used = reservation(passId, bike202, "EB-202", NOW);
