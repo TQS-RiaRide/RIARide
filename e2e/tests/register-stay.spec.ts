@@ -73,14 +73,12 @@ test.describe('Register a stay @RIA-50', { annotation: STORY }, () => {
     );
   });
 
-  test('a manager cannot register a stay at a hotel they do not manage', async ({ page }) => {
+  // RIA-1132: the form offers a manager only the hotel they manage, so another hotel cannot be
+  // chosen; the platform still refuses it (backend tests).
+  test('a manager is offered only the hotel they manage', async ({ page }) => {
     await logIn(page, MANAGER_PRAIA);
-    await registerStay(page, 'Rita Almeida', lisbonDate(0), lisbonDate(3), 'Marés Salinas');
 
-    await expect(stayForm(page).getByRole('alert')).toContainText(
-      'You can only register stays at the hotel you manage.',
-    );
-    await expect(page.getByText('Stay code for Rita Almeida')).toHaveCount(0);
+    await expect(stayForm(page).getByLabel('Hotel').locator('option')).toHaveText(['Marés Praia']);
   });
 
   test('the guest name is required', async ({ page }) => {
