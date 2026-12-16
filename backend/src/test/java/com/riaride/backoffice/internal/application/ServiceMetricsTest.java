@@ -218,7 +218,7 @@ class ServiceMetricsTest {
   // RIA-143: SLO3 is the p95 of the telemetry lag, so every reading's lag goes into a histogram,
   // which Prometheus turns into a percentile; the gauge alone only knows the latest reading.
   @Test
-  @Requirement("RIA-143")
+  @Requirement("RIA-123")
   void shouldRecordTheLagOfEveryReadingInAHistogram() {
     metrics.on(reading(NOW.minusSeconds(2)));
     metrics.on(reading(NOW.minusSeconds(7)));
@@ -229,7 +229,7 @@ class ServiceMetricsTest {
   }
 
   @Test
-  @Requirement("RIA-143")
+  @Requirement("RIA-123")
   void shouldRecordAReadingStampedInTheFutureAsZeroLagInTheHistogram() {
     metrics.on(reading(NOW.plusSeconds(3)));
 
@@ -239,7 +239,7 @@ class ServiceMetricsTest {
   }
 
   @Test
-  @Requirement("RIA-143")
+  @Requirement("RIA-123")
   void shouldPublishAHistogramBucketAtTheFiveSecondTarget() {
     metrics.on(reading(NOW.minusSeconds(2)));
 

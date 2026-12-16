@@ -82,4 +82,4 @@ Each spec names its story in the `requirements` annotation; stories that are not
 
 ## Smoke tests
 
-Five tests carry the tag `@smoke` in their title: sign-up, buying a pass, booking, starting a trip and ending it at a hub. `npm run test:smoke` runs only them, and `.github/workflows/e2e-smoke.yml` does so on every pull request to `main` (the release of `dev`). Tag a test `@smoke` only for a step of that core flow: the check must stay short.
+Five tests carry the tag `@smoke` in their title: sign-up, buying a pass, booking, starting a trip and ending it at a hub. `npm run test:smoke` runs only them (`npm run test:cross-browser` runs the same five in Firefox, WebKit and a Pixel 5, in the E2E workflow after the core tests), and `.github/workflows/e2e-smoke.yml` does so on every pull request to `main` (the release of `dev`). Tag a test `@smoke` only for a step of that core flow: the check must stay short.

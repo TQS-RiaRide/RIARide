@@ -33,7 +33,7 @@ class ActivityMetricsTest {
   }
 
   @Test
-  @Requirement("RIA-143")
+  @Requirement("RIA-123")
   void shouldReportNoValueBeforeTheFirstRefresh() {
     metrics.bindTo(registry);
 
@@ -42,7 +42,7 @@ class ActivityMetricsTest {
   }
 
   @Test
-  @Requirement("RIA-143")
+  @Requirement("RIA-123")
   void shouldReportTheCountsReadAtTheLatestRefresh() {
     metrics.bindTo(registry);
     when(trips.countByStatusIn(TripStatus.ACTIVE)).thenReturn(3L, 1L);
@@ -60,7 +60,7 @@ class ActivityMetricsTest {
   }
 
   @Test
-  @Requirement("RIA-143")
+  @Requirement("RIA-123")
   void shouldCountTripsThatAreStartingOrInUse() {
     metrics.refresh();
 
@@ -68,7 +68,7 @@ class ActivityMetricsTest {
   }
 
   @Test
-  @Requirement("RIA-143")
+  @Requirement("RIA-123")
   void shouldCountReservationsThatHoldABike() {
     metrics.refresh();
 
@@ -78,7 +78,7 @@ class ActivityMetricsTest {
   // A count that fails (the database is down) shows no value, not the last one, which would claim
   // trips that may have ended; the other count is still read.
   @Test
-  @Requirement("RIA-143")
+  @Requirement("RIA-123")
   void shouldReportNoValueWhenACountFails() {
     metrics.bindTo(registry);
     when(trips.countByStatusIn(TripStatus.ACTIVE))
@@ -94,7 +94,7 @@ class ActivityMetricsTest {
   }
 
   @Test
-  @Requirement("RIA-143")
+  @Requirement("RIA-123")
   void shouldReportNoValueWhenTheReservationCountFails() {
     metrics.bindTo(registry);
     when(trips.countByStatusIn(TripStatus.ACTIVE)).thenReturn(3L);
@@ -108,7 +108,7 @@ class ActivityMetricsTest {
   }
 
   @Test
-  @Requirement("RIA-143")
+  @Requirement("RIA-123")
   void shouldNotQueryTheDatabaseWhenTheGaugeIsRead() {
     metrics.bindTo(registry);
 

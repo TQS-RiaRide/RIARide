@@ -111,12 +111,9 @@ test.describe('Contention and failure @RIA-54', { annotation: START }, () => {
     expect(unlockCommandsFor(bikes, code)).toBe(1);
   });
 
-  // Known defect, not fixed here: the button stays enabled while the start is pending, so a double
-  // tap sends two requests (202 and 409). In about 3 runs of 8 the 409 comes back last, and the
-  // guest stays on the bikes with "This bike is not available now" although the trip started.
-  test.fixme('a double tap on Unlock takes the guest to the trip with no error', async ({
-    page,
-  }) => {
+  // The button stays enabled until React draws the pending start, so a double tap reaches the
+  // handler twice; the home ignores the second tap (RIA-133, unit tests in GuestHome.test.tsx).
+  test('a double tap on Unlock takes the guest to the trip with no error', async ({ page }) => {
     const rider = await riderWithPass();
     const { hub, codes } = await stationWithBikes(bikes, 4, [80]);
     const [code] = codes;
