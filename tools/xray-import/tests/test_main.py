@@ -4,8 +4,8 @@ from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
-from conftest import BASE_URL, GRAPHQL, JUNIT, found, ok
 
+from conftest import BASE_URL, GRAPHQL, JUNIT, found, ok
 from xray_import import Response, TransportError, UrllibTransport, main
 
 ENV = {"XRAY_CLIENT_ID": "id", "XRAY_CLIENT_SECRET": "secret", "XRAY_BASE_URL": BASE_URL}

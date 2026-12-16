@@ -57,6 +57,11 @@ updates:
     schedule: { interval: weekly }
     target-branch: dev
     labels: ["dependencies", "ai:none"]
+  - package-ecosystem: pip
+    directory: /tools/xray-import
+    schedule: { interval: weekly }
+    target-branch: dev
+    labels: ["dependencies", "ai:none"]
   # Images used as they are (pinned by digest).
   - package-ecosystem: docker
     directory: /infra/keycloak

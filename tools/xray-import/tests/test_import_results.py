@@ -1,8 +1,8 @@
 import json
 
 import pytest
-from conftest import AUTH, BASE_URL, CUCUMBER, GRAPHQL, JUNIT, found, ok
 
+from conftest import AUTH, BASE_URL, CUCUMBER, GRAPHQL, JUNIT, found, ok
 from xray_import import (
     POLL_DEADLINE_S,
     POLL_INTERVAL_S,
@@ -108,7 +108,8 @@ def test_fails_when_the_execution_never_appears(transport, clock, junit):
 
 
 def test_fails_without_resending_when_xray_rejects_the_report(transport, clock, junit):
-    rejected = Response(400, json.dumps({"error": "Issue with key RIA-143 is not a requirement."}), {})
+    error = {"error": "Issue with key RIA-143 is not a requirement."}
+    rejected = Response(400, json.dumps(error), {})
     transport.on(GRAPHQL, found(None)).on(JUNIT, rejected)
 
     with pytest.raises(XrayImportError, match="RIA-143 is not a requirement"):

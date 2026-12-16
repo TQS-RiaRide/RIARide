@@ -33,9 +33,7 @@ class FakeTransport:
         self.replies[path] = list(replies)
         return self
 
-    def post(
-        self, url: str, body: bytes, headers: Mapping[str, str], timeout: float
-    ) -> Response:
+    def post(self, url: str, body: bytes, headers: Mapping[str, str], timeout: float) -> Response:
         self.calls.append(Call(url, body, headers, timeout))
         path = url.removeprefix(BASE_URL)
         queue = self.replies[path]

@@ -3,7 +3,15 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from xray_import import Part, XrayImportError, encode_multipart, execution_info, merge_junit
+from xray_import import (
+    ImportRequest,
+    Part,
+    XrayImportError,
+    build_body,
+    encode_multipart,
+    execution_info,
+    merge_junit,
+)
 
 
 def test_merges_testsuite_and_testsuites_roots_into_one_document(write_file):
@@ -87,3 +95,30 @@ def test_encodes_each_part_with_its_name_file_and_type():
         b"<testsuites/>\r\n"
         b"--XYZ--\r\n"
     )
+
+
+def cucumber_request(paths: list[str]) -> ImportRequest:
+    return ImportRequest("cucumber", tuple(paths), {}, "RIA", "RIA-1105", "ci-run-7-cucumber")
+
+
+def test_merges_the_features_of_several_cucumber_reports(write_file):
+    first = write_file("a.json", '[{"name": "one"}]')
+    second = write_file("b.json", '[{"name": "two"}]')
+
+    body, _ = build_body(cucumber_request([first, second]))
+
+    assert b'[{"name": "one"}, {"name": "two"}]' in body
+
+
+def test_rejects_a_cucumber_report_that_is_not_json(write_file):
+    report = write_file("a.json", "{")
+
+    with pytest.raises(XrayImportError, match="a.json is not valid JSON"):
+        build_body(cucumber_request([report]))
+
+
+def test_rejects_a_cucumber_report_that_is_not_a_list(write_file):
+    report = write_file("a.json", "{}")
+
+    with pytest.raises(XrayImportError, match="not a Cucumber JSON report"):
+        build_body(cucumber_request([report]))

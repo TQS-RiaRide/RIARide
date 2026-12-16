@@ -163,17 +163,24 @@ jobs:
       # shows as failing in Xray. Each test carries its story in a "requirements" property.
       - name: Import the results into Xray
         if: always() && github.ref == 'refs/heads/main' && matrix.ref != 'dev' && hashFiles('e2e/test-results/junit-*.xml') != ''
-        uses: mikepenz/xray-action@93fcac936537e41c08c7191229e6106ae511f0da # v4.2.0
-        with:
-          username: ${{ secrets.XRAY_CLIENT_ID }}
-          password: ${{ secrets.XRAY_CLIENT_SECRET }}
-          xrayCloud: "true"
-          testFormat: junit
-          testPaths: "e2e/test-results/junit-*.xml"
-          combineInSingleTestExec: "true"
-          projectKey: RIA
-          testPlanKey: ${{ vars.XRAY_TEST_PLAN_KEY }}
-          failOnImportError: "true"
+        env:
+          XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
+          XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
+          XRAY_TEST_PLAN_KEY: ${{ vars.XRAY_TEST_PLAN_KEY }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        # Sent once, labelled with this run and attempt, as in the Xray import workflow.
+        run: |
+          jq -n --arg number "$GITHUB_RUN_NUMBER" --arg sha "$GITHUB_SHA" --arg url "$RUN_URL" '{
+            fields: {
+              summary: "E2E main #\($number) (\($sha[0:7]))",
+              description: "Results of the Playwright tests of run #\($number) on main, commit \($sha): \($url)",
+              labels: ["ci-main", "ci-e2e"]
+            }
+          }' > "$RUNNER_TEMP/xray-e2e.json"
+          python3 tools/xray-import/xray_import.py --format junit \
+            --results 'e2e/test-results/junit-*.xml' --info "$RUNNER_TEMP/xray-e2e.json" \
+            --project RIA --test-plan "$XRAY_TEST_PLAN_KEY" \
+            --label "e2e-run-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
 
       - name: Show the logs of the stack
         if: failure()
