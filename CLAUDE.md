@@ -44,6 +44,7 @@ Run from the repository root; details in [`infra/README.md`](infra/README.md).
 | Start | `docker compose -f infra/compose.yaml up -d` |
 | Start the whole platform in containers (backend, frontend, simulator) | `docker compose -f infra/compose.yaml --profile app --profile sim up -d --build` |
 | Start Prometheus, Grafana, Loki and Alloy (technical metrics and deployment dashboards, logs) | `docker compose -f infra/compose.yaml --profile monitoring up -d`, with the `app` profile for the backend's logs ([`infra/README.md`](infra/README.md), "Monitoring") |
+| Test the Grafana alert rules on the SLOs (promtool unit tests, and that Grafana loads the rules with their queries and keeps the email settings out of its log; need Docker and jq, and the second also curl; also in the `Infra lint` workflow) | `infra/monitoring/alerting-tests/run.sh` and `infra/monitoring/alerting-tests/check-grafana-provisioning.sh` |
 | Create synthetic users (idempotent) | `infra/keycloak/create-dev-users.sh` |
 | Reset (re-imports the realm) | `docker compose -f infra/compose.yaml down -v` |
 
@@ -51,14 +52,14 @@ The Keycloak realm is `infra/keycloak/riaride-realm.json`; the Cucumber tests im
 
 ### Deployment (staging and production on the university VM)
 
-Details in [`infra/deploy/README.md`](infra/deploy/README.md). When CI passes on `main`, `.github/workflows/publish.yml` builds, scans (Trivy) and pushes images to GHCR, then deploys them to staging through `deploy.yml` on a self-hosted runner on the VM. An iteration tag runs `release.yml`, which tags the same images and deploys them to production after approval. Secrets are GitHub environment secrets (`staging`, `production`), never files on the VM. Both environments load the demo data and create the demo users, once, with one password secret per role (`DEMO_*_PASSWORD`; production creates staff accounts only when theirs is set).
+Details in [`infra/deploy/README.md`](infra/deploy/README.md). When CI passes on `main`, `.github/workflows/publish.yml` builds, scans (Trivy) and pushes images to GHCR, then deploys them to staging through `deploy.yml` on a self-hosted runner on the VM. An iteration tag runs `release.yml`, which tags the same images and deploys them to production after approval. Secrets are GitHub environment secrets (`staging`, `production`), never files on the VM. Both environments load the demo data and create the demo users, once, with one password secret per role (`DEMO_*_PASSWORD`; production creates staff accounts only when theirs is set). Staging also runs the `monitoring` profile, with Grafana at `<PUBLIC_URL>/grafana/`, and emails the SLO alerts through the secrets `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` and `ALERT_EMAIL_TO`, which its deploys require.
 
 | Task | Command |
 |---|---|
 | One-time VM setup (over SSH, eduroam or VPN) | `sudo infra/deploy/bootstrap-vm.sh <vm-hostname>` |
 | Redeploy or roll back | Run the `Deploy` workflow (environment, image tag `sha-<commit>` or `iter<n>`) |
 | Logs or take a stack down | Run the `Logs` or `Clean` workflow |
-| Lint the workflows and deploy scripts (the `Infra lint` workflow also checks the Dockerfiles with hadolint, that both Compose stacks resolve, and the Prometheus config and Grafana dashboards, on every change to them; it is not part of `CI result`) | `actionlint` and `shellcheck -x infra/deploy/*.sh` |
+| Lint the workflows and deploy scripts (the `Infra lint` workflow also checks the Dockerfiles with hadolint, that both Compose stacks resolve, the Prometheus config and Grafana dashboards, and the SLO alert rules, on every change to them; it is not part of `CI result`) | `actionlint` and `shellcheck -x infra/deploy/*.sh infra/keycloak/*.sh infra/monitoring/alerting-tests/*.sh` |
 
 ### Frontend commands
 
@@ -89,6 +90,7 @@ Run from `e2e/` against the Compose stack started with the `app` profile, after 
 | Install | `npm ci` then `npx playwright install chromium` |
 | Run (Playwright and axe) | `npm test` |
 | Smoke (5 tests tagged `@smoke`: sign-up, buy a pass, book, start, end; runs in CI on every pull request to `main`) | `npm run test:smoke` |
+| The same 5 smoke tests in Firefox, WebKit and a Pixel 5 (needs `npx playwright install firefox webkit`; runs in the E2E workflow after the core tests) | `npm run test:cross-browser` |
 | On demand in CI | Add the label `e2e` to the pull request, or `gh workflow run e2e.yml --ref <branch>` once the workflow is on `main`; it also runs on each iteration tag. It reads the repository secret `STRIPE_SECRET_KEY` (test mode) |
 
 ### Load tests

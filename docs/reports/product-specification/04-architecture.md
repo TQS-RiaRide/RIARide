@@ -21,10 +21,10 @@ The SLOs cover what a guest notices first (booking speed and failures), what the
 
 | ID | Objective | Metric and target | Verified by |
 |---|---|---|---|
-| SLO1 | Booking and starting a trip is fast at peak load | p95 latency of the book and start requests < 500 ms with 50 concurrent virtual users | k6 `load` and `peak` scenarios of `load/book-and-start.js` with thresholds, before each tag from I4 (QA Manual, section 5.4); Grafana alert in production |
-| SLO2 | The API rarely fails | Server errors (5xx) < 1 % of requests; business rejections (4xx) do not count | k6 `http_req_failed` threshold in the same run, with `http.setResponseCallback(http.expectedStatuses({ min: 200, max: 499 }))` so only 5xx count as failed; Grafana alert on the 5xx rate in production |
-| SLO3 | Telemetry is processed promptly | p95 of the telemetry lag (`received_at` minus `emitted_at`) < 5 s with the simulator emitting 10 readings per second | Simulator run at that rate on staging, read from the Micrometer telemetry lag metric; Grafana alert in production |
-| SLO4 | The service is available | 99 % of health checks succeed per week | Prometheus probing `/actuator/health` on staging and production; Grafana uptime panel and alert |
+| SLO1 | Booking and starting a trip is fast at peak load | p95 latency of the book and start requests < 500 ms with 50 concurrent virtual users | k6 `load` and `peak` scenarios of `load/book-and-start.js` with thresholds, before each tag from I4 (QA Manual, section 5.4); Grafana alert in staging, and in production once monitoring runs there |
+| SLO2 | The API rarely fails | Server errors (5xx) < 1 % of requests; business rejections (4xx) do not count | k6 `http_req_failed` threshold in the same run, with `http.setResponseCallback(http.expectedStatuses({ min: 200, max: 499 }))` so only 5xx count as failed; Grafana alert on the 5xx rate in staging, and in production once monitoring runs there |
+| SLO3 | Telemetry is processed promptly | p95 of the telemetry lag (`received_at` minus `emitted_at`) < 5 s with the simulator emitting 10 readings per second | Simulator run at that rate on staging, read from the Micrometer telemetry lag histogram; Grafana alerts on its p95 and on a stopped feed in staging, and in production once monitoring runs there |
+| SLO4 | The service is available | 99 % of health checks succeed per week | Prometheus scraping the backend and its health gauge (`up`, `riaride_health_up`) on staging, and on production once monitoring runs there; Grafana health panels and alert |
 
 The alert rules for each SLO are in the QA Manual, section 4.3. SLO4 is measurable from the first deployment, which moved from I3 to I4 with the rest of continuous delivery; SLO1 to SLO3 need the k6 scripts and the simulator, so they could not be measured before those were written.
 
