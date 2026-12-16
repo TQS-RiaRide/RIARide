@@ -112,7 +112,7 @@ test.describe('Fleet dashboard @RIA-120', { annotation: STORY }, () => {
     await dialog.getByLabel('Longitude').fill('-8.6538');
     await dialog.getByLabel('Slots').fill('0');
     await dialog.getByRole('button', { name: 'Register hub' }).click();
-    await expect(dialog.getByText('The hub needs at least 1 slot.')).toBeVisible();
+    await expect(dialog.getByText('The hub needs from 1 to 50 slots.')).toBeVisible();
     await expect(dialog.getByLabel('Slots')).toHaveAttribute('aria-invalid', 'true');
 
     await dialog.getByLabel('Slots').fill('1');

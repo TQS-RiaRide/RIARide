@@ -79,6 +79,12 @@ export default function HubVehicles({
 
   return (
     <div className="bike-panel sq">
+      {/* No network: the refresh waits instead of failing, so the list may be older than it looks. */}
+      {vehicles.isSuccess && vehicles.fetchStatus === 'paused' && (
+        <p role="status" className="form-error load-error">
+          {t('bikes.offline')}
+        </p>
+      )}
       {vehicles.isError && (
         <LoadError
           message={t(vehicles.data ? 'bikes.loadError' : 'bikes.loadErrorEmpty')}
