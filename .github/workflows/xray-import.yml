@@ -145,8 +145,10 @@ jobs:
           projectKey: RIA
           testPlanKey: ${{ vars.XRAY_TEST_PLAN_KEY }}
           testExecutionJson: xray/backend.json
-          # The action ignores import errors by default; fail the job instead.
-          failOnImportError: "true"
+          # A lost response (ECONNRESET) does not mean the import failed: Xray
+          # often finishes it. The last step checks that each Test Execution
+          # exists and fails the job if one is missing.
+          failOnImportError: "false"
           # No retries: Xray Cloud closes the connection after about 60 s while it
           # creates the Test issues of a large first import, but finishes the
           # import. A retry would then create a second Test Execution. Check the
@@ -167,7 +169,7 @@ jobs:
           projectKey: RIA
           testPlanKey: ${{ vars.XRAY_TEST_PLAN_KEY }}
           testExecutionJson: xray/frontend.json
-          failOnImportError: "true"
+          failOnImportError: "false"
           importRetryLimit: "0"
 
       - name: Import simulator results
@@ -184,7 +186,7 @@ jobs:
           projectKey: RIA
           testPlanKey: ${{ vars.XRAY_TEST_PLAN_KEY }}
           testExecutionJson: xray/simulator.json
-          failOnImportError: "true"
+          failOnImportError: "false"
           importRetryLimit: "0"
 
       - name: Import Cucumber results
@@ -202,5 +204,53 @@ jobs:
           # fields.project.key of xray/cucumber.json.
           testPlanKey: ${{ vars.XRAY_TEST_PLAN_KEY }}
           testExecutionJson: xray/cucumber.json
-          failOnImportError: "true"
+          failOnImportError: "false"
           importRetryLimit: "0"
+
+      # Xray Cloud may reset the connection after it has created the Test
+      # Execution, so the import steps above do not fail the job on their own.
+      # This step asks Xray for the Test Execution of each report kind that was
+      # sent, by its label and exact summary, and fails if one does not exist:
+      # a rejected report (invalid requirement key, bad format) still fails here.
+      - name: Verify the Test Executions exist
+        if: ${{ !cancelled() }}
+        env:
+          XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
+          XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
+          BRANCH: ${{ steps.run.outputs.branch }}
+          SHA: ${{ steps.run.outputs.sha }}
+          NUMBER: ${{ steps.run.outputs.number }}
+        run: |
+          declare -A found=(
+            [backend]="$(find reports -path '*/xray-reports/TEST-junit-jupiter-*.xml' 2>/dev/null | head -1)"
+            [frontend]="$(find reports/frontend-test-reports -name 'frontend-*.xml' 2>/dev/null | head -1)"
+            [simulator]="$(find reports/simulator-test-reports -name 'simulator-*.xml' 2>/dev/null | head -1)"
+            [cucumber]="$(find reports -name 'cucumber*.json' 2>/dev/null | head -1)"
+          )
+          token=$(curl -sS --fail --max-time 30 -H 'Content-Type: application/json' \
+            -d "$(jq -n --arg i "$XRAY_CLIENT_ID" --arg s "$XRAY_CLIENT_SECRET" '{client_id:$i,client_secret:$s}')" \
+            https://xray.cloud.getxray.app/api/v2/authenticate | tr -d '"')
+          status=0
+          for kind in backend frontend simulator cucumber; do
+            [ -n "${found[$kind]}" ] || continue
+            want="CI $BRANCH #$NUMBER, $kind (${SHA:0:7})"
+            ok=""
+            # Xray indexes a new issue within seconds; look for up to two minutes.
+            for _ in 1 2 3 4 5 6 7 8; do
+              jql="project = RIA AND issuetype = \"Test Execution\" AND labels = \"ci-$BRANCH\" AND labels = \"ci-$kind\" ORDER BY created DESC"
+              body=$(jq -n --arg jql "$jql" '{query:"query($jql:String){getTestExecutions(jql:$jql,limit:30){results{jira(fields:[\"summary\"])}}}",variables:{jql:$jql}}')
+              if curl -sS --fail --max-time 60 -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+                   -d "$body" https://xray.cloud.getxray.app/api/v2/graphql \
+                 | jq -e --arg want "$want" '[.data.getTestExecutions.results[].jira.summary] | index($want)' >/dev/null; then
+                ok=yes; break
+              fi
+              sleep 15
+            done
+            if [ -n "$ok" ]; then
+              echo "Test Execution found: $want"
+            else
+              echo "::error::No Test Execution named '$want' in Xray: the $kind import failed. Check the import step's log."
+              status=1
+            fi
+          done
+          exit $status

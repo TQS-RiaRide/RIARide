@@ -4,7 +4,8 @@ WORKDIR /app
 
 # Without unzip, mvnw downloads the .tar.gz instead of the .zip and the
 # distributionSha256Sum check (pinned to the .zip) fails.
-RUN apt-get update && apt-get install -y --no-install-recommends unzip \
+RUN (for i in 1 2 3; do apt-get update && exit 0; sleep 15; done; exit 1) \
+    && apt-get install -y --no-install-recommends unzip \
     && rm -rf /var/lib/apt/lists/*
 
 # Dependencies first, so this layer is cached while only src/ changes
@@ -22,7 +23,8 @@ FROM eclipse-temurin:21-jre-noble
 WORKDIR /app
 
 # Ubuntu fixes published after the base image was built, so Publish's Trivy scan passes.
-RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+RUN (for i in 1 2 3; do apt-get update && exit 0; sleep 15; done; exit 1) \
+    && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 RUN groupadd --system app && useradd --system --gid app --no-create-home app
