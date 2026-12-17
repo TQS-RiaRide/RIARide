@@ -7,7 +7,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 # Debian fixes published after the base image was built, so Publish's Trivy scan passes.
-RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+RUN (for i in 1 2 3; do apt-get update && exit 0; sleep 15; done; exit 1) \
+    && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
