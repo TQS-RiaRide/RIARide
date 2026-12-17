@@ -126,6 +126,15 @@ The script in `tools/ai-review-findings/` (Python 3.12 or later, standard librar
 | Count findings (from the repository root, `gh` logged in) | `python tools/ai-review-findings/ai_review_findings.py --state merged --base dev` (`--format csv` or `json` for the analysis) |
 | Lint and tests (from `tools/ai-review-findings/`, after `pip install -r requirements-dev.txt`) | `ruff check . && ruff format --check . && python -m pytest --cov` |
 
+### Xray import
+
+`tools/xray-import/` (Python 3.12 or later, standard library) sends the CI reports to Xray Cloud for the `Xray import` and `E2E` workflows. It sends each report at most once and labels its Test Execution `ci-run-<CI run id>-<kind>`; on an unclear answer (Xray's gateway answers 504 at about three minutes while the import still finishes) it waits for that label instead of sending again, so re-running an import never creates a duplicate. Details in [`tools/xray-import/README.md`](tools/xray-import/README.md).
+
+| Task | Command |
+|---|---|
+| Import a past CI run of `dev` or `main` again | `gh workflow run xray-import.yml -f run_id=<CI run id>` |
+| Lint and tests (from `tools/xray-import/`, after `pip install -r requirements-dev.txt`) | `ruff check . && ruff format --check . && python -m pytest --cov` |
+
 All repository content is written in English: code, documentation, reports, pull requests and commits.
 
 Product definitions and backlog:

@@ -9,6 +9,13 @@ name: Xray import
 # XML report, one for the simulator's pytest JUnit XML reports and one for the
 # Cucumber JSON reports. Each import is its own request, so they cannot share one.
 #
+# tools/xray-import/xray_import.py sends each report at most once and labels its
+# Test Execution ci-run-<CI run id>-<kind>. Xray Cloud's gateway answers 504
+# after about three minutes while a large import still finishes, so on an
+# unclear answer the script waits for that label instead of sending again (a
+# second send was a second Test Execution). For the same reason a run whose
+# reports were already imported is skipped, so importing a run again is safe.
+#
 # It can also be started by hand with the id of an earlier CI run on dev or
 # main, to import that run again after an import failed.
 
@@ -28,6 +35,13 @@ permissions:
   actions: read
   contents: read
 
+# One import at a time: Xray Cloud processes imports one after another, and
+# parallel imports only made each one slower. A newer CI run waiting here
+# replaces an older one that has not started (only the latest results matter).
+concurrency:
+  group: xray-import
+  cancel-in-progress: false
+
 jobs:
   import:
     name: Import results into Xray
@@ -38,9 +52,20 @@ jobs:
       (github.event.workflow_run.event == 'push' &&
       contains(fromJSON('["success", "failure"]'), github.event.workflow_run.conclusion))
     runs-on: ubuntu-latest
+    # Four imports, each waiting up to 30 minutes for Xray on an unclear answer.
+    timeout-minutes: 150
     env:
       RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: tools/xray-import
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
       # A run started by hand must name a completed CI run of a push to dev or
       # main, so no feature branch's results reach the iteration's Test Plan.
       - name: Check the CI run to import
@@ -94,7 +119,7 @@ jobs:
           fi
 
       # With a pattern, no matching artifact is not an error: nothing is
-      # downloaded and the import steps below are skipped. If a check above
+      # downloaded and the import script finds no report. If a check above
       # failed, this step is skipped too, so no report exists and none is imported.
       - name: Download test reports from the CI run
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -106,7 +131,8 @@ jobs:
 
       # One JSON per report kind: the fields of the Test Execution it creates.
       # Xray Cloud takes the test environment only as a custom field, so the
-      # branch is a label (ci-dev or ci-main) and part of the summary.
+      # branch is a label (ci-dev or ci-main) and part of the summary. The
+      # script adds the run label and the Test Plan.
       - name: Describe the Test Executions
         env:
           BRANCH: ${{ steps.run.outputs.branch }}
@@ -128,79 +154,49 @@ jobs:
               }' > "xray/$kind.json"
           done
 
+      # Each import step runs even if an earlier one failed (!cancelled()), so
+      # one rejected report does not hide the others; the job still fails. A
+      # kind with no report (a CI job that did not get that far) is skipped by
+      # the script.
       - name: Import JUnit results
         # The Xray JUnit reports: every JUnit result, with the @Requirement links (QA Manual 2.3).
         # The plain Surefire and Failsafe reports hold the same results without the links.
-        # !cancelled(): each import runs even if an earlier one failed, so one
-        # rejected report does not hide the others; the job still fails.
-        if: ${{ !cancelled() && hashFiles('reports/**/xray-reports/TEST-junit-jupiter-*.xml') != '' }}
-        uses: mikepenz/xray-action@93fcac936537e41c08c7191229e6106ae511f0da # v4.2.0
-        with:
-          username: ${{ secrets.XRAY_CLIENT_ID }}
-          password: ${{ secrets.XRAY_CLIENT_SECRET }}
-          xrayCloud: "true"
-          testFormat: junit
-          testPaths: "reports/**/xray-reports/TEST-junit-jupiter-*.xml"
-          combineInSingleTestExec: "true"
-          projectKey: RIA
-          testPlanKey: ${{ vars.XRAY_TEST_PLAN_KEY }}
-          testExecutionJson: xray/backend.json
-          # The action ignores import errors by default; fail the job instead.
-          failOnImportError: "true"
-          # No retries: Xray Cloud closes the connection after about 60 s while it
-          # creates the Test issues of a large first import, but finishes the
-          # import. A retry would then create a second Test Execution. Check the
-          # Test Plan before importing a failed run again (QA Manual, 2.3).
-          importRetryLimit: "0"
+        if: ${{ !cancelled() }}
+        env: &xray-env
+          XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
+          XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
+          XRAY_TEST_PLAN_KEY: ${{ vars.XRAY_TEST_PLAN_KEY }}
+        run: >-
+          python tools/xray-import/xray_import.py --format junit
+          --results 'reports/**/xray-reports/TEST-junit-jupiter-*.xml'
+          --info xray/backend.json --project RIA --test-plan "$XRAY_TEST_PLAN_KEY"
+          --label "ci-run-$RUN_ID-backend"
 
       - name: Import frontend results
         # Vitest JUnit XML; each test carries its story in a "requirements" property.
-        if: ${{ !cancelled() && hashFiles('reports/frontend-test-reports/frontend-*.xml') != '' }}
-        uses: mikepenz/xray-action@93fcac936537e41c08c7191229e6106ae511f0da # v4.2.0
-        with:
-          username: ${{ secrets.XRAY_CLIENT_ID }}
-          password: ${{ secrets.XRAY_CLIENT_SECRET }}
-          xrayCloud: "true"
-          testFormat: junit
-          testPaths: "reports/frontend-test-reports/frontend-*.xml"
-          combineInSingleTestExec: "true"
-          projectKey: RIA
-          testPlanKey: ${{ vars.XRAY_TEST_PLAN_KEY }}
-          testExecutionJson: xray/frontend.json
-          failOnImportError: "true"
-          importRetryLimit: "0"
+        if: ${{ !cancelled() }}
+        env: *xray-env
+        run: >-
+          python tools/xray-import/xray_import.py --format junit
+          --results 'reports/frontend-test-reports/frontend-*.xml'
+          --info xray/frontend.json --project RIA --test-plan "$XRAY_TEST_PLAN_KEY"
+          --label "ci-run-$RUN_ID-frontend"
 
       - name: Import simulator results
         # pytest JUnit XML; each test carries its story in a "requirements" property.
-        if: ${{ !cancelled() && hashFiles('reports/simulator-test-reports/simulator-*.xml') != '' }}
-        uses: mikepenz/xray-action@93fcac936537e41c08c7191229e6106ae511f0da # v4.2.0
-        with:
-          username: ${{ secrets.XRAY_CLIENT_ID }}
-          password: ${{ secrets.XRAY_CLIENT_SECRET }}
-          xrayCloud: "true"
-          testFormat: junit
-          testPaths: "reports/simulator-test-reports/simulator-*.xml"
-          combineInSingleTestExec: "true"
-          projectKey: RIA
-          testPlanKey: ${{ vars.XRAY_TEST_PLAN_KEY }}
-          testExecutionJson: xray/simulator.json
-          failOnImportError: "true"
-          importRetryLimit: "0"
+        if: ${{ !cancelled() }}
+        env: *xray-env
+        run: >-
+          python tools/xray-import/xray_import.py --format junit
+          --results 'reports/simulator-test-reports/simulator-*.xml'
+          --info xray/simulator.json --project RIA --test-plan "$XRAY_TEST_PLAN_KEY"
+          --label "ci-run-$RUN_ID-simulator"
 
       - name: Import Cucumber results
-        if: ${{ !cancelled() && hashFiles('reports/**/cucumber*.json') != '' }}
-        uses: mikepenz/xray-action@93fcac936537e41c08c7191229e6106ae511f0da # v4.2.0
-        with:
-          username: ${{ secrets.XRAY_CLIENT_ID }}
-          password: ${{ secrets.XRAY_CLIENT_SECRET }}
-          xrayCloud: "true"
-          testFormat: cucumber
-          testPaths: "reports/**/cucumber*.json"
-          combineInSingleTestExec: "true"
-          # No projectKey here: with it the action also sends a testInfo part, which Xray Cloud's
-          # Cucumber endpoint rejects ("Unexpected field (testInfo)"). The project is already in
-          # fields.project.key of xray/cucumber.json.
-          testPlanKey: ${{ vars.XRAY_TEST_PLAN_KEY }}
-          testExecutionJson: xray/cucumber.json
-          failOnImportError: "true"
-          importRetryLimit: "0"
+        if: ${{ !cancelled() }}
+        env: *xray-env
+        run: >-
+          python tools/xray-import/xray_import.py --format cucumber
+          --results 'reports/**/cucumber*.json'
+          --info xray/cucumber.json --project RIA --test-plan "$XRAY_TEST_PLAN_KEY"
+          --label "ci-run-$RUN_ID-cucumber"
