@@ -38,6 +38,22 @@ function greetingKey(hour: number): 'morning' | 'afternoon' | 'evening' {
 
 // The guest's home: their pass, a running trip if there is one, and the bikes at the chosen hub.
 // The chosen hub lives in the URL (?hub=), so it survives a reload and can be shared.
+// The tab the arrow keys, Home and End move to (WAI-ARIA tabs), wrapping at the ends.
+function hubTabTarget(key: string, index: number, count: number): number | null {
+  switch (key) {
+    case 'ArrowRight':
+      return (index + 1) % count;
+    case 'ArrowLeft':
+      return (index - 1 + count) % count;
+    case 'Home':
+      return 0;
+    case 'End':
+      return count - 1;
+    default:
+      return null;
+  }
+}
+
 export default function GuestHome() {
   const { t, i18n } = useTranslation('guest');
   const { state } = useAuth();
@@ -210,16 +226,27 @@ export default function GuestHome() {
 
         {(hubs.data?.length ?? 0) > 1 && (
           <div className="hub-chips" role="tablist" aria-label={t('home.hubs')}>
-            {hubs.data?.map((h) => (
+            {hubs.data?.map((h, index) => (
               <button
                 key={h.id}
                 type="button"
                 role="tab"
                 aria-selected={h.id === hubId}
+                // One Tab stop for the list (the selected tab); the arrow keys move along it.
+                tabIndex={h.id === hubId ? 0 : -1}
                 className="hub-chip"
                 onClick={() =>
                   setParams({ hub: h.id }, { replace: true, preventScrollReset: true })
                 }
+                onKeyDown={(event) => {
+                  const target = hubTabTarget(event.key, index, hubs.data?.length ?? 0);
+                  const next = target === null ? undefined : hubs.data?.[target];
+                  if (!next) return;
+                  event.preventDefault();
+                  setParams({ hub: next.id }, { replace: true, preventScrollReset: true });
+                  const tabs = event.currentTarget.parentElement?.querySelectorAll('[role="tab"]');
+                  (tabs?.[target ?? 0] as HTMLElement | undefined)?.focus();
+                }}
               >
                 {h.name}
                 <span className="num hub-chip-count">{h.dockedBikes}</span>
