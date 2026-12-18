@@ -43,6 +43,7 @@ Nothing secret is stored on the VM or in the repository. Each GitHub environment
 | `DEMO_OPERATOR_PASSWORD` | secret | password of `operator.rodaleve` | another one, optional |
 | `DEMO_TECHNICIAN_PASSWORD` | secret | password of `technician.rodaleve` | another one, optional |
 | `DEMO_MANAGER_PASSWORD` | secret | password of the three `manager.*` | another one, optional |
+| `LOADTEST_GUEST_PASSWORD` | secret | password of the load test's `loadtest.001` to `loadtest.050`, for example `openssl rand -base64 18` | not set (the load test runs against staging only) |
 
 PostgreSQL keeps the passwords it was first started with. To change `POSTGRES_PASSWORD` or `KEYCLOAK_DB_PASSWORD` later, run Clean without keeping the data, then redeploy.
 
@@ -123,12 +124,13 @@ A self-hosted runner would run any workflow that reaches it, so these settings a
 
 - **Runner group** `riaride-deploy` (*organization Settings → Actions → Runner groups*):
   - *Repository access*: selected repositories, only `RIARide`; *Allow public repositories* on, since the repository is public (the environments' rules and the workflow list below are what keep other code off the runner).
-  - *Workflow access*: selected workflows, each as `TQS-RiaRide/RIARide/.github/workflows/<file>@<ref>`: `publish.yml`, `deploy.yml`, `logs.yml` and `clean.yml` at `refs/heads/main`, and `release.yml` and `deploy.yml` at each release tag (`refs/tags/iter4`, `iter5`, `final_v1`). References cannot be patterns: **add the next tag's two entries before pushing a tag** that is not listed.
+  - *Workflow access*: selected workflows, each as `TQS-RiaRide/RIARide/.github/workflows/<file>@<ref>`: `publish.yml`, `deploy.yml`, `logs.yml`, `clean.yml` and `load.yml` at `refs/heads/main`, and `release.yml` and `deploy.yml` at each release tag (`refs/tags/iter4`, `iter5`, `final_v1`). References cannot be patterns: **add the next tag's two entries before pushing a tag** that is not listed.
 - **Fork pull requests** (*Settings → Actions → General*): "Require approval for all external contributors".
 - **Packages**: the first push creates `riaride-backend`, `riaride-frontend`, `riaride-simulator`, `riaride-keycloak` and `riaride-proxy` in the organization. The `org.opencontainers.image.source` label links each package to this repository, so the workflow's `GITHUB_TOKEN` can read them.
 
 ## Operations
 
+Most tasks need no SSH: "Run workflow" on Deploy (redeploy or roll back to an image tag), Logs, Clean or Load. Load runs the k6 book-and-start load test against staging ([`load/README.md`](../../load/README.md)): it seeds the loadtest data on the VM with [`loadtest-data.sh`](loadtest-data.sh), runs k6, and always removes the data afterwards; it refuses production. On the VM, as `riaride-deploy` (`sudo -iu riaride-deploy`; set `DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock` if the login shell does not):
 Most tasks need no SSH: "Run workflow" on Deploy (redeploy or roll back to an image tag; tags published before the edge proxy became an image, `iter1` to `iter3`, have no `riaride-proxy` and cannot be deployed), Logs or Clean. On the VM, as `riaride-deploy` (`sudo -iu riaride-deploy`; set `DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock` if the login shell does not):
 
 | Task | Command |
