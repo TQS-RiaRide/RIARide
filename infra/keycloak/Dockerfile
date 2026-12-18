@@ -36,6 +36,10 @@ RUN dnf -y --installroot=/mnt/kc --releasever=9 --setopt=install_weak_deps=false
 FROM keycloak-base
 USER 0
 COPY --from=os-fixes /delta/ /
+# Guava before 33.7.2 has a HIGH vulnerability. The base image carries 33.7.2 since Keycloak 26.8.3;
+# a bump that brings an older or different Guava fails the build here instead of shipping it.
+RUN test "$(ls /opt/keycloak/lib/lib/main | grep -i 'com.google.guava.guava-')" = "com.google.guava.guava-33.7.2-jre.jar" \
+    || { echo "Expected the only Guava jar to be 33.7.2-jre, check the Keycloak base image" >&2; exit 1; }
 COPY --from=theme /app/dist_keycloak/riaride-keycloak-theme.jar /opt/keycloak/providers/
 # Keycloak's own unprivileged user, as in the base image.
 USER 1000
