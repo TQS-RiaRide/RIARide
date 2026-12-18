@@ -28,3 +28,11 @@ Feature: Book a bike in advance
     When the guest starts a trip with bike "EB-701"
     Then the response status is 202
     And the trip uses the booking
+
+  @BR6
+  Scenario: A guest with a trip in progress cannot book another bike
+    Given a hub "Marés Centro" with an available bike "EB-702" with 80 % battery
+    And the guest has a trip in progress with bike "EB-701"
+    When the guest books bike "EB-702"
+    Then the response is a problem detail with status 409
+    And bike "EB-702" is "available"
