@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.FixedClockConfiguration;
 import com.riaride.fleet.ReservedVehicle;
+import com.riaride.fleet.VehicleType;
 import com.riaride.trips.internal.domain.Reservation;
 import com.riaride.trips.internal.domain.ReservationStatus;
 import com.riaride.trips.internal.domain.Trip;
@@ -52,7 +53,7 @@ class UnlockTimeoutJobTest {
   private final Reservation reservation =
       Reservation.hold(
           PASS,
-          new ReservedVehicle(UUID.randomUUID(), "EB-201", HUB),
+          new ReservedVehicle(UUID.randomUUID(), "EB-201", VehicleType.E_BIKE, HUB),
           REQUESTED,
           Duration.ofMinutes(15));
 

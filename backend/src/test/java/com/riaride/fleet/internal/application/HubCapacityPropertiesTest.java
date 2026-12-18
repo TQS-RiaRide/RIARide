@@ -6,13 +6,13 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.riaride.fleet.HubWithoutFreeSlotException;
+import com.riaride.fleet.VehicleType;
 import com.riaride.fleet.internal.domain.BatteryLevel;
 import com.riaride.fleet.internal.domain.BookingBatteryPolicy;
 import com.riaride.fleet.internal.domain.Hub;
 import com.riaride.fleet.internal.domain.HubKind;
 import com.riaride.fleet.internal.domain.Vehicle;
 import com.riaride.fleet.internal.domain.VehicleStatus;
-import com.riaride.fleet.internal.domain.VehicleType;
 import com.riaride.fleet.internal.persistence.HubRepository;
 import com.riaride.fleet.internal.persistence.VehicleRepository;
 import java.time.Instant;

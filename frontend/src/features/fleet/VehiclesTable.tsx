@@ -148,6 +148,7 @@ export default function VehiclesTable(props: VehiclesTableProps) {
           <thead>
             <tr>
               <th scope="col">{t('table.bike')}</th>
+              <th scope="col">{t('table.typeLabel')}</th>
               <th scope="col">{t('table.hub')}</th>
               <th scope="col">{t('table.status')}</th>
               <th scope="col">{t('table.battery')}</th>
@@ -163,6 +164,9 @@ export default function VehiclesTable(props: VehiclesTableProps) {
                 <tr key={i} aria-hidden="true">
                   <td>
                     <Skeleton width={60} height={12} />
+                  </td>
+                  <td>
+                    <Skeleton width={64} height={12} />
                   </td>
                   <td>
                     <Skeleton width={110} height={12} />
@@ -187,6 +191,7 @@ export default function VehiclesTable(props: VehiclesTableProps) {
                 <th scope="row" className="num cell-code">
                   {vehicle.code}
                 </th>
+                <td>{t(`table.type.${vehicle.type}`)}</td>
                 <td>
                   {vehicle.hubName ??
                     t(vehicle.status === 'IN_USE' ? 'table.onTrip' : 'table.noHub')}

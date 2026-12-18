@@ -7,10 +7,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import com.riaride.fleet.VehicleType;
 import com.riaride.fleet.internal.domain.BatteryLevel;
 import com.riaride.fleet.internal.domain.BookingBatteryPolicy;
 import com.riaride.fleet.internal.domain.Vehicle;
-import com.riaride.fleet.internal.domain.VehicleType;
 import com.riaride.fleet.internal.persistence.HubRepository;
 import com.riaride.fleet.internal.persistence.VehicleRepository;
 import java.time.Instant;

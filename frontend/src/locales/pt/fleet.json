@@ -64,7 +64,12 @@
     "lock": {
       "LOCKED": "Trancada",
       "UNLOCKED": "Destrancada"
-    }
+    },
+    "type": {
+      "E_BIKE": "Bicicleta elétrica",
+      "E_SCOOTER": "Trotinete elétrica"
+    },
+    "typeLabel": "Tipo"
   },
   "status": {
     "changed": "{{code}} está agora {{status}}.",
@@ -113,7 +118,8 @@
       "full": "Este hub não tem lugar livre. Escolha outro hub.",
       "taken": "Já existe uma bicicleta com este código.",
       "invalid": "Use letras, algarismos e hífenes, por exemplo EB-701."
-    }
+    },
+    "type": "Tipo de veículo"
   },
   "manageHubs": {
     "title": "Gerir hubs",

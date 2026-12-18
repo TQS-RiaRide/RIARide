@@ -10,6 +10,7 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.FixedClockConfiguration;
 import com.riaride.fleet.ReservedVehicle;
 import com.riaride.fleet.VehicleReservations;
+import com.riaride.fleet.VehicleType;
 import com.riaride.trips.internal.domain.Reservation;
 import com.riaride.trips.internal.domain.ReservationStatus;
 import com.riaride.trips.internal.domain.TripStatus;
@@ -50,7 +51,8 @@ class ReservationExpiryJobTest {
   @Mock private VehicleReservations vehicles;
 
   private final Reservation reservation =
-      Reservation.hold(PASS, new ReservedVehicle(VEHICLE, "EB-201", HUB), RESERVED, HOLD);
+      Reservation.hold(
+          PASS, new ReservedVehicle(VEHICLE, "EB-201", VehicleType.E_BIKE, HUB), RESERVED, HOLD);
 
   private ReservationExpiryJob jobAt(Duration afterReservation) {
     var clock = Clock.offset(Clock.fixed(RESERVED, ZoneOffset.UTC), afterReservation);

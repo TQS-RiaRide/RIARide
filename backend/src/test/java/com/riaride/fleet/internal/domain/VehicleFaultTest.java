@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.fleet.FaultHandling;
+import com.riaride.fleet.VehicleType;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 

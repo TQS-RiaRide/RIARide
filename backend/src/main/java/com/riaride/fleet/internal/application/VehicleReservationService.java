@@ -4,6 +4,7 @@ import com.riaride.fleet.ReservedVehicle;
 import com.riaride.fleet.VehicleBatteryTooLowException;
 import com.riaride.fleet.VehicleNotFoundException;
 import com.riaride.fleet.VehicleReservations;
+import com.riaride.fleet.VehicleType;
 import com.riaride.fleet.internal.domain.BookingBatteryPolicy;
 import com.riaride.fleet.internal.domain.Vehicle;
 import com.riaride.fleet.internal.domain.VehicleStatus;
@@ -26,6 +27,24 @@ class VehicleReservationService implements VehicleReservations {
     this.policy = policy;
   }
 
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public VehicleType requireTypeByCode(String vehicleCode) {
+    return vehicles
+        .findByCodeForUpdate(vehicleCode)
+        .orElseThrow(VehicleNotFoundException::withCode)
+        .getType();
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public VehicleType requireTypeById(UUID vehicleId) {
+    return vehicles
+        .findByIdForUpdate(vehicleId)
+        .orElseThrow(VehicleNotFoundException::withCode)
+        .getType();
+  }
+
   // A low battery refusal changes nothing, so it does not mark the caller's transaction for
   // rollback: the trips module may still end a hold in it (RIA-1155).
   @Override
@@ -36,7 +55,8 @@ class VehicleReservationService implements VehicleReservations {
     var vehicle =
         vehicles.findByCodeForUpdate(vehicleCode).orElseThrow(VehicleNotFoundException::withCode);
     vehicle.reserve(policy);
-    return new ReservedVehicle(vehicle.getId(), vehicle.getCode(), vehicle.getHubId());
+    return new ReservedVehicle(
+        vehicle.getId(), vehicle.getCode(), vehicle.getType(), vehicle.getHubId());
   }
 
   @Override

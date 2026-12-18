@@ -11,6 +11,21 @@ import java.util.UUID;
 public interface VehicleReservations {
 
   /**
+   * Locks the vehicle row and returns its type so the caller can enforce per-hotel vehicle type
+   * rules before reserving (RIA-3823, BR14).
+   *
+   * @throws VehicleNotFoundException when no vehicle has this code
+   */
+  VehicleType requireTypeByCode(String vehicleCode);
+
+  /**
+   * Locks the vehicle row and returns its type for a held reservation (RIA-3823, BR14).
+   *
+   * @throws VehicleNotFoundException when no vehicle has this id
+   */
+  VehicleType requireTypeById(UUID vehicleId);
+
+  /**
    * Reserves an available bike with enough battery (BR12) for a trip that is starting.
    *
    * @return the reserved bike and the hub it was docked at

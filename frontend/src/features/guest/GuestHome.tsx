@@ -15,6 +15,7 @@ import {
   useMyPasses,
   useStartTrip,
 } from '../../backend/queries';
+import { VEHICLE_TYPES, type VehicleType } from '../../backend/types';
 import LoadError from '../../components/ui/LoadError';
 import { Icon } from '../../components/ui/ui';
 import { errorMessageKey, useErrorText } from '../../lib/errors';
@@ -65,6 +66,17 @@ export default function GuestHome() {
   const firstName = state.status === 'authenticated' ? (state.user.name ?? '').split(' ')[0] : '';
   const activeTrip = trips.data?.find(isActiveTrip);
   const hubId = params.get('hub') ?? hubs.data?.[0]?.id;
+  const rawType = params.get('type');
+  const typeFilter = VEHICLE_TYPES.includes(rawType as VehicleType)
+    ? (rawType as VehicleType)
+    : undefined;
+  const selectType = (nextType: VehicleType | undefined) => {
+    const next = new URLSearchParams(params);
+    if (hubId) next.set('hub', hubId);
+    if (nextType) next.set('type', nextType);
+    else next.delete('type');
+    setParams(next, { replace: true, preventScrollReset: true });
+  };
   // With no hub to read from, the bikes section would claim there are no hubs (RIA-1138).
   const noHubToShow = hubs.isError && !hubId;
   // Without a pass an unlock can only fail, so buying one is the next step (BR1, BR4).
@@ -109,6 +121,7 @@ export default function GuestHome() {
           '404': 'guest:start.errors.notFound',
           '409:Trip already in progress': 'guest:start.errors.oneAtATime',
           '409:Reservation held for another bike': 'guest:start.errors.reservedElsewhere',
+          '409:Vehicle type not allowed': 'guest:start.errors.vehicleTypeNotAllowed',
           '409:Battery too low': 'guest:start.errors.lowBattery',
           '409': 'guest:start.errors.unavailable',
         };
@@ -146,6 +159,7 @@ export default function GuestHome() {
               '422:Stay not started': 'guest:start.errors.stayNotStarted',
               '404': 'guest:start.errors.notFound',
               '409:Booking already held': 'guest:booking.errors.alreadyHeld',
+              '409:Vehicle type not allowed': 'guest:start.errors.vehicleTypeNotAllowed',
               '409:Battery too low': 'guest:start.errors.lowBattery',
               '409': 'guest:start.errors.unavailable',
             },
@@ -217,9 +231,11 @@ export default function GuestHome() {
                 role="tab"
                 aria-selected={h.id === hubId}
                 className="hub-chip"
-                onClick={() =>
-                  setParams({ hub: h.id }, { replace: true, preventScrollReset: true })
-                }
+                onClick={() => {
+                  const next = new URLSearchParams(params);
+                  next.set('hub', h.id);
+                  setParams(next, { replace: true, preventScrollReset: true });
+                }}
               >
                 {h.name}
                 <span className="num hub-chip-count">{h.dockedBikes}</span>
@@ -227,6 +243,28 @@ export default function GuestHome() {
             ))}
           </div>
         )}
+
+        <div className="hub-chips" role="toolbar" aria-label={t('bikes.filter.label')}>
+          <button
+            type="button"
+            className="hub-chip"
+            aria-pressed={!typeFilter}
+            onClick={() => selectType(undefined)}
+          >
+            {t('bikes.filter.ALL')}
+          </button>
+          {VEHICLE_TYPES.map((type) => (
+            <button
+              key={type}
+              type="button"
+              className="hub-chip"
+              aria-pressed={typeFilter === type}
+              onClick={() => selectType(type)}
+            >
+              {t(`bikes.type.${type}`)}
+            </button>
+          ))}
+        </div>
 
         {hubs.isError && (
           <LoadError message={t('home.hubsError')} onRetry={() => void hubs.refetch()} />
@@ -242,6 +280,7 @@ export default function GuestHome() {
         {!noHubToShow && (
           <HubVehicles
             hubId={hubId}
+            typeFilter={typeFilter}
             hubsLoading={hubs.isPending}
             startingCode={starting}
             onStart={startTrip}

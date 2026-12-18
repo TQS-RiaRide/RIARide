@@ -94,6 +94,21 @@
       "forbidden": "Your account cannot change the rules of use.",
       "concurrent": "Someone changed the rules at the same time. Reload and try again.",
       "load": "The rules of use could not be loaded. Try again in a moment."
+    },
+    "vehicleTypes": {
+      "title": "Allowed vehicle types",
+      "intro": "Choose which vehicle types each hotel's guests may book and ride. At least one type must remain allowed.",
+      "changed": "Allowed vehicle types saved for {{hotel}}.",
+      "types": {
+        "E_BIKE": "E-bike",
+        "E_SCOOTER": "E-scooter"
+      },
+      "errors": {
+        "load": "Could not load the allowed vehicle types.",
+        "empty": "At least one vehicle type must be allowed.",
+        "forbidden": "You can only change the rules for your own hotel."
+      },
+      "saveFor": "Save allowed vehicle types for {{hotel}}"
     }
   },
   "capacity": {

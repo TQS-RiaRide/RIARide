@@ -1,8 +1,8 @@
 package com.riaride.fleet.internal.web;
 
+import com.riaride.fleet.VehicleType;
 import com.riaride.fleet.internal.domain.Vehicle;
 import com.riaride.fleet.internal.domain.VehicleStatus;
-import com.riaride.fleet.internal.domain.VehicleType;
 import java.util.UUID;
 
 // A vehicle just registered. batteryPct is null until the first telemetry reading arrives.

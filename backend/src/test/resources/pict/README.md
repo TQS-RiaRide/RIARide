@@ -7,6 +7,7 @@ feeds a JUnit parameterized test.
 |---|---|---|
 | `overtime.pict` | `overtime-cases.csv` | `OvertimePairwiseTest`: BR7 to BR9, the overtime of a trip, from the maximum trip duration, the grace period, the pass expiry and the trip length |
 | `pass-lifetime.pict` | `pass-lifetime-cases.csv` | `PassLifetimePairwiseTest`: BR1, BR2 and BR4, when a pass ends, is usable and is closed, from its type, the end of the stay, whether the first trip happened and when it is looked at |
+| `vehicle-booking-policy.pict` | `vehicle-booking-policy-cases.csv` | `VehicleBookingPolicyPairwiseTest`: BR12 and BR14, booking/start outcome from vehicle type, hotel allowed-types rule, vehicle status, battery level and action |
 
 ## Regenerate
 

@@ -104,7 +104,8 @@
       "oneAtATime": "Já tem uma bicicleta. Termine essa viagem primeiro.",
       "reservedElsewhere": "Tem uma reserva para outra bicicleta.",
       "unavailable": "Esta bicicleta não está disponível agora. Escolha outra.",
-      "lowBattery": "A bateria desta bicicleta está demasiado fraca para andar (abaixo de 20 %). Escolha outra."
+      "lowBattery": "A bateria desta bicicleta está demasiado fraca para andar (abaixo de 20 %). Escolha outra.",
+      "vehicleTypeNotAllowed": "O seu hotel não permite este tipo de veículo."
     }
   },
   "bikes": {
@@ -121,7 +122,15 @@
     "noHubsTitle": "Ainda não há estações para mostrar",
     "noHubsBody": "Está ao lado de uma bicicleta? Comece com o código no quadro.",
     "loadErrorEmpty": "Não foi possível carregar as bicicletas.",
-    "offline": "Sem ligação. Mostramos a última lista."
+    "offline": "Sem ligação. Mostramos a última lista.",
+    "type": {
+      "E_BIKE": "Bicicleta elétrica",
+      "E_SCOOTER": "Trotinete elétrica"
+    },
+    "filter": {
+      "label": "Filtrar por tipo de veículo",
+      "ALL": "Todos"
+    }
   },
   "booking": {
     "title": "A sua reserva",
@@ -206,8 +215,7 @@
       "PENDING": "A ser cobrado",
       "UNPAID": "Não foi possível cobrar ao cartão"
     },
-    "loadError": "Não foi possível carregar as suas viagens.",
-    "chargesError": "Não foi possível carregar os seus pagamentos."
+    "loadError": "Não foi possível carregar as suas viagens."
   },
   "map": {
     "title": "Mapa",

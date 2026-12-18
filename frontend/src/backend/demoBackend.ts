@@ -33,6 +33,7 @@ import {
   ASSIGNABLE_ROLES,
   type Account,
   type FleetVehicle,
+  type HotelVehicleTypeRule,
   type OccupancyLevel,
   type Hub,
   type HubVehicle,
@@ -87,6 +88,7 @@ interface DemoState {
   pass: Pass | null;
   reservation: Reservation | null;
   usageRule: UsageRule;
+  hotelVehicleTypeRules: HotelVehicleTypeRule[];
   trips: Trip[];
   tickets: Ticket[];
   stays: Stay[];
@@ -128,6 +130,12 @@ export function createDemoBackend({
     pass: null,
     reservation: null,
     usageRule: { maxTripDurationMinutes: DEFAULT_TRIP_MINUTES, effectiveFrom: at() },
+    hotelVehicleTypeRules: HOTELS.map((hotel) => ({
+      hotelId: hotel.id,
+      hotelName: hotel.name,
+      allowedTypes: ['E_BIKE', 'E_SCOOTER'],
+      updatedAt: at(),
+    })),
     trips: demoTrips(now()).map(parseTrip),
     tickets: demoTickets(now()).map(parseTicket),
     stays: demoStays(now()).map(parseStay),
@@ -268,11 +276,11 @@ export function createDemoBackend({
 
     hubs: () => settle(() => [...state.hubs]),
 
-    hubVehicles(hubId) {
+    hubVehicles(hubId, type) {
       return settle(() => {
         find(state.hubs, hubId, 'Hub');
         return state.vehicles
-          .filter((v) => v.hubId === hubId && v.status !== 'RETIRED')
+          .filter((v) => v.hubId === hubId && v.status !== 'RETIRED' && (!type || v.type === type))
           .map(toHubVehicle);
       });
     },
@@ -280,6 +288,11 @@ export function createDemoBackend({
     bookBike(vehicleCode) {
       return settle(() => {
         const vehicle = vehicleByCode(vehicleCode);
+        const guestHotel = HOTELS[0];
+        const rule = state.hotelVehicleTypeRules.find((r) => r.hotelId === guestHotel?.id);
+        if (rule && !rule.allowedTypes.includes(vehicle.type)) {
+          throw conflict('Vehicle type not allowed');
+        }
         setVehicle({ ...vehicle, status: 'RESERVED' });
         state.reservation = {
           id: crypto.randomUUID(),
@@ -298,6 +311,11 @@ export function createDemoBackend({
     startTrip(vehicleCode) {
       return settle(() => {
         const vehicle = vehicleByCode(vehicleCode);
+        const guestHotel = HOTELS[0];
+        const rule = state.hotelVehicleTypeRules.find((r) => r.hotelId === guestHotel?.id);
+        if (rule && !rule.allowedTypes.includes(vehicle.type)) {
+          throw conflict('Vehicle type not allowed');
+        }
         state.reservation = null;
         setVehicle({ ...vehicle, status: 'IN_USE', hubId: null });
         const trip: Trip = {
@@ -364,6 +382,34 @@ export function createDemoBackend({
       });
     },
 
+    hotelVehicleTypeRules: () => settle(() => state.hotelVehicleTypeRules.map((r) => ({ ...r }))),
+
+    changeHotelVehicleTypeRule(hotelId, allowedTypes) {
+      return settle(() => {
+        if (!allowedTypes.length) {
+          throw new ProblemError(
+            400,
+            'Invalid rule of use',
+            'At least one vehicle type must be allowed.',
+            [],
+          );
+        }
+        const existing = state.hotelVehicleTypeRules.find((r) => r.hotelId === hotelId);
+        if (!existing) {
+          throw new ProblemError(404, 'Hotel not found', 'No hotel has that id.', []);
+        }
+        const updated: HotelVehicleTypeRule = {
+          ...existing,
+          allowedTypes: [...allowedTypes],
+          updatedAt: at(),
+        };
+        state.hotelVehicleTypeRules = state.hotelVehicleTypeRules.map((r) =>
+          r.hotelId === hotelId ? updated : r,
+        );
+        return updated;
+      });
+    },
+
     registerHub(request) {
       return settle(() => {
         const hub: Hub = {
@@ -407,12 +453,12 @@ export function createDemoBackend({
       });
     },
 
-    registerVehicle(hubId, code) {
+    registerVehicle(hubId, code, type = 'E_BIKE') {
       return settle(() => {
         const vehicle: Vehicle = {
           id: crypto.randomUUID(),
           code: code.trim().toUpperCase(),
-          type: 'E_BIKE',
+          type,
           status: 'AVAILABLE',
           hubId,
           batteryPct: 100,
