@@ -26,6 +26,8 @@ import java.util.concurrent.Executors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -312,6 +314,48 @@ class StartTripApiIT {
     assertThat(bikeStatus("EB-201")).isEqualTo("AVAILABLE");
     assertThat(tripsInProgress()).isZero();
     start(RITA, "EB-202").andExpect(status().isAccepted());
+  }
+
+  // BR12 on an immediate start (no booking): 19 % is refused, nothing is held or unlocked.
+  @Requirement("RIA-59")
+  @Test
+  void shouldRefuseToStartABikeAt19PercentWithoutABookingAndLeaveItAvailable() throws Exception {
+    jdbc.update("update vehicle set battery_pct = 19 where code = 'EB-201'");
+
+    start(RITA, "EB-201")
+        .andExpect(status().isConflict())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value("Battery too low"));
+
+    assertThat(bikeStatus("EB-201")).isEqualTo("AVAILABLE");
+    assertThat(tripsInProgress()).isZero();
+    verify(vehicleCommands, never()).unlock("EB-201");
+  }
+
+  // BR12 boundary: exactly 20 % is allowed.
+  @Requirement("RIA-59")
+  @Test
+  void shouldStartABikeAtExactly20Percent() throws Exception {
+    jdbc.update("update vehicle set battery_pct = 20 where code = 'EB-201'");
+
+    start(RITA, "EB-201").andExpect(status().isAccepted());
+
+    assertThat(bikeStatus("EB-201")).isEqualTo("RESERVED");
+    verify(vehicleCommands).unlock("EB-201");
+  }
+
+  // A bike out of service is never started (lifecycle), whatever its battery.
+  @Requirement("RIA-54")
+  @ParameterizedTest
+  @ValueSource(strings = {"MAINTENANCE", "RETIRED"})
+  void shouldRefuseABikeThatIsNotInService(String status) throws Exception {
+    jdbc.update("update vehicle set status = ? where code = 'EB-201'", status);
+
+    start(RITA, "EB-201").andExpect(status().isConflict());
+
+    assertThat(bikeStatus("EB-201")).isEqualTo(status);
+    assertThat(tripsInProgress()).isZero();
+    verify(vehicleCommands, never()).unlock("EB-201");
   }
 
   // Codes are unique regardless of case (V6): the code as the guest types it finds the bike, and a
