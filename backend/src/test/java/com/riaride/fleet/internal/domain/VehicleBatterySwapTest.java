@@ -20,7 +20,7 @@ class VehicleBatterySwapTest {
   @Requirement("RIA-3822")
   @Test
   void shouldSetBatteryTo100PercentAndUpdateLastTelemetryTime() {
-    var vehicle = Vehicle.register("EB-951", VehicleType.CITY, HUB);
+    var vehicle = Vehicle.register("EB-951", VehicleType.E_BIKE, HUB);
     vehicle.recordBattery(BatteryLevel.of(15), T0, T0);
 
     vehicle.swapBattery(T1);
@@ -33,7 +33,7 @@ class VehicleBatterySwapTest {
   @Test
   void shouldMakeLowBatteryAvailableBikeBookableAgainAfterBatterySwap() {
     var policy = new BookingBatteryPolicy(20);
-    var vehicle = Vehicle.register("EB-951", VehicleType.CITY, HUB);
+    var vehicle = Vehicle.register("EB-951", VehicleType.E_BIKE, HUB);
     vehicle.recordBattery(BatteryLevel.of(15), T0, T0);
     assertThat(vehicle.isBookable(policy)).isFalse();
 
@@ -45,7 +45,7 @@ class VehicleBatterySwapTest {
   @Requirement("RIA-3822")
   @Test
   void shouldIgnoreStaleLowBatteryReadingEmittedBeforeTheSwap() {
-    var vehicle = Vehicle.register("EB-951", VehicleType.CITY, HUB);
+    var vehicle = Vehicle.register("EB-951", VehicleType.E_BIKE, HUB);
     vehicle.recordBattery(BatteryLevel.of(15), T0, T0);
     vehicle.swapBattery(T1);
 
@@ -57,7 +57,7 @@ class VehicleBatterySwapTest {
   @Requirement("RIA-3822")
   @Test
   void shouldAcceptNewerTelemetryReadingAfterTheSwap() {
-    var vehicle = Vehicle.register("EB-951", VehicleType.CITY, HUB);
+    var vehicle = Vehicle.register("EB-951", VehicleType.E_BIKE, HUB);
     vehicle.swapBattery(T1);
 
     vehicle.recordBattery(BatteryLevel.of(98), T2, T2);
@@ -68,7 +68,7 @@ class VehicleBatterySwapTest {
   @Requirement("RIA-3822")
   @Test
   void shouldRefuseBatterySwapOnARetiredVehicle() {
-    var vehicle = Vehicle.withStatus("EB-951", VehicleType.CITY, null, VehicleStatus.RETIRED);
+    var vehicle = Vehicle.withStatus("EB-951", VehicleType.E_BIKE, null, VehicleStatus.RETIRED);
 
     assertThatThrownBy(() -> vehicle.swapBattery(T1))
         .isInstanceOf(VehicleStatusChangeRefusedException.class);
@@ -78,7 +78,7 @@ class VehicleBatterySwapTest {
   @Requirement("RIA-3822")
   @Test
   void shouldRejectANullSwapTime() {
-    var vehicle = Vehicle.register("EB-951", VehicleType.CITY, HUB);
+    var vehicle = Vehicle.register("EB-951", VehicleType.E_BIKE, HUB);
 
     assertThatThrownBy(() -> vehicle.swapBattery(null))
         .isInstanceOf(IllegalArgumentException.class);

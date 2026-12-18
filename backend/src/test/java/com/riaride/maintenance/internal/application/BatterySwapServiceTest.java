@@ -120,8 +120,7 @@ class BatterySwapServiceTest {
   @Test
   void shouldRefuseNonBatteryTicketWithoutSwappingBattery() {
     var ticket =
-        MaintenanceTicket.openByOperator(
-            VEHICLE, "Flat tyre", OPENED_AT, Duration.ofHours(24));
+        MaintenanceTicket.openByOperator(VEHICLE, "Flat tyre", OPENED_AT, Duration.ofHours(24));
     ticket.assignTo(BRUNO, ASSIGNED_AT);
     when(tickets.findVehicleIdById(TICKET)).thenReturn(Optional.of(VEHICLE));
     when(tickets.findByIdForUpdate(TICKET)).thenReturn(Optional.of(ticket));

@@ -66,6 +66,17 @@ def test_commands_built_like_the_platform_match_the_schema(schemas, hub_id):
     validate(schemas["command"], json.loads(command("LOCK", hub_id=hub_id)))
 
 
+def test_swap_battery_command_matches_the_schema_and_is_parsed(schemas):
+    import json
+
+    payload = json.loads(command("SWAP_BATTERY"))
+
+    validate(schemas["command"], payload)
+    parsed = messages.parse_command(payload)
+    assert parsed.command is messages.CommandType.SWAP_BATTERY
+    assert parsed.hub_id is None
+
+
 # RFC 3339 and the schema's date-time format allow any number of fractional digits, and the
 # platform's Java clock gives up to nine (nanoseconds on Linux). A command sent with them must be
 # parsed, not dropped as invalid, or no trip can start (found in an exploratory session, RIA-142).

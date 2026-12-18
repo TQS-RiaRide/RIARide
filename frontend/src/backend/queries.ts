@@ -288,6 +288,29 @@ export function useCloseTicket() {
       );
       void client.invalidateQueries({ queryKey: keys.myTickets });
       void client.invalidateQueries({ queryKey: keys.tickets });
+      void client.invalidateQueries({ queryKey: keys.closedTickets(true) });
+      void client.invalidateQueries({ queryKey: keys.closedTickets(false) });
+      void client.invalidateQueries({ queryKey: keys.fleet });
+      void client.invalidateQueries({ queryKey: keys.fleetDashboard });
+    },
+  });
+}
+
+/** The technician records a battery swap on an open battery ticket (RIA-3822). */
+export function useSwapBattery() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ticketId, note }: { ticketId: string; note: string | undefined }) =>
+      backend.swapBattery(ticketId, note),
+    onSuccess: (ticket) => {
+      client.setQueryData<Ticket[]>(keys.myTickets, (current) =>
+        current?.filter((t) => t.id !== ticket.id),
+      );
+      void client.invalidateQueries({ queryKey: keys.myTickets });
+      void client.invalidateQueries({ queryKey: keys.tickets });
+      void client.invalidateQueries({ queryKey: keys.closedTickets(true) });
+      void client.invalidateQueries({ queryKey: keys.closedTickets(false) });
       void client.invalidateQueries({ queryKey: keys.fleet });
       void client.invalidateQueries({ queryKey: keys.fleetDashboard });
     },

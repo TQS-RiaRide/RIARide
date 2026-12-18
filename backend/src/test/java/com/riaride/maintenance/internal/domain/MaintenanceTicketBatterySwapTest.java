@@ -48,8 +48,8 @@ class MaintenanceTicketBatterySwapTest {
   @Requirement("RIA-3822")
   @Test
   void shouldRejectUnsupportedOperatorFaultCode() {
-    assertThatThrownBy(
-            () -> MaintenanceTicket.openByOperator(VEHICLE, "Weird fault", "UNKNOWN", OPENED_AT, SLA))
+    assertThatThrownBy(() ->
+            MaintenanceTicket.openByOperator(VEHICLE, "Weird fault", "UNKNOWN", OPENED_AT, SLA))
         .isInstanceOf(InvalidTicketException.class);
   }
 
@@ -57,8 +57,7 @@ class MaintenanceTicketBatterySwapTest {
   @Test
   void shouldCloseBatteryTicketWithBatterySwapAndOptionalNote() {
     var ticket =
-        MaintenanceTicket.openByOperator(
-            VEHICLE, "Battery drained", "BATTERY", OPENED_AT, SLA);
+        MaintenanceTicket.openByOperator(VEHICLE, "Battery drained", "BATTERY", OPENED_AT, SLA);
     ticket.assignTo(BRUNO, ASSIGNED_AT);
 
     ticket.closeWithBatterySwap(BRUNO, RESOLVED_AT, "  Installed fresh pack  ");
@@ -74,8 +73,7 @@ class MaintenanceTicketBatterySwapTest {
   @Test
   void shouldMarkOutOfSlaWhenBatterySwapClosesAtOrAfterDeadline() {
     var ticket =
-        MaintenanceTicket.openByOperator(
-            VEHICLE, "Battery drained", "BATTERY", OPENED_AT, SLA);
+        MaintenanceTicket.openByOperator(VEHICLE, "Battery drained", "BATTERY", OPENED_AT, SLA);
     ticket.assignTo(BRUNO, ASSIGNED_AT);
     var deadline = OPENED_AT.plus(SLA);
 
@@ -101,8 +99,7 @@ class MaintenanceTicketBatterySwapTest {
   @Test
   void shouldRefuseBatterySwapByAnotherTechnician() {
     var ticket =
-        MaintenanceTicket.openByOperator(
-            VEHICLE, "Battery drained", "BATTERY", OPENED_AT, SLA);
+        MaintenanceTicket.openByOperator(VEHICLE, "Battery drained", "BATTERY", OPENED_AT, SLA);
     ticket.assignTo(BRUNO, ASSIGNED_AT);
 
     assertThatThrownBy(() -> ticket.closeWithBatterySwap(CARLA, RESOLVED_AT, null))
@@ -115,8 +112,7 @@ class MaintenanceTicketBatterySwapTest {
   @Test
   void shouldRefuseSecondBatterySwapOnAClosedTicket() {
     var ticket =
-        MaintenanceTicket.openByOperator(
-            VEHICLE, "Battery drained", "BATTERY", OPENED_AT, SLA);
+        MaintenanceTicket.openByOperator(VEHICLE, "Battery drained", "BATTERY", OPENED_AT, SLA);
     ticket.assignTo(BRUNO, ASSIGNED_AT);
     ticket.closeWithBatterySwap(BRUNO, RESOLVED_AT, null);
 

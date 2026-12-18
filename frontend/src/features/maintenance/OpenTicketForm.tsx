@@ -39,9 +39,11 @@ export default function OpenTicketForm({
   const codeId = useId();
   const codeHintId = useId();
   const descriptionId = useId();
+  const batteryId = useId();
   const errorId = useId();
   const [vehicleCode, setVehicleCode] = useState(initialCode);
   const [description, setDescription] = useState('');
+  const [batteryTicket, setBatteryTicket] = useState(false);
   const [sending, setSending] = useState(false);
   const [opened, setOpened] = useState<OpenedTicket | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
@@ -61,10 +63,15 @@ export default function OpenTicketForm({
       return;
     }
     try {
-      const ticket = await submit(token, { vehicleCode, description });
+      const ticket = await submit(token, {
+        vehicleCode,
+        description,
+        ...(batteryTicket ? { faultCode: 'BATTERY' as const } : {}),
+      });
       setOpened(ticket);
       setVehicleCode('');
       setDescription('');
+      setBatteryTicket(false);
       onOpened?.(ticket);
     } catch (error) {
       setFailure(
@@ -137,6 +144,17 @@ export default function OpenTicketForm({
           <p className="field-hint num counter" aria-hidden="true">
             {description.length}/500
           </p>
+        </div>
+        <div className="field">
+          <label className="field-label ticket-checkbox" htmlFor={batteryId}>
+            <input
+              id={batteryId}
+              type="checkbox"
+              checked={batteryTicket}
+              onChange={(event) => setBatteryTicket(event.target.checked)}
+            />{' '}
+            {t('openTicket.batteryTicket')}
+          </label>
         </div>
         {failure && (
           <p id={errorId} role="alert" className="form-error">

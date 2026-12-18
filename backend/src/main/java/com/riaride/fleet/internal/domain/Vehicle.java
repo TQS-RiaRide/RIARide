@@ -361,6 +361,29 @@ public class Vehicle implements Persistable<UUID> {
   }
 
   /**
+   * Replaces the bike's battery with a fully charged pack (100 %) at {@code now} (RIA-3822).
+   *
+   * <p>Also advances {@code lastTelemetryAt} to at least {@code now}, so an in-flight telemetry
+   * reading emitted before the swap cannot overwrite the 100 % charge with the old low battery.
+   *
+   * @param now the server's current instant
+   * @throws IllegalArgumentException when {@code now} is null
+   * @throws VehicleStatusChangeRefusedException when the bike is retired
+   */
+  public void swapBattery(Instant now) {
+    if (now == null) {
+      throw new IllegalArgumentException("A battery swap needs a time");
+    }
+    if (status == VehicleStatus.RETIRED) {
+      throw new VehicleStatusChangeRefusedException(status, status);
+    }
+    this.batteryPct = 100;
+    if (this.lastTelemetryAt == null || now.isAfter(this.lastTelemetryAt)) {
+      this.lastTelemetryAt = now;
+    }
+  }
+
+  /**
    * Records a telemetry battery reading. It never changes the status.
    *
    * <p>A reading older than the last one is ignored: with QoS 1, a redelivered or late message must

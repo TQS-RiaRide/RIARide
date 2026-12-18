@@ -88,6 +88,10 @@ class Vehicle:
             self.hub_id = hub.hub_id
             self.position = hub.position
 
+    def swap_battery(self) -> None:
+        """Replace the battery with a fully charged pack (RIA-3822)."""
+        self.battery_pct = 100.0
+
 
 @dataclass
 class Fleet:
