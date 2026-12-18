@@ -82,6 +82,10 @@ public class Trip implements Persistable<UUID> {
   @Column(name = "overtime_cents")
   private Long overtimeCents;
 
+  // The ticket of the problem the guest reported with this trip's bike (RIA-133), at most one.
+  @Column(name = "problem_ticket_id")
+  private UUID problemTicketId;
+
   @Version private long version;
 
   // The id is assigned in the domain, so JPA cannot tell a new trip from an existing one.
@@ -286,6 +290,35 @@ public class Trip implements Persistable<UUID> {
 
   public UUID getVehicleId() {
     return vehicleId;
+  }
+
+  public UUID getProblemTicketId() {
+    return problemTicketId;
+  }
+
+  /** Whether the guest already reported a problem with this trip's bike (RIA-133). */
+  public boolean hasProblemReported() {
+    return problemTicketId != null;
+  }
+
+  /**
+   * Whether the guest may report a problem with this trip's bike: they hold it (IN_USE) or have
+   * just returned it (ENDED). A trip still starting, or one that failed, never gave them the bike.
+   */
+  public boolean canReportProblem() {
+    return status == TripStatus.IN_USE || status == TripStatus.ENDED;
+  }
+
+  /**
+   * Remembers the ticket of the problem the guest reported (RIA-133).
+   *
+   * @throws IllegalStateException if a problem was already reported with this trip
+   */
+  public void recordProblem(UUID ticketId) {
+    if (problemTicketId != null) {
+      throw new IllegalStateException("A problem was already reported with this trip");
+    }
+    this.problemTicketId = ticketId;
   }
 
   public String getVehicleCode() {

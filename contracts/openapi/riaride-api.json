@@ -459,6 +459,43 @@
         }
       }
     },
+    "/api/v1/trips/{id}/problem" : {
+      "post" : {
+        "tags" : [ "trip-controller" ],
+        "operationId" : "reportProblem",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReportProblemRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemReportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/trips/{id}/end" : {
       "post" : {
         "tags" : [ "trip-controller" ],
@@ -1891,6 +1928,26 @@
           },
           "overtime" : {
             "$ref" : "#/components/schemas/Overtime"
+          }
+        }
+      },
+      "ReportProblemRequest" : {
+        "type" : "object",
+        "properties" : {
+          "description" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "description" ]
+      },
+      "ProblemReportResponse" : {
+        "type" : "object",
+        "properties" : {
+          "ticketId" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         }
       },

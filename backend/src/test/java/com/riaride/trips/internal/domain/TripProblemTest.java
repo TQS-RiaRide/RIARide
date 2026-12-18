@@ -63,7 +63,8 @@ class TripProblemTest {
   @Test
   void shouldNotAllowAProblemReportOnATripThatFailed() {
     var trip = startingTrip();
-    trip.confirmUnlock(REQUESTED.plus(TIMEOUT).plusSeconds(1), REQUESTED.plus(TIMEOUT).plusSeconds(1), TIMEOUT);
+    trip.confirmUnlock(
+        REQUESTED.plus(TIMEOUT).plusSeconds(1), REQUESTED.plus(TIMEOUT).plusSeconds(1), TIMEOUT);
 
     assertThat(trip.getStatus()).isEqualTo(TripStatus.FAILED);
     assertThat(trip.canReportProblem()).isFalse();

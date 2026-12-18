@@ -1,8 +1,10 @@
 package com.riaride.maintenance.internal.application;
 
 import com.riaride.fleet.VehicleMaintenance;
+import com.riaride.maintenance.GuestProblemReports;
 import com.riaride.maintenance.internal.domain.InvalidTicketException;
 import com.riaride.maintenance.internal.domain.MaintenanceTicket;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
  * is opened.
  */
 @Service
-public class OpenTicketService {
+public class OpenTicketService implements GuestProblemReports {
 
   private final VehicleMaintenance fleet;
   private final TicketOpener opener;
@@ -50,5 +52,27 @@ public class OpenTicketService {
     return opener.open(
         vehicle,
         (now, sla) -> MaintenanceTicket.openByOperator(vehicle.vehicleId(), description, now, sla));
+  }
+
+  /**
+   * Opens a ticket for a problem a guest reports with the bike of their trip (RIA-133).
+   *
+   * <p>Like {@link #open}, the description is checked before the bike is touched.
+   *
+   * @throws InvalidTicketException when the description is empty or too long once stripped
+   * @throws com.riaride.fleet.VehicleNotFoundException when no bike has this code
+   * @throws com.riaride.fleet.VehicleRetiredException when the bike is retired
+   */
+  @Override
+  @Transactional
+  public UUID reportByGuest(String vehicleCode, String description) {
+    MaintenanceTicket.validDescription(description);
+    var vehicle = fleet.reportFault(vehicleCode.strip());
+    return opener
+        .open(
+            vehicle,
+            (now, sla) -> MaintenanceTicket.openByGuest(vehicle.vehicleId(), description, now, sla))
+        .ticket()
+        .getId();
   }
 }

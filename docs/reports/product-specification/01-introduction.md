@@ -14,7 +14,7 @@ This is the iteration I4 version. The following questions are still open with th
 
 - Booking a vehicle for a period: a reservation currently holds a vehicle for 15 min only.
 - Restricting who may use which vehicles, as a rule of use.
-- Problem reports by guests.
+- Problem reports by guests: a guest reports a problem with the bike of their trip in progress or just ended (`POST /api/v1/trips/{id}/problem`, RIA-133); a report for a bike the guest has not ridden is not possible, by design, so nobody can take another guest's bike out of service.
 - The duration of the 3-day pass, whether 1-day and 3-day passes also end at check-out, the overtime grace period (configured as 0 until it is confirmed), the overtime price and the deposit amount.
 
 At the end of I4, these parts of the MVP are not delivered yet; they are planned for I5:
