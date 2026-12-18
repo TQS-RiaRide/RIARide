@@ -147,6 +147,30 @@ jobs:
           path: e2e/lighthouse-report/
           retention-days: 14
 
+      # A test that fails and then passes on its retry (retries: 1) is green in the run and in
+      # Xray, so it is listed here: a flaky test is a defect of the test or of the product to
+      # fix, not a result to ignore (QA Manual 5.3). It warns without failing the job.
+      - name: List the flaky tests
+        if: ${{ !cancelled() }}
+        working-directory: e2e
+        run: |
+          shopt -s nullglob
+          flaky=0
+          for report in test-results/results-*.json; do
+            names=$(jq -r '.. | objects | select(has("specs")) | .specs[] | select(.tests[]?.status == "flaky") | .title' "$report")
+            if [ -n "$names" ]; then
+              flaky=1
+              {
+                echo "### Flaky tests ($(basename "$report"))"
+                while IFS= read -r name; do echo "- $name"; done <<< "$names"
+              } >> "$GITHUB_STEP_SUMMARY"
+              echo "::warning title=Flaky end-to-end tests::$(echo "$names" | tr '\n' ';')"
+            fi
+          done
+          if [ "$flaky" -eq 0 ]; then
+            echo "No flaky tests in this run." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Upload the Playwright report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
