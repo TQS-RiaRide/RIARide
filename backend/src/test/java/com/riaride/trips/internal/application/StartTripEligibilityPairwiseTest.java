@@ -69,16 +69,6 @@ class StartTripEligibilityPairwiseTest {
     var vehicles = mock(VehicleReservations.class);
     var reservations = mock(ReservationRepository.class);
     var trips = mock(TripRepository.class);
-    var service =
-        new StartTripService(
-            guests,
-            passes,
-            vehicles,
-            reservations,
-            trips,
-            mock(ApplicationEventPublisher.class),
-            Clock.fixed(NOW, ZoneOffset.UTC),
-            new TripsProperties(Duration.ofSeconds(30), HOLD));
     var guest =
         activeStay.equals("yes")
             ? Optional.of(new ActiveGuest(GUEST, UUID.randomUUID(), LocalDate.parse("2026-12-02")))
@@ -101,6 +91,16 @@ class StartTripEligibilityPairwiseTest {
       doThrow(tooLow).when(vehicles).requireBatteryToRide(ASKED_FOR.vehicleId());
     }
 
+    var service =
+        new StartTripService(
+            guests,
+            passes,
+            vehicles,
+            reservations,
+            trips,
+            mock(ApplicationEventPublisher.class),
+            Clock.fixed(NOW, ZoneOffset.UTC),
+            new TripsProperties(Duration.ofSeconds(30), HOLD));
     var command = new StartTripCommand(KEYCLOAK_ID, "EB-201");
 
     switch (expectedOutcome) {
