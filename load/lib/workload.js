@@ -127,6 +127,56 @@ const SCENARIOS = {
     thresholds: { ...SLO_THRESHOLDS },
     maxVUs: 50,
   }),
+  // T10, stress: past the SLO load, to see where the platform bends and that it recovers. The seed
+  // has 50 guests, so the load grows by thinking less, not by adding users: 50 virtual users that
+  // barely think send about ten times the requests of the load scenario. The thresholds are loose
+  // on purpose (p95 < 1.5 s, errors < 5 %): the run fails only when the platform breaks, and the
+  // summary and the technical metrics say where it began to bend. The last stage is the recovery:
+  // back at 10 virtual users, p95 is read in Grafana to see it come back under 500 ms.
+  stress: () => ({
+    scenarios: {
+      stress: {
+        executor: 'ramping-vus',
+        startVUs: 10,
+        stages: [
+          { duration: '1m', target: 10 },
+          { duration: '2m', target: 25 },
+          { duration: '2m', target: 50 },
+          { duration: '3m', target: 50 },
+          { duration: '2m', target: 10 },
+          { duration: '3m', target: 10 },
+        ],
+        ...GRACE,
+      },
+    },
+    thresholds: {
+      'http_req_duration{endpoint:book}': ['p(95)<1500'],
+      'http_req_duration{endpoint:start}': ['p(95)<1500'],
+      'http_req_failed{flow:trip}': ['rate<0.05'],
+    },
+    maxVUs: 50,
+    thinkSeconds: [0.2, 0.5],
+  }),
+  // T10, soak: half the SLO load for an hour, with the SLO thresholds, to find what only time
+  // shows (a leak, a pool or a table that fills). The backend's memory and its database pool are
+  // read in Grafana over the same hour.
+  soak: () => ({
+    scenarios: {
+      soak: {
+        executor: 'ramping-vus',
+        startVUs: 0,
+        stages: [
+          { duration: '2m', target: 25 },
+          { duration: '56m', target: 25 },
+          { duration: '2m', target: 0 },
+        ],
+        ...GRACE,
+      },
+    },
+    thresholds: { ...SLO_THRESHOLDS },
+    maxVUs: 25,
+    thinkSeconds: [2, 5],
+  }),
 };
 
 /** The k6 scenarios and thresholds of a run, and how many virtual users it logs in. */
