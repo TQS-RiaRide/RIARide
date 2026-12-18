@@ -466,11 +466,15 @@
 								<!-- Holds the code an implementer agent wrote (RIA-93), for the comparison of AI5. -->
 								<param>com.riaride.maintenance.internal.domain.*</param>
 								<param>com.riaride.maintenance.internal.application.*</param>
+								<!-- BR10 (hub capacity) and BR12 (battery) live here. -->
+								<param>com.riaride.fleet.internal.domain.*</param>
+								<param>com.riaride.fleet.internal.application.*</param>
 							</targetClasses>
 							<targetTests>
 								<param>com.riaride.trips.*Test</param>
 								<param>com.riaride.passes.*Test</param>
 								<param>com.riaride.maintenance.*Test</param>
+								<param>com.riaride.fleet.*Test</param>
 							</targetTests>
 							<outputFormats>
 								<param>HTML</param>
