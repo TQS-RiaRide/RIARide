@@ -32,9 +32,7 @@ test.describe('Hubs and bikes on a map @RIA-1150', { annotation: MAP }, () => {
     await page.getByRole('link', { name: 'Map', exact: true }).click();
 
     const map = page.getByRole('group', { name: 'Map of stations' });
-    await expect(
-      map.getByRole('link', { name: `${hub.name} 1 bikes · 2 free` }),
-    ).toBeVisible();
+    await expect(map.getByRole('link', { name: `${hub.name} 1 bikes · 2 free` })).toBeVisible();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
