@@ -13,6 +13,22 @@
       "rule": "Until your check-out."
     }
   },
+  "newStay": {
+    "title": "Your stay has ended",
+    "body": "Enter the stay code of your new stay to ride again. Your trips and charges stay in this account.",
+    "code": "New stay code",
+    "hint": "On your new key card, e.g. Q7K4MPRA",
+    "submit": "Add stay",
+    "sending": "Adding…",
+    "added": "New stay added.",
+    "errors": {
+      "required": "Enter the stay code from the front desk.",
+      "unknown": "This stay code is not valid. Check it with the front desk.",
+      "ended": "That stay has already ended. Ask the front desk.",
+      "notStarted": "That stay starts on {{date}}. You can add it from that day.",
+      "notEnded": "Your current stay has not ended yet."
+    }
+  },
   "pass": {
     "label": "Your pass",
     "noneTitle": "No pass yet",
@@ -104,7 +120,8 @@
     "emptyBody": "Try another hub. Bikes come back all day.",
     "noHubsTitle": "No hubs to show yet",
     "noHubsBody": "Standing next to a bike? Start with the code on its frame.",
-    "loadErrorEmpty": "We could not load the bikes."
+    "loadErrorEmpty": "We could not load the bikes.",
+    "offline": "You are offline. Showing the last list we had."
   },
   "booking": {
     "title": "Your booking",
@@ -191,6 +208,28 @@
     },
     "loadError": "We could not load your trips.",
     "chargesError": "We could not load your charges."
+  },
+  "map": {
+    "title": "Map",
+    "intro": "Choose a station to see its bikes. Bikes below 20 % battery or already booked are not counted.",
+    "mapLabel": "Map of stations",
+    "listLabel": "All stations",
+    "emptyTitle": "No stations yet",
+    "emptyBody": "The stations show here once the operator registers them.",
+    "loadError": "The stations could not be loaded.",
+    "bikesUnknown": "Bikes unknown",
+    "bikes_zero": "{{count}} bikes available",
+    "bikes_one": "{{count}} bike available",
+    "bikes_other": "{{count}} bikes available",
+    "slots_zero": "{{count}} free slots",
+    "slots_one": "{{count}} free slot",
+    "slots_other": "{{count}} free slots",
+    "item": "{{name}}: {{bikes}}, {{slots}}",
+    "short": "{{bikes}} bikes · {{slots}} free",
+    "kind": {
+      "HOTEL": "Hotel",
+      "TOURIST_SPOT": "Tourist spot"
+    }
   },
   "routes": {
     "title": "Suggested routes",

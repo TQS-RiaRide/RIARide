@@ -90,6 +90,7 @@ Run from `e2e/` against the Compose stack started with the `app` profile, after 
 | Install | `npm ci` then `npx playwright install chromium` |
 | Run (Playwright and axe) | `npm test` |
 | Smoke (5 tests tagged `@smoke`: sign-up, buy a pass, book, start, end; runs in CI on every pull request to `main`) | `npm run test:smoke` |
+| The same 5 smoke tests in Firefox, WebKit and a Pixel 5 (needs `npx playwright install firefox webkit`; runs in the E2E workflow after the core tests) | `npm run test:cross-browser` |
 | On demand in CI | Add the label `e2e` to the pull request, or `gh workflow run e2e.yml --ref <branch>` once the workflow is on `main`; it also runs on each iteration tag. It reads the repository secret `STRIPE_SECRET_KEY` (test mode) |
 
 ### Load tests
@@ -124,6 +125,15 @@ The script in `tools/ai-review-findings/` (Python 3.12 or later, standard librar
 |---|---|
 | Count findings (from the repository root, `gh` logged in) | `python tools/ai-review-findings/ai_review_findings.py --state merged --base dev` (`--format csv` or `json` for the analysis) |
 | Lint and tests (from `tools/ai-review-findings/`, after `pip install -r requirements-dev.txt`) | `ruff check . && ruff format --check . && python -m pytest --cov` |
+
+### Xray import
+
+`tools/xray-import/` (Python 3.12 or later, standard library) sends the CI reports to Xray Cloud for the `Xray import` and `E2E` workflows. It sends each report at most once and labels its Test Execution `ci-run-<CI run id>-<kind>`; on an unclear answer (Xray's gateway answers 504 at about three minutes while the import still finishes) it waits for that label instead of sending again, so re-running an import never creates a duplicate. Details in [`tools/xray-import/README.md`](tools/xray-import/README.md).
+
+| Task | Command |
+|---|---|
+| Import a past CI run of `dev` or `main` again | `gh workflow run xray-import.yml -f run_id=<CI run id>` |
+| Lint and tests (from `tools/xray-import/`, after `pip install -r requirements-dev.txt`) | `ruff check . && ruff format --check . && python -m pytest --cov` |
 
 All repository content is written in English: code, documentation, reports, pull requests and commits.
 

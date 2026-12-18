@@ -13,6 +13,22 @@
       "rule": "Até ao seu check-out."
     }
   },
+  "newStay": {
+    "title": "A sua estadia terminou",
+    "body": "Indique o código da nova estadia para voltar a pedalar. As suas viagens e cobranças continuam nesta conta.",
+    "code": "Código da nova estadia",
+    "hint": "No novo cartão do quarto, ex.: Q7K4MPRA",
+    "submit": "Adicionar estadia",
+    "sending": "A adicionar…",
+    "added": "Nova estadia adicionada.",
+    "errors": {
+      "required": "Indique o código de estadia da receção.",
+      "unknown": "Este código de estadia não é válido. Confirme-o na receção.",
+      "ended": "Essa estadia já terminou. Fale com a receção.",
+      "notStarted": "Essa estadia começa a {{date}}. Pode adicioná-la a partir desse dia.",
+      "notEnded": "A sua estadia atual ainda não terminou."
+    }
+  },
   "pass": {
     "label": "O seu passe",
     "noneTitle": "Ainda sem passe",
@@ -104,7 +120,8 @@
     "emptyBody": "Experimente outra estação. As bicicletas vão voltando ao longo do dia.",
     "noHubsTitle": "Ainda não há estações para mostrar",
     "noHubsBody": "Está ao lado de uma bicicleta? Comece com o código no quadro.",
-    "loadErrorEmpty": "Não foi possível carregar as bicicletas."
+    "loadErrorEmpty": "Não foi possível carregar as bicicletas.",
+    "offline": "Sem ligação. Mostramos a última lista."
   },
   "booking": {
     "title": "A sua reserva",
@@ -191,6 +208,28 @@
     },
     "loadError": "Não foi possível carregar as suas viagens.",
     "chargesError": "Não foi possível carregar os seus pagamentos."
+  },
+  "map": {
+    "title": "Mapa",
+    "intro": "Escolha uma estação para ver as bicicletas. Não contam as bicicletas com bateria abaixo de 20 % nem as já reservadas.",
+    "mapLabel": "Mapa das estações",
+    "listLabel": "Todas as estações",
+    "emptyTitle": "Ainda sem estações",
+    "emptyBody": "As estações aparecem aqui quando o operador as registar.",
+    "loadError": "Não foi possível carregar as estações.",
+    "bikesUnknown": "Bicicletas desconhecidas",
+    "bikes_zero": "{{count}} bicicletas disponíveis",
+    "bikes_one": "{{count}} bicicleta disponível",
+    "bikes_other": "{{count}} bicicletas disponíveis",
+    "slots_zero": "{{count}} lugares livres",
+    "slots_one": "{{count}} lugar livre",
+    "slots_other": "{{count}} lugares livres",
+    "item": "{{name}}: {{bikes}}, {{slots}}",
+    "short": "{{bikes}} bic. · {{slots}} livres",
+    "kind": {
+      "HOTEL": "Hotel",
+      "TOURIST_SPOT": "Ponto turístico"
+    }
   },
   "routes": {
     "title": "Rotas sugeridas",

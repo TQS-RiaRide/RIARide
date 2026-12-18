@@ -201,6 +201,12 @@ export function createDemoBackend({
     return started;
   };
 
+  // The demo guest is the first demo stay's (Sophie Laurent), the last in the list.
+  const demoGuestStay = () => {
+    const stay = state.stays[state.stays.length - 1];
+    return { checkIn: stay.checkIn, checkOut: stay.checkOut, ended: false };
+  };
+
   // A route's name, hotel and named stops, as the platform derives them from the request.
   const routeDetails = (request: PublishRouteRequest) => {
     const hotel = state.hubs.find((hub) => hub.id === request.hubIds[0])?.hotel;
@@ -218,6 +224,11 @@ export function createDemoBackend({
     mode: 'demo',
 
     signUpGuest: () => settle(() => undefined),
+
+    // The demo guest is staying, so adding a code just keeps that stay.
+    currentStay: () => settle(demoGuestStay),
+
+    addStay: () => settle(demoGuestStay),
 
     passPrices: () => settle(() => [...state.prices]),
 

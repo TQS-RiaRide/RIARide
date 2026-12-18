@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router';
 import AdminPage from '../features/admin/AdminPage';
 import FleetPage from '../features/fleet/FleetPage';
 import GuestHome from '../features/guest/GuestHome';
+import HubMapPage from '../features/guest/HubMapPage';
 import TripPage from '../features/guest/TripPage';
 import TripsPage from '../features/guest/TripsPage';
 import RoutePage from '../features/guest/RoutePage';
@@ -37,6 +38,7 @@ export const routes: RouteObject[] = [
           { path: 'guest', element: <GuestHome />, handle: title('shell:tabs.bikes') },
           { path: 'guest/trips', element: <TripsPage />, handle: title('guest:trips.title') },
           { path: 'guest/trips/:tripId', element: <TripPage />, handle: title('shell:tabs.trips') },
+          { path: 'guest/map', element: <HubMapPage />, handle: title('guest:map.title') },
           { path: 'guest/routes', element: <RoutesPage />, handle: title('guest:routes.title') },
           {
             path: 'guest/routes/:routeId',

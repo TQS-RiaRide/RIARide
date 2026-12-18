@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBackend } from './BackendContext';
 import { isProblem } from './problem';
 import type {
@@ -24,6 +24,7 @@ import type {
 export const keys = {
   prices: ['passes', 'prices'] as const,
   pass: ['passes', 'current'] as const,
+  guestStay: ['guests', 'stay'] as const,
   passHistory: ['passes', 'history'] as const,
   reservation: ['reservations', 'current'] as const,
   hubs: ['hubs'] as const,
@@ -82,6 +83,25 @@ export function useCurrentPass() {
   return useQuery({ queryKey: keys.pass, queryFn: () => backend.currentPass() });
 }
 
+export function useCurrentStay() {
+  const backend = useBackend();
+  return useQuery({ queryKey: keys.guestStay, queryFn: () => backend.currentStay() });
+}
+
+/** Adds the stay of a new visit; the pass card and the routes then read it (RIA-1142). */
+export function useAddStay() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (stayCode: string) => backend.addStay(stayCode),
+    onSuccess: (stay) => {
+      client.setQueryData(keys.guestStay, stay);
+      void client.invalidateQueries({ queryKey: keys.pass });
+      void client.invalidateQueries({ queryKey: keys.routes });
+    },
+  });
+}
+
 /** Every pass the guest bought, closed ones included (RIA-1140). */
 export function useMyPasses() {
   const backend = useBackend();
@@ -129,6 +149,29 @@ export function useHubVehicles(hubId: string | undefined) {
     queryFn: () => backend.hubVehicles(hubId ?? ''),
     enabled: hubId !== undefined,
     refetchInterval: LIVE_REFRESH_MS,
+  });
+}
+
+/**
+ * How many bikes a guest can book at each hub, by hub id. A hub is missing from the result while
+ * its bikes load and when they could not be read, so callers never show a false zero.
+ */
+export function useBookableCounts(hubIds: readonly string[]): ReadonlyMap<string, number> {
+  const backend = useBackend();
+  return useQueries({
+    queries: hubIds.map((hubId) => ({
+      queryKey: keys.hubVehicles(hubId),
+      queryFn: () => backend.hubVehicles(hubId),
+      refetchInterval: LIVE_REFRESH_MS,
+    })),
+    combine: (results) =>
+      new Map(
+        results.flatMap((result, index) =>
+          result.data
+            ? [[hubIds[index], result.data.filter((vehicle) => vehicle.bookable).length] as const]
+            : [],
+        ),
+      ),
   });
 }
 
