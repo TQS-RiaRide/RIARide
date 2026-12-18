@@ -21,7 +21,7 @@ At the end of I4, these parts of the MVP are not delivered yet; they are planned
 
 - The fleet dashboard of the operator (6.4, RIA-120) and the Prometheus and Grafana side of the technical metrics (8.4, RIA-123) were merged on 12 December, in I5.
 - Staging runs on the university VM and has been deployed by hand with the `Deploy` workflow; the automatic deploy after `Publish` failed in its first runs, and production has not been deployed yet (the `release` run of the tag `iter4` failed). QA Manual rows D3 to D5 hold the run links.
-- No SLO has been measured (section 4.2): the k6 load test of booking and starting a trip (RIA-126) is not written, and the SLO alerts (RIA-143) are not written yet; Prometheus and Grafana for the technical metrics run only in the local stack (RIA-123).
+- No SLO has been measured (section 4.2): the k6 load test of booking and starting a trip (RIA-126) is not written, and the SLO alerts (RIA-143) were merged in #282; Prometheus and Grafana for the technical metrics run only in the local stack (RIA-123).
 - A deposit is not kept for damage, since the technician cannot attribute damage to a guest's trip yet (the `@wip` scenario of RIA-114).
 
 This section will be reviewed at the end of the project to list features that were planned but not delivered.
