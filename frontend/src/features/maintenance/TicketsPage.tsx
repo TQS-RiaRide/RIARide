@@ -19,7 +19,6 @@ import { useShortcuts } from '../../lib/hooks';
 import { useAuth } from '../auth/useAuth';
 import { usePageCommands } from '../command/commands';
 import { isBikeState, TicketError, type OpenedTicket, type OpenTicketRequest } from './api';
-import BatterySwapDialog from './BatterySwapDialog';
 import ClosedTickets from './ClosedTickets';
 import CloseTicketDialog from './CloseTicketDialog';
 import OpenTicketForm from './OpenTicketForm';
@@ -348,7 +347,8 @@ export default function TicketsPage() {
         onCancel={() => setConfirming(false)}
         onConfirm={confirmClose}
       />
-      <BatterySwapDialog
+      <CloseTicketDialog
+        action="batterySwap"
         open={confirmingSwap}
         vehicleCode={swapDraft?.ticket.vehicleCode ?? ''}
         note={swapDraft?.note ?? ''}
