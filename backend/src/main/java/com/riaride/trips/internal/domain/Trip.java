@@ -302,11 +302,17 @@ public class Trip implements Persistable<UUID> {
   }
 
   /**
-   * Whether the guest may report a problem with this trip's bike: they hold it (IN_USE) or have
-   * just returned it (ENDED). A trip still starting, or one that failed, never gave them the bike.
+   * Whether the guest may report a problem with this trip's bike: they hold it (IN_USE) or returned
+   * it no longer than {@code window} ago (ENDED). Later, someone else may have the bike, and a
+   * report would flag their ride. A trip still starting, or one that failed, never gave them the
+   * bike.
+   *
+   * @param now the time of the report
+   * @param window how long after the end a report is still accepted
    */
-  public boolean canReportProblem() {
-    return status == TripStatus.IN_USE || status == TripStatus.ENDED;
+  public boolean canReportProblem(Instant now, Duration window) {
+    return status == TripStatus.IN_USE
+        || (status == TripStatus.ENDED && !now.isAfter(endedAt.plus(window)));
   }
 
   /**

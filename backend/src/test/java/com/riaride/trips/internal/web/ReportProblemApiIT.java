@@ -244,6 +244,25 @@ class ReportProblemApiIT {
     assertThat(bike("EB-301")).containsEntry("status", "MAINTENANCE");
   }
 
+  // Today is 10:00; a trip that ended at 09:20 is past the 30-minute window, and its bike may be
+  // someone else's by now.
+  @Requirement("RIA-133")
+  @Test
+  void shouldRefuseATripThatEndedMoreThanThirtyMinutesAgo() throws Exception {
+    jdbc.update(
+        "update trip set status = 'ENDED', ended_at = timestamptz '2026-11-30T09:20:00Z',"
+            + " end_hub_id = ? where id = ?",
+        centro,
+        ritasTrip);
+
+    report(RITA, ritasTrip)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.title").value("Problem not reportable"));
+
+    assertThat(jdbc.queryForObject("select count(*) from maintenance_ticket", Integer.class))
+        .isZero();
+  }
+
   @Requirement("RIA-133")
   @Test
   void shouldRefuseASecondReportForTheSameTrip() throws Exception {

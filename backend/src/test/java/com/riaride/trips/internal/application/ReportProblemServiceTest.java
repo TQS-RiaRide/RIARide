@@ -13,8 +13,10 @@ import com.riaride.maintenance.GuestProblemReports;
 import com.riaride.trips.internal.domain.Reservation;
 import com.riaride.trips.internal.domain.Trip;
 import com.riaride.trips.internal.persistence.TripRepository;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,7 +46,9 @@ class ReportProblemServiceTest {
 
   @BeforeEach
   void setUp() {
-    service = new ReportProblemService(trips, repository, reports);
+    service =
+        new ReportProblemService(
+            trips, repository, reports, Clock.fixed(NOW.plusSeconds(60), ZoneOffset.UTC));
   }
 
   private Trip tripInUse() {
@@ -97,6 +101,19 @@ class ReportProblemServiceTest {
     when(trips.findForGuest(KEYCLOAK_ID, starting.getId())).thenReturn(Optional.of(starting));
 
     assertThatThrownBy(() -> service.report(KEYCLOAK_ID, starting.getId(), "Squeals"))
+        .isInstanceOf(ProblemNotReportableException.class);
+
+    verifyNoInteractions(reports);
+  }
+
+  @Requirement("RIA-133")
+  @Test
+  void shouldRefuseATripThatEndedMoreThanThirtyMinutesAgo() {
+    var trip = tripInUse();
+    trip.end(UUID.randomUUID(), NOW.plusSeconds(60).minus(Duration.ofMinutes(31)));
+    when(trips.findForGuest(KEYCLOAK_ID, trip.getId())).thenReturn(Optional.of(trip));
+
+    assertThatThrownBy(() -> service.report(KEYCLOAK_ID, trip.getId(), "Squeals"))
         .isInstanceOf(ProblemNotReportableException.class);
 
     verifyNoInteractions(reports);

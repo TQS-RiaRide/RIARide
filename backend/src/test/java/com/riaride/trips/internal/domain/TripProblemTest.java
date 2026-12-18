@@ -11,12 +11,14 @@ import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-// Unit test (Surefire): a guest may report a problem with the bike of a trip in use or just ended,
+// Unit test (Surefire): a guest may report a problem with the bike of a trip in use or just ENDED,
 // once per trip (RIA-133). A trip that is still starting or that failed never gave them the bike.
 class TripProblemTest {
 
   private static final Instant REQUESTED = FixedClockConfiguration.NOW;
   private static final Duration TIMEOUT = Duration.ofSeconds(30);
+  private static final Duration WINDOW = Duration.ofMinutes(30);
+  private static final Instant ENDED = REQUESTED.plus(Duration.ofMinutes(20));
   private static final UUID GUEST = UUID.fromString("6a1e7f3b-4c2d-4e8f-9a0b-1c2d3e4f5a60");
   private static final UUID PASS = UUID.fromString("0ca7add9-0d29-380f-80b5-f8bed8397bea");
   private static final UUID HUB = UUID.fromString("00000000-0000-0000-0000-00000000a001");
@@ -41,22 +43,33 @@ class TripProblemTest {
   @Requirement("RIA-133")
   @Test
   void shouldAllowAProblemReportOnATripInUse() {
-    assertThat(tripInUse().canReportProblem()).isTrue();
+    assertThat(tripInUse().canReportProblem(REQUESTED.plusSeconds(60), WINDOW)).isTrue();
   }
 
   @Requirement("RIA-133")
   @Test
   void shouldAllowAProblemReportOnATripThatEnded() {
     var trip = tripInUse();
-    trip.end(UUID.randomUUID(), REQUESTED.plus(Duration.ofMinutes(20)));
+    trip.end(UUID.randomUUID(), ENDED);
 
-    assertThat(trip.canReportProblem()).isTrue();
+    assertThat(trip.canReportProblem(ENDED.plus(WINDOW), WINDOW)).isTrue();
+  }
+
+  // The bike may have been taken by someone else since: a report after the window could flag
+  // another guest's bike.
+  @Requirement("RIA-133")
+  @Test
+  void shouldNotAllowAProblemReportOnceTheWindowAfterTheEndHasPassed() {
+    var trip = tripInUse();
+    trip.end(UUID.randomUUID(), ENDED);
+
+    assertThat(trip.canReportProblem(ENDED.plus(WINDOW).plusSeconds(1), WINDOW)).isFalse();
   }
 
   @Requirement("RIA-133")
   @Test
   void shouldNotAllowAProblemReportOnATripStillStarting() {
-    assertThat(startingTrip().canReportProblem()).isFalse();
+    assertThat(startingTrip().canReportProblem(REQUESTED, WINDOW)).isFalse();
   }
 
   @Requirement("RIA-133")
@@ -67,7 +80,7 @@ class TripProblemTest {
         REQUESTED.plus(TIMEOUT).plusSeconds(1), REQUESTED.plus(TIMEOUT).plusSeconds(1), TIMEOUT);
 
     assertThat(trip.getStatus()).isEqualTo(TripStatus.FAILED);
-    assertThat(trip.canReportProblem()).isFalse();
+    assertThat(trip.canReportProblem(REQUESTED.plus(TIMEOUT).plusSeconds(2), WINDOW)).isFalse();
   }
 
   @Requirement("RIA-133")
