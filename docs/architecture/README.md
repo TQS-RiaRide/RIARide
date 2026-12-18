@@ -313,7 +313,9 @@ Battery below 20 % blocks booking without changing the status. A fault during a 
 |---|---|---|
 | `riaride/vehicles/{id}/telemetry` | Simulator to platform | Battery, position or hub, lock state |
 | `riaride/vehicles/{id}/events` | Simulator to platform | Fault events |
-| `riaride/vehicles/{id}/commands` | Platform to simulator | `UNLOCK`, `LOCK` |
+| `riaride/vehicles/{id}/commands` | Platform to simulator | `UNLOCK`, `LOCK`, `SWAP_BATTERY` (RIA-3822) |
+
+*Battery swap command (RIA-3822):* `VehicleBatterySwapAnnouncer` sends `SWAP_BATTERY` after the swap transaction commits, fire-and-forget like `UNLOCK` and `LOCK` (ADR 0006). `Vehicle.swapBattery` advances `lastTelemetryAt` to the swap time so in-flight low-battery readings emitted before the swap are ignored. If the broker is unreachable or times out at commit time, the command is logged and dropped; the simulator's next reading after the swap timestamp may overwrite the 100 % battery until the simulator charges or another swap runs (leaving the bike safely unbookable under BR12).
 | `riaride/vehicles/{id}/registration` | Platform to simulator | Retained: the vehicles that exist and where each one is |
 | `riaride/simulator/status` | Simulator to platform | Retained status and last will, marks telemetry as stale |
 
