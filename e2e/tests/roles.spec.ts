@@ -59,6 +59,7 @@ test.describe('Log in and see only the features of my role @RIA-86', { annotatio
 
     await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText([
       'Bikes',
+      'Map',
       'Trips',
       'Routes',
     ]);

@@ -21,19 +21,18 @@ export default function HubMapPage() {
     count === undefined ? t('map.bikesUnknown') : t('map.bikes', { count });
   const items: HubMapItem[] = list.map((hub: Hub) => {
     const count = bikes.get(hub.id);
-    const slots = t('map.slots', { count: hub.freeSlots });
+    const short = t('map.short', { bikes: count ?? '?', slots: hub.freeSlots });
     return {
       id: hub.id,
       latitude: hub.latitude,
       longitude: hub.longitude,
       to: PATHS.guestHub(hub.id),
       tone: hub.freeSlots === 0 ? 'full' : count === 0 ? 'low' : 'ok',
-      label: t('map.item', { name: hub.name, bikes: bikesText(count), slots }),
+      label: t('map.item', { name: hub.name, short }),
       content: (
         <span className="hubmap-text">
-          {hub.name}
-          <br />
-          {t('map.short', { bikes: count ?? '?', slots: hub.freeSlots })}
+          {hub.name} <br />
+          {short}
         </span>
       ),
     };

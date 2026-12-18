@@ -33,7 +33,7 @@ test.describe('Hubs and bikes on a map @RIA-1150', { annotation: MAP }, () => {
 
     const map = page.getByRole('group', { name: 'Map of stations' });
     await expect(
-      map.getByRole('link', { name: `${hub.name}: 1 bike available, 2 free slots` }),
+      map.getByRole('link', { name: `${hub.name} 1 bikes · 2 free` }),
     ).toBeVisible();
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -62,7 +62,7 @@ test.describe('Hubs and bikes on a map @RIA-1150', { annotation: MAP }, () => {
     await logIn(page, OPERATOR);
 
     const map = page.getByRole('group', { name: 'Map of hubs and their occupancy' });
-    const marker = map.getByRole('link', { name: `${hub.name}: 2 of 4 slots occupied` });
+    const marker = map.getByRole('link', { name: `${hub.name} 2/4 slots occupied` });
     await marker.focus();
     await page.keyboard.press('Enter');
 
