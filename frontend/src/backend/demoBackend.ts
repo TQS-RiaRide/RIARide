@@ -442,6 +442,35 @@ export function createDemoBackend({
       });
     },
 
+    relocateVehicle(vehicleId, hubId) {
+      return settle(() => {
+        const vehicle = find(state.vehicles, vehicleId, 'Vehicle');
+        if (vehicle.hubId === hubId) return vehicle;
+        const target = find(state.hubs, hubId, 'Hub');
+        if (vehicle.status !== 'AVAILABLE' && vehicle.status !== 'MAINTENANCE') {
+          throw conflict('Bike cannot be moved');
+        }
+        if (target.freeSlots <= 0) {
+          throw conflict('Hub full');
+        }
+        const sourceId = vehicle.hubId;
+        state.hubs = state.hubs.map((hub) => {
+          if (hub.id === sourceId) {
+            const dockedBikes = Math.max(hub.dockedBikes - 1, 0);
+            return { ...hub, dockedBikes, freeSlots: Math.max(hub.capacity - dockedBikes, 0) };
+          }
+          if (hub.id === hubId) {
+            const dockedBikes = hub.dockedBikes + 1;
+            return { ...hub, dockedBikes, freeSlots: Math.max(hub.capacity - dockedBikes, 0) };
+          }
+          return hub;
+        });
+        const next: Vehicle = { ...vehicle, hubId };
+        setVehicle(next, state.bookable.get(vehicle.code) ?? false);
+        return next;
+      });
+    },
+
     tickets: () => settle(() => state.tickets.filter((t) => t.status === 'OPEN').map(withHub)),
 
     fleetDashboard: () =>

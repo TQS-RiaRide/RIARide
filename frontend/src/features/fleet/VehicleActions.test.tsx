@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FleetVehicle } from '../../backend/types';
 import i18n from '../../i18n';
-import VehicleActions, { allowedChanges } from './VehicleActions';
+import VehicleActions, { allowedChanges, canMoveVehicle } from './VehicleActions';
 
 const BIKE: FleetVehicle = {
   id: 'v-1',
@@ -30,7 +30,12 @@ describe('VehicleActions', () => {
     render(
       <>
         <a href="#main">Skip to content</a>
-        <VehicleActions vehicle={BIKE} onChangeStatus={vi.fn()} onOpenTicket={vi.fn()} />
+        <VehicleActions
+          vehicle={BIKE}
+          onChangeStatus={vi.fn()}
+          onMoveBike={vi.fn()}
+          onOpenTicket={vi.fn()}
+        />
       </>,
     );
 
@@ -42,6 +47,27 @@ describe('VehicleActions', () => {
 
     expect(await screen.findByRole('menu')).toBeInTheDocument();
     expect(screen.getByText('Skip to content').closest('[aria-hidden="true"]')).toBeNull();
+  });
+
+  it('explains why moving is disabled for a reserved bike', async () => {
+    render(
+      <VehicleActions
+        vehicle={{ ...BIKE, status: 'RESERVED' }}
+        onChangeStatus={vi.fn()}
+        onMoveBike={vi.fn()}
+        onOpenTicket={vi.fn()}
+      />,
+    );
+
+    await act(async () => {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Actions for EB-101' }), {
+        key: 'Enter',
+      });
+    });
+
+    const moveItem = await screen.findByRole('menuitem', { name: 'Move bike' });
+    expect(moveItem).toHaveAttribute('aria-disabled', 'true');
+    expect(moveItem).toHaveAttribute('title', 'Only available or maintenance bikes can be moved.');
   });
 });
 
@@ -65,5 +91,19 @@ describe('allowedChanges', () => {
 
   it('allows no change once a bike is retired', () => {
     expect(allowedChanges('RETIRED')).toEqual([]);
+  });
+});
+
+describe('canMoveVehicle', () => {
+  it('allows moving an available bike or one in maintenance', () => {
+    expect(canMoveVehicle(BIKE)).toBe(true);
+    expect(canMoveVehicle({ ...BIKE, status: 'MAINTENANCE' })).toBe(true);
+  });
+
+  it('disables moving a reserved, in-use, retired, or id-less bike', () => {
+    expect(canMoveVehicle({ ...BIKE, status: 'RESERVED' })).toBe(false);
+    expect(canMoveVehicle({ ...BIKE, status: 'IN_USE', hubId: null, hubName: null })).toBe(false);
+    expect(canMoveVehicle({ ...BIKE, status: 'RETIRED', hubId: null, hubName: null })).toBe(false);
+    expect(canMoveVehicle({ ...BIKE, id: null })).toBe(false);
   });
 });
