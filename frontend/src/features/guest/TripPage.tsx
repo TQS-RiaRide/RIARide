@@ -11,6 +11,7 @@ import { Button, EmptyState, Icon, Skeleton } from '../../components/ui/ui';
 import { formatClock, formatDuration, formatMoney, formatTime } from '../../lib/format';
 import { useNow } from '../../lib/hooks';
 import EndTripSheet from './EndTripSheet';
+import ProblemSheet from './ProblemSheet';
 import './guest.css';
 
 export const INCLUDED_SECONDS = 3 * 3600; // BR7
@@ -37,6 +38,7 @@ export default function TripPage() {
   const hubs = useHubs();
   const now = useNow(1000);
   const [endOpen, setEndOpen] = useState(false);
+  const [problemOpen, setProblemOpen] = useState(false);
 
   if (trip.isPending) {
     return (
@@ -174,6 +176,19 @@ export default function TripPage() {
           {t('trip.end')}
         </Button>
       )}
+
+      {(current.status === 'IN_USE' || current.status === 'ENDED') && (
+        <Button variant="ghost" className="trip-problem-btn" onClick={() => setProblemOpen(true)}>
+          {t('trip.reportProblem')}
+        </Button>
+      )}
+
+      <ProblemSheet
+        open={problemOpen}
+        onOpenChange={setProblemOpen}
+        tripId={current.id}
+        onReported={() => toast.success(t('problem.done'))}
+      />
 
       <EndTripSheet
         open={endOpen}

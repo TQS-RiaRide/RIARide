@@ -164,6 +164,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/trips/{id}/problem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reportProblem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/trips/{id}/end": {
         parameters: {
             query?: never;
@@ -880,6 +896,13 @@ export interface components {
             overtimeStartsAt?: string;
             overtime?: components["schemas"]["Overtime"];
         };
+        ReportProblemRequest: {
+            description: string;
+        };
+        ProblemReportResponse: {
+            /** Format: uuid */
+            ticketId?: string;
+        };
         EndTripRequest: {
             /** Format: uuid */
             hubId: string;
@@ -1576,6 +1599,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TripResponse"];
+                };
+            };
+        };
+    };
+    reportProblem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportProblemRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProblemReportResponse"];
                 };
             };
         };

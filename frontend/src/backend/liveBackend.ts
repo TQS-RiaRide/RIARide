@@ -174,6 +174,13 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       );
     },
 
+    async reportProblem(tripId, description) {
+      await call(`/api/v1/trips/${encodeURIComponent(tripId)}/problem`, {
+        method: 'POST',
+        body: requestBody('ReportProblemRequest', { description }),
+      });
+    },
+
     // RIA-1097: every trip of the guest, newest first, whichever device started it.
     async myTrips() {
       return list(await call('/api/v1/trips'), parseTrip, 'trips');
