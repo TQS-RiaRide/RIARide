@@ -44,6 +44,24 @@ public class ChangeVehicleStatusSteps {
             .put("/api/v1/vehicles/{id}/status", vehicleId));
   }
 
+  // RIA-133: the operator moves a docked bike to another hub.
+  @When("the operator moves bike {string} to hub {string}")
+  public void theOperatorMovesBikeToHub(String code, String hubName) {
+    var vehicleId = jdbc.queryForObject("select id from vehicle where code = ?", UUID.class, code);
+    context.setLastResponse(
+        given()
+            .auth()
+            .oauth2(context.accessToken())
+            .contentType(ContentType.JSON)
+            .body(Map.of("hubId", hubId(hubName)))
+            .when()
+            .put("/api/v1/vehicles/{id}/hub", vehicleId));
+  }
+
+  private UUID hubId(String hubName) {
+    return jdbc.queryForObject("select id from hub where name = ?", UUID.class, hubName);
+  }
+
   @Then("bike {string} is not listed")
   public void bikeIsNotListed(String code) {
     assertThat(listedCodes()).doesNotContain(code);

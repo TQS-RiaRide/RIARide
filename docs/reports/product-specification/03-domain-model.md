@@ -68,4 +68,4 @@ All payments (pass, deposit and overtime) are made by the guest. Invoicing the h
 | `maintenance` | `available` | The ticket is resolved, unless the operator deactivated the vehicle, or the operator activates it |
 | `available` or `maintenance` | `retired` | The operator retires the vehicle; it never returns to service |
 
-A battery below 20 % blocks booking without changing the status. A vehicle in use cannot be retired. When a fault is reported during a trip, the trip continues: the vehicle is flagged `maintenancePending` and moves to `maintenance` when the trip ends.
+A battery below 20 % blocks booking without changing the status. A vehicle in use cannot be retired. An operator can also move an `available` or `maintenance` vehicle to another hub with a free slot; its status does not change. When a fault is reported during a trip, the trip continues: the vehicle is flagged `maintenancePending` and moves to `maintenance` when the trip ends.

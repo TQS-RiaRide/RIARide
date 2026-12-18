@@ -268,6 +268,27 @@ public class Vehicle implements Persistable<UUID> {
   }
 
   /**
+   * Moves the docked vehicle to another hub (RIA-133, redistribution).
+   *
+   * <p>Only an available vehicle, or one in maintenance (a broken bike goes to the workshop hub),
+   * can be moved: a reserved one is held for a guest, one in use is not docked, a retired one is
+   * out of the network. Asking for the hub it is at changes nothing. Whether the hub has a free
+   * slot needs the other vehicles, so RelocateVehicleService checks it.
+   *
+   * @throws IllegalArgumentException when the hub id is null
+   * @throws VehicleNotRelocatableException when the vehicle is reserved, in use or retired
+   */
+  public void relocateTo(UUID targetHubId) {
+    if (targetHubId == null) {
+      throw new IllegalArgumentException("A bike is moved to a hub");
+    }
+    if (status != VehicleStatus.AVAILABLE && status != VehicleStatus.MAINTENANCE) {
+      throw new VehicleNotRelocatableException();
+    }
+    this.hubId = targetHubId;
+  }
+
+  /**
    * Puts the reserved vehicle in use once telemetry confirmed the unlock; it leaves its hub, so it
    * no longer takes a slot.
    *

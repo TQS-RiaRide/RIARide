@@ -10,7 +10,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 // Unit test (Surefire): an operator moves a docked bike to another hub (RIA-133, redistribution).
-// Only a bike docked and not held for anyone moves: available, or in maintenance (a broken bike goes
+// Only a bike docked and not held for anyone moves: available, or in maintenance (a broken bike
+// goes
 // to the workshop hub). A reserved bike is held for a guest, a bike in use is not docked, and a
 // retired bike is out of the network. Asking for the hub it is at changes nothing.
 class VehicleRelocationTest {

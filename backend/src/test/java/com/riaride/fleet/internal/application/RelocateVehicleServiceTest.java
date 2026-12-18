@@ -12,14 +12,16 @@ import static org.mockito.Mockito.when;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.fleet.UnknownHubException;
 import com.riaride.fleet.VehicleNotFoundException;
+import com.riaride.fleet.internal.domain.BatteryLevel;
+import com.riaride.fleet.internal.domain.BookingBatteryPolicy;
 import com.riaride.fleet.internal.domain.Hub;
 import com.riaride.fleet.internal.domain.HubKind;
 import com.riaride.fleet.internal.domain.Vehicle;
 import com.riaride.fleet.internal.domain.VehicleNotRelocatableException;
-import com.riaride.fleet.internal.domain.VehicleStatus;
 import com.riaride.fleet.internal.domain.VehicleType;
 import com.riaride.fleet.internal.persistence.HubRepository;
 import com.riaride.fleet.internal.persistence.VehicleRepository;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -105,7 +107,10 @@ class RelocateVehicleServiceTest {
   @Requirement("RIA-133")
   @Test
   void shouldRefuseABikeThatIsReserved() {
-    var vehicle = Vehicle.withStatus("EB-701", VehicleType.E_BIKE, HUB, VehicleStatus.RESERVED);
+    var vehicle = Vehicle.register("EB-701", VehicleType.E_BIKE, HUB);
+    var readAt = Instant.parse("2026-11-30T10:00:00Z");
+    vehicle.recordBattery(BatteryLevel.of(80), readAt, readAt);
+    vehicle.reserve(new BookingBatteryPolicy(20));
     when(vehicles.findByIdForUpdate(vehicle.getId())).thenReturn(Optional.of(vehicle));
     var hub = givenHubWithDockedBikes(0, 10);
 
