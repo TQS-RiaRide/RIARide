@@ -11,7 +11,7 @@ RUN npm ci --ignore-scripts
 COPY . .
 RUN npm run build:keycloak-theme
 
-FROM quay.io/keycloak/keycloak:26.8.2 AS keycloak-base
+FROM quay.io/keycloak/keycloak:26.8.3 AS keycloak-base
 
 # Keycloak's image has no package manager, so the OS fixes it does not carry yet (Trivy fails
 # Publish on a fixed HIGH) are applied to a copy of its root file system with Red Hat's UBI,
