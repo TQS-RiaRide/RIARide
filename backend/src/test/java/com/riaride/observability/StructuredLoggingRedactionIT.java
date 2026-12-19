@@ -49,10 +49,10 @@ class StructuredLoggingRedactionIT {
     encoder.setContext(context);
     encoder.setFormat("ecs");
     encoder.start();
-    var buffer = new ByteArrayOutputStream();
     var appender = new OutputStreamAppender<ILoggingEvent>();
     appender.setContext(context);
     appender.setEncoder(encoder);
+    var buffer = new ByteArrayOutputStream();
     appender.setOutputStream(buffer);
     appender.start();
 
