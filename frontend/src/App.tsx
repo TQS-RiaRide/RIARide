@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { createBrowserRouter, createMemoryRouter, RouterProvider } from 'react-router';
-import { Toaster } from 'sonner';
 import { routes } from './app/routes';
 import type { Backend } from './backend/Backend';
 import { BackendProvider } from './backend/BackendContext';
 import { createLiveBackend } from './backend/liveBackend';
+import AppToaster from './components/ui/AppToaster';
 import { useAuth } from './features/auth/useAuth';
 
 interface AppProps {
@@ -39,12 +39,7 @@ export default function App({ backend: given, initialPath }: AppProps) {
     <QueryClientProvider client={queryClient}>
       <BackendProvider backend={backend}>
         <RouterProvider router={router} />
-        <Toaster
-          position="bottom-center"
-          offset={{ bottom: 'calc(24px + env(safe-area-inset-bottom))' }}
-          mobileOffset={{ bottom: 'calc(88px + env(safe-area-inset-bottom))' }}
-          toastOptions={{ className: 'toast sq', duration: 6000 }}
-        />
+        <AppToaster />
       </BackendProvider>
     </QueryClientProvider>
   );
