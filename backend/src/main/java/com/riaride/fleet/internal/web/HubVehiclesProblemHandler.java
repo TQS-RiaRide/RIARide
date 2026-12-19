@@ -1,7 +1,7 @@
 package com.riaride.fleet.internal.web;
 
+import com.riaride.fleet.VehicleType;
 import com.riaride.fleet.internal.application.HubNotFoundException;
-import com.riaride.fleet.internal.domain.VehicleType;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;

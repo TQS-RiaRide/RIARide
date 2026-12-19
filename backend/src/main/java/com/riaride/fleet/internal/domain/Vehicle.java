@@ -4,6 +4,7 @@ import com.riaride.fleet.FaultHandling;
 import com.riaride.fleet.ServiceReturn;
 import com.riaride.fleet.VehicleBatteryTooLowException;
 import com.riaride.fleet.VehicleNotBookableException;
+import com.riaride.fleet.VehicleType;
 import com.riaride.telemetry.VehicleTelemetryReceived;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

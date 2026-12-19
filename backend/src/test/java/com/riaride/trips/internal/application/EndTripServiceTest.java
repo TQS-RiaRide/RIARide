@@ -17,6 +17,7 @@ import com.riaride.fleet.HubWithoutFreeSlotException;
 import com.riaride.fleet.ReservedVehicle;
 import com.riaride.fleet.VehicleDocking;
 import com.riaride.fleet.VehicleNotInUseException;
+import com.riaride.fleet.VehicleType;
 import com.riaride.passes.PassUsage;
 import com.riaride.trips.internal.domain.Reservation;
 import com.riaride.trips.internal.domain.Trip;
@@ -77,7 +78,7 @@ class EndTripServiceTest {
     var reservation =
         Reservation.hold(
             PASS,
-            new ReservedVehicle(VEHICLE, "EB-301", START_HUB),
+            new ReservedVehicle(VEHICLE, "EB-301", VehicleType.E_BIKE, START_HUB),
             requested,
             Duration.ofMinutes(15));
     trip = Trip.requestStart(reservation, GUEST, requested);

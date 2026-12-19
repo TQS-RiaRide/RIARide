@@ -13,6 +13,7 @@ import com.riaride.trips.internal.application.ReservationAlreadyHeldException;
 import com.riaride.trips.internal.application.ReservationHeldForAnotherBikeException;
 import com.riaride.trips.internal.application.TripAlreadyInProgressException;
 import com.riaride.trips.internal.application.TripNotInProgressException;
+import com.riaride.trips.internal.application.VehicleTypeNotAllowedException;
 import com.riaride.trips.internal.persistence.ViolatedConstraint;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,6 +60,12 @@ class TripProblemHandler {
   @ExceptionHandler(VehicleBatteryTooLowException.class)
   ProblemDetail batteryTooLow(VehicleBatteryTooLowException exception) {
     return problem(HttpStatus.CONFLICT, "Battery too low", exception.getMessage());
+  }
+
+  // BR14: the guest's hotel does not allow this vehicle type.
+  @ExceptionHandler(VehicleTypeNotAllowedException.class)
+  ProblemDetail vehicleTypeNotAllowed(VehicleTypeNotAllowedException exception) {
+    return problem(HttpStatus.CONFLICT, "Vehicle type not allowed", exception.getMessage());
   }
 
   @ExceptionHandler(VehicleNotFoundException.class)

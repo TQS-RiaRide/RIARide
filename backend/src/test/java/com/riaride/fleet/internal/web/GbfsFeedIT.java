@@ -47,13 +47,15 @@ class GbfsFeedIT {
 
   private UUID hubId;
 
-  // A hub with 6 slots and 5 bikes: 2 bookable, 1 with too little battery (BR12), 1 in
-  // maintenance and 1 reserved by a guest. So 2 available, 3 disabled and 1 free dock.
+  // A hub with 6 slots and 5 vehicles: 1 bookable e-bike, 1 bookable e-scooter, 1 with too little
+  // battery (BR12), 1 in maintenance and 1 reserved by a guest. So 2 available, 3 disabled and 1
+  // free dock.
   @BeforeEach
   void hubWithBikes() {
     hubId = TestRows.touristSpot(jdbc, HUB, 6);
     TestRows.vehicle(jdbc, "GB-001", "AVAILABLE", hubId);
-    TestRows.vehicle(jdbc, "GB-002", "AVAILABLE", hubId);
+    var scooter = TestRows.vehicle(jdbc, "GS-002", "AVAILABLE", hubId);
+    jdbc.update("update vehicle set type = 'E_SCOOTER' where id = ?", scooter);
     var lowBattery = TestRows.vehicle(jdbc, "GB-003", "AVAILABLE", hubId);
     jdbc.update("update vehicle set battery_pct = 19 where id = ?", lowBattery);
     TestRows.vehicle(jdbc, "GB-004", "MAINTENANCE", hubId);
@@ -148,8 +150,15 @@ class GbfsFeedIT {
 
     assertThat(JsonPath.<List<Integer>>read(json, station + ".num_vehicles_available"))
         .containsExactly(2);
-    assertThat(JsonPath.<List<Integer>>read(json, station + ".vehicle_types_available[0].count"))
-        .containsExactly(2);
+    assertThat(
+            JsonPath.<List<Integer>>read(
+                json, station + ".vehicle_types_available[?(@.vehicle_type_id == 'e_bike')].count"))
+        .containsExactly(1);
+    assertThat(
+            JsonPath.<List<Integer>>read(
+                json,
+                station + ".vehicle_types_available[?(@.vehicle_type_id == 'e_scooter')].count"))
+        .containsExactly(1);
     assertThat(JsonPath.<List<Integer>>read(json, station + ".num_vehicles_disabled"))
         .containsExactly(3);
     assertThat(JsonPath.<List<Integer>>read(json, station + ".num_docks_available"))
@@ -170,5 +179,58 @@ class GbfsFeedIT {
         .containsExactly(0);
     assertThat(JsonPath.<List<Boolean>>read(json, station + ".is_returning"))
         .containsExactly(false);
+  }
+
+  @Requirement("RIA-53")
+  @Test
+  void shouldPublishAnEmptyHubWithAllDocksFreeAndExpectedMetadata() throws Exception {
+    var emptyHubId = TestRows.touristSpot(jdbc, "Salinas Empty GBFS", 4);
+    try {
+      var informationJson = read(FEED + "station_information.json");
+      var statusJson = read(FEED + "station_status.json");
+
+      assertThat(violations("station_information", informationJson)).isEmpty();
+      assertThat(violations("station_status", statusJson)).isEmpty();
+      assertThat(JsonPath.<Integer>read(informationJson, "$.ttl")).isEqualTo(60);
+      assertThat(JsonPath.<String>read(informationJson, "$.last_updated"))
+          .matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$");
+      assertThat(JsonPath.<Integer>read(statusJson, "$.ttl")).isZero();
+      assertThat(JsonPath.<String>read(statusJson, "$.last_updated"))
+          .matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$");
+
+      var station = "$.data.stations[?(@.station_id == '" + emptyHubId + "')]";
+      assertThat(JsonPath.<List<Integer>>read(statusJson, station + ".num_vehicles_available"))
+          .containsExactly(0);
+      assertThat(JsonPath.<List<Integer>>read(statusJson, station + ".num_vehicles_disabled"))
+          .containsExactly(0);
+      assertThat(JsonPath.<List<Integer>>read(statusJson, station + ".num_docks_available"))
+          .containsExactly(4);
+      assertThat(JsonPath.<List<Boolean>>read(statusJson, station + ".is_returning"))
+          .containsExactly(true);
+    } finally {
+      jdbc.update("delete from hub where id = ?", emptyHubId);
+    }
+  }
+
+  @Requirement("RIA-53")
+  @Test
+  void shouldOmitDeletedHubAndPublishValidMetadata() throws Exception {
+    jdbc.update("delete from vehicle where hub_id = ?", hubId);
+    jdbc.update("delete from hub where id = ?", hubId);
+
+    var informationJson = read(FEED + "station_information.json");
+    var statusJson = read(FEED + "station_status.json");
+
+    assertThat(violations("station_information", informationJson)).isEmpty();
+    assertThat(violations("station_status", statusJson)).isEmpty();
+    var station = "$.data.stations[?(@.station_id == '" + hubId + "')]";
+    assertThat(JsonPath.<List<?>>read(informationJson, station)).isEmpty();
+    assertThat(JsonPath.<List<?>>read(statusJson, station)).isEmpty();
+    assertThat(JsonPath.<Integer>read(informationJson, "$.ttl")).isEqualTo(60);
+    assertThat(JsonPath.<String>read(informationJson, "$.last_updated"))
+        .matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$");
+    assertThat(JsonPath.<Integer>read(statusJson, "$.ttl")).isZero();
+    assertThat(JsonPath.<String>read(statusJson, "$.last_updated"))
+        .matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$");
   }
 }

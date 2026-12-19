@@ -35,6 +35,38 @@ describe('GuestHome', () => {
     expect(await hubTab(/Marés Centro/)).toHaveAttribute('aria-selected', 'true');
   });
 
+  // WAI-ARIA tabs: one Tab stop (the selected tab) and the arrow keys move along the list.
+  it('moves between the hubs with the arrow keys, with only the selected tab in the Tab order', async () => {
+    await renderApp({ path: '/guest', user: 'guest' });
+    const first = await hubTab(/Marés Centro/);
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.filter((tab) => tab.tabIndex === 0)).toEqual([first]);
+
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+
+    const second = tabs[1];
+    expect(second).toHaveFocus();
+    expect(await screen.findByRole('tab', { selected: true })).toBe(second);
+    expect(screen.getAllByRole('tab').filter((tab) => tab.tabIndex === 0)).toEqual([second]);
+
+    fireEvent.keyDown(second, { key: 'ArrowLeft' });
+    expect(tabs[0]).toHaveFocus();
+    fireEvent.keyDown(tabs[0], { key: 'ArrowLeft' });
+    expect(tabs[tabs.length - 1]).toHaveFocus();
+    fireEvent.keyDown(tabs[tabs.length - 1], { key: 'Home' });
+    expect(tabs[0]).toHaveFocus();
+    fireEvent.keyDown(tabs[0], { key: 'End' });
+    expect(tabs[tabs.length - 1]).toHaveFocus();
+  });
+
+  it('keeps the first hub tab in the Tab order when ?hub= matches no hub', async () => {
+    await renderApp({ path: '/guest?hub=unknown', user: 'guest' });
+    const first = await hubTab(/Marés Centro/);
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.filter((tab) => tab.tabIndex === 0)).toEqual([first]);
+  });
+
   it('shows the anonymous greeting when the user has no name', async () => {
     await renderApp({
       path: '/guest',
@@ -453,5 +485,49 @@ describe('GuestHome after a pass closed', () => {
     const card = await screen.findByRole('region', { name: 'Pass ended' });
     expect(screen.queryByRole('heading', { name: 'No pass yet' })).not.toBeInTheDocument();
     expect(within(card).getByRole('button', { name: /^Buy a pass/ })).toBeInTheDocument();
+  });
+});
+
+// RIA-3823: guest filters available vehicles at a hub by vehicle type (All, E-bike, E-scooter).
+describe('GuestHome vehicle type filter', () => {
+  requirement('RIA-3823');
+
+  it('filters vehicles by E-bike, E-scooter, and back to All', async () => {
+    await renderApp({ path: '/guest?hub=h-farol', user: 'guest' });
+
+    expect(await screen.findByRole('button', { name: 'Unlock EB-701' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Unlock EB-702' })).toBeInTheDocument();
+
+    const filterBar = screen.getByRole('toolbar', { name: 'Filter by vehicle type' });
+
+    fireEvent.click(within(filterBar).getByRole('button', { name: 'E-bike' }));
+    expect(await screen.findByRole('button', { name: 'Unlock EB-701' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Unlock EB-702' })).not.toBeInTheDocument();
+    expect(within(filterBar).getByRole('button', { name: 'E-bike' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    fireEvent.click(within(filterBar).getByRole('button', { name: 'E-scooter' }));
+    expect(await screen.findByRole('button', { name: 'Unlock EB-702' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Unlock EB-701' })).not.toBeInTheDocument();
+    expect(within(filterBar).getByRole('button', { name: 'E-scooter' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    fireEvent.click(within(filterBar).getByRole('button', { name: 'All' }));
+    expect(await screen.findByRole('button', { name: 'Unlock EB-701' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Unlock EB-702' })).toBeInTheDocument();
+  });
+
+  it('shows the empty message when no vehicle matches the selected type', async () => {
+    await renderApp({ path: '/guest?hub=h-historico', user: 'guest' });
+    expect(await screen.findByRole('button', { name: 'Unlock EB-520' })).toBeInTheDocument();
+
+    const filterBar = screen.getByRole('toolbar', { name: 'Filter by vehicle type' });
+    fireEvent.click(within(filterBar).getByRole('button', { name: 'E-scooter' }));
+
+    expect(await screen.findByText('No bikes here right now')).toBeInTheDocument();
   });
 });

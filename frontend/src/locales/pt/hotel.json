@@ -94,6 +94,21 @@
       "forbidden": "A sua conta não pode alterar as regras de utilização.",
       "concurrent": "Alguém alterou as regras ao mesmo tempo. Recarregue e tente de novo.",
       "load": "Não foi possível carregar as regras de utilização. Tente daqui a pouco."
+    },
+    "vehicleTypes": {
+      "title": "Tipos de veículo permitidos",
+      "intro": "Escolha os tipos de veículo que os hóspedes de cada hotel podem reservar e utilizar. Pelo menos um tipo tem de ficar permitido.",
+      "changed": "Tipos de veículo permitidos guardados para {{hotel}}.",
+      "types": {
+        "E_BIKE": "Bicicleta elétrica",
+        "E_SCOOTER": "Trotinete elétrica"
+      },
+      "errors": {
+        "load": "Não foi possível carregar os tipos de veículo permitidos.",
+        "empty": "Pelo menos um tipo de veículo tem de ser permitido.",
+        "forbidden": "Só pode alterar as regras do seu próprio hotel."
+      },
+      "saveFor": "Guardar tipos de veículo permitidos para {{hotel}}"
     }
   },
   "capacity": {

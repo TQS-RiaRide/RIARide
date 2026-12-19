@@ -210,7 +210,8 @@
     color var(--duration-fast) ease-out;
 }
 
-.hub-chip[aria-selected='true'] {
+.hub-chip[aria-selected='true'],
+.hub-chip[aria-pressed='true'] {
   background: var(--color-ink);
   border-color: var(--color-ink);
   color: var(--color-on-ink);

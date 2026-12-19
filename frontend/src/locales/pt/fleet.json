@@ -53,6 +53,8 @@
     "noHub": "Sem hub",
     "actionsFor": "Ações para {{code}}",
     "changeStatus": "Mudar estado",
+    "moveBike": "Mover bicicleta",
+    "moveBikeDisabled": "Só bicicletas disponíveis ou em manutenção podem ser movidas.",
     "openTicket": "Abrir um pedido",
     "emptyTitle": "Ainda sem bicicletas",
     "emptyBody": "Registe bicicletas num hub para as ver aqui.",
@@ -64,7 +66,12 @@
     "lock": {
       "LOCKED": "Trancada",
       "UNLOCKED": "Destrancada"
-    }
+    },
+    "type": {
+      "E_BIKE": "Bicicleta elétrica",
+      "E_SCOOTER": "Trotinete elétrica"
+    },
+    "typeLabel": "Tipo"
   },
   "status": {
     "changed": "{{code}} está agora {{status}}.",
@@ -113,6 +120,23 @@
       "full": "Este hub não tem lugar livre. Escolha outro hub.",
       "taken": "Já existe uma bicicleta com este código.",
       "invalid": "Use letras, algarismos e hífenes, por exemplo EB-701."
+    },
+    "type": "Tipo de veículo"
+  },
+  "moveBike": {
+    "title": "Mover {{code}}",
+    "from": "Atualmente em {{hub}}.",
+    "fromNone": "Atualmente sem hub.",
+    "hub": "Hub de destino",
+    "hubOption_one": "{{name}} · {{count}} lugar livre",
+    "hubOption_other": "{{name}} · {{count}} lugares livres",
+    "noRoom": "Todos os outros hubs estão cheios. Liberte um lugar ou registe um hub primeiro.",
+    "submit": "Mover bicicleta",
+    "done": "{{code}} movida para {{hub}}.",
+    "errors": {
+      "full": "Este hub não tem lugar livre. Escolha outro hub.",
+      "notMovable": "Esta bicicleta não pode ser movida no estado atual.",
+      "notFound": "A bicicleta ou o hub já não existe."
     }
   },
   "manageHubs": {

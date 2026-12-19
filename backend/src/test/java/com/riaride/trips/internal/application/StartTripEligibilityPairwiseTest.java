@@ -14,8 +14,10 @@ import com.riaride.accounts.GuestDirectory;
 import com.riaride.fleet.ReservedVehicle;
 import com.riaride.fleet.VehicleBatteryTooLowException;
 import com.riaride.fleet.VehicleReservations;
+import com.riaride.fleet.VehicleType;
 import com.riaride.passes.PassUsage;
 import com.riaride.passes.UsablePass;
+import com.riaride.passes.UsageRules;
 import com.riaride.trips.internal.domain.Reservation;
 import com.riaride.trips.internal.domain.ReservationStatus;
 import com.riaride.trips.internal.domain.Trip;
@@ -44,12 +46,21 @@ class StartTripEligibilityPairwiseTest {
   private static final Instant NOW = FixedClockConfiguration.NOW;
   private static final String KEYCLOAK_ID = "6a1e7f3b-4c2d-4e8f-9a0b-1c2d3e4f5a60";
   private static final UUID GUEST = UUID.fromString("5b7f0c2e-0d1a-4a7e-9a55-3c2d1e0f4a11");
+  private static final UUID HOTEL = UUID.fromString("00000000-0000-0000-0000-000000000001");
   private static final UUID PASS = UUID.fromString("0ca7add9-0d29-380f-80b5-f8bed8397bea");
   private static final UUID HUB = UUID.fromString("00000000-0000-0000-0000-00000000a001");
   private static final ReservedVehicle ASKED_FOR =
-      new ReservedVehicle(UUID.fromString("00000000-0000-0000-0000-0000000e0201"), "EB-201", HUB);
+      new ReservedVehicle(
+          UUID.fromString("00000000-0000-0000-0000-0000000e0201"),
+          "EB-201",
+          VehicleType.E_BIKE,
+          HUB);
   private static final ReservedVehicle OTHER =
-      new ReservedVehicle(UUID.fromString("00000000-0000-0000-0000-0000000e0202"), "EB-202", HUB);
+      new ReservedVehicle(
+          UUID.fromString("00000000-0000-0000-0000-0000000e0202"),
+          "EB-202",
+          VehicleType.E_BIKE,
+          HUB);
   private static final Duration HOLD = Duration.ofMinutes(15);
   private static final int MINIMUM_BATTERY = 20;
 
@@ -66,14 +77,19 @@ class StartTripEligibilityPairwiseTest {
       String expectedOutcome) {
     var guests = mock(GuestDirectory.class);
     var passes = mock(PassUsage.class);
+    var usageRules = mock(UsageRules.class);
     var vehicles = mock(VehicleReservations.class);
     var reservations = mock(ReservationRepository.class);
     var trips = mock(TripRepository.class);
     var guest =
         activeStay.equals("yes")
-            ? Optional.of(new ActiveGuest(GUEST, UUID.randomUUID(), LocalDate.parse("2026-12-02")))
+            ? Optional.of(
+                new ActiveGuest(GUEST, UUID.randomUUID(), HOTEL, LocalDate.parse("2026-12-02")))
             : Optional.<ActiveGuest>empty();
     when(guests.findActiveGuest(KEYCLOAK_ID)).thenReturn(guest);
+    when(usageRules.isVehicleTypeAllowed(any(), any())).thenReturn(true);
+    when(vehicles.requireTypeByCode("EB-201")).thenReturn(VehicleType.E_BIKE);
+    when(vehicles.requireTypeById(ASKED_FOR.vehicleId())).thenReturn(VehicleType.E_BIKE);
     when(passes.findUsablePass(GUEST))
         .thenReturn(
             usablePass.equals("yes") ? Optional.of(new UsablePass(PASS)) : Optional.empty());
@@ -95,6 +111,7 @@ class StartTripEligibilityPairwiseTest {
         new StartTripService(
             guests,
             passes,
+            usageRules,
             vehicles,
             reservations,
             trips,
