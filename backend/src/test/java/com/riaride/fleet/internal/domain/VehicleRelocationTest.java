@@ -23,7 +23,7 @@ class VehicleRelocationTest {
     return Vehicle.withStatus("EB-701", VehicleType.E_BIKE, HUB, status);
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-91")
   @ParameterizedTest
   @EnumSource(
       value = VehicleStatus.class,
@@ -37,7 +37,7 @@ class VehicleRelocationTest {
     assertThat(vehicle.getStatus()).isEqualTo(status);
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-91")
   @Test
   void shouldChangeNothingWhenTheBikeIsAlreadyAtTheHub() {
     var vehicle = bikeWithStatus(VehicleStatus.AVAILABLE);
@@ -47,7 +47,7 @@ class VehicleRelocationTest {
     assertThat(vehicle.getHubId()).isEqualTo(HUB);
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-91")
   @ParameterizedTest
   @EnumSource(
       value = VehicleStatus.class,
@@ -62,7 +62,7 @@ class VehicleRelocationTest {
     assertThat(vehicle.getHubId()).isEqualTo(hubBefore);
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-91")
   @Test
   void shouldRefuseAMissingHub() {
     var vehicle = bikeWithStatus(VehicleStatus.AVAILABLE);

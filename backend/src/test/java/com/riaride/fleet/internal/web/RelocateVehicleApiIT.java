@@ -107,7 +107,7 @@ class RelocateVehicleApiIT {
     return jdbc.queryForObject("select hub_id from vehicle where id = ?", UUID.class, vehicleId);
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-91")
   @Test
   void shouldMoveAnAvailableBikeToAHubWithAFreeSlot() throws Exception {
     var bike = bike("A1", "AVAILABLE", CENTRO);
@@ -120,7 +120,7 @@ class RelocateVehicleApiIT {
     assertThat(hubOf(bike)).isEqualTo(PRAIA);
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-91")
   @Test
   void shouldMoveABikeInMaintenanceAndKeepItInMaintenance() throws Exception {
     var bike = bike("M1", "MAINTENANCE", CENTRO);
@@ -132,7 +132,7 @@ class RelocateVehicleApiIT {
         .isEqualTo("MAINTENANCE");
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-91")
   @Test
   void shouldAnswerOkAndChangeNothingForTheBikesOwnHub() throws Exception {
     var bike = bike("S1", "AVAILABLE", CENTRO);
@@ -142,7 +142,7 @@ class RelocateVehicleApiIT {
     assertThat(hubOf(bike)).isEqualTo(CENTRO);
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-91")
   @Test
   void shouldRefuseAFullHubWith409AndLeaveTheBikeWhereItIs() throws Exception {
     bike("F1", "AVAILABLE", PRAIA);
@@ -156,7 +156,7 @@ class RelocateVehicleApiIT {
     assertThat(hubOf(bike)).isEqualTo(CENTRO);
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-91")
   @Test
   void shouldRefuseAReservedBikeWith409() throws Exception {
     var bike = bike("R1", "RESERVED", CENTRO);
@@ -168,7 +168,7 @@ class RelocateVehicleApiIT {
     assertThat(hubOf(bike)).isEqualTo(CENTRO);
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-91")
   @Test
   void shouldAnswer404ForAnUnknownBikeAndAnUnknownHub() throws Exception {
     var bike = bike("A3", "AVAILABLE", CENTRO);
@@ -183,7 +183,7 @@ class RelocateVehicleApiIT {
     assertThat(hubOf(bike)).isEqualTo(CENTRO);
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-91")
   @Test
   void shouldRefuseEveryOtherRoleWith403() throws Exception {
     var bike = bike("A4", "AVAILABLE", CENTRO);
@@ -196,7 +196,7 @@ class RelocateVehicleApiIT {
   }
 
   // Two moves to the last slot: the hub row lock lets one in and the other sees it full.
-  @Requirement("RIA-133")
+  @Requirement("RIA-91")
   @Test
   void shouldLetOnlyOneOfTwoMovesTakeTheLastSlot() throws Exception {
     bike("L1", "AVAILABLE", PRAIA);

@@ -66,7 +66,7 @@ class RelocateVehicleServiceTest {
     return hub;
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-91")
   @Test
   void shouldMoveTheBikeToAHubWithAFreeSlotAndAnnounceIt() {
     var vehicle = givenAvailableBike();
@@ -78,7 +78,7 @@ class RelocateVehicleServiceTest {
     verify(events).publishEvent(new VehicleRelocated("EB-701", hub.getId()));
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-91")
   @Test
   void shouldRefuseAFullHubAndLeaveTheBikeWhereItIs() {
     var vehicle = givenAvailableBike();
@@ -91,7 +91,7 @@ class RelocateVehicleServiceTest {
     verify(events, never()).publishEvent(any(Object.class));
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-91")
   @Test
   void shouldLockTheBikeBeforeTheHub() {
     var vehicle = givenAvailableBike();
@@ -104,7 +104,7 @@ class RelocateVehicleServiceTest {
     order.verify(hubs).findByIdForUpdate(hub.getId());
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-91")
   @Test
   void shouldRefuseABikeThatIsReserved() {
     var vehicle = Vehicle.register("EB-701", VehicleType.E_BIKE, HUB);
@@ -120,7 +120,7 @@ class RelocateVehicleServiceTest {
     verify(events, never()).publishEvent(any(Object.class));
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-91")
   @Test
   void shouldAnswerUnknownBikeAndUnknownHub() {
     var unknownBike = UUID.randomUUID();
@@ -135,7 +135,7 @@ class RelocateVehicleServiceTest {
         .isInstanceOf(UnknownHubException.class);
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-91")
   @Test
   void shouldChangeNothingWhenTheBikeIsAlreadyAtTheHub() {
     var vehicle = givenAvailableBike();
