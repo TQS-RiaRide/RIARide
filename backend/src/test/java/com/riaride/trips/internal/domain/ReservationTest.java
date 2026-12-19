@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.FixedClockConfiguration;
 import com.riaride.fleet.ReservedVehicle;
+import com.riaride.fleet.VehicleType;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
@@ -21,7 +22,8 @@ class ReservationTest {
   private static final UUID PASS = UUID.fromString("0ca7add9-0d29-380f-80b5-f8bed8397bea");
   private static final UUID VEHICLE = UUID.fromString("00000000-0000-0000-0000-0000000e0201");
   private static final UUID HUB = UUID.fromString("00000000-0000-0000-0000-00000000a001");
-  private static final ReservedVehicle EB_201 = new ReservedVehicle(VEHICLE, "EB-201", HUB);
+  private static final ReservedVehicle EB_201 =
+      new ReservedVehicle(VEHICLE, "EB-201", VehicleType.E_BIKE, HUB);
 
   @Requirement("RIA-54")
   @Test

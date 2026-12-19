@@ -105,7 +105,7 @@ class SecurityConfiguration {
                 // maximum trip duration.
                 .requestMatchers(HttpMethod.PUT, "/api/v1/hubs/*/capacity")
                 .hasAnyRole("HOTEL_MANAGER", "ADMIN")
-                .requestMatchers("/api/v1/usage-rules")
+                .requestMatchers("/api/v1/usage-rules", "/api/v1/usage-rules/**")
                 .hasAnyRole("HOTEL_MANAGER", "ADMIN")
                 // The base pass prices (RIA-121): public, as the landing page shows them before
                 // login; hotel managers and admins change them.

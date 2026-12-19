@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.TestcontainersConfiguration;
 import com.riaride.fleet.ReservedVehicle;
+import com.riaride.fleet.VehicleType;
 import com.riaride.trips.internal.domain.Reservation;
 import com.riaride.trips.internal.domain.ReservationStatus;
 import com.riaride.trips.internal.domain.Trip;
@@ -115,7 +116,8 @@ class TripRepositoryIT {
 
   private Reservation reservation(UUID pass, UUID vehicleId, String code, Instant at) {
     return reservations.saveAndFlush(
-        Reservation.hold(pass, new ReservedVehicle(vehicleId, code, hubId), at, HOLD));
+        Reservation.hold(
+            pass, new ReservedVehicle(vehicleId, code, VehicleType.E_BIKE, hubId), at, HOLD));
   }
 
   private Trip startingTrip(Reservation reservation, Instant requestedAt) {

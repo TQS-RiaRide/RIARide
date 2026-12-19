@@ -29,12 +29,13 @@ class UsageRuleServiceTest {
   private static final Instant NOW = Instant.parse("2026-11-30T10:00:00Z");
 
   @Mock private UsageRuleRepository rules;
+  @Mock private HotelVehicleTypeRuleService hotelVehicleTypeRules;
 
   private UsageRuleService service;
 
   @BeforeEach
   void setUp() {
-    service = new UsageRuleService(rules, Clock.fixed(NOW, ZoneOffset.UTC));
+    service = new UsageRuleService(rules, hotelVehicleTypeRules, Clock.fixed(NOW, ZoneOffset.UTC));
   }
 
   @Requirement("RIA-96")

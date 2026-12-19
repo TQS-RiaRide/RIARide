@@ -1,8 +1,8 @@
 package com.riaride.fleet.internal.web;
 
+import com.riaride.fleet.VehicleType;
 import com.riaride.fleet.internal.application.HubVehicle;
 import com.riaride.fleet.internal.application.ListHubVehiclesService;
-import com.riaride.fleet.internal.domain.VehicleType;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;

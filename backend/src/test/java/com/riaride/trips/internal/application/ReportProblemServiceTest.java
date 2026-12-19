@@ -9,6 +9,7 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.FixedClockConfiguration;
 import com.riaride.accounts.GuestDirectory;
 import com.riaride.fleet.ReservedVehicle;
+import com.riaride.fleet.VehicleType;
 import com.riaride.maintenance.GuestProblemReports;
 import com.riaride.trips.internal.domain.Reservation;
 import com.riaride.trips.internal.domain.Trip;
@@ -58,7 +59,7 @@ class ReportProblemServiceTest {
     var reservation =
         Reservation.hold(
             UUID.randomUUID(),
-            new ReservedVehicle(UUID.randomUUID(), "EB-301", UUID.randomUUID()),
+            new ReservedVehicle(UUID.randomUUID(), "EB-301", VehicleType.E_BIKE, UUID.randomUUID()),
             NOW,
             Duration.ofMinutes(15));
     var trip = Trip.requestStart(reservation, GUEST, NOW);
@@ -141,7 +142,7 @@ class ReportProblemServiceTest {
     var reservation =
         Reservation.hold(
             UUID.randomUUID(),
-            new ReservedVehicle(UUID.randomUUID(), "EB-301", UUID.randomUUID()),
+            new ReservedVehicle(UUID.randomUUID(), "EB-301", VehicleType.E_BIKE, UUID.randomUUID()),
             NOW,
             Duration.ofMinutes(15));
     var starting = Trip.requestStart(reservation, GUEST, NOW);

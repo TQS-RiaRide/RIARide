@@ -56,7 +56,11 @@ class PurchasePassServiceTest {
   private static final String KEYCLOAK_ID = "8d1f7c52-3c1e-4a8e-9b0e-2f4f6d7a9c11";
   private static final UUID GUEST = UUID.fromString("5b7f0c2e-0d1a-4a7e-9a55-3c2d1e0f4a11");
   private static final ActiveGuest ACTIVE_GUEST =
-      new ActiveGuest(GUEST, UUID.randomUUID(), LocalDate.of(2026, 12, 2));
+      new ActiveGuest(
+          GUEST,
+          UUID.randomUUID(),
+          UUID.fromString("00000000-0000-0000-0000-000000000001"),
+          LocalDate.of(2026, 12, 2));
   // Check-out on 2 December: the stay ends at midnight in Vila Ria, UTC+0 in winter (RIA-87).
   private static final Instant STAY_ENDS = Instant.parse("2026-12-03T00:00:00Z");
   private static final Clock CLOCK =
@@ -197,7 +201,12 @@ class PurchasePassServiceTest {
   @Requirement("RIA-87")
   @Test
   void shouldTakeSummerTimeIntoAccountForTheEndOfTheStay() {
-    var summerStay = new ActiveGuest(GUEST, UUID.randomUUID(), LocalDate.of(2027, 7, 15));
+    var summerStay =
+        new ActiveGuest(
+            GUEST,
+            UUID.randomUUID(),
+            UUID.fromString("00000000-0000-0000-0000-000000000001"),
+            LocalDate.of(2027, 7, 15));
     when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.of(GUEST));
     when(ledger.findPurchase(SCOPED_KEY)).thenReturn(Optional.empty());
     when(guests.findActiveGuest(KEYCLOAK_ID)).thenReturn(Optional.of(summerStay));
@@ -222,7 +231,12 @@ class PurchasePassServiceTest {
     "2027-10-31, 2027-11-01T00:00:00Z" // the day the clocks go back: 25 hours long
   })
   void shouldEndTheStayAtMidnightAcrossTheClockChanges(String checkOut, String endsAt) {
-    var stay = new ActiveGuest(GUEST, UUID.randomUUID(), LocalDate.parse(checkOut));
+    var stay =
+        new ActiveGuest(
+            GUEST,
+            UUID.randomUUID(),
+            UUID.fromString("00000000-0000-0000-0000-000000000001"),
+            LocalDate.parse(checkOut));
     when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.of(GUEST));
     when(ledger.findPurchase(SCOPED_KEY)).thenReturn(Optional.empty());
     when(guests.findActiveGuest(KEYCLOAK_ID)).thenReturn(Optional.of(stay));

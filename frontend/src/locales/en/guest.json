@@ -104,7 +104,8 @@
       "oneAtATime": "You already have a bike. End that trip first.",
       "reservedElsewhere": "You have a booking for another bike.",
       "unavailable": "This bike is not available now. Choose another bike.",
-      "lowBattery": "This bike's battery is too low to ride (below 20 %). Choose another bike."
+      "lowBattery": "This bike's battery is too low to ride (below 20 %). Choose another bike.",
+      "vehicleTypeNotAllowed": "Your hotel does not allow this vehicle type."
     }
   },
   "bikes": {
@@ -121,7 +122,15 @@
     "noHubsTitle": "No hubs to show yet",
     "noHubsBody": "Standing next to a bike? Start with the code on its frame.",
     "loadErrorEmpty": "We could not load the bikes.",
-    "offline": "You are offline. Showing the last list we had."
+    "offline": "You are offline. Showing the last list we had.",
+    "type": {
+      "E_BIKE": "E-bike",
+      "E_SCOOTER": "E-scooter"
+    },
+    "filter": {
+      "label": "Filter by vehicle type",
+      "ALL": "All"
+    }
   },
   "booking": {
     "title": "Your booking",
@@ -207,8 +216,7 @@
       "PENDING": "Being charged",
       "UNPAID": "Could not be charged to your card"
     },
-    "loadError": "We could not load your trips.",
-    "chargesError": "We could not load your charges."
+    "loadError": "We could not load your trips."
   },
   "map": {
     "title": "Map",

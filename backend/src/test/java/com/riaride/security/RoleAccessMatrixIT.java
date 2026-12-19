@@ -152,6 +152,16 @@ class RoleAccessMatrixIT {
               "/api/v1/usage-rules",
               "/api/v1/usage-rules",
               Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
+          new Endpoint(
+              "GET",
+              "/api/v1/usage-rules/hotels",
+              "/api/v1/usage-rules/hotels",
+              Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
+          new Endpoint(
+              "PUT",
+              "/api/v1/usage-rules/hotels/{hotelId}",
+              "/api/v1/usage-rules/hotels/" + ANY_ID,
+              Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
           // The base pass prices (RIA-121): the empty body is refused with 400, so nothing changes.
           new Endpoint(
               "PUT",

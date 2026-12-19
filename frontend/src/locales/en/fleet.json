@@ -64,7 +64,12 @@
     "lock": {
       "LOCKED": "Locked",
       "UNLOCKED": "Unlocked"
-    }
+    },
+    "type": {
+      "E_BIKE": "E-bike",
+      "E_SCOOTER": "E-scooter"
+    },
+    "typeLabel": "Type"
   },
   "status": {
     "changed": "{{code}} is now {{status}}.",
@@ -113,7 +118,8 @@
       "full": "This hub has no free slot. Choose another hub.",
       "taken": "Another bike already has this code.",
       "invalid": "Use letters, digits and hyphens, for example EB-701."
-    }
+    },
+    "type": "Vehicle type"
   },
   "manageHubs": {
     "title": "Manage hubs",

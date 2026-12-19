@@ -1,9 +1,9 @@
 package com.riaride.fleet.internal.application;
 
+import com.riaride.fleet.VehicleType;
 import com.riaride.fleet.internal.domain.LockState;
 import com.riaride.fleet.internal.domain.Vehicle;
 import com.riaride.fleet.internal.domain.VehicleStatus;
-import com.riaride.fleet.internal.domain.VehicleType;
 import java.time.Instant;
 import java.util.UUID;
 
