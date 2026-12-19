@@ -119,6 +119,13 @@ public class TripSteps {
     unlockTimeoutJob.failOverdueStarts();
   }
 
+  // BR13: the unlock reading is real but arrives after the timeout, before UnlockTimeoutJob ran.
+  @When("telemetry reports that bike {string} is unlocked after {int} seconds")
+  public void telemetryReportsThatBikeIsUnlockedAfterSeconds(String code, int seconds) {
+    clock.advance(Duration.ofSeconds(seconds));
+    telemetryReportsThatBikeIsUnlocked(code);
+  }
+
   @When("the guest ends the trip at hub {string}")
   public void theGuestEndsTheTripAtHub(String hubName) {
     assertThat(tripLocation).as("no trip was started in this scenario").isNotNull();
