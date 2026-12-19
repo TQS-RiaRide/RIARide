@@ -166,7 +166,36 @@ describe('scenario', () => {
     assert.equal(maxVUs, 50);
   });
 
+  // T10 (QA Manual 5.4): past the SLO load, to see where it bends and that it recovers.
+  it('stress steps up to 50 virtual users that barely think, then comes back down', () => {
+    const { scenarios, thresholds, maxVUs, thinkSeconds } = scenario('stress');
+
+    const [stress] = Object.values(scenarios);
+    assert.equal(stress.executor, 'ramping-vus');
+    assert.equal(Math.max(...stress.stages.map((stage) => stage.target)), 50);
+    assert.equal(stress.stages.at(-1).target, 10);
+    assert.deepEqual(thinkSeconds, [0.2, 0.5]);
+    assert.deepEqual(thresholds, {
+      'http_req_duration{endpoint:book}': ['p(95)<1500'],
+      'http_req_duration{endpoint:start}': ['p(95)<1500'],
+      'http_req_failed{flow:trip}': ['rate<0.05'],
+    });
+    assert.equal(maxVUs, 50);
+  });
+
+  it('soak holds 25 virtual users for an hour with the SLO1 and SLO2 thresholds', () => {
+    const { scenarios, thresholds, maxVUs, thinkSeconds } = scenario('soak');
+
+    const [soak] = Object.values(scenarios);
+    assert.equal(soak.executor, 'ramping-vus');
+    assert.equal(soak.stages.reduce((sum, stage) => sum + minutes(stage.duration), 0), 60);
+    assert.equal(Math.max(...soak.stages.map((stage) => stage.target)), 25);
+    assert.deepEqual(thinkSeconds, [2, 5]);
+    assert.deepEqual(thresholds, LOAD_THRESHOLDS);
+    assert.equal(maxVUs, 25);
+  });
+
   it('refuses an unknown scenario', () => {
-    assert.throws(() => scenario('soak'), /Unknown scenario/);
+    assert.throws(() => scenario('endurance'), /Unknown scenario/);
   });
 });
