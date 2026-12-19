@@ -25,7 +25,7 @@ describe('Hub map on the fleet dashboard', () => {
 
     expect(within(map).getAllByRole('link')).toHaveLength(5);
     expect(
-      within(map).getByRole('link', { name: 'Marés Praia: 7 of 10 slots occupied' }),
+      within(map).getByRole('link', { name: 'Marés Praia 7/10 slots occupied' }),
     ).toBeInTheDocument();
   });
 

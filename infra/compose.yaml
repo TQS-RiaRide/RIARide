@@ -189,12 +189,8 @@ services:
     volumes:
       - ./monitoring/loki.yaml:/etc/loki/loki.yaml:ro
       - loki-data:/loki
-    healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3100/ready"]
-      interval: 10s
-      timeout: 3s
-      retries: 20
-      start_period: 15s
+    # No healthcheck: since 3.7 the image has no wget, curl or shell, so an in-container check can
+    # never pass and blocked every staging deploy. Alloy retries its pushes until Loki is ready.
 
   alloy:
     # Reads the logs of this Compose project's containers from Docker and sends them to Loki,
@@ -210,7 +206,7 @@ services:
       - ./monitoring/alloy.alloy:/etc/alloy/config.alloy:ro
     depends_on:
       loki:
-        condition: service_healthy
+        condition: service_started
       docker-socket-proxy:
         condition: service_started
     # default reaches Loki; docker-api reaches the socket proxy and nothing else does.

@@ -109,6 +109,9 @@ export interface Backend {
   /** The logged-in technician closes their ticket after the repair; its bike returns to service
    * unless another ticket keeps it out (RIA-94). The note on the repair is optional (RIA-1145). */
   closeTicket(ticketId: string, resolutionNote?: string): Promise<Ticket>;
+  /** The logged-in technician records a battery swap on an open battery ticket, setting the bike's
+   * battery to 100 % and closing the ticket (RIA-3822). */
+  swapBattery(ticketId: string, resolutionNote?: string): Promise<Ticket>;
   /** Every closed ticket, the last one closed first; for operators and admins (RIA-1145). */
   closedTickets(): Promise<Ticket[]>;
   /** The logged-in technician's closed tickets, the last one closed first (RIA-1145). */

@@ -12,6 +12,7 @@ import com.riaride.fleet.ServiceReturn;
 import com.riaride.fleet.VehicleCondition;
 import com.riaride.fleet.VehicleNotFoundException;
 import com.riaride.fleet.VehicleRetiredException;
+import com.riaride.fleet.internal.domain.BatteryLevel;
 import com.riaride.fleet.internal.domain.Hub;
 import com.riaride.fleet.internal.domain.HubKind;
 import com.riaride.fleet.internal.domain.Vehicle;
@@ -19,6 +20,9 @@ import com.riaride.fleet.internal.domain.VehicleStatus;
 import com.riaride.fleet.internal.domain.VehicleType;
 import com.riaride.fleet.internal.persistence.HubRepository;
 import com.riaride.fleet.internal.persistence.VehicleRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 // Unit test (Surefire): the fleet API that the maintenance module uses when a ticket is opened for
 // a faulty bike (RIA-92). The bike is read with a lock, so a guest cannot book it at the same time;
@@ -35,16 +40,44 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class VehicleMaintenanceServiceTest {
 
   private static final UUID HUB = UUID.fromString("00000000-0000-0000-0000-00000000a001");
+  private static final Instant NOW = Instant.parse("2026-12-18T10:00:00Z");
 
   @Mock private VehicleRepository vehicles;
 
   @Mock private HubRepository hubs;
 
+  @Mock private ApplicationEventPublisher events;
+
   private VehicleMaintenanceService service;
 
   @BeforeEach
   void setUp() {
-    service = new VehicleMaintenanceService(vehicles, hubs);
+    service =
+        new VehicleMaintenanceService(vehicles, hubs, events, Clock.fixed(NOW, ZoneOffset.UTC));
+  }
+
+  @Requirement("RIA-3822")
+  @Test
+  void shouldSwapBatteryTo100PercentAndPublishEvent() {
+    var bike = Vehicle.register("EB-951", VehicleType.E_BIKE, HUB);
+    bike.recordBattery(BatteryLevel.of(15), NOW.minusSeconds(60), NOW.minusSeconds(60));
+    when(vehicles.findByIdForUpdate(bike.getId())).thenReturn(Optional.of(bike));
+
+    service.swapBattery(bike.getId());
+
+    assertThat(bike.battery()).isEqualTo(BatteryLevel.of(100));
+    verify(events).publishEvent(new VehicleBatterySwapped("EB-951"));
+  }
+
+  @Requirement("RIA-3822")
+  @Test
+  void shouldRefuseBatterySwapOnARetiredBikeWithPublicException() {
+    var bike = Vehicle.register("EB-951", VehicleType.E_BIKE, HUB);
+    bike.changeStatusAsOperator(VehicleStatus.RETIRED);
+    when(vehicles.findByIdForUpdate(bike.getId())).thenReturn(Optional.of(bike));
+
+    assertThatThrownBy(() -> service.swapBattery(bike.getId()))
+        .isInstanceOf(VehicleRetiredException.class);
   }
 
   @Requirement("RIA-92")

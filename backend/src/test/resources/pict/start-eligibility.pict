@@ -1,0 +1,18 @@
+# PICT model for who may start a trip now (RIA-133; QA Manual 5.5, T7).
+# Every factor decides a branch of StartTripService, so each pair PICT covers reaches the code.
+
+# BR1: the user is a guest with an active stay.
+ActiveStay:   yes, no
+
+# The guest has a usable pass.
+UsablePass:   yes, no
+
+# BR6: the pass already has a trip starting or in use.
+TripInProgress: yes, no
+
+# BR11: the pass's booking, if any: none, a live hold on the bike asked for, a hold on it that has
+# expired, a live hold on another bike, a hold whose bike is no longer reserved.
+Hold:         NONE, OWN_LIVE, OWN_EXPIRED, OTHER_LIVE, OWN_NOT_RESERVED
+
+# BR12: the battery of the bike asked for, around the 20 % minimum.
+Battery:      19, 20, 100

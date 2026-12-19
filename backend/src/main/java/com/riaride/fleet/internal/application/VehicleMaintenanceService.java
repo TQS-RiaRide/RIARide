@@ -11,11 +11,14 @@ import com.riaride.fleet.internal.domain.Vehicle;
 import com.riaride.fleet.internal.domain.VehicleStatusChangeRefusedException;
 import com.riaride.fleet.internal.persistence.HubRepository;
 import com.riaride.fleet.internal.persistence.VehicleRepository;
+import java.time.Clock;
+import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,9 +34,19 @@ class VehicleMaintenanceService implements VehicleMaintenance {
 
   private final HubRepository hubs;
 
-  VehicleMaintenanceService(VehicleRepository vehicles, HubRepository hubs) {
+  private final ApplicationEventPublisher events;
+
+  private final Clock clock;
+
+  VehicleMaintenanceService(
+      VehicleRepository vehicles,
+      HubRepository hubs,
+      ApplicationEventPublisher events,
+      Clock clock) {
     this.vehicles = vehicles;
     this.hubs = hubs;
+    this.events = events;
+    this.clock = clock;
   }
 
   // noRollbackFor: nothing is written before these exceptions, and the telemetry path (RIA-97)
@@ -68,6 +81,19 @@ class VehicleMaintenanceService implements VehicleMaintenance {
   @Transactional(propagation = Propagation.MANDATORY)
   public void lock(UUID vehicleId) {
     vehicles.findByIdForUpdate(vehicleId).orElseThrow(VehicleNotFoundException::withId);
+  }
+
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void swapBattery(UUID vehicleId) {
+    var vehicle =
+        vehicles.findByIdForUpdate(vehicleId).orElseThrow(VehicleNotFoundException::withId);
+    try {
+      vehicle.swapBattery(clock.instant().truncatedTo(ChronoUnit.MICROS));
+    } catch (VehicleStatusChangeRefusedException refused) {
+      throw new VehicleRetiredException();
+    }
+    events.publishEvent(new VehicleBatterySwapped(vehicle.getCode()));
   }
 
   @Override

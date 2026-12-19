@@ -51,6 +51,24 @@ export class FakeBikes {
     await this.report(code);
   }
 
+  /** The bike reports a fault on its events topic, as the simulator does (fault-event schema). */
+  async fault(
+    code: string,
+    faultCode: 'BRAKES' | 'FLAT_TYRE' | 'BATTERY' | 'LOCK' | 'LIGHTS',
+    description = 'Reported by the tests',
+  ): Promise<void> {
+    await this.client.publishAsync(
+      `${VEHICLES}/${code}/events`,
+      JSON.stringify({
+        messageId: randomUUID(),
+        emittedAt: new Date().toISOString(),
+        faultCode,
+        description,
+      }),
+      { qos: 1 },
+    );
+  }
+
   /** The bike ignores every command from now on: an unlock is never confirmed (BR13). */
   silence(code: string): void {
     const bike = this.bikes.get(code);
