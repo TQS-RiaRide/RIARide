@@ -1,13 +1,13 @@
 name: Release
 
-# Promotes a release to production (ADR 0011, QA Manual 4.2). A release tag (iter*, final_v*, v*)
-# on a commit of main adds the tag to the images Publish already built, scanned and deployed to
-# staging for that commit (nothing is rebuilt), then deploys them to production after approval
-# in the production environment.
+# Promotes a release to production (ADR 0011, QA Manual 4.2). A release tag
+# (iter*, final_v*, v<major>.<minor>.<patch>) on a commit of main adds the tag to the images
+# Publish already built, scanned and deployed to staging for that commit (nothing is rebuilt), then
+# deploys them to production after approval in the production environment.
 
 on:
   push:
-    tags: ["iter*", "final_v*", "v*"]
+    tags: ["iter*", "final_v*", "v[0-9]+.[0-9]+.[0-9]+"]
 
 permissions:
   contents: read
@@ -28,6 +28,13 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Check the tag format
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^(iter[0-9]+|final_v[0-9]+|v[0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME must match iter<n>, final_v<n> or v<major>.<minor>.<patch>."
+            exit 1
+          fi
 
       - name: Check the tag is on main
         run: |
