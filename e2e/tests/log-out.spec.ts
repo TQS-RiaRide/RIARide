@@ -18,6 +18,29 @@ test.describe('Log out @RIA-86', { annotation: STORY }, () => {
     await expect(page.getByRole('button', { name: 'Log in', exact: true })).toBeVisible();
     await expect(page).toHaveURL('/');
     await expect(page.getByRole('navigation', { name: 'Workspaces' })).toHaveCount(0);
+
+    const authKeys = await page.evaluate(() => {
+      const pattern = /(oidc|token|keycloak)/i;
+      const local = Object.keys(window.localStorage).filter((k) => pattern.test(k));
+      const session = Object.keys(window.sessionStorage).filter((k) => pattern.test(k));
+      return { local, session };
+    });
+    expect(authKeys).toEqual({ local: [], session: [] });
+  });
+
+  test('the log-in page shows an error for wrong credentials and stays accessible', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Log in', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Log in' })).toBeVisible();
+
+    await page.getByLabel(/Email|Username/i).fill(OPERATOR);
+    await page.getByLabel(/Password/i).fill('wrong-synthetic-password');
+    await page.getByRole('button', { name: 'Log in' }).click();
+
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expectNoSeriousAccessibilityViolations(page);
   });
 
   test('the log-in page has no serious accessibility violation, in English and Portuguese', async ({

@@ -58,6 +58,8 @@ class MaintenanceTicketCloseTest {
 
     assertThat(ticket.getStatus()).isEqualTo(TicketStatus.CLOSED);
     assertThat(ticket.getResolvedAt()).isEqualTo(RESOLVED_AT);
+    assertThat(Duration.between(ticket.getOpenedAt(), ticket.getResolvedAt()))
+        .isEqualTo(Duration.ofHours(3));
     assertThat(ticket.getTechnicianId()).isEqualTo(BRUNO);
     assertThat(ticket.getAssignedAt()).isEqualTo(ASSIGNED_AT);
   }
@@ -95,6 +97,8 @@ class MaintenanceTicketCloseTest {
         .isInstanceOf(TicketNotOpenException.class);
     assertThat(ticket.getStatus()).isEqualTo(TicketStatus.CLOSED);
     assertThat(ticket.getResolvedAt()).isEqualTo(RESOLVED_AT);
+    assertThat(Duration.between(ticket.getOpenedAt(), ticket.getResolvedAt()))
+        .isEqualTo(Duration.ofHours(3));
   }
 
   @Requirement("RIA-94")
