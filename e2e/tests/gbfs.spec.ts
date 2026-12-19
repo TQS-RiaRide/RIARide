@@ -6,7 +6,7 @@ import { stationWithBikes } from '../support/trips';
 // Public GBFS v3.0 feed exposed at /api/v1/gbfs/* (RIA-1116). No authentication is required.
 // Checks the discovery document, metadata feeds, and that a freshly registered hub with a docked
 // bike appears in both station_information and station_status.
-const STORY = { type: 'requirements', description: 'RIA-1116' };
+const STORY = { type: 'requirements', description: 'RIA-53' };
 
 interface GbfsFeed {
   version: string;
@@ -43,7 +43,7 @@ async function fetchJson<T>(path: string): Promise<T> {
   return (await response.json()) as T;
 }
 
-test.describe('Public GBFS v3.0 feed @RIA-1116', { annotation: STORY }, () => {
+test.describe('Public GBFS v3.0 feed @RIA-53', { annotation: STORY }, () => {
   let bikes: FakeBikes;
 
   test.beforeAll(async () => {
