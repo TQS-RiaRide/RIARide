@@ -74,6 +74,17 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
   Optional<TripState> findStateByIdAndGuestId(@Param("id") UUID id, @Param("guestId") UUID guestId);
 
   /**
+   * Finds the guest's trip as a projection, read before the bike and trip rows are locked in order
+   * (ReportProblemService, RIA-3830).
+   */
+  @Query(
+      "select t.status as status, t.endedAt as endedAt, t.vehicleCode as vehicleCode,"
+          + " t.problemTicketId as problemTicketId from Trip t"
+          + " where t.id = :id and t.guestId = :guestId")
+  Optional<TripProblemTarget> findProblemTargetByIdAndGuestId(
+      @Param("id") UUID id, @Param("guestId") UUID guestId);
+
+  /**
    * Returns the started trips that tell where each bike was in [from, to), in the order they
    * started, for the service KPIs (RIA-1130): those that overlap the period, and for each bike the
    * last one that ended before it and the first one that started after it. The other trips change

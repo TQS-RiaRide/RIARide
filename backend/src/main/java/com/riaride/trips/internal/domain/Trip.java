@@ -311,6 +311,19 @@ public class Trip implements Persistable<UUID> {
    * @param window how long after the end a report is still accepted
    */
   public boolean canReportProblem(Instant now, Duration window) {
+    return isReportable(status, endedAt, now, window);
+  }
+
+  /**
+   * Whether a trip in this status and end time accepts a guest problem report at {@code now}.
+   *
+   * @param status the trip's status
+   * @param endedAt when the trip ended, required when {@code status} is {@link TripStatus#ENDED}
+   * @param now the time of the report
+   * @param window how long after the end a report is still accepted
+   */
+  public static boolean isReportable(
+      TripStatus status, Instant endedAt, Instant now, Duration window) {
     return status == TripStatus.IN_USE
         || (status == TripStatus.ENDED && !now.isAfter(endedAt.plus(window)));
   }

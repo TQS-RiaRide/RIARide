@@ -57,7 +57,7 @@ class OpenTicketByGuestTest {
                 Clock.fixed(FixedClockConfiguration.NOW, ZoneOffset.UTC)));
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-3830")
   @Test
   void shouldOpenATicketFromTheGuestAndTakeTheBikeOutOfService() {
     when(fleet.reportFault("EB-901"))
@@ -74,7 +74,7 @@ class OpenTicketByGuestTest {
     verify(events).publishEvent(any(MaintenanceTicketOpened.class));
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-3830")
   @Test
   void shouldChangeNothingWhenTheDescriptionIsEmpty() {
     assertThatThrownBy(() -> service.reportByGuest("EB-901", " "))

@@ -4,6 +4,7 @@ import type { Backend } from '../../backend/Backend';
 import { createDemoBackend } from '../../backend/demoBackend';
 import { ProblemError } from '../../backend/problem';
 import i18n from '../../i18n';
+import { requirement } from '../../test/xray';
 import { renderApp } from '../../testing/renderApp';
 
 beforeEach(async () => {
@@ -33,7 +34,7 @@ async function openProblemSheet(backend: Backend, tripId: string) {
 }
 
 describe('ProblemSheet', () => {
-  // RIA-133
+  requirement('RIA-3830');
   it('keeps the send button disabled until the guest writes what is wrong', async () => {
     const { backend, tripId } = await ridingBackend();
 

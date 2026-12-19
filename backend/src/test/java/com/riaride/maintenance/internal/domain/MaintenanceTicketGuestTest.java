@@ -16,7 +16,7 @@ class MaintenanceTicketGuestTest {
   private static final UUID VEHICLE = UUID.fromString("00000000-0000-0000-0000-0000000e0901");
   private static final Duration SLA = Duration.ofHours(24);
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-3830")
   @Test
   void shouldOpenAnOpenTicketFromAGuestDueTheSlaAfterNow() {
     var now = FixedClockConfiguration.NOW;
@@ -30,7 +30,7 @@ class MaintenanceTicketGuestTest {
     assertThat(ticket.getSlaDueAt()).isEqualTo(now.plus(SLA));
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-3830")
   @Test
   void shouldRefuseAGuestTicketWithoutADescription() {
     assertThatThrownBy(

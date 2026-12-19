@@ -11,6 +11,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -200,7 +202,7 @@ class ReportProblemApiIT {
     return report(token, tripId, "{\"description\": \"The brake squeals\"}");
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-3830")
   @Test
   void shouldOpenAGuestTicketForTheBikeOfATripInUse() throws Exception {
     report(RITA, ritasTrip)
@@ -228,7 +230,7 @@ class ReportProblemApiIT {
         .isEqualTo(1);
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-3830")
   @Test
   void shouldTakeTheBikeOutOfServiceWhenTheTripHasEnded() throws Exception {
     jdbc.update(
@@ -246,7 +248,7 @@ class ReportProblemApiIT {
 
   // Today is 10:00; a trip that ended at 09:20 is past the 30-minute window, and its bike may be
   // someone else's by now.
-  @Requirement("RIA-133")
+  @Requirement("RIA-3830")
   @Test
   void shouldRefuseATripThatEndedMoreThanThirtyMinutesAgo() throws Exception {
     jdbc.update(
@@ -263,7 +265,7 @@ class ReportProblemApiIT {
         .isZero();
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-3830")
   @Test
   void shouldRefuseASecondReportForTheSameTrip() throws Exception {
     report(RITA, ritasTrip).andExpect(status().isCreated());
@@ -276,7 +278,38 @@ class ReportProblemApiIT {
         .isEqualTo(1);
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-3830")
+  @Test
+  void shouldAcceptOnlyOneOfTwoSimultaneousReportsAndAnswer409ToTheOther() throws Exception {
+    var go = new CountDownLatch(1);
+    List<Integer> statuses;
+    try (var threads = Executors.newFixedThreadPool(2)) {
+      var first =
+          threads.submit(() -> {
+            go.await();
+            return report(RITA, ritasTrip, "{\"description\": \"Brake squeals\"}")
+                .andReturn()
+                .getResponse()
+                .getStatus();
+          });
+      var second =
+          threads.submit(() -> {
+            go.await();
+            return report(RITA, ritasTrip, "{\"description\": \"Chain slips\"}")
+                .andReturn()
+                .getResponse()
+                .getStatus();
+          });
+      go.countDown();
+      statuses = List.of(first.get(), second.get());
+    }
+
+    assertThat(statuses).containsExactlyInAnyOrder(201, 409);
+    assertThat(jdbc.queryForObject("select count(*) from maintenance_ticket", Integer.class))
+        .isEqualTo(1);
+  }
+
+  @Requirement("RIA-3830")
   @Test
   void shouldRefuseATripThatNeverGaveTheGuestTheBike() throws Exception {
     jdbc.update("update trip set status = 'STARTING', started_at = null where id = ?", ritasTrip);
@@ -289,7 +322,7 @@ class ReportProblemApiIT {
         .isZero();
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-3830")
   @Test
   void shouldNotReportAProblemOnAnotherGuestsTrip() throws Exception {
     report(RITA, tomasTrip).andExpect(status().isNotFound());
@@ -298,7 +331,7 @@ class ReportProblemApiIT {
         .isZero();
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-3830")
   @Test
   void shouldRefuseAnEmptyDescriptionWith400() throws Exception {
     report(RITA, ritasTrip, "{\"description\": \"  \"}").andExpect(status().isBadRequest());
@@ -307,7 +340,7 @@ class ReportProblemApiIT {
         .isZero();
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-3830")
   @Test
   void shouldRefuseAnOperatorWith403() throws Exception {
     report(OPERATOR, ritasTrip).andExpect(status().isForbidden());

@@ -40,13 +40,13 @@ class TripProblemTest {
     return trip;
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-3830")
   @Test
   void shouldAllowAProblemReportOnATripInUse() {
     assertThat(tripInUse().canReportProblem(REQUESTED.plusSeconds(60), WINDOW)).isTrue();
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-3830")
   @Test
   void shouldAllowAProblemReportOnATripThatEnded() {
     var trip = tripInUse();
@@ -57,7 +57,7 @@ class TripProblemTest {
 
   // The bike may have been taken by someone else since: a report after the window could flag
   // another guest's bike.
-  @Requirement("RIA-133")
+  @Requirement("RIA-3830")
   @Test
   void shouldNotAllowAProblemReportOnceTheWindowAfterTheEndHasPassed() {
     var trip = tripInUse();
@@ -66,13 +66,13 @@ class TripProblemTest {
     assertThat(trip.canReportProblem(ENDED.plus(WINDOW).plusSeconds(1), WINDOW)).isFalse();
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-3830")
   @Test
   void shouldNotAllowAProblemReportOnATripStillStarting() {
     assertThat(startingTrip().canReportProblem(REQUESTED, WINDOW)).isFalse();
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-3830")
   @Test
   void shouldNotAllowAProblemReportOnATripThatFailed() {
     var trip = startingTrip();
@@ -83,7 +83,7 @@ class TripProblemTest {
     assertThat(trip.canReportProblem(REQUESTED.plus(TIMEOUT).plusSeconds(2), WINDOW)).isFalse();
   }
 
-  @Requirement("RIA-133")
+  @Requirement("RIA-3830")
   @Test
   void shouldRememberTheTicketAndRefuseASecondReport() {
     var trip = tripInUse();
