@@ -1,17 +1,12 @@
 package com.riaride.passes.internal.domain;
 
+import com.riaride.UuidEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.Id;
-import jakarta.persistence.PostLoad;
-import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
-import jakarta.persistence.Transient;
 import java.time.Instant;
-import java.util.UUID;
-import org.springframework.data.domain.Persistable;
 
 /**
  * The pass type and amounts quoted the first time a purchase key was used (review of #128).
@@ -23,9 +18,7 @@ import org.springframework.data.domain.Persistable;
  */
 @Entity
 @Table(name = "pass_purchase_quote")
-public class PassQuote implements Persistable<UUID> {
-
-  @Id private UUID id;
+public class PassQuote extends UuidEntity {
 
   @Enumerated(EnumType.STRING)
   @Column(name = "pass_type", nullable = false, updatable = false)
@@ -40,20 +33,17 @@ public class PassQuote implements Persistable<UUID> {
   @Column(name = "quoted_at", nullable = false, updatable = false)
   private Instant quotedAt;
 
-  @Transient private boolean isNew;
-
   /** Creates an empty quote for JPA. */
   protected PassQuote() {
     // for JPA
   }
 
   private PassQuote(Pass pass, Instant quotedAt) {
-    this.id = pass.getId();
+    super(pass.getId());
     this.passType = pass.getPassType();
     this.priceCents = pass.getPriceCents();
     this.depositCents = pass.getDepositCents();
     this.quotedAt = quotedAt;
-    this.isNew = true;
   }
 
   /**
@@ -73,22 +63,6 @@ public class PassQuote implements Persistable<UUID> {
   /** Returns the quoted amounts as a price, to build the same pass again on a retry. */
   public PassPrice price() {
     return new PassPrice(passType, priceCents, depositCents);
-  }
-
-  @Override
-  public UUID getId() {
-    return id;
-  }
-
-  @Override
-  public boolean isNew() {
-    return isNew;
-  }
-
-  @PostLoad
-  @PostPersist
-  void markNotNew() {
-    this.isNew = false;
   }
 
   public PassType getPassType() {

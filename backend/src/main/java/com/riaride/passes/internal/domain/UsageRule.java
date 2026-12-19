@@ -1,16 +1,12 @@
 package com.riaride.passes.internal.domain;
 
+import com.riaride.UuidEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
-import jakarta.persistence.PostLoad;
-import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
-import jakarta.persistence.Transient;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
-import org.springframework.data.domain.Persistable;
 
 /**
  * The rules of use in force from a moment on (RIA-96).
@@ -22,13 +18,11 @@ import org.springframework.data.domain.Persistable;
  */
 @Entity
 @Table(name = "usage_rule")
-public class UsageRule implements Persistable<UUID> {
+public class UsageRule extends UuidEntity {
 
   // A quarter of an hour, the overtime block, up to a whole day.
   public static final int MIN_MAX_TRIP_DURATION_MINUTES = 15;
   public static final int MAX_MAX_TRIP_DURATION_MINUTES = 24 * 60;
-
-  @Id private UUID id;
 
   @Column(name = "max_trip_duration_minutes", nullable = false, updatable = false)
   private int maxTripDurationMinutes;
@@ -36,19 +30,15 @@ public class UsageRule implements Persistable<UUID> {
   @Column(name = "effective_from", nullable = false, updatable = false)
   private Instant effectiveFrom;
 
-  // The id is assigned in the domain, so JPA cannot tell a new rule from an existing one.
-  @Transient private boolean isNew;
-
   /** Creates an empty rule for JPA. */
   protected UsageRule() {
     // for JPA
   }
 
   private UsageRule(int maxTripDurationMinutes, Instant effectiveFrom) {
-    this.id = UUID.randomUUID();
+    super(UUID.randomUUID());
     this.maxTripDurationMinutes = maxTripDurationMinutes;
     this.effectiveFrom = effectiveFrom;
-    this.isNew = true;
   }
 
   /**
@@ -75,22 +65,6 @@ public class UsageRule implements Persistable<UUID> {
               + " hours.");
     }
     return new UsageRule(maxTripDurationMinutes, effectiveFrom);
-  }
-
-  @Override
-  public UUID getId() {
-    return id;
-  }
-
-  @Override
-  public boolean isNew() {
-    return isNew;
-  }
-
-  @PostLoad
-  @PostPersist
-  void markNotNew() {
-    this.isNew = false;
   }
 
   public int getMaxTripDurationMinutes() {

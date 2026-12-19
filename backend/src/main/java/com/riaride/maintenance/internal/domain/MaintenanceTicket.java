@@ -1,19 +1,15 @@
 package com.riaride.maintenance.internal.domain;
 
+import com.riaride.UuidEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.Id;
-import jakarta.persistence.PostLoad;
-import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
-import jakarta.persistence.Transient;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.regex.Pattern;
-import org.springframework.data.domain.Persistable;
 
 /**
  * A ticket for a faulty bike, to be repaired before its SLA deadline (RIA-92).
@@ -26,7 +22,7 @@ import org.springframework.data.domain.Persistable;
  */
 @Entity
 @Table(name = "maintenance_ticket")
-public class MaintenanceTicket implements Persistable<UUID> {
+public class MaintenanceTicket extends UuidEntity {
 
   public static final int MAX_DESCRIPTION_LENGTH = 500;
 
@@ -40,8 +36,6 @@ public class MaintenanceTicket implements Persistable<UUID> {
   // A Keycloak user id: a canonical lowercase UUID, 36 characters with hyphens (RIA-93).
   private static final Pattern TECHNICIAN_ID =
       Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
-
-  @Id private UUID id;
 
   @Column(name = "vehicle_id", nullable = false, updatable = false)
   private UUID vehicleId;
@@ -111,9 +105,6 @@ public class MaintenanceTicket implements Persistable<UUID> {
   @Column(name = "damage_attributed", nullable = false)
   private boolean damageAttributed;
 
-  // The id is assigned in the domain, so JPA cannot tell a new ticket from an existing one.
-  @Transient private boolean isNew;
-
   /** Creates an empty ticket for JPA. */
   protected MaintenanceTicket() {
     // for JPA
@@ -127,7 +118,7 @@ public class MaintenanceTicket implements Persistable<UUID> {
       String description,
       Instant now,
       Duration sla) {
-    this.id = UUID.randomUUID();
+    super(UUID.randomUUID());
     this.vehicleId = vehicleId;
     this.source = source;
     this.faultMessageId = faultMessageId;
@@ -136,7 +127,6 @@ public class MaintenanceTicket implements Persistable<UUID> {
     this.description = description;
     this.openedAt = now;
     this.slaDueAt = now.plus(sla);
-    this.isNew = true;
   }
 
   /**
@@ -489,22 +479,6 @@ public class MaintenanceTicket implements Persistable<UUID> {
    */
   public Instant getOutOfSlaAt() {
     return outOfSlaAt;
-  }
-
-  @Override
-  public UUID getId() {
-    return id;
-  }
-
-  @Override
-  public boolean isNew() {
-    return isNew;
-  }
-
-  @PostLoad
-  @PostPersist
-  void markNotNew() {
-    this.isNew = false;
   }
 
   public UUID getVehicleId() {

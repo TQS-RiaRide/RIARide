@@ -57,7 +57,7 @@ Details in [`infra/deploy/README.md`](infra/deploy/README.md). When CI passes on
 | Task | Command |
 |---|---|
 | One-time VM setup (over SSH, eduroam or VPN) | `sudo infra/deploy/bootstrap-vm.sh <vm-hostname>` |
-| Redeploy or roll back | Run the `Deploy` workflow (environment, image tag `sha-<commit>` or `iter<n>`) |
+| Redeploy or roll back | Run the `Deploy` workflow (environment, image tag `sha-<commit>`, `iter<n>`, `final_v<n>` or `v<major>.<minor>.<patch>`) |
 | Logs or take a stack down | Run the `Logs` or `Clean` workflow |
 | Lint the workflows and deploy scripts (the `Infra lint` workflow also checks the Dockerfiles with hadolint, that both Compose stacks resolve, the Prometheus config and Grafana dashboards, and the SLO alert rules, on every change to them; it is not part of `CI result`) | `actionlint` and `shellcheck -x infra/deploy/*.sh infra/keycloak/*.sh infra/monitoring/alerting-tests/*.sh` |
 
@@ -220,7 +220,7 @@ Pending team review. Full rationale, diagrams and ADRs are in [`docs/architectur
 - Branch names: `<type>/RIA-<n>-<short-description>`, for example `feat/RIA-31-book-vehicle`. The `PR rules` check (`.github/workflows/pr-rules.yml`) enforces the branch name and the Jira key in the pull request title, and is a required check on `dev` and `main`; Dependabot and the `dev` → `main` release pull request are exempt.
 - Commits: Conventional Commits with the key, for example `feat: RIA-31 add booking endpoint`. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `perf`.
 - Merge with a merge commit, never squash, so test-first (TDD) commits stay in the history of `dev` and `main`. For TDD components, commit the failing test before the implementation.
-- Tags at the end of each iteration: `iter1`, `iter2`, ..., `final_v1`. At each tag, a PDF of each report goes in `docs/`.
+- Tags at the end of each iteration: `iter1`, `iter2`, ..., `final_v1`, or semver release tags `v<major>.<minor>.<patch>`. At each tag, a PDF of each report goes in `docs/`.
 
 ### Expected tests
 

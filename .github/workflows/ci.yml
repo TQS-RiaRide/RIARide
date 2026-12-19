@@ -84,7 +84,16 @@ jobs:
           path: |
             backend/target/classes/
             backend/target/test-classes/
-            backend/target/site/jacoco/jacoco.xml
+          if-no-files-found: error
+          retention-days: 1
+
+      # Uploaded separately so if-no-files-found fails if jacoco.xml is missing
+      # even when classes/ exists.
+      - name: Upload JaCoCo report for SonarQube
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-jacoco
+          path: backend/target/site/jacoco/jacoco.xml
           if-no-files-found: error
           retention-days: 1
 
@@ -177,7 +186,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       # Fails on high or critical advisories (QA Manual 3.4).
       - name: Dependency vulnerabilities (npm audit)
         run: npm audit --audit-level=high
@@ -373,6 +382,12 @@ jobs:
           name: backend-coverage
           path: backend/target
 
+      - name: Download backend JaCoCo report
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: backend-jacoco
+          path: backend/target/site/jacoco
+
       # The Java analyzer needs the dependency jars to resolve Spring,
       # Modulith and JPA types; without them some rules under-report.
       # Copied from the Maven cache the backend job fills, not uploaded.
@@ -414,6 +429,12 @@ jobs:
       # resolves them from the repository root, so they need the prefix.
       - name: Make LCOV paths relative to the repository root
         run: sed -i 's|^SF:src/|SF:frontend/src/|' frontend/coverage/lcov.info
+
+      - name: Verify coverage reports are present
+        run: |
+          test -s backend/target/site/jacoco/jacoco.xml
+          test -s frontend/coverage/lcov.info
+          test -s simulator/coverage.xml
 
       # Project settings are in sonar-project.properties at the repository root.
       # sonar.qualitygate.wait makes the scan wait for the quality gate and
