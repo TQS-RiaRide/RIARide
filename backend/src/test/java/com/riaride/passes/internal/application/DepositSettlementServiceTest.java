@@ -127,6 +127,18 @@ class DepositSettlementServiceTest {
 
   @Requirement("RIA-114")
   @Test
+  void shouldRefuseToRecordDamageWhenDepositIsAlreadySettled() {
+    pass.closeIfEndedAt(STAY_ENDS.plusSeconds(60));
+    pass.depositRefunded(5000);
+    when(passes.findByIdForUpdate(pass.getId())).thenReturn(Optional.of(pass));
+
+    assertThatThrownBy(() -> service.recordDamage(pass.getId()))
+        .isInstanceOf(com.riaride.passes.internal.domain.DepositAlreadySettledException.class);
+    assertThat(pass.isDamageAttributed()).isFalse();
+  }
+
+  @Requirement("RIA-114")
+  @Test
   void shouldTakeTheUnpaidOvertimeFromTheDeposit() {
     givenThePassIsClosed();
     when(refunds.refund(pass.getId(), Money.cents(4600), key()))

@@ -1,10 +1,13 @@
 package com.riaride.passes.internal.application;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.maintenance.TicketResolved;
+import com.riaride.passes.internal.domain.DepositAlreadySettledException;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,5 +46,16 @@ class TicketResolvedListenerTest {
     listener.on(new TicketResolved(TICKET, PASS, false));
 
     verifyNoInteractions(deposits);
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldPropagateRefusalWhenDepositIsAlreadySettled() {
+    doThrow(new DepositAlreadySettledException("already settled"))
+        .when(deposits)
+        .recordDamage(PASS);
+
+    assertThatThrownBy(() -> listener.on(new TicketResolved(TICKET, PASS, true)))
+        .isInstanceOf(DepositAlreadySettledException.class);
   }
 }

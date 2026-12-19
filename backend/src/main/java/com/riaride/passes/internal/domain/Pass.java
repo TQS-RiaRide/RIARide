@@ -261,13 +261,18 @@ public class Pass implements Persistable<UUID> {
   /**
    * Records that a technician attributed damage to the guest, so the deposit is withheld (RIA-114).
    *
-   * <p>It may be recorded before the pass is closed. Once the deposit is settled it has no effect:
-   * a refund already made is not undone.
+   * <p>It may be recorded before the pass is closed. If the deposit is no longer {@code HELD}
+   * (already refunded, withheld or failed), it is refused so the caller does not report a
+   * withholding that did not happen.
+   *
+   * @throws DepositAlreadySettledException if the deposit is no longer {@code HELD}
    */
   public void damageAttributed() {
-    if (depositStatus == DepositStatus.HELD) {
-      this.damageAttributed = true;
+    if (depositStatus != DepositStatus.HELD) {
+      throw new DepositAlreadySettledException(
+          "The deposit is already settled and cannot be withheld for damage.");
     }
+    this.damageAttributed = true;
   }
 
   /** Tells whether damage was attributed to the guest (RIA-114). */

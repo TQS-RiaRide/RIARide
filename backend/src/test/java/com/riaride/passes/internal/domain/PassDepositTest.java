@@ -74,12 +74,11 @@ class PassDepositTest {
 
   @Requirement("RIA-114")
   @Test
-  void shouldIgnoreDamageAttributedAfterTheDepositWasSettled() {
+  void shouldRefuseDamageAttributedAfterTheDepositWasSettled() {
     var pass = closedPass();
     pass.depositRefunded(5000);
 
-    pass.damageAttributed();
-
+    assertThatThrownBy(pass::damageAttributed).isInstanceOf(DepositAlreadySettledException.class);
     assertThat(pass.isDamageAttributed()).isFalse();
   }
 
