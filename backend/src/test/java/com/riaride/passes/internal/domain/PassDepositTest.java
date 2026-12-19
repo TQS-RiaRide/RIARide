@@ -51,6 +51,39 @@ class PassDepositTest {
   }
 
   @Requirement("RIA-114")
+  @ParameterizedTest(name = "damage attributed with {0} cents unpaid leaves nothing to refund")
+  @CsvSource({"0", "400", "5000"})
+  void shouldRefundNothingWhenDamageWasAttributedToTheGuest(long unpaid) {
+    var pass = closedPass();
+
+    pass.damageAttributed();
+
+    assertThat(pass.depositRefundAfter(unpaid)).isZero();
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldRecordDamageBeforeThePassIsClosed() {
+    var pass = paidPass();
+
+    pass.damageAttributed();
+    pass.closeIfEndedAt(AFTER);
+
+    assertThat(pass.depositRefundAfter(0)).isZero();
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldIgnoreDamageAttributedAfterTheDepositWasSettled() {
+    var pass = closedPass();
+    pass.depositRefunded(5000);
+
+    pass.damageAttributed();
+
+    assertThat(pass.isDamageAttributed()).isFalse();
+  }
+
+  @Requirement("RIA-114")
   @Test
   void shouldAwaitTheSettlementOfItsDepositOnlyOnceClosed() {
     assertThat(paidPass().awaitsDepositSettlement()).isFalse();

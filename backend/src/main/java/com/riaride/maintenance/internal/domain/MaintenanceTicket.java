@@ -99,6 +99,18 @@ public class MaintenanceTicket implements Persistable<UUID> {
   @Column(name = "battery_swapped", nullable = false)
   private boolean batterySwapped;
 
+  // The trip and pass of the guest who used the bike just before the ticket was opened, linked by
+  // the trips module (RIA-114); both null for a ticket linked to no guest. Set together, once.
+  @Column(name = "trip_id")
+  private UUID tripId;
+
+  @Column(name = "pass_id")
+  private UUID passId;
+
+  // Whether the technician attributed the damage to that guest when closing the ticket (RIA-114).
+  @Column(name = "damage_attributed", nullable = false)
+  private boolean damageAttributed;
+
   // The id is assigned in the domain, so JPA cannot tell a new ticket from an existing one.
   @Transient private boolean isNew;
 
@@ -324,6 +336,19 @@ public class MaintenanceTicket implements Persistable<UUID> {
    * @throws TicketNotOpenException when the ticket is already closed
    */
   public void close(String technicianId, Instant now, String resolutionNote) {
+    close(technicianId, now, resolutionNote, false);
+  }
+
+  /**
+   * Closes the ticket like {@link #close(String, Instant, String)}, and records whether the
+   * technician attributes the damage to the guest the ticket is linked to (RIA-114).
+   *
+   * @param damageAttributed whether the guest is responsible for the damage
+   * @throws InvalidTicketException when damage is attributed on a ticket linked to no pass, checked
+   *     after the technician and the status, before anything changes
+   */
+  public void close(
+      String technicianId, Instant now, String resolutionNote, boolean damageAttributed) {
     if (technicianId == null || now == null) {
       throw new IllegalArgumentException("A close needs a technician and a time");
     }
@@ -333,7 +358,13 @@ public class MaintenanceTicket implements Persistable<UUID> {
     if (status != TicketStatus.OPEN) {
       throw new TicketNotOpenException("Only an open ticket can be closed.");
     }
-    this.resolutionNote = validResolutionNote(resolutionNote);
+    var validNote = validResolutionNote(resolutionNote);
+    if (damageAttributed && passId == null) {
+      throw new InvalidTicketException(
+          "damageAttributedToGuest", "Damage can be attributed only on a ticket linked to a pass.");
+    }
+    this.resolutionNote = validNote;
+    this.damageAttributed = damageAttributed;
     this.status = TicketStatus.CLOSED;
     this.resolvedAt = now;
     // Closed late before the job marked it: still out of SLA, never counted as in time (RIA-95).
@@ -385,6 +416,42 @@ public class MaintenanceTicket implements Persistable<UUID> {
   /** Whether this ticket was closed by recording a battery swap (RIA-3822). */
   public boolean isBatterySwapped() {
     return batterySwapped;
+  }
+
+  /**
+   * Links the ticket to the trip and pass of the guest who used the bike before it was opened
+   * (RIA-114).
+   *
+   * <p>The first link is kept, and a closed ticket is not linked.
+   *
+   * @return whether this call linked the ticket
+   * @throws IllegalArgumentException when the trip or the pass is null
+   */
+  public boolean linkToTrip(UUID tripId, UUID passId) {
+    if (tripId == null || passId == null) {
+      throw new IllegalArgumentException("A link needs a trip and a pass");
+    }
+    if (status != TicketStatus.OPEN || this.passId != null) {
+      return false;
+    }
+    this.tripId = tripId;
+    this.passId = passId;
+    return true;
+  }
+
+  /** The trip the ticket is linked to, or null (RIA-114). */
+  public UUID getTripId() {
+    return tripId;
+  }
+
+  /** The pass the ticket is linked to, or null (RIA-114). */
+  public UUID getPassId() {
+    return passId;
+  }
+
+  /** Whether the technician attributed the damage to the guest (RIA-114). */
+  public boolean isDamageAttributed() {
+    return damageAttributed;
   }
 
   /**

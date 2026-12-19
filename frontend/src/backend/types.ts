@@ -184,6 +184,10 @@ export interface Ticket {
   faultCode?: string;
   /** Whether the ticket was closed by recording a battery swap (RIA-3822). */
   batterySwapped?: boolean;
+  /** Whether the ticket is linked to the pass of the guest who used the bike (RIA-114). */
+  linkedToGuest?: boolean;
+  /** Whether the technician attributed the damage to that guest when closing it (RIA-114). */
+  damageAttributedToGuest?: boolean;
 }
 
 /** The platform roles, in the order the backend lists them (RIA-86). */

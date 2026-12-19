@@ -1725,6 +1725,12 @@
           },
           "batterySwapped" : {
             "type" : "boolean"
+          },
+          "linkedToGuest" : {
+            "type" : "boolean"
+          },
+          "damageAttributedToGuest" : {
+            "type" : "boolean"
           }
         }
       },
@@ -2104,6 +2110,9 @@
         "properties" : {
           "resolutionNote" : {
             "type" : "string"
+          },
+          "damageAttributedToGuest" : {
+            "type" : "boolean"
           }
         }
       },

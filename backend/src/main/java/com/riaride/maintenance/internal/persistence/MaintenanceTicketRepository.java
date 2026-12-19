@@ -107,6 +107,9 @@ public interface MaintenanceTicketRepository extends JpaRepository<MaintenanceTi
    */
   boolean existsByFaultMessageId(UUID faultMessageId);
 
+  /** Returns whether a ticket linked to this pass has this status (RIA-114). */
+  boolean existsByPassIdAndStatus(UUID passId, TicketStatus status);
+
   /**
    * Returns whether the bike has a ticket with this status for this fault code (RIA-97): while one
    * is open, the same fault reported again opens no other ticket.

@@ -73,6 +73,8 @@
       "title": "Close ticket for {{code}}?",
       "description": "Confirm that the repair is done. A closed ticket cannot be reopened.",
       "note": "Resolution note (optional)",
+      "damage": "The damage is the guest’s fault: withhold their deposit",
+      "damageHint": "The guest’s deposit is not refunded. Only for damage the guest caused on their trip.",
       "cancel": "Cancel",
       "confirm": "Confirm close"
     }

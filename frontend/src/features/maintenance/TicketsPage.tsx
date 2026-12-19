@@ -113,7 +113,11 @@ export default function TicketsPage() {
   const [closeOutcome, setCloseOutcome] = useState<CloseOutcome | null>(null);
   // The ticket whose close is being confirmed (RIA-1145). It is kept, with the note, after the
   // dialog closes: a failed close need not be written again.
-  const [draft, setDraft] = useState<{ ticket: Ticket; note: string } | null>(null);
+  const [draft, setDraft] = useState<{
+    ticket: Ticket;
+    note: string;
+    damageAttributed: boolean;
+  } | null>(null);
   const [confirming, setConfirming] = useState(false);
   // The battery ticket whose swap is being confirmed (RIA-3822).
   const [swapDraft, setSwapDraft] = useState<{ ticket: Ticket; note: string } | null>(null);
@@ -143,6 +147,7 @@ export default function TicketsPage() {
     setDraft((previous) => ({
       ticket,
       note: previous?.ticket.id === ticket.id ? previous.note : '',
+      damageAttributed: previous?.ticket.id === ticket.id && previous.damageAttributed,
     }));
     setConfirming(true);
   };
@@ -153,11 +158,15 @@ export default function TicketsPage() {
     // arrive before React renders them. A second mutate would also replace the first one's
     // callbacks, so its answer would never be shown.
     if (!draft || closingTicketId !== null) return;
-    const { ticket, note } = draft;
+    const { ticket, note, damageAttributed } = draft;
     setClosingTicketId(ticket.id);
     setCloseOutcome(null);
     close.mutate(
-      { ticketId: ticket.id, note: note.trim() || undefined },
+      {
+        ticketId: ticket.id,
+        note: note.trim() || undefined,
+        ...(damageAttributed ? { damageAttributedToGuest: true } : {}),
+      },
       {
         onSuccess: (closed) => {
           setCloseOutcome({
@@ -343,7 +352,12 @@ export default function TicketsPage() {
         open={confirming}
         vehicleCode={draft?.ticket.vehicleCode ?? ''}
         note={draft?.note ?? ''}
+        linkedToGuest={draft?.ticket.linkedToGuest === true}
+        damageAttributed={draft?.damageAttributed ?? false}
         onNoteChange={(note) => setDraft((previous) => previous && { ...previous, note })}
+        onDamageChange={(damageAttributed) =>
+          setDraft((previous) => previous && { ...previous, damageAttributed })
+        }
         onCancel={() => setConfirming(false)}
         onConfirm={confirmClose}
       />

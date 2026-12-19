@@ -10,7 +10,10 @@ import java.util.UUID;
 // whether the ticket went past its SLA deadline, and outOfSlaAt when the platform marked it
 // (RIA-95), null for a ticket within its deadline or resolved in time. hubName is the hub the bike
 // is docked at now, null for a bike with no hub, and resolutionNote what its technician wrote when
-// closing it, null if nothing (RIA-1145).
+// closing it, null if nothing (RIA-1145). linkedToGuest says whether the ticket is linked to the
+// pass
+// of the guest who used the bike, and damageAttributedToGuest whether its technician blamed that
+// guest for the damage (RIA-114).
 record AssignedTicketResponse(
     UUID id,
     String vehicleCode,
@@ -28,7 +31,9 @@ record AssignedTicketResponse(
     String hubName,
     String resolutionNote,
     String faultCode,
-    boolean batterySwapped) {
+    boolean batterySwapped,
+    boolean linkedToGuest,
+    boolean damageAttributedToGuest) {
 
   static AssignedTicketResponse from(TicketView view) {
     var ticket = view.ticket();
@@ -50,6 +55,8 @@ record AssignedTicketResponse(
         vehicle.hubName(),
         ticket.getResolutionNote(),
         ticket.getFaultCode(),
-        ticket.isBatterySwapped());
+        ticket.isBatterySwapped(),
+        ticket.getPassId() != null,
+        ticket.isDamageAttributed());
   }
 }
