@@ -455,3 +455,47 @@ describe('GuestHome after a pass closed', () => {
     expect(within(card).getByRole('button', { name: /^Buy a pass/ })).toBeInTheDocument();
   });
 });
+
+// RIA-3823: guest filters available vehicles at a hub by vehicle type (All, E-bike, E-scooter).
+describe('GuestHome vehicle type filter', () => {
+  requirement('RIA-3823');
+
+  it('filters vehicles by E-bike, E-scooter, and back to All', async () => {
+    await renderApp({ path: '/guest?hub=h-farol', user: 'guest' });
+
+    expect(await screen.findByRole('button', { name: 'Unlock EB-701' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Unlock EB-702' })).toBeInTheDocument();
+
+    const filterBar = screen.getByRole('toolbar', { name: 'Filter by vehicle type' });
+
+    fireEvent.click(within(filterBar).getByRole('button', { name: 'E-bike' }));
+    expect(await screen.findByRole('button', { name: 'Unlock EB-701' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Unlock EB-702' })).not.toBeInTheDocument();
+    expect(within(filterBar).getByRole('button', { name: 'E-bike' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    fireEvent.click(within(filterBar).getByRole('button', { name: 'E-scooter' }));
+    expect(await screen.findByRole('button', { name: 'Unlock EB-702' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Unlock EB-701' })).not.toBeInTheDocument();
+    expect(within(filterBar).getByRole('button', { name: 'E-scooter' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    fireEvent.click(within(filterBar).getByRole('button', { name: 'All' }));
+    expect(await screen.findByRole('button', { name: 'Unlock EB-701' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Unlock EB-702' })).toBeInTheDocument();
+  });
+
+  it('shows the empty message when no vehicle matches the selected type', async () => {
+    await renderApp({ path: '/guest?hub=h-historico', user: 'guest' });
+    expect(await screen.findByRole('button', { name: 'Unlock EB-520' })).toBeInTheDocument();
+
+    const filterBar = screen.getByRole('toolbar', { name: 'Filter by vehicle type' });
+    fireEvent.click(within(filterBar).getByRole('button', { name: 'E-scooter' }));
+
+    expect(await screen.findByText('No bikes here right now')).toBeInTheDocument();
+  });
+});

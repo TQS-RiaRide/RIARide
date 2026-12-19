@@ -5,6 +5,7 @@ import type { Backend } from '../../backend/Backend';
 import { createDemoBackend } from '../../backend/demoBackend';
 import { ProblemError } from '../../backend/problem';
 import i18n from '../../i18n';
+import { requirement } from '../../test/xray';
 import { renderApp } from '../../testing/renderApp';
 
 // Registering an e-bike at a hub with a free slot (RIA-57), one at a time or several in a row.
@@ -160,5 +161,32 @@ describe('RegisterBikeSheet', () => {
     expect(within(sheet).getByLabelText('Hub')).toBeDisabled();
     await typeCode(sheet, 'EB-803');
     expect(within(sheet).getByRole('button', { name: 'Register bike' })).toBeDisabled();
+  });
+});
+
+// RIA-3823: operator picks vehicle type (E-bike or E-scooter) when registering a vehicle.
+describe('RegisterBikeSheet vehicle type selector', () => {
+  requirement('RIA-3823');
+
+  it('defaults to E-bike and submits E_SCOOTER when selected', async () => {
+    const demo = createDemoBackend({ latencyMs: 0 });
+    const registerVehicle = vi.fn(demo.registerVehicle);
+    const sheet = await openSheet('/fleet', { ...demo, registerVehicle });
+
+    const typeSelect = within(sheet).getByLabelText('Vehicle type');
+    expect(typeSelect).toHaveValue('E_BIKE');
+
+    await act(async () => {
+      fireEvent.change(typeSelect, { target: { value: 'E_SCOOTER' } });
+    });
+    expect(typeSelect).toHaveValue('E_SCOOTER');
+
+    await typeCode(sheet, 'es-901');
+    await submit(sheet);
+
+    await waitFor(() =>
+      expect(registerVehicle).toHaveBeenCalledWith('h-praia', 'ES-901', 'E_SCOOTER'),
+    );
+    expect(await screen.findByText('ES-901 registered.')).toBeInTheDocument();
   });
 });
