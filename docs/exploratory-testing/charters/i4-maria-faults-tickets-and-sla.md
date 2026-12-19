@@ -51,7 +51,7 @@ Notes and observations:
 - The operator could open a manual BRAKES ticket while an automatic BRAKES ticket was open on the same bike, with no warning.
 - The battery of EB-102 rose from 81 % to 90 % during a trip (simulator data; BR12 relies on it).
 - Local stack: the technician list fails ("Não é possível listar os técnicos agora") until infra/keycloak/backend-client-secret.sh is run and the backend restarted; only e2e/README.md says so.
-Bugs opened: RIA-… (to open, see the debrief)
+Bugs opened: RIA-3831, RIA-3832, RIA-3833, RIA-3834
 Test gaps (new tests): the out-of-SLA time shown on the tickets page; the demo data loaded twice; the KPI month list including the current month.
 Questions for the Product Owner: one ticket per fault code on one bike, or one per bike? May the operator put a bike in maintenance without a ticket? Is "availability against the SLA" the share of tickets closed within 24 h, as the KPI page defines it?
 ```
@@ -64,8 +64,8 @@ Filled in after the session, with another member or at the iteration review.
 |---|---|
 | Session notes | Session sheet above, also posted as a comment on [RIA-142](https://riaride.atlassian.net/browse/RIA-142) |
 | Time spent on the charter / off it / on setup | 42 / 5 / 15 min. Session shorter than the 60-minute timebox: every area of the charter was covered |
-| Bugs | MEDIUM: "Fora do SLA desde" shows when the SLA job marked the ticket, not the deadline (EB-124: deadline 7/12, shown "desde 12/12", while the hours late count from 7/12) (RIA-95). MEDIUM: the demo data is loaded twice: 52 tickets, 34 distinct; guests `guest.pastN` and `guest.pastN.202611` (RIA-124). MEDIUM: on 19 December the KPI month list offers only November 2026. LOW: invalid fault events are logged as "Invalid telemetry message on …/events" |
+| Bugs | RIA-3831 MEDIUM: "Fora do SLA desde" shows when the SLA job marked the ticket, not the deadline (EB-124: deadline 7/12, shown "desde 12/12", while the hours late count from 7/12) (RIA-95). RIA-3832 MEDIUM: the demo data is loaded twice: 52 tickets, 34 distinct; guests `guest.pastN` and `guest.pastN.202611` (RIA-124). RIA-3833 MEDIUM: on 19 December the KPI month list offers only November 2026. RIA-3834 LOW: invalid fault events are logged as "Invalid telemetry message on …/events" |
 | New automated tests | The three test gaps in the session sheet, with the fixes |
 | Open questions | The three questions in the session sheet |
 | Next charter | The same flow on staging, after a backend restart, to see how far the out-of-SLA mark lags |
-| AI use | Claude prepared the commands for each block and wrote these notes from the tester's terminal output and screens; the tester ran every step |
+| AI use | Claude prepared the commands for each block and wrote these notes from the tester's terminal output and screens; the tester ran every step. The four bugs were created and linked to RIA-142 in Jira by the agent at the tester's request, a declared exception to QA Manual 6.4 (agents only comment with a PR link and move stories); each bug's description says so |
