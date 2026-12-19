@@ -35,6 +35,7 @@ The tests open the frontend container at `http://localhost:8081`, the only addre
 | `npm test`                                | Runs every test: first `npm run test:core`, then `npm run test:global-settings`, even if the first fails    |
 | `npx playwright test -g "retired"`        | Runs the tests whose title matches                                                                          |
 | `npm run test:global-settings`            | Runs only the tests of group-wide settings (base prices, rules of use), which must not run alongside others |
+| `npm run test:contracts`                  | Validates the MQTT payloads published by `support/bikes.ts` against `contracts/mqtt/` with Ajv              |
 | `npm run lighthouse`                      | Measures the guest pages with Lighthouse (below)                                                            |
 | `npm run typecheck`                       | Type checks the tests                                                                                       |
 | `npm run format` / `npm run format:check` | Formats / checks formatting (Prettier)                                                                      |
@@ -53,6 +54,7 @@ Each spec names its story in the `requirements` annotation; stories that are not
 | `tests/change-stay.spec.ts`              | RIA-1147                 | Early check-out and cancellation of a stay, confirmed first; the cancelled code no longer signs up; axe                                                                        |
 | `tests/guest-sign-up.spec.ts`            | RIA-51                   | Sign-up with an active stay code and on the check-out day; unknown code, email taken, empty and invalid fields, keyboard only; axe                                             |
 | `tests/returning-guest.spec.ts`          | RIA-1142                 | A running stay asks for no new code and cannot be replaced; the form an ended stay shows, in both languages; axe                                                               |
+| `tests/deposit-refund.spec.ts`           | RIA-114                  | Closed pass deposit refund outcomes in Charges (full refund, partial refund, withheld, failed refund) in English and Portuguese; axe                                           |
 | `tests/buy-pass.spec.ts`                 | RIA-52                   | Each pass type, price plus deposit, same price at every hotel, declined card, retry with another card, no second pass; axe                                                     |
 | `tests/find-bikes.spec.ts`               | RIA-53, RIA-59           | Only available bikes with at least 20 % battery are offered (90/55/20/19/15), maintenance and retired bikes hidden, a battery drop to 18 %; axe                                |
 | `tests/gbfs.spec.ts`                     | RIA-53 (RIA-1116)        | Public GBFS v3.0 discovery, metadata and station feeds respond without authentication and reflect a new hub and docked bike                                                    |
