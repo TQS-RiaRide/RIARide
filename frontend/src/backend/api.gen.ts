@@ -782,6 +782,8 @@ export interface components {
             resolutionNote?: string;
             faultCode?: string;
             batterySwapped?: boolean;
+            linkedToGuest?: boolean;
+            damageAttributedToGuest?: boolean;
         };
         PublishRouteRequest: {
             name?: string;
@@ -923,6 +925,7 @@ export interface components {
         };
         CloseTicketRequest: {
             resolutionNote?: string;
+            damageAttributedToGuest?: boolean;
         };
         BatterySwapRequest: {
             resolutionNote?: string;

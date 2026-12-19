@@ -195,6 +195,56 @@ class CloseTicketApiIT {
     assertThat(bikeStatus()).isEqualTo("MAINTENANCE");
   }
 
+  // RIA-114: damage attributed to the guest of the pass a ticket is linked to.
+
+  private ResultActions closeWithBody(String token, Object ticketId, String body) throws Exception {
+    return mvc.perform(
+        post("/api/v1/tickets/{id}/close", ticketId)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body));
+  }
+
+  private void linkToAPass(UUID ticketId) {
+    jdbc.update(
+        "update maintenance_ticket set trip_id = ?, pass_id = ? where id = ?",
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        ticketId);
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldShowWhetherTheTicketIsLinkedToAGuestAndNoDamageByDefault() throws Exception {
+    var ticketId = ticket(BRUNO, null);
+    linkToAPass(ticketId);
+
+    close("BRUNO", ticketId)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.linkedToGuest").value(true))
+        .andExpect(jsonPath("$.damageAttributedToGuest").value(false));
+
+    assertThat(
+            jdbc.queryForObject(
+                "select damage_attributed from maintenance_ticket where id = ?",
+                Boolean.class,
+                ticketId))
+        .isFalse();
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldRefuseDamageOnATicketLinkedToNoGuestWith400AndKeepItOpen() throws Exception {
+    var ticketId = ticket(BRUNO, null);
+
+    var response = closeWithBody("BRUNO", ticketId, "{\"damageAttributedToGuest\": true}");
+
+    expectAProblem(response, 400);
+    response.andExpect(jsonPath("$.invalid-params[0].name").value("damageAttributedToGuest"));
+    assertThat(stored(ticketId)).containsEntry("status", "OPEN");
+    assertThat(bikeStatus()).isEqualTo("MAINTENANCE");
+  }
+
   @Requirement("RIA-94")
   @Test
   void shouldRefuseATechnicianWhoIsNotAssignedWith403() throws Exception {

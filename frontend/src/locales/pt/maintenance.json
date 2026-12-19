@@ -73,6 +73,8 @@
       "title": "Fechar o pedido de {{code}}?",
       "description": "Confirme que a reparação está feita. Um pedido fechado não pode ser reaberto.",
       "note": "Nota de resolução (opcional)",
+      "damage": "O dano é culpa do hóspede: reter o depósito",
+      "damageHint": "O depósito do hóspede não é devolvido. Apenas para danos causados pelo hóspede na viagem.",
       "cancel": "Cancelar",
       "confirm": "Confirmar fecho"
     }

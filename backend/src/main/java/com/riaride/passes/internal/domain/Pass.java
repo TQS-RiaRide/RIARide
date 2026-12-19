@@ -63,6 +63,10 @@ public class Pass implements Persistable<UUID> {
   @Column(name = "deposit_refund_requested_at")
   private Instant depositRefundRequestedAt;
 
+  // Set when a technician attributes damage to the guest (RIA-114): the deposit is then withheld.
+  @Column(name = "damage_attributed", nullable = false)
+  private boolean damageAttributed;
+
   @Column(name = "activated_at")
   private Instant activatedAt;
 
@@ -237,7 +241,8 @@ public class Pass implements Persistable<UUID> {
    * Returns the part of the deposit to refund once unpaid overtime is taken from it (BR5).
    *
    * <p>Product Owner, 3 December: overtime left unpaid is taken from the deposit; the rest is
-   * refunded, nothing when the overtime takes all of it.
+   * refunded, nothing when the overtime takes all of it. Damage a technician attributed to the
+   * guest withholds the whole deposit (RIA-114).
    *
    * @param unpaidOvertimeCents the overtime left unpaid, in cents
    * @return the refund in cents, from zero to the deposit
@@ -247,7 +252,27 @@ public class Pass implements Persistable<UUID> {
     if (unpaidOvertimeCents < 0) {
       throw new IllegalArgumentException("Unpaid overtime cannot be negative");
     }
+    if (damageAttributed) {
+      return 0;
+    }
     return Math.max(0, depositCents - unpaidOvertimeCents);
+  }
+
+  /**
+   * Records that a technician attributed damage to the guest, so the deposit is withheld (RIA-114).
+   *
+   * <p>It may be recorded before the pass is closed. Once the deposit is settled it has no effect:
+   * a refund already made is not undone.
+   */
+  public void damageAttributed() {
+    if (depositStatus == DepositStatus.HELD) {
+      this.damageAttributed = true;
+    }
+  }
+
+  /** Tells whether damage was attributed to the guest (RIA-114). */
+  public boolean isDamageAttributed() {
+    return damageAttributed;
   }
 
   /**

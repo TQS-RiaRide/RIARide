@@ -39,6 +39,12 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
   Optional<Trip> findFirstByVehicleCodeOrderByRequestedAtDesc(String vehicleCode);
 
   /**
+   * Finds the latest trip of a bike, without locking it (RIA-114): the guest a new maintenance
+   * ticket for the bike may concern.
+   */
+  Optional<Trip> findFirstByVehicleIdOrderByRequestedAtDesc(UUID vehicleId);
+
+  /**
    * Returns the ids of the trips in this status requested at or before {@code cutoff}.
    *
    * <p>Ids only: the timeout job then fails each trip in a transaction of its own.

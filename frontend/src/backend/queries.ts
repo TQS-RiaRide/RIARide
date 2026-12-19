@@ -280,13 +280,21 @@ function useTicketResolutionMutation(
     backend: ReturnType<typeof useBackend>,
     ticketId: string,
     note: string | undefined,
+    damageAttributedToGuest?: boolean,
   ) => Promise<Ticket>,
 ) {
   const backend = useBackend();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ ticketId, note }: { ticketId: string; note: string | undefined }) =>
-      resolve(backend, ticketId, note),
+    mutationFn: ({
+      ticketId,
+      note,
+      damageAttributedToGuest,
+    }: {
+      ticketId: string;
+      note: string | undefined;
+      damageAttributedToGuest?: boolean;
+    }) => resolve(backend, ticketId, note, damageAttributedToGuest),
     onSuccess: (ticket) => {
       client.setQueryData<Ticket[]>(keys.myTickets, (current) =>
         current?.filter((t) => t.id !== ticket.id),
@@ -303,8 +311,10 @@ function useTicketResolutionMutation(
 
 /** The technician closes their ticket (RIA-94): it leaves their list, and the fleet changes. */
 export function useCloseTicket() {
-  return useTicketResolutionMutation((backend, ticketId, note) =>
-    backend.closeTicket(ticketId, note),
+  return useTicketResolutionMutation((backend, ticketId, note, damageAttributedToGuest) =>
+    damageAttributedToGuest
+      ? backend.closeTicket(ticketId, note, true)
+      : backend.closeTicket(ticketId, note),
   );
 }
 

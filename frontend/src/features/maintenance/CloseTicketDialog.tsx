@@ -12,7 +12,11 @@ interface CloseTicketDialogProps {
   note: string;
   /** Translation section: 'close' for a normal repair (RIA-1145), 'batterySwap' for a swap (RIA-3822). */
   action?: 'close' | 'batterySwap';
+  /** Whether the ticket is linked to a guest's pass, so damage can be attributed (RIA-114). */
+  linkedToGuest?: boolean;
+  damageAttributed?: boolean;
   onNoteChange: (note: string) => void;
+  onDamageChange?: (damageAttributed: boolean) => void;
   onCancel: () => void;
   onConfirm: () => void;
 }
@@ -23,12 +27,16 @@ export default function CloseTicketDialog({
   vehicleCode,
   note,
   action = 'close',
+  linkedToGuest = false,
+  damageAttributed = false,
   onNoteChange,
+  onDamageChange,
   onCancel,
   onConfirm,
 }: CloseTicketDialogProps) {
   const { t } = useTranslation('maintenance');
   const noteId = useId();
+  const damageId = useId();
   return (
     <Sheet
       open={open}
@@ -64,6 +72,20 @@ export default function CloseTicketDialog({
           {note.length}/{MAX_NOTE_LENGTH}
         </p>
       </div>
+      {linkedToGuest && (
+        <div className="field">
+          <label className="field-label" htmlFor={damageId}>
+            <input
+              id={damageId}
+              type="checkbox"
+              checked={damageAttributed}
+              onChange={(event) => onDamageChange?.(event.target.checked)}
+            />{' '}
+            {t('close.dialog.damage')}
+          </label>
+          <p className="field-hint">{t('close.dialog.damageHint')}</p>
+        </div>
+      )}
     </Sheet>
   );
 }
