@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -252,6 +253,25 @@ class DepositRefundJobTest {
     job.settleDeposits();
 
     verify(deposits).settleDeposit(OTHER_PASS, 0L);
+  }
+
+  // A transient failure leaves the pass held for the next run, which retries and settles it.
+  @Requirement("RIA-114")
+  @Test
+  void shouldRetryTransientRefundFailureOnNextRunAndSucceed(CapturedOutput output) {
+    givenOnePassWithTrips();
+    when(deposits.settleDeposit(PASS, 0L))
+        .thenThrow(new TransientPaymentException("api_error", "Stripe is down", null))
+        .thenReturn(DepositSettlement.REFUNDED);
+
+    job.settleDeposits();
+    job.settleDeposits();
+
+    verify(deposits, times(2)).settleDeposit(PASS, 0L);
+    assertThat(output.getAll())
+        .contains("WARN")
+        .contains("failed for now (api_error)")
+        .contains(PASS.toString());
   }
 
   // The log says why, so an error that will not go away can be followed up.
