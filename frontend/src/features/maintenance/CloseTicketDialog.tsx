@@ -74,13 +74,13 @@ export default function CloseTicketDialog({
       </div>
       {linkedToGuest && (
         <div className="field">
-          <label className="field-label" htmlFor={damageId}>
+          <label className="check" htmlFor={damageId}>
             <input
               id={damageId}
               type="checkbox"
               checked={damageAttributed}
               onChange={(event) => onDamageChange?.(event.target.checked)}
-            />{' '}
+            />
             {t('close.dialog.damage')}
           </label>
           <p className="field-hint">{t('close.dialog.damageHint')}</p>
