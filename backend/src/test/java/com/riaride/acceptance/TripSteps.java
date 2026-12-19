@@ -119,6 +119,36 @@ public class TripSteps {
     unlockTimeoutJob.failOverdueStarts();
   }
 
+  // RIA-3830: the bike is the trip's, so the request names only what is wrong.
+  @When("the guest reports the problem {string} with the trip")
+  public void theGuestReportsTheProblemWithTheTrip(String description) {
+    assertThat(tripLocation).as("no trip was started in this scenario").isNotNull();
+    context.setLastResponse(
+        given()
+            .auth()
+            .oauth2(context.accessToken())
+            .contentType(ContentType.JSON)
+            .body(Map.of("description", description))
+            .when()
+            .post(tripLocation + "/problem"));
+  }
+
+  @Then("a ticket for bike {string} is opened by the guest, due 24 hours after it was opened")
+  public void aTicketIsOpenedFromTheGuestsReport(String code) {
+    var ticket =
+        jdbc.queryForMap(
+            """
+            select t.opened_at, t.sla_due_at, t.description from maintenance_ticket t
+            join vehicle v on v.id = t.vehicle_id
+            where v.code = ? and t.source = 'GUEST'
+            """,
+            code);
+    var openedAt = ((Timestamp) ticket.get("opened_at")).toInstant();
+    var dueAt = ((Timestamp) ticket.get("sla_due_at")).toInstant();
+    assertThat(dueAt).isEqualTo(openedAt.plus(Duration.ofHours(24)));
+    assertThat(ticket.get("description")).isNotNull();
+  }
+
   // BR13: the unlock reading is real but arrives after the timeout, before UnlockTimeoutJob ran.
   @When("telemetry reports that bike {string} is unlocked after {int} seconds")
   public void telemetryReportsThatBikeIsUnlockedAfterSeconds(String code, int seconds) {

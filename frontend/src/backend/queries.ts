@@ -383,6 +383,14 @@ export function useEndTrip() {
   });
 }
 
+export function useReportProblem() {
+  const backend = useBackend();
+  return useMutation({
+    mutationFn: ({ tripId, description }: { tripId: string; description: string }) =>
+      backend.reportProblem(tripId, description),
+  });
+}
+
 export function useRegisterHub() {
   const backend = useBackend();
   const client = useQueryClient();

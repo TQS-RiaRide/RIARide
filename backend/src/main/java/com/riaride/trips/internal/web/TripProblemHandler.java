@@ -7,6 +7,8 @@ import com.riaride.fleet.VehicleNotBookableException;
 import com.riaride.fleet.VehicleNotFoundException;
 import com.riaride.trips.internal.application.NoActiveStayException;
 import com.riaride.trips.internal.application.NoUsablePassException;
+import com.riaride.trips.internal.application.ProblemAlreadyReportedException;
+import com.riaride.trips.internal.application.ProblemNotReportableException;
 import com.riaride.trips.internal.application.ReservationAlreadyHeldException;
 import com.riaride.trips.internal.application.ReservationHeldForAnotherBikeException;
 import com.riaride.trips.internal.application.TripAlreadyInProgressException;
@@ -109,6 +111,16 @@ class TripProblemHandler {
   @ExceptionHandler(ReservationNotFoundException.class)
   ProblemDetail reservationNotFound(ReservationNotFoundException exception) {
     return problem(HttpStatus.NOT_FOUND, "Booking not found", exception.getMessage());
+  }
+
+  @ExceptionHandler(ProblemNotReportableException.class)
+  ProblemDetail problemNotReportable(ProblemNotReportableException exception) {
+    return problem(HttpStatus.CONFLICT, "Problem not reportable", exception.getMessage());
+  }
+
+  @ExceptionHandler(ProblemAlreadyReportedException.class)
+  ProblemDetail problemAlreadyReported(ProblemAlreadyReportedException exception) {
+    return problem(HttpStatus.CONFLICT, "Problem already reported", exception.getMessage());
   }
 
   @ExceptionHandler(TripNotFoundException.class)

@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/vehicles/{id}/hub": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["relocate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/usage-rules": {
         parameters: {
             query?: never;
@@ -174,6 +190,22 @@ export interface paths {
         get: operations["list"];
         put?: never;
         post: operations["start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{id}/problem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reportProblem"];
         delete?: never;
         options?: never;
         head?: never;
@@ -777,6 +809,10 @@ export interface components {
             /** Format: int32 */
             batteryPct?: number;
         };
+        RelocateVehicleRequest: {
+            /** Format: uuid */
+            hubId: string;
+        };
         UsageRuleRequest: {
             /** Format: int32 */
             maxTripDurationMinutes: number;
@@ -940,6 +976,13 @@ export interface components {
             /** Format: date-time */
             overtimeStartsAt?: string;
             overtime?: components["schemas"]["Overtime"];
+        };
+        ReportProblemRequest: {
+            description: string;
+        };
+        ProblemReportResponse: {
+            /** Format: uuid */
+            ticketId?: string;
         };
         EndTripRequest: {
             /** Format: uuid */
@@ -1314,6 +1357,32 @@ export interface operations {
             };
         };
     };
+    relocate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RelocateVehicleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VehicleResponse"];
+                };
+            };
+        };
+    };
     current: {
         parameters: {
             query?: never;
@@ -1668,6 +1737,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TripResponse"];
+                };
+            };
+        };
+    };
+    reportProblem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportProblemRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProblemReportResponse"];
                 };
             };
         };

@@ -1,7 +1,7 @@
 name: Load
 
 # The k6 book-and-start load test (T5; QA Manual 5.4) against staging, on demand. It runs the smoke
-# scenario, then the chosen one (load or peak) unless that is smoke, and keeps the summaries as an
+# scenario, then the chosen one (load, peak, stress or soak) unless that is smoke, and keeps the summaries as an
 # artifact for 90 days. Thresholds: SLO1 and SLO2 of the Product Specification (load/README.md).
 #
 # - seed: on the VM, resets the loadtest data (infra/loadtest/) and restarts the backend and the
@@ -23,7 +23,7 @@ on:
         description: Scenario run after the smoke test
         required: true
         type: choice
-        options: [load, peak, smoke]
+        options: [load, peak, stress, soak, smoke]
         default: load
       generator:
         description: Where k6 runs (vm only if staging cannot be reached from GitHub)
@@ -104,7 +104,7 @@ jobs:
     name: k6 (${{ inputs.scenario }}, ${{ inputs.generator }})
     needs: seed
     runs-on: ${{ inputs.generator == 'vm' && fromJSON('["self-hosted","riaride-deploy"]') || 'ubuntu-latest' }}
-    timeout-minutes: 30
+    timeout-minutes: 100 # the soak scenario alone takes an hour
     environment: staging
     env:
       SCENARIO: ${{ inputs.scenario }}

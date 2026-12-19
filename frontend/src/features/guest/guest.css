@@ -518,7 +518,8 @@
   color: var(--color-danger-strong);
 }
 
-.trip-end-btn {
+.trip-end-btn,
+.trip-problem-btn {
   width: 100%;
   text-decoration: none;
 }

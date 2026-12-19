@@ -81,6 +81,8 @@ export interface Backend {
   startTrip(vehicleCode: string): Promise<Trip>;
   trip(id: string): Promise<Trip>;
   endTrip(id: string, hubId: string): Promise<Trip>;
+  /** The guest reports a problem with the bike of this trip, in use or just ended (RIA-133). */
+  reportProblem(tripId: string, description: string): Promise<void>;
   myTrips(): Promise<Trip[]>;
 
   fleet(): Promise<FleetVehicle[]>;

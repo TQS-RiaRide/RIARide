@@ -9,7 +9,7 @@
 // because deployed realms have no client that allows the password grant; token requests are tagged
 // flow:auth and every threshold reads flow:trip only, so the login is never measured.
 //
-// Environment: SCENARIO (smoke, load or peak; default smoke), BASE_URL (the API, default
+// Environment: SCENARIO (smoke, load, peak, stress or soak; default smoke), BASE_URL (the API, default
 // http://localhost:8080), KEYCLOAK_URL (default http://localhost:8180), REDIRECT_URI (one the
 // riaride-spa client allows, default http://localhost:8081/) and LOADTEST_GUEST_PASSWORD (the
 // password of the loadtest users, required). See load/README.md.
@@ -30,7 +30,8 @@ const AUTH_CONFIG = {
 const POLL_INTERVAL_SECONDS = 0.5;
 
 // maxVUs is how many guests setup() logs in, not a k6 option.
-const { maxVUs, ...k6Options } = scenario(SCENARIO);
+// thinkSeconds is the guest's pause between cycles, [min, max]; the stress scenario shortens it.
+const { maxVUs, thinkSeconds = [2, 5], ...k6Options } = scenario(SCENARIO);
 export const options = { ...k6Options, setupTimeout: '5m' };
 
 // SLO2: a 4xx answer is the API refusing a request, not an error; only 5xx and network errors are.
@@ -58,7 +59,7 @@ export function setup() {
 // unlock still unconfirmed at 35 s, a failed end, an exception) resumes from that trip.
 let state;
 
-const think = () => sleep(2 + Math.random() * 3);
+const think = () => sleep(thinkSeconds[0] + Math.random() * (thinkSeconds[1] - thinkSeconds[0]));
 
 // A fresh token; if the refresh is refused, a new login. If that fails too, the error ends the
 // cycle, which counts it as a failed check (see the default function).

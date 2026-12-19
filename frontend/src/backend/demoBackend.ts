@@ -346,6 +346,12 @@ export function createDemoBackend({
       });
     },
 
+    reportProblem(tripId) {
+      return settle(() => {
+        find(state.trips, tripId, 'Trip');
+      });
+    },
+
     myTrips: () => settle(() => [...state.trips]),
 
     fleet() {

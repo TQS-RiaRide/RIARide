@@ -1,8 +1,16 @@
 # RiaRide
 
 [![CI](https://github.com/TQS-RiaRide/RIARide/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TQS-RiaRide/RIARide/actions/workflows/ci.yml)
+[![E2E](https://github.com/TQS-RiaRide/RIARide/actions/workflows/e2e.yml/badge.svg?branch=main)](https://github.com/TQS-RiaRide/RIARide/actions/workflows/e2e.yml)
 [![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=TQS-RiaRide_RIARide&metric=alert_status)](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide)
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=TQS-RiaRide_RIARide&metric=coverage)](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide)
+[![Duplicated lines](https://sonarcloud.io/api/project_badges/measure?project=TQS-RiaRide_RIARide&metric=duplicated_lines_density)](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide)
+[![Reliability rating](https://sonarcloud.io/api/project_badges/measure?project=TQS-RiaRide_RIARide&metric=reliability_rating)](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide)
+[![Security rating](https://sonarcloud.io/api/project_badges/measure?project=TQS-RiaRide_RIARide&metric=security_rating)](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide)
+[![Maintainability rating](https://sonarcloud.io/api/project_badges/measure?project=TQS-RiaRide_RIARide&metric=sqale_rating)](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide)
+[![Bugs](https://sonarcloud.io/api/project_badges/measure?project=TQS-RiaRide_RIARide&metric=bugs)](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide)
+[![Vulnerabilities](https://sonarcloud.io/api/project_badges/measure?project=TQS-RiaRide_RIARide&metric=vulnerabilities)](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide)
+[![Code smells](https://sonarcloud.io/api/project_badges/measure?project=TQS-RiaRide_RIARide&metric=code_smells)](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide)
 
 ## Project abstract
 
