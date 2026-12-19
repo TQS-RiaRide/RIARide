@@ -50,6 +50,43 @@
         }
       }
     },
+    "/api/v1/vehicles/{id}/hub" : {
+      "put" : {
+        "tags" : [ "relocate-vehicle-controller" ],
+        "operationId" : "relocate",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RelocateVehicleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VehicleResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/usage-rules" : {
       "get" : {
         "tags" : [ "usage-rule-controller" ],
@@ -1587,6 +1624,16 @@
             "format" : "int32"
           }
         }
+      },
+      "RelocateVehicleRequest" : {
+        "type" : "object",
+        "properties" : {
+          "hubId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "hubId" ]
       },
       "UsageRuleRequest" : {
         "type" : "object",
