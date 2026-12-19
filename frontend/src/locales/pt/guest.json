@@ -253,6 +253,8 @@
     "label": "O que se passa?",
     "placeholder": "ex.: O travão chia",
     "submit": "Enviar comunicação",
-    "done": "Obrigado. O operador recebeu a sua comunicação."
+    "done": "Obrigado. O operador recebeu a sua comunicação.",
+    "alreadyReported": "Já comunicou um problema nesta viagem. O operador já o recebeu.",
+    "notReportable": "Só pode comunicar um problema durante a viagem ou até 30 minutos depois de terminar."
   }
 }
