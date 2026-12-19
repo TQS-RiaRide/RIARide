@@ -19,8 +19,10 @@ import com.riaride.fleet.ReservedVehicle;
 import com.riaride.fleet.VehicleBatteryTooLowException;
 import com.riaride.fleet.VehicleNotBookableException;
 import com.riaride.fleet.VehicleReservations;
+import com.riaride.fleet.VehicleType;
 import com.riaride.passes.PassUsage;
 import com.riaride.passes.UsablePass;
+import com.riaride.passes.UsageRules;
 import com.riaride.trips.internal.domain.Reservation;
 import com.riaride.trips.internal.domain.ReservationStatus;
 import com.riaride.trips.internal.domain.Trip;
@@ -54,16 +56,20 @@ class StartTripServiceTest {
   private static final Instant NOW = FixedClockConfiguration.NOW;
   private static final String KEYCLOAK_ID = "6a1e7f3b-4c2d-4e8f-9a0b-1c2d3e4f5a60";
   private static final UUID GUEST = UUID.fromString("5b7f0c2e-0d1a-4a7e-9a55-3c2d1e0f4a11");
+  private static final UUID HOTEL = UUID.fromString("00000000-0000-0000-0000-000000000001");
   private static final UUID PASS = UUID.fromString("0ca7add9-0d29-380f-80b5-f8bed8397bea");
   private static final UUID VEHICLE = UUID.fromString("00000000-0000-0000-0000-0000000e0201");
   private static final UUID HUB = UUID.fromString("00000000-0000-0000-0000-00000000a001");
-  private static final ReservedVehicle EB_201 = new ReservedVehicle(VEHICLE, "EB-201", HUB);
+  private static final ReservedVehicle EB_201 =
+      new ReservedVehicle(VEHICLE, "EB-201", VehicleType.E_BIKE, HUB);
   private static final TripsProperties PROPERTIES =
       new TripsProperties(Duration.ofSeconds(30), Duration.ofMinutes(15));
 
   @Mock private GuestDirectory guests;
 
   @Mock private PassUsage passes;
+
+  @Mock private UsageRules usageRules;
 
   @Mock private VehicleReservations vehicles;
 
@@ -81,6 +87,7 @@ class StartTripServiceTest {
         new StartTripService(
             guests,
             passes,
+            usageRules,
             vehicles,
             reservations,
             trips,
@@ -89,7 +96,17 @@ class StartTripServiceTest {
             PROPERTIES);
     when(guests.findActiveGuest(KEYCLOAK_ID))
         .thenReturn(
-            Optional.of(new ActiveGuest(GUEST, UUID.randomUUID(), LocalDate.parse("2026-12-02"))));
+            Optional.of(
+                new ActiveGuest(GUEST, UUID.randomUUID(), HOTEL, LocalDate.parse("2026-12-02"))));
+    org.mockito.Mockito.lenient()
+        .when(vehicles.requireTypeByCode(any()))
+        .thenReturn(VehicleType.E_BIKE);
+    org.mockito.Mockito.lenient()
+        .when(vehicles.requireTypeById(any()))
+        .thenReturn(VehicleType.E_BIKE);
+    org.mockito.Mockito.lenient()
+        .when(usageRules.isVehicleTypeAllowed(any(), any()))
+        .thenReturn(true);
   }
 
   private void givenAUsablePass() {
@@ -244,7 +261,7 @@ class StartTripServiceTest {
     givenTheNewHoldIsSaved();
     givenTheTripIsSaved();
     var held = Reservation.hold(PASS, EB_201, NOW.minusSeconds(120), Duration.ofMinutes(15));
-    var eb202 = new ReservedVehicle(UUID.randomUUID(), "EB-202", HUB);
+    var eb202 = new ReservedVehicle(UUID.randomUUID(), "EB-202", VehicleType.E_BIKE, HUB);
     when(reservations.findByPassIdAndStatus(PASS, ReservationStatus.ACTIVE))
         .thenReturn(Optional.of(held));
     when(vehicles.isReserved(VEHICLE)).thenReturn(false);
@@ -302,7 +319,7 @@ class StartTripServiceTest {
     givenTheTripIsSaved();
     var held =
         Reservation.hold(PASS, EB_201, NOW.minus(Duration.ofMinutes(15)), Duration.ofMinutes(15));
-    var eb202 = new ReservedVehicle(UUID.randomUUID(), "EB-202", HUB);
+    var eb202 = new ReservedVehicle(UUID.randomUUID(), "EB-202", VehicleType.E_BIKE, HUB);
     when(reservations.findByPassIdAndStatus(PASS, ReservationStatus.ACTIVE))
         .thenReturn(Optional.of(held));
     when(vehicles.reserve("EB-202")).thenReturn(eb202);

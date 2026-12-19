@@ -94,6 +94,43 @@
         }
       }
     },
+    "/api/v1/usage-rules/hotels/{hotelId}" : {
+      "put" : {
+        "tags" : [ "hotel-vehicle-type-rule-controller" ],
+        "operationId" : "change_2",
+        "parameters" : [ {
+          "name" : "hotelId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/HotelVehicleTypeRuleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HotelVehicleTypeRuleResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/tickets/{id}/technician" : {
       "put" : {
         "tags" : [ "ticket-assignment-controller" ],
@@ -159,7 +196,7 @@
       },
       "put" : {
         "tags" : [ "route-controller" ],
-        "operationId" : "change_2",
+        "operationId" : "change_3",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -214,7 +251,7 @@
     "/api/v1/pass-prices/{passType}" : {
       "put" : {
         "tags" : [ "pass-price-controller" ],
-        "operationId" : "change_3",
+        "operationId" : "change_4",
         "parameters" : [ {
           "name" : "passType",
           "in" : "path",
@@ -306,7 +343,7 @@
     "/api/v1/hubs/{hubId}/capacity" : {
       "put" : {
         "tags" : [ "hub-capacity-controller" ],
-        "operationId" : "change_4",
+        "operationId" : "change_5",
         "parameters" : [ {
           "name" : "hubId",
           "in" : "path",
@@ -913,7 +950,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "E_BIKE" ]
+            "enum" : [ "E_BIKE", "E_SCOOTER" ]
           }
         } ],
         "responses" : {
@@ -1106,6 +1143,15 @@
       "get" : {
         "tags" : [ "list-vehicles-controller" ],
         "operationId" : "listFleet",
+        "parameters" : [ {
+          "name" : "type",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "E_BIKE", "E_SCOOTER" ]
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -1115,6 +1161,27 @@
                   "type" : "array",
                   "items" : {
                     "$ref" : "#/components/schemas/ListedVehicle"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/usage-rules/hotels" : {
+      "get" : {
+        "tags" : [ "hotel-vehicle-type-rule-controller" ],
+        "operationId" : "list_4",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/HotelVehicleTypeRuleResponse"
                   }
                 }
               }
@@ -1535,7 +1602,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "E_BIKE" ]
+            "enum" : [ "E_BIKE", "E_SCOOTER" ]
           },
           "status" : {
             "type" : "string",
@@ -1569,6 +1636,44 @@
             "format" : "int32"
           },
           "effectiveFrom" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "HotelVehicleTypeRuleRequest" : {
+        "type" : "object",
+        "properties" : {
+          "allowedTypes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "E_BIKE", "E_SCOOTER" ]
+            },
+            "minItems" : 1,
+            "uniqueItems" : true
+          }
+        },
+        "required" : [ "allowedTypes" ]
+      },
+      "HotelVehicleTypeRuleResponse" : {
+        "type" : "object",
+        "properties" : {
+          "hotelId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "hotelName" : {
+            "type" : "string"
+          },
+          "allowedTypes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "E_BIKE", "E_SCOOTER" ]
+            }
+          },
+          "updatedAt" : {
             "type" : "string",
             "format" : "date-time"
           }
@@ -2212,7 +2317,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "E_BIKE" ]
+            "enum" : [ "E_BIKE", "E_SCOOTER" ]
           }
         }
       },
@@ -2337,7 +2442,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "E_BIKE" ]
+            "enum" : [ "E_BIKE", "E_SCOOTER" ]
           },
           "status" : {
             "type" : "string",
@@ -2484,7 +2589,7 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "E_BIKE" ]
+            "enum" : [ "E_BIKE", "E_SCOOTER" ]
           },
           "status" : {
             "type" : "string",

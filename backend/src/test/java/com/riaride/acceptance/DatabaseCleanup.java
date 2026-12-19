@@ -14,9 +14,16 @@ import org.springframework.jdbc.core.JdbcTemplate;
 // Keycloak accounts go first, while their emails can still be read.
 public class DatabaseCleanup {
 
-  // Reference data: the hotels (V1), the base pass prices (V4) and the default rule of use (V17).
+  // Reference data: the hotels (V1), the base pass prices (V4), the default rule of use (V17)
+  // and the default per-hotel allowed vehicle types (V35).
   private static final Set<String> SEEDED =
-      Set.of("flyway_schema_history", "hotel", "pass_price", "usage_rule");
+      Set.of(
+          "flyway_schema_history",
+          "hotel",
+          "pass_price",
+          "usage_rule",
+          "hotel_vehicle_type_rule",
+          "hotel_allowed_vehicle_type");
   private static final String SEEDED_RULE = "00000000-0000-0000-0000-000000000096";
 
   private final JdbcTemplate jdbc;
@@ -48,5 +55,14 @@ public class DatabaseCleanup {
         "update pass_price set price_cents = case pass_type"
             + " when 'ONE_DAY' then 1000 when 'THREE_DAY' then 2500 when 'STAY' then 4000 end,"
             + " deposit_cents = 5000");
+    jdbc.update("delete from hotel_allowed_vehicle_type");
+    jdbc.update("delete from hotel_vehicle_type_rule");
+    jdbc.update(
+        "insert into hotel_vehicle_type_rule (hotel_id, updated_at)"
+            + " select id, timestamptz '1970-01-01 00:00:00+00' from hotel");
+    jdbc.update(
+        "insert into hotel_allowed_vehicle_type (hotel_id, vehicle_type)"
+            + " select h.id, t.vehicle_type from hotel h"
+            + " cross join (values ('E_BIKE'), ('E_SCOOTER')) as t(vehicle_type)");
   }
 }

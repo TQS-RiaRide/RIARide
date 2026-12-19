@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useHubs, useRegisterVehicle } from '../../backend/queries';
+import { VEHICLE_TYPES, type VehicleType } from '../../backend/types';
 import LoadError from '../../components/ui/LoadError';
 import Sheet from '../../components/ui/Sheet';
 import { Button } from '../../components/ui/ui';
@@ -26,13 +27,15 @@ export default function RegisterBikeSheet({
   const errorText = useErrorText();
   const [hubId, setHubId] = useState('');
   const [code, setCode] = useState('');
+  const [type, setType] = useState<VehicleType>('E_BIKE');
   const [another, setAnother] = useState(false);
-  const ids = { hub: useId(), code: useId(), hint: useId(), error: useId() };
+  const ids = { hub: useId(), type: useId(), code: useId(), hint: useId(), error: useId() };
   const withRoom = hubs.data?.filter((h) => h.freeSlots > 0) ?? [];
 
   useEffect(() => {
     if (open) {
       setCode('');
+      setType('E_BIKE');
       setHubId(defaultHubId ?? '');
       register.reset();
     }
@@ -46,7 +49,7 @@ export default function RegisterBikeSheet({
     event.preventDefault();
     if (!chosenHub || !code.trim()) return;
     register.mutate(
-      { hubId: chosenHub, code: code.trim().toUpperCase() },
+      { hubId: chosenHub, code: code.trim().toUpperCase(), type },
       {
         onSuccess: (vehicle) => {
           toast.success(t('registerBike.done', { code: vehicle.code }));
@@ -87,6 +90,23 @@ export default function RegisterBikeSheet({
           {hubs.isSuccess && withRoom.length === 0 && (
             <p className="field-hint">{t('registerBike.noRoom')}</p>
           )}
+        </div>
+        <div className="field">
+          <label className="field-label" htmlFor={ids.type}>
+            {t('registerBike.type')}
+          </label>
+          <select
+            id={ids.type}
+            className="input sq"
+            value={type}
+            onChange={(event) => setType(event.target.value as VehicleType)}
+          >
+            {VEHICLE_TYPES.map((option) => (
+              <option key={option} value={option}>
+                {t(`table.type.${option}`)}
+              </option>
+            ))}
+          </select>
         </div>
         <div className="field">
           <label className="field-label" htmlFor={ids.code}>

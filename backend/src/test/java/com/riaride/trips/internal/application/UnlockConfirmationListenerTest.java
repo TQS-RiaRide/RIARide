@@ -11,6 +11,7 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.FixedClockConfiguration;
 import com.riaride.fleet.ReservedVehicle;
 import com.riaride.fleet.VehicleReservations;
+import com.riaride.fleet.VehicleType;
 import com.riaride.passes.PassUsage;
 import com.riaride.telemetry.VehicleUnlocked;
 import com.riaride.trips.internal.domain.Reservation;
@@ -68,7 +69,10 @@ class UnlockConfirmationListenerTest {
   void startingTrip() {
     reservation =
         Reservation.hold(
-            PASS, new ReservedVehicle(VEHICLE, "EB-201", HUB), REQUESTED, Duration.ofMinutes(15));
+            PASS,
+            new ReservedVehicle(VEHICLE, "EB-201", VehicleType.E_BIKE, HUB),
+            REQUESTED,
+            Duration.ofMinutes(15));
     trip = Trip.requestStart(reservation, GUEST, REQUESTED);
   }
 

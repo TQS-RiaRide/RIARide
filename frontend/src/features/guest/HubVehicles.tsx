@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useHubVehicles } from '../../backend/queries';
+import type { VehicleType } from '../../backend/types';
 import LoadError from '../../components/ui/LoadError';
 import { BatteryMeter, Button, EmptyState, Skeleton } from '../../components/ui/ui';
 import { estimatedRangeKm } from '../../lib/format';
@@ -8,6 +9,7 @@ import { usePagination } from '../../lib/pagination';
 
 interface HubVehiclesProps {
   hubId: string | undefined;
+  typeFilter?: VehicleType;
   hubsLoading: boolean;
   startingCode: string | undefined;
   onStart: (code: string) => void;
@@ -42,6 +44,7 @@ export const BIKES_PAGE_SIZE = 8;
 
 export default function HubVehicles({
   hubId,
+  typeFilter,
   hubsLoading,
   startingCode,
   onStart,
@@ -52,7 +55,7 @@ export default function HubVehicles({
 }: HubVehiclesProps) {
   const busy = startingCode !== undefined || bookingCode !== undefined;
   const { t } = useTranslation('guest');
-  const vehicles = useHubVehicles(hubId);
+  const vehicles = useHubVehicles(hubId, typeFilter);
   const bookable = (vehicles.data ?? [])
     .filter((vehicle) => vehicle.bookable)
     .sort((a, b) => (b.batteryPct ?? 0) - (a.batteryPct ?? 0));
@@ -103,6 +106,7 @@ export default function HubVehicles({
             <span className="bike-main">
               <span className="bike-code num">{vehicle.code}</span>
               <span className="bike-meta">
+                <span>{t(`bikes.type.${vehicle.type}`)}</span>
                 <BatteryMeter pct={vehicle.batteryPct} />
                 {vehicle.batteryPct !== null && (
                   <span className="num">

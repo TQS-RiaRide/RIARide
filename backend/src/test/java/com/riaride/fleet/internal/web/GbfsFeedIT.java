@@ -47,13 +47,15 @@ class GbfsFeedIT {
 
   private UUID hubId;
 
-  // A hub with 6 slots and 5 bikes: 2 bookable, 1 with too little battery (BR12), 1 in
-  // maintenance and 1 reserved by a guest. So 2 available, 3 disabled and 1 free dock.
+  // A hub with 6 slots and 5 vehicles: 1 bookable e-bike, 1 bookable e-scooter, 1 with too little
+  // battery (BR12), 1 in maintenance and 1 reserved by a guest. So 2 available, 3 disabled and 1
+  // free dock.
   @BeforeEach
   void hubWithBikes() {
     hubId = TestRows.touristSpot(jdbc, HUB, 6);
     TestRows.vehicle(jdbc, "GB-001", "AVAILABLE", hubId);
-    TestRows.vehicle(jdbc, "GB-002", "AVAILABLE", hubId);
+    var scooter = TestRows.vehicle(jdbc, "GS-002", "AVAILABLE", hubId);
+    jdbc.update("update vehicle set type = 'E_SCOOTER' where id = ?", scooter);
     var lowBattery = TestRows.vehicle(jdbc, "GB-003", "AVAILABLE", hubId);
     jdbc.update("update vehicle set battery_pct = 19 where id = ?", lowBattery);
     TestRows.vehicle(jdbc, "GB-004", "MAINTENANCE", hubId);
@@ -148,8 +150,15 @@ class GbfsFeedIT {
 
     assertThat(JsonPath.<List<Integer>>read(json, station + ".num_vehicles_available"))
         .containsExactly(2);
-    assertThat(JsonPath.<List<Integer>>read(json, station + ".vehicle_types_available[0].count"))
-        .containsExactly(2);
+    assertThat(
+            JsonPath.<List<Integer>>read(
+                json, station + ".vehicle_types_available[?(@.vehicle_type_id == 'e_bike')].count"))
+        .containsExactly(1);
+    assertThat(
+            JsonPath.<List<Integer>>read(
+                json,
+                station + ".vehicle_types_available[?(@.vehicle_type_id == 'e_scooter')].count"))
+        .containsExactly(1);
     assertThat(JsonPath.<List<Integer>>read(json, station + ".num_vehicles_disabled"))
         .containsExactly(3);
     assertThat(JsonPath.<List<Integer>>read(json, station + ".num_docks_available"))

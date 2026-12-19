@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.fleet.ReservedVehicle;
+import com.riaride.fleet.VehicleType;
 import com.riaride.passes.PassLimits;
 import com.riaride.passes.PassUsage;
 import com.riaride.passes.UsageRules;
@@ -57,7 +58,7 @@ class TripOvertimeReaderTest {
     var reservation =
         Reservation.hold(
             PASS,
-            new ReservedVehicle(VEHICLE, "EB-301", START_HUB),
+            new ReservedVehicle(VEHICLE, "EB-301", VehicleType.E_BIKE, START_HUB),
             requested,
             Duration.ofMinutes(15));
     trip = Trip.requestStart(reservation, GUEST, requested);

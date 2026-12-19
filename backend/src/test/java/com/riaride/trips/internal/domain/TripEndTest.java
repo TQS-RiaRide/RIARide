@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.FixedClockConfiguration;
 import com.riaride.fleet.ReservedVehicle;
+import com.riaride.fleet.VehicleType;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
@@ -30,7 +31,7 @@ class TripEndTest {
     var reservation =
         Reservation.hold(
             PASS,
-            new ReservedVehicle(VEHICLE, "EB-301", START_HUB),
+            new ReservedVehicle(VEHICLE, "EB-301", VehicleType.E_BIKE, START_HUB),
             REQUESTED,
             Duration.ofMinutes(15));
     return Trip.requestStart(reservation, GUEST, REQUESTED);

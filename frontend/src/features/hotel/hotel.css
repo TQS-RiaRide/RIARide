@@ -288,6 +288,17 @@
   padding-inline: 0;
 }
 
+/* RIA-3823: per-hotel allowed vehicle types inside the Rules of use panel. */
+.hotel-vehicle-rules {
+  border-top: 1px solid var(--color-line);
+  padding-top: var(--space-5);
+}
+
+.hotel-vehicle-rules > .field-label {
+  margin: 0;
+  padding: 0 var(--space-5) var(--space-2);
+}
+
 /* RIA-1149: editing and deleting a route. The confirmation takes a line of its own. */
 .route-actions {
   display: flex;

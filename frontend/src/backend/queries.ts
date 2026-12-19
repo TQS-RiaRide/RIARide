@@ -28,7 +28,8 @@ export const keys = {
   passHistory: ['passes', 'history'] as const,
   reservation: ['reservations', 'current'] as const,
   hubs: ['hubs'] as const,
-  hubVehicles: (hubId: string) => ['hubs', hubId, 'vehicles'] as const,
+  hubVehicles: (hubId: string, type?: import('./types').VehicleType) =>
+    type ? (['hubs', hubId, 'vehicles', type] as const) : (['hubs', hubId, 'vehicles'] as const),
   trips: ['trips'] as const,
   trip: (id: string) => ['trips', id] as const,
   fleet: ['fleet'] as const,
@@ -43,6 +44,7 @@ export const keys = {
   route: (id: string) => ['routes', id] as const,
   kpis: (month: string) => ['kpis', month] as const,
   usageRule: ['usageRule'] as const,
+  hotelVehicleTypeRules: ['hotelVehicleTypeRules'] as const,
   accounts: ['accounts'] as const,
   accountSearch: (search: string) => ['accounts', search] as const,
   techMetrics: ['techMetrics'] as const,
@@ -142,11 +144,11 @@ export function useHubs(enabled = true) {
   });
 }
 
-export function useHubVehicles(hubId: string | undefined) {
+export function useHubVehicles(hubId: string | undefined, type?: import('./types').VehicleType) {
   const backend = useBackend();
   return useQuery({
-    queryKey: keys.hubVehicles(hubId ?? ''),
-    queryFn: () => backend.hubVehicles(hubId ?? ''),
+    queryKey: keys.hubVehicles(hubId ?? '', type),
+    queryFn: () => backend.hubVehicles(hubId ?? '', type),
     enabled: hubId !== undefined,
     refetchInterval: LIVE_REFRESH_MS,
   });
@@ -422,8 +424,15 @@ export function useRegisterVehicle() {
   const backend = useBackend();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ hubId, code }: { hubId: string; code: string }) =>
-      backend.registerVehicle(hubId, code),
+    mutationFn: ({
+      hubId,
+      code,
+      type,
+    }: {
+      hubId: string;
+      code: string;
+      type?: import('./types').VehicleType;
+    }) => backend.registerVehicle(hubId, code, type),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: keys.fleet });
       void client.invalidateQueries({ queryKey: keys.hubs });
@@ -563,6 +572,30 @@ export function useChangeUsageRule() {
   return useMutation({
     mutationFn: (maxTripDurationMinutes: number) => backend.changeUsageRule(maxTripDurationMinutes),
     onSuccess: (rule) => client.setQueryData(keys.usageRule, rule),
+  });
+}
+
+/** Per-hotel allowed vehicle types visible to the manager or admin (RIA-3823, BR14). */
+export function useHotelVehicleTypeRules() {
+  const backend = useBackend();
+  return useQuery({
+    queryKey: keys.hotelVehicleTypeRules,
+    queryFn: () => backend.hotelVehicleTypeRules(),
+  });
+}
+
+export function useChangeHotelVehicleTypeRule() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      hotelId,
+      allowedTypes,
+    }: {
+      hotelId: string;
+      allowedTypes: import('./types').VehicleType[];
+    }) => backend.changeHotelVehicleTypeRule(hotelId, allowedTypes),
+    onSuccess: () => void client.invalidateQueries({ queryKey: keys.hotelVehicleTypeRules }),
   });
 }
 

@@ -212,7 +212,7 @@ class HubVehiclesApiIT {
 
   @Requirement("RIA-53")
   @ParameterizedTest
-  @ValueSource(strings = {"SCOOTER", "e_bike", "0"})
+  @ValueSource(strings = {"SKATEBOARD", "e_bike", "0"})
   void shouldAnswer400ProblemNamingTheTypeForAnUnknownType(String type) throws Exception {
     mvc.perform(
             get("/api/v1/hubs/{hubId}/vehicles", HUB)

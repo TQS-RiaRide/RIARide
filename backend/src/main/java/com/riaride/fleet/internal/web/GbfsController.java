@@ -30,12 +30,13 @@ class GbfsController {
   static final int TTL = 60;
   static final int STATUS_TTL = 0;
 
-  // The one vehicle type of the fleet (VehicleType.E_BIKE).
+  // Vehicle types of the fleet (VehicleType.E_BIKE, VehicleType.E_SCOOTER).
   static final String E_BIKE = "e_bike";
+  static final String E_SCOOTER = "e_scooter";
 
-  // The nominal range of a fully charged e-bike, which GBFS requires for an electric-assist type.
-  // The fleet does not record it per bike; this is the value the operator states for its model.
+  // Nominal ranges of fully charged vehicles, which GBFS requires for electric types.
   static final int E_BIKE_MAX_RANGE_METERS = 50_000;
+  static final int E_SCOOTER_MAX_RANGE_METERS = 30_000;
 
   private static final List<String> FEEDS =
       List.of("system_information", "vehicle_types", "station_information", "station_status");
@@ -97,7 +98,13 @@ class GbfsController {
                     "bicycle",
                     "electric_assist",
                     E_BIKE_MAX_RANGE_METERS,
-                    List.of(new Text("Bicicleta elétrica", "pt"), new Text("E-bike", "en"))))));
+                    List.of(new Text("Bicicleta elétrica", "pt"), new Text("E-bike", "en"))),
+                new VehicleType(
+                    E_SCOOTER,
+                    "scooter_standing",
+                    "electric",
+                    E_SCOOTER_MAX_RANGE_METERS,
+                    List.of(new Text("Trotinete elétrica", "pt"), new Text("E-scooter", "en"))))));
   }
 
   @GetMapping("/station_information.json")
@@ -136,12 +143,16 @@ class GbfsController {
         place.capacity());
   }
 
-  // A hub always rents and takes back bikes; a full hub takes none until a slot frees (BR10).
+  // A hub always rents and takes back vehicles; a full hub takes none until a slot frees (BR10).
   private static StationStatus status(Station station, String reportedAt) {
+    var byType = station.availableByType();
     return new StationStatus(
         station.id().toString(),
         station.availableBikes(),
-        List.of(new TypeCount(E_BIKE, station.availableBikes())),
+        List.of(
+            new TypeCount(E_BIKE, byType.getOrDefault(com.riaride.fleet.VehicleType.E_BIKE, 0)),
+            new TypeCount(
+                E_SCOOTER, byType.getOrDefault(com.riaride.fleet.VehicleType.E_SCOOTER, 0))),
         station.disabledBikes(),
         station.freeDocks(),
         true,

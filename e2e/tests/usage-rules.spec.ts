@@ -35,7 +35,7 @@ test.describe('Set the rules of use @RIA-96', { annotation: STORY }, () => {
       await rulesOfUse(page)
         .getByLabel(/maximum trip duration/i)
         .fill('2');
-      await rulesOfUse(page).getByRole('button', { name: /save/i }).click();
+      await rulesOfUse(page).getByRole('button', { name: 'Save', exact: true }).click();
 
       await expect
         .poll(
