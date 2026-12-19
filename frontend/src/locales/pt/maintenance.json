@@ -64,6 +64,7 @@
     "errors": {
       "notAssigned": "Este pedido já não lhe está atribuído.",
       "notOpen": "Este pedido já está fechado.",
+      "depositSettled": "A caução do hóspede já foi liquidada; feche o pedido sem atribuir o dano.",
       "notFound": "Este pedido já não existe.",
       "unavailable": "Não foi possível fechar o pedido agora. Tente novamente daqui a pouco.",
       "sessionExpired": "A sua sessão terminou. Inicie sessão de novo para fechar o pedido.",
@@ -87,6 +88,7 @@
     "errors": {
       "notAssigned": "Este pedido já não lhe está atribuído.",
       "notOpen": "Não é possível registar a troca de bateria neste pedido.",
+      "depositSettled": "A caução do hóspede já foi liquidada; feche o pedido sem atribuir o dano.",
       "notFound": "Este pedido já não existe.",
       "unavailable": "Não foi possível registar a troca agora. Tente novamente daqui a pouco.",
       "sessionExpired": "A sua sessão terminou. Inicie sessão de novo para registar a troca.",

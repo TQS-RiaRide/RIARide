@@ -58,12 +58,30 @@ class TicketTripLinkListenerTest {
     if (status == TripStatus.ENDED) {
       when(trip.getEndedAt()).thenReturn(endedAt);
     }
-    when(trips.findFirstByVehicleIdOrderByRequestedAtDesc(VEHICLE)).thenReturn(Optional.of(trip));
+    when(trips.findByProblemTicketId(TICKET)).thenReturn(Optional.empty());
+    when(trips.findFirstByVehicleIdAndStatusInOrderByRequestedAtDesc(
+            VEHICLE, TicketTripLinkListener.LINKABLE_STATUSES))
+        .thenReturn(Optional.of(trip));
     return trip;
   }
 
   private void ticketOpened() {
     listener.on(new MaintenanceTicketOpened(TICKET, VEHICLE, OPENED_AT));
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldLinkGuestWhoReportedTheProblemEvenAfterAnotherGuestStartedRiding() {
+    var guestATrip = mock(Trip.class);
+    var guestATripId = UUID.fromString("00000000-0000-0000-0000-0000000f000a");
+    var guestAPassId = UUID.fromString("00000000-0000-0000-0000-0000000b000a");
+    when(guestATrip.getId()).thenReturn(guestATripId);
+    when(guestATrip.getPassId()).thenReturn(guestAPassId);
+    when(trips.findByProblemTicketId(TICKET)).thenReturn(Optional.of(guestATrip));
+
+    ticketOpened();
+
+    verify(links).link(TICKET, guestATripId, guestAPassId);
   }
 
   @Requirement("RIA-114")
@@ -110,7 +128,10 @@ class TicketTripLinkListenerTest {
   @Requirement("RIA-114")
   @Test
   void shouldNotLinkABikeThatNoGuestHasUsed() {
-    when(trips.findFirstByVehicleIdOrderByRequestedAtDesc(VEHICLE)).thenReturn(Optional.empty());
+    when(trips.findByProblemTicketId(TICKET)).thenReturn(Optional.empty());
+    when(trips.findFirstByVehicleIdAndStatusInOrderByRequestedAtDesc(
+            VEHICLE, TicketTripLinkListener.LINKABLE_STATUSES))
+        .thenReturn(Optional.empty());
 
     ticketOpened();
 

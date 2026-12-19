@@ -53,12 +53,19 @@ type AssignOutcome =
   { kind: 'assigned'; code: string; name: string } | { kind: 'refused'; reason: AssignError };
 
 type CloseError =
-  'notAssigned' | 'notOpen' | 'notFound' | 'unavailable' | 'sessionExpired' | 'unexpected';
+  | 'notAssigned'
+  | 'notOpen'
+  | 'depositSettled'
+  | 'notFound'
+  | 'unavailable'
+  | 'sessionExpired'
+  | 'unexpected';
 
-// The reason a close was refused, in the words the page shows (RIA-94). The texts never name the
-// ticket's technician or id.
+// The reason a close was refused, in the words the page shows (RIA-94, RIA-114). The texts never
+// name the ticket's technician or id.
 function closeErrorOf(error: unknown): CloseError {
   if (isProblem(error, 403)) return 'notAssigned';
+  if (isProblem(error, 409) && error.title === 'Deposit already settled') return 'depositSettled';
   if (isProblem(error, 409)) return 'notOpen';
   if (isProblem(error, 404)) return 'notFound';
   if (isProblem(error, 503) || error instanceof NetworkError) return 'unavailable';
@@ -175,7 +182,17 @@ export default function TicketsPage() {
             available: closed.vehicleStatus === 'AVAILABLE',
           });
         },
-        onError: (error) => setCloseOutcome({ kind: 'refused', reason: closeErrorOf(error) }),
+        onError: (error) => {
+          const reason = closeErrorOf(error);
+          if (reason === 'depositSettled') {
+            setDraft((previous) =>
+              previous?.ticket.id === ticket.id
+                ? { ...previous, damageAttributed: false }
+                : previous,
+            );
+          }
+          setCloseOutcome({ kind: 'refused', reason });
+        },
         onSettled: () => setClosingTicketId(null),
       },
     );

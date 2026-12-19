@@ -330,6 +330,32 @@ describe('attributing damage to the guest', () => {
 
     expect(closeTicket).toHaveBeenCalledWith('t-1', undefined, true);
   });
+
+  it('explains when the deposit was already settled and clears the damage tick', async () => {
+    const open = ticket('t-1', 'EB-602', { linkedToGuest: true });
+    const closeTicket = vi.fn(async () => {
+      throw new ProblemError(
+        409,
+        'Deposit already settled',
+        'The deposit is already settled and cannot be withheld for damage.',
+        [],
+      );
+    });
+    const backend = demoWith({ myTickets: async () => [open], closeTicket });
+    await renderApp({ path: '/maintenance', user: 'technician', backend });
+    await click(await closeButtonFor('EB-602'));
+    const dialog = await screen.findByRole('dialog', { name: 'Close ticket for EB-602?' });
+
+    await click(within(dialog).getByRole('checkbox', { name: DAMAGE }));
+    await click(within(dialog).getByRole('button', { name: 'Confirm close' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "The guest's deposit was already settled; close without attributing the damage.",
+    );
+    await click(await closeButtonFor('EB-602'));
+    const again = await screen.findByRole('dialog', { name: 'Close ticket for EB-602?' });
+    expect(within(again).getByRole('checkbox', { name: DAMAGE })).not.toBeChecked();
+  });
 });
 
 describe('closing a ticket (operator and admin)', () => {

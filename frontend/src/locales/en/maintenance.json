@@ -64,6 +64,7 @@
     "errors": {
       "notAssigned": "This ticket is no longer assigned to you.",
       "notOpen": "This ticket is already closed.",
+      "depositSettled": "The guest's deposit was already settled; close without attributing the damage.",
       "notFound": "This ticket no longer exists.",
       "unavailable": "The ticket could not be closed right now. Try again in a moment.",
       "sessionExpired": "Your session has ended. Log in again to close the ticket.",
@@ -87,6 +88,7 @@
     "errors": {
       "notAssigned": "This ticket is no longer assigned to you.",
       "notOpen": "A battery swap cannot be recorded on this ticket.",
+      "depositSettled": "The guest's deposit was already settled; close without attributing the damage.",
       "notFound": "This ticket no longer exists.",
       "unavailable": "The battery swap could not be recorded right now. Try again in a moment.",
       "sessionExpired": "Your session has ended. Log in again to record the battery swap.",

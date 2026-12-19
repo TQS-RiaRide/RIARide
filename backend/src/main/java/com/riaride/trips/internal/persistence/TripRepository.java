@@ -39,6 +39,20 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
   Optional<Trip> findFirstByVehicleCodeOrderByRequestedAtDesc(String vehicleCode);
 
   /**
+   * Finds the trip on which a guest reported this maintenance ticket (RIA-3830, RIA-114), so a
+   * later trip by another guest cannot receive the link.
+   */
+  Optional<Trip> findByProblemTicketId(UUID problemTicketId);
+
+  /**
+   * Finds the latest trip of a bike in one of the given statuses, without locking it (RIA-114):
+   * skips {@code FAILED} unlocks and {@code STARTING} trips so they do not hide the guest who
+   * actually used the bike.
+   */
+  Optional<Trip> findFirstByVehicleIdAndStatusInOrderByRequestedAtDesc(
+      UUID vehicleId, Collection<TripStatus> statuses);
+
+  /**
    * Finds the latest trip of a bike, without locking it (RIA-114): the guest a new maintenance
    * ticket for the bike may concern.
    */

@@ -258,7 +258,7 @@ public class Pass extends UuidEntity {
    * @throws DepositAlreadySettledException if the deposit is no longer {@code HELD}
    */
   public void damageAttributed() {
-    if (depositStatus != DepositStatus.HELD) {
+    if (depositStatus != DepositStatus.HELD || depositRefundRequestedAt != null) {
       throw new DepositAlreadySettledException(
           "The deposit is already settled and cannot be withheld for damage.");
     }

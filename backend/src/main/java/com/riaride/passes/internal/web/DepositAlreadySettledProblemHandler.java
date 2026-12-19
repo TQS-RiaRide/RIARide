@@ -14,7 +14,7 @@ class DepositAlreadySettledProblemHandler {
   @ExceptionHandler(DepositAlreadySettledException.class)
   ProblemDetail depositAlreadySettled(DepositAlreadySettledException exception) {
     var problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
-    problem.setTitle("Close refused");
+    problem.setTitle("Deposit already settled");
     return problem;
   }
 }
