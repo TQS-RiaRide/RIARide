@@ -220,7 +220,7 @@ The diagram above is the target model. This is what the migrations on `dev` crea
 | `reservation` | `trips` | V7, V8, V16 | One active reservation per vehicle and per pass (partial unique indexes); status `ACTIVE`, `USED`, `EXPIRED` or `CANCELLED` |
 | `trip` | `trips` | V7, V10, V27 | One trip in progress per pass (partial unique index); an ended trip has an end time, an end hub and, from RIA-114, the overtime due (`overtime_cents`) |
 | `event_publication` | Spring Modulith | V13 | The library's own table: each event until its listener succeeds (the overtime charge, RIA-88) |
-| `maintenance_ticket` | `maintenance` | V14, V18, V20, V28, V29 | The vehicle exists; a description that is not blank; the SLA deadline after the opening; status `OPEN` or `CLOSED`; a technician and an assignment time both set or both null; a resolution time exactly when closed, not before the opening, and only with a technician; source `OPERATOR` or `TELEMETRY`, and a fault message id exactly when the source is `TELEMETRY`; an out-of-SLA mark not before the deadline and not after the resolution |
+| `maintenance_ticket` | `maintenance` | V14, V18, V20, V28, V29, V31, V35 | The vehicle exists; a description that is not blank; the SLA deadline after the opening; status `OPEN` or `CLOSED`; a technician and an assignment time both set or both null; a resolution time exactly when closed, not before the opening, and only with a technician; source `OPERATOR` or `TELEMETRY`, a fault message id exactly when `TELEMETRY`, a fault code always set when `TELEMETRY` and optionally `BATTERY` when `OPERATOR`; `battery_swapped` only when closed and `fault_code = 'BATTERY'` (RIA-3822); an out-of-SLA mark not before the deadline and not after the resolution |
 | `usage_rule` | `passes` | V17 | One rule per moment it takes effect (unique `effective_from`); maximum trip duration 15 min to 24 h; 3 h seeded |
 
 A pull request that adds or changes a table adds or changes its row here. The target model's `telemetry_event` belongs to a story not started yet. Until it exists, `vehicle` keeps the id of the last telemetry message it applied (`last_telemetry_message_id`), which is enough to ignore a QoS 1 redelivery; an older message is caught by its timestamp (RIA-58).
@@ -313,7 +313,9 @@ Battery below 20 % blocks booking without changing the status. A fault during a 
 |---|---|---|
 | `riaride/vehicles/{id}/telemetry` | Simulator to platform | Battery, position or hub, lock state |
 | `riaride/vehicles/{id}/events` | Simulator to platform | Fault events |
-| `riaride/vehicles/{id}/commands` | Platform to simulator | `UNLOCK`, `LOCK` |
+| `riaride/vehicles/{id}/commands` | Platform to simulator | `UNLOCK`, `LOCK`, `SWAP_BATTERY` (RIA-3822) |
+
+*Battery swap command (RIA-3822):* `VehicleBatterySwapAnnouncer` sends `SWAP_BATTERY` after the swap transaction commits, fire-and-forget like `UNLOCK` and `LOCK` (ADR 0006). `Vehicle.swapBattery` advances `lastTelemetryAt` to the swap time so in-flight low-battery readings emitted before the swap are ignored. If the broker is unreachable or times out at commit time, the command is logged and dropped; the simulator's next reading after the swap timestamp may overwrite the 100 % battery until the simulator charges or another swap runs (leaving the bike safely unbookable under BR12).
 | `riaride/vehicles/{id}/registration` | Platform to simulator | Retained: the vehicles that exist and where each one is |
 | `riaride/simulator/status` | Simulator to platform | Retained status and last will, marks telemetry as stale |
 

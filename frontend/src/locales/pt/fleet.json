@@ -14,7 +14,7 @@
     "title": "Ocupação dos hubs",
     "map": {
       "label": "Mapa dos hubs e da sua ocupação",
-      "item": "{{name}}: {{docked}} de {{capacity}} lugares ocupados"
+      "item": "{{name}} {{docked}}/{{capacity}} lugares ocupados"
     },
     "countLabel": "{{docked}} de {{capacity}} lugares ocupados",
     "level": {

@@ -173,7 +173,7 @@ Product definitions and backlog:
 | BR11 | Booking | Can be made in advance; the bike is held for 15 min |
 | BR12 | Battery | A vehicle below 20 % cannot be booked, nor started from a booking (value comes from telemetry) |
 | BR13 | Unlock timeout | A trip whose unlock is not confirmed by telemetry within 30 s fails; the pass stays inactive and the bike stays reserved until the booking expires (BR11) |
-| BR14 | Vehicle types | Each hotel defines which vehicle types (e-bike, e-scooter) its guests may book and ride; at least one type must be allowed |
+| BR14 | Vehicle types *(draft, pending PO approval)* | Each hotel defines which vehicle types (e-bike, e-scooter) its guests may book and ride; at least one type must be allowed |
 
 Gherkin scenarios tag the rules they cover with these IDs (`@BR10`); hub capacity is part of BR10.
 

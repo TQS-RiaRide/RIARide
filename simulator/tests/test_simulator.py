@@ -73,6 +73,18 @@ def test_lock_at_an_unknown_hub_locks_in_place(simulator, publisher):
     assert latest["hubId"] is None
 
 
+def test_swap_battery_sets_battery_to_100_and_publishes_telemetry(simulator, publisher, fleet):
+    simulator.start()
+    fleet.vehicles["EB-101"].battery_pct = 15.0
+
+    simulator.handle_command(COMMANDS_101, command("SWAP_BATTERY"))
+
+    latest = publisher.on(TELEMETRY_101)[-1]
+    assert latest["batteryPct"] == 100
+    assert latest["lockState"] == "LOCKED"
+    assert latest["hubId"] == HUB_PRAIA
+
+
 def test_repeated_command_is_applied_once(simulator, publisher, fleet):
     simulator.start()
     unlock = command("UNLOCK", message_id="6f1c2a10-52b4-4a8e-9a31-1f0f7a1d9c11")

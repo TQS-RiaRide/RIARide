@@ -49,6 +49,11 @@ class MqttVehicleCommandPublisher implements VehicleCommands, SmartLifecycle {
     publish(VehicleCommandMessage.lock(vehicleCode, hubId, clock.instant()));
   }
 
+  @Override
+  public void swapBattery(String vehicleCode) {
+    publish(VehicleCommandMessage.swapBattery(vehicleCode, clock.instant()));
+  }
+
   private void publish(VehicleCommandMessage message) {
     var current = connection.client();
     if (current == null || !current.isConnected()) {

@@ -200,7 +200,7 @@ public class TicketClosingSteps {
   }
 
   // The technician with this name, created and logged in the first time the scenario names them.
-  private KeycloakTestUsers.LoggedInUser technician(String name) {
+  KeycloakTestUsers.LoggedInUser technician(String name) {
     return technicians.computeIfAbsent(name, key -> users.logInUser(key, "TECHNICIAN", null));
   }
 

@@ -3,6 +3,7 @@ package com.riaride.passes.internal.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
@@ -74,7 +75,7 @@ class HotelVehicleTypeRuleServiceTest {
   @Requirement("RIA-3823")
   @Test
   void shouldRefuseUnknownHotel() {
-    when(hotels.findAll()).thenReturn(List.of(new HotelSummary(CENTRO, "Marés Centro")));
+    when(hotels.findById(PRAIA)).thenReturn(Optional.empty());
 
     assertThatThrownBy(
             () -> service.change(PRAIA, Set.of(VehicleType.E_BIKE), HotelRuleEditor.admin()))
@@ -83,15 +84,12 @@ class HotelVehicleTypeRuleServiceTest {
 
   @Requirement("RIA-3823")
   @Test
-  void shouldRefuseManagerEditingAnotherHotel() {
-    when(hotels.findAll())
-        .thenReturn(
-            List.of(
-                new HotelSummary(CENTRO, "Marés Centro"), new HotelSummary(PRAIA, "Marés Praia")));
-
+  void shouldRefuseManagerEditingAnotherHotelWithoutCheckingHotelExistence() {
     assertThatThrownBy(() ->
             service.change(PRAIA, Set.of(VehicleType.E_BIKE), HotelRuleEditor.managerOf(CENTRO)))
         .isInstanceOf(HotelRuleAccessDeniedException.class);
+
+    verifyNoInteractions(hotels);
   }
 
   @Requirement("RIA-3823")
@@ -99,7 +97,7 @@ class HotelVehicleTypeRuleServiceTest {
   void shouldUpdateExistingRule() {
     var existing =
         HotelVehicleTypeRule.create(CENTRO, Set.of(VehicleType.E_BIKE), NOW.minusSeconds(60));
-    when(hotels.findAll()).thenReturn(List.of(new HotelSummary(CENTRO, "Marés Centro")));
+    when(hotels.findById(CENTRO)).thenReturn(Optional.of(new HotelSummary(CENTRO, "Marés Centro")));
     when(rules.findByIdForUpdate(CENTRO)).thenReturn(Optional.of(existing));
     when(rules.saveAndFlush(any(HotelVehicleTypeRule.class))).thenAnswer(inv -> inv.getArgument(0));
 

@@ -32,6 +32,9 @@ public class MaintenanceTicket implements Persistable<UUID> {
 
   public static final int MAX_RESOLUTION_NOTE_LENGTH = 500;
 
+  /** The fault code identifying a battery maintenance ticket (RIA-3822). */
+  public static final String BATTERY_FAULT_CODE = "BATTERY";
+
   private static final int MAX_FAULT_CODE_LENGTH = 20;
 
   // A Keycloak user id: a canonical lowercase UUID, 36 characters with hyphens (RIA-93).
@@ -87,10 +90,14 @@ public class MaintenanceTicket implements Persistable<UUID> {
   @Column(name = "fault_message_id", updatable = false)
   private UUID faultMessageId;
 
-  // The fault code the bike reported (BRAKES, FLAT_TYRE, ...); null for an operator's ticket
-  // (RIA-97). A bike has at most one open ticket per fault code, so repeated faults do not pile up.
+  // The fault code the bike reported (BRAKES, FLAT_TYRE, BATTERY, LOCK, LIGHTS), or BATTERY when
+  // an operator opens a battery ticket (RIA-97, RIA-3822); null for a general operator ticket.
   @Column(name = "fault_code", updatable = false, length = MAX_FAULT_CODE_LENGTH)
   private String faultCode;
+
+  // Whether the technician closed this battery ticket by recording a battery swap (RIA-3822).
+  @Column(name = "battery_swapped", nullable = false)
+  private boolean batterySwapped;
 
   // The id is assigned in the domain, so JPA cannot tell a new ticket from an existing one.
   @Transient private boolean isNew;
@@ -133,11 +140,48 @@ public class MaintenanceTicket implements Persistable<UUID> {
    */
   public static MaintenanceTicket openByOperator(
       UUID vehicleId, String description, Instant now, Duration sla) {
+    return openByOperator(vehicleId, description, null, now, sla);
+  }
+
+  /**
+   * Opens a ticket for a fault an operator reports on a bike, optionally marking it as a battery
+   * ticket ({@code faultCode = "BATTERY"}, RIA-3822).
+   *
+   * @param faultCode optional fault code ({@code null}, blank, or {@code "BATTERY"})
+   * @throws IllegalArgumentException when the bike, the opening time or the SLA is null
+   * @throws InvalidTicketException when the description or fault code is invalid
+   */
+  public static MaintenanceTicket openByOperator(
+      UUID vehicleId, String description, String faultCode, Instant now, Duration sla) {
     if (vehicleId == null || now == null || sla == null) {
       throw new IllegalArgumentException("A ticket needs a bike, an opening time and an SLA");
     }
     return new MaintenanceTicket(
-        vehicleId, TicketSource.OPERATOR, null, null, validDescription(description), now, sla);
+        vehicleId,
+        TicketSource.OPERATOR,
+        null,
+        validOperatorFaultCode(faultCode),
+        validDescription(description),
+        now,
+        sla);
+  }
+
+  /**
+   * Checks an optional operator fault code and returns {@code null} or {@link #BATTERY_FAULT_CODE}
+   * (RIA-3822).
+   *
+   * @throws InvalidTicketException when the fault code is present and not {@code BATTERY}
+   */
+  public static String validOperatorFaultCode(String faultCode) {
+    var trimmed = faultCode == null ? "" : faultCode.strip();
+    if (trimmed.isEmpty()) {
+      return null;
+    }
+    if (!BATTERY_FAULT_CODE.equals(trimmed)) {
+      throw new InvalidTicketException(
+          "faultCode", "An operator ticket fault code can only be BATTERY.");
+    }
+    return BATTERY_FAULT_CODE;
   }
 
   /**
@@ -279,6 +323,51 @@ public class MaintenanceTicket implements Persistable<UUID> {
     if (outOfSlaAt == null && !now.isBefore(slaDueAt)) {
       this.outOfSlaAt = now;
     }
+  }
+
+  /**
+   * Closes a battery ticket by recording a battery swap, at the request of the technician it is
+   * assigned to (RIA-3822).
+   *
+   * @param technicianId the Keycloak user id of the technician recording the swap
+   * @param now the time of the swap
+   * @param resolutionNote optional note on the swap, or null or blank for no note
+   * @throws IllegalArgumentException when the technician or the time is null
+   * @throws InvalidTicketException when the note is not a valid resolution note
+   * @throws NotAssignedTechnicianException when the ticket is not assigned to this technician
+   * @throws TicketNotOpenException when the ticket is already closed
+   * @throws NotABatteryTicketException when the ticket is not a battery ticket
+   */
+  public void closeWithBatterySwap(String technicianId, Instant now, String resolutionNote) {
+    if (technicianId == null || now == null) {
+      throw new IllegalArgumentException("A battery swap needs a technician and a time");
+    }
+    if (!technicianId.equals(this.technicianId)) {
+      throw new NotAssignedTechnicianException();
+    }
+    if (status != TicketStatus.OPEN) {
+      throw new TicketNotOpenException("Only an open ticket can record a battery swap.");
+    }
+    if (!isBatteryTicket()) {
+      throw new NotABatteryTicketException();
+    }
+    this.resolutionNote = validResolutionNote(resolutionNote);
+    this.batterySwapped = true;
+    this.status = TicketStatus.CLOSED;
+    this.resolvedAt = now;
+    if (outOfSlaAt == null && !now.isBefore(slaDueAt)) {
+      this.outOfSlaAt = now;
+    }
+  }
+
+  /** Whether this ticket is a battery ticket ({@code faultCode == "BATTERY"}, RIA-3822). */
+  public boolean isBatteryTicket() {
+    return BATTERY_FAULT_CODE.equals(faultCode);
+  }
+
+  /** Whether this ticket was closed by recording a battery swap (RIA-3822). */
+  public boolean isBatterySwapped() {
+    return batterySwapped;
   }
 
   /**

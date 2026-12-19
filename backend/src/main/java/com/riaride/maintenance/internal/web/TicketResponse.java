@@ -15,7 +15,8 @@ record TicketResponse(
     Instant openedAt,
     Instant slaDueAt,
     String vehicleStatus,
-    boolean maintenancePending) {
+    boolean maintenancePending,
+    String faultCode) {
 
   static TicketResponse from(OpenedTicket opened) {
     var ticket = opened.ticket();
@@ -28,6 +29,7 @@ record TicketResponse(
         ticket.getOpenedAt(),
         ticket.getSlaDueAt(),
         pending ? "IN_USE" : "MAINTENANCE",
-        pending);
+        pending,
+        ticket.getFaultCode());
   }
 }

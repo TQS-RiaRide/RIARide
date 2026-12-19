@@ -80,7 +80,12 @@ function ClosedTicket({ ticket }: { ticket: Ticket }) {
     <li className="ticket ticket-closed">
       <span className="num ticket-code">{ticket.vehicleCode}</span>
       <span className="ticket-main">
-        <span className="ticket-desc">{ticket.description}</span>
+        <span className="ticket-desc">
+          {ticket.description}
+          {ticket.batterySwapped && (
+            <span className="ticket-battery-badge">{t('history.batterySwapped')}</span>
+          )}
+        </span>
         <span className="ticket-sub ticket-note">
           {ticket.resolutionNote ?? t('history.noNote')}
         </span>

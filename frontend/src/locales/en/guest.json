@@ -232,7 +232,7 @@
     "slots_zero": "{{count}} free slots",
     "slots_one": "{{count}} free slot",
     "slots_other": "{{count}} free slots",
-    "item": "{{name}}: {{bikes}}, {{slots}}",
+    "item": "{{name}} {{short}}",
     "short": "{{bikes}} bikes · {{slots}} free",
     "kind": {
       "HOTEL": "Hotel",

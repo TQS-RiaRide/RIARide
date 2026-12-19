@@ -23,6 +23,11 @@ record VehicleCommandMessage(
     return new VehicleCommandMessage(vehicleCode, UUID.randomUUID().toString(), now, "LOCK", hubId);
   }
 
+  static VehicleCommandMessage swapBattery(String vehicleCode, Instant now) {
+    return new VehicleCommandMessage(
+        vehicleCode, UUID.randomUUID().toString(), now, "SWAP_BATTERY", null);
+  }
+
   String topic() {
     return "riaride/vehicles/" + vehicleCode + "/commands";
   }

@@ -72,14 +72,10 @@ public class HotelVehicleTypeRuleService {
   @Transactional
   public HotelRuleView change(UUID hotelId, Set<VehicleType> allowedTypes, HotelRuleEditor editor) {
     var validTypes = HotelVehicleTypeRule.requireValidAllowedTypes(allowedTypes);
-    var hotel =
-        hotels.findAll().stream()
-            .filter(h -> h.id().equals(hotelId))
-            .findFirst()
-            .orElseThrow(HotelNotFoundException::new);
-    if (!editor.canEdit(hotel.id())) {
+    if (!editor.canEdit(hotelId)) {
       throw new HotelRuleAccessDeniedException();
     }
+    var hotel = hotels.findById(hotelId).orElseThrow(HotelNotFoundException::new);
     var now = clock.instant();
     var rule =
         rules

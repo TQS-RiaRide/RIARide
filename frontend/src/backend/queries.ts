@@ -277,23 +277,44 @@ export function useAssignTicket() {
   });
 }
 
-/** The technician closes their ticket (RIA-94): it leaves their list, and the fleet changes. */
-export function useCloseTicket() {
+function useTicketResolutionMutation(
+  resolve: (
+    backend: ReturnType<typeof useBackend>,
+    ticketId: string,
+    note: string | undefined,
+  ) => Promise<Ticket>,
+) {
   const backend = useBackend();
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ ticketId, note }: { ticketId: string; note: string | undefined }) =>
-      backend.closeTicket(ticketId, note),
+      resolve(backend, ticketId, note),
     onSuccess: (ticket) => {
       client.setQueryData<Ticket[]>(keys.myTickets, (current) =>
         current?.filter((t) => t.id !== ticket.id),
       );
       void client.invalidateQueries({ queryKey: keys.myTickets });
       void client.invalidateQueries({ queryKey: keys.tickets });
+      void client.invalidateQueries({ queryKey: keys.closedTickets(true) });
+      void client.invalidateQueries({ queryKey: keys.closedTickets(false) });
       void client.invalidateQueries({ queryKey: keys.fleet });
       void client.invalidateQueries({ queryKey: keys.fleetDashboard });
     },
   });
+}
+
+/** The technician closes their ticket (RIA-94): it leaves their list, and the fleet changes. */
+export function useCloseTicket() {
+  return useTicketResolutionMutation((backend, ticketId, note) =>
+    backend.closeTicket(ticketId, note),
+  );
+}
+
+/** The technician records a battery swap on an open battery ticket (RIA-3822). */
+export function useSwapBattery() {
+  return useTicketResolutionMutation((backend, ticketId, note) =>
+    backend.swapBattery(ticketId, note),
+  );
 }
 
 export function useStays() {
