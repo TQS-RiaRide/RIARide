@@ -1,24 +1,18 @@
 package com.riaride.accounts.internal.domain;
 
+import com.riaride.UuidEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.Id;
-import jakarta.persistence.PostLoad;
-import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
-import jakarta.persistence.Transient;
 import java.time.LocalDate;
 import java.util.UUID;
-import org.springframework.data.domain.Persistable;
 
 /** A guest's stay at a hotel of the group, registered at check-in. */
 @Entity
 @Table(name = "stay")
-public class Stay implements Persistable<UUID> {
-
-  @Id private UUID id;
+public class Stay extends UuidEntity {
 
   @Column(name = "hotel_id", nullable = false, updatable = false)
   private UUID hotelId;
@@ -43,9 +37,6 @@ public class Stay implements Persistable<UUID> {
   @Column(name = "checked_out_early", nullable = false)
   private boolean checkedOutEarly;
 
-  // The id is assigned in the domain, so JPA cannot tell a new stay from an existing one.
-  @Transient private boolean isNew;
-
   /** Creates an empty stay for JPA. */
   protected Stay() {
     // for JPA
@@ -53,14 +44,13 @@ public class Stay implements Persistable<UUID> {
 
   private Stay(
       UUID hotelId, String guestName, StayCode stayCode, LocalDate checkIn, LocalDate checkOut) {
-    this.id = UUID.randomUUID();
+    super(UUID.randomUUID());
     this.hotelId = hotelId;
     this.guestName = guestName;
     this.stayCode = stayCode;
     this.checkIn = checkIn;
     this.checkOut = checkOut;
     this.status = StayStatus.ACTIVE;
-    this.isNew = true;
   }
 
   /**
@@ -147,22 +137,6 @@ public class Stay implements Persistable<UUID> {
    */
   public boolean hasStartedOn(LocalDate today) {
     return !today.isBefore(checkIn);
-  }
-
-  @Override
-  public UUID getId() {
-    return id;
-  }
-
-  @Override
-  public boolean isNew() {
-    return isNew;
-  }
-
-  @PostLoad
-  @PostPersist
-  void markNotNew() {
-    this.isNew = false;
   }
 
   public UUID getHotelId() {

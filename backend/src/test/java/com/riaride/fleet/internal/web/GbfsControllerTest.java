@@ -14,6 +14,7 @@ import com.riaride.fleet.internal.application.GbfsFeedService.Snapshot;
 import com.riaride.fleet.internal.application.GbfsFeedService.Station;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -151,7 +152,8 @@ class GbfsControllerTest {
     when(feed.snapshot())
         .thenReturn(
             new Snapshot(
-                NOW, List.of(new Station(FAROL, "Farol da Barra", 40.64, -8.75, 6, 0, 0, 6))));
+                NOW,
+                List.of(new Station(FAROL, "Farol da Barra", 40.64, -8.75, 6, 0, Map.of(), 0, 6))));
     var controller = new GbfsController(feed, PUBLIC_URL);
 
     var station = controller.stationStatus().data().stations().getFirst();
