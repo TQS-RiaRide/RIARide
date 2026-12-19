@@ -6,6 +6,7 @@ import { Icon } from '../../components/ui/ui';
 interface VehicleActionsProps {
   vehicle: FleetVehicle;
   onChangeStatus: (vehicle: FleetVehicle, status: VehicleStatus) => void;
+  onMoveBike: (vehicle: FleetVehicle) => void;
   onOpenTicket: (vehicle: FleetVehicle) => void;
 }
 
@@ -16,17 +17,26 @@ export function allowedChanges(status: VehicleStatus): VehicleStatus[] {
   return SETTABLE_STATUSES.filter((next) => next !== status);
 }
 
+/** Only an available bike or one in maintenance can be relocated to another hub (RIA-91, #329). */
+export function canMoveVehicle(vehicle: FleetVehicle): boolean {
+  return (
+    vehicle.id !== null && (vehicle.status === 'AVAILABLE' || vehicle.status === 'MAINTENANCE')
+  );
+}
+
 // The row menu. Its "Change status" submenu keeps a safe triangle: moving the pointer diagonally
 // from the item to the submenu does not close it on the way (Radix pointer grace area).
 export default function VehicleActions({
   vehicle,
   onChangeStatus,
+  onMoveBike,
   onOpenTicket,
 }: VehicleActionsProps) {
   const { t } = useTranslation('fleet');
   const { t: tui } = useTranslation('ui');
   const changes = allowedChanges(vehicle.status);
   const canChange = vehicle.id !== null && changes.length > 0;
+  const canMove = canMoveVehicle(vehicle);
 
   // Not modal (RIA-1094): a modal menu sets aria-hidden on the rest of the page, which stays
   // focusable (axe aria-hidden-focus). Escape and a click outside still close it.
@@ -70,6 +80,14 @@ export default function VehicleActions({
               </Menu.SubContent>
             </Menu.Portal>
           </Menu.Sub>
+          <Menu.Item
+            className="menu-item"
+            disabled={!canMove}
+            title={!canMove ? t('table.moveBikeDisabled') : undefined}
+            onSelect={() => onMoveBike(vehicle)}
+          >
+            {t('table.moveBike')}
+          </Menu.Item>
           <Menu.Item
             className="menu-item"
             disabled={vehicle.status === 'RETIRED'}

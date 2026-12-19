@@ -3,6 +3,7 @@ package com.riaride.trips.internal.application;
 import com.riaride.accounts.GuestDirectory;
 import com.riaride.fleet.VehicleReservations;
 import com.riaride.passes.PassUsage;
+import com.riaride.passes.UsageRules;
 import com.riaride.trips.internal.domain.Reservation;
 import com.riaride.trips.internal.domain.ReservationStatus;
 import com.riaride.trips.internal.domain.TripStatus;
@@ -38,6 +39,7 @@ public class BookBikeService {
 
   private final GuestDirectory guests;
   private final PassUsage passes;
+  private final UsageRules usageRules;
   private final VehicleReservations vehicles;
   private final ReservationRepository reservations;
   private final TripRepository trips;
@@ -52,6 +54,7 @@ public class BookBikeService {
   public BookBikeService(
       GuestDirectory guests,
       PassUsage passes,
+      UsageRules usageRules,
       VehicleReservations vehicles,
       ReservationRepository reservations,
       TripRepository trips,
@@ -59,6 +62,7 @@ public class BookBikeService {
       TripsProperties properties) {
     this.guests = guests;
     this.passes = passes;
+    this.usageRules = usageRules;
     this.vehicles = vehicles;
     this.reservations = reservations;
     this.trips = trips;
@@ -97,6 +101,10 @@ public class BookBikeService {
             .filter(reservation -> isStillHeld(reservation, now));
     if (held.isPresent()) {
       throw new ReservationAlreadyHeldException();
+    }
+    var vehicleType = vehicles.requireTypeByCode(command.vehicleCode());
+    if (!usageRules.isVehicleTypeAllowed(guest.hotelId(), vehicleType)) {
+      throw new VehicleTypeNotAllowedException(vehicleType);
     }
     var bike = vehicles.reserve(command.vehicleCode());
     try {

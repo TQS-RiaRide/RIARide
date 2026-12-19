@@ -7,6 +7,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import com.riaride.fleet.VehicleType;
 import com.riaride.fleet.internal.application.GbfsFeedService.Place;
 import com.riaride.fleet.internal.application.GbfsFeedService.Station;
 import com.riaride.fleet.internal.domain.BatteryLevel;
@@ -15,13 +16,13 @@ import com.riaride.fleet.internal.domain.Hub;
 import com.riaride.fleet.internal.domain.HubKind;
 import com.riaride.fleet.internal.domain.Vehicle;
 import com.riaride.fleet.internal.domain.VehicleStatus;
-import com.riaride.fleet.internal.domain.VehicleType;
 import com.riaride.fleet.internal.persistence.HubRepository;
 import com.riaride.fleet.internal.persistence.VehicleRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 // Unit test (Surefire): the hubs and bikes behind the public GBFS feed (RIA-1116). A bike is
@@ -72,8 +73,26 @@ class GbfsFeedServiceTest {
     // Ordered by name: Centro Histórico, then Farol da Barra.
     assertThat(snapshot.stations())
         .containsExactly(
-            new Station(centro.getId(), "Centro Histórico", 40.64, -8.65, 4, 0, 0, 4),
-            new Station(farol.getId(), "Farol da Barra", 40.6431, -8.7476, 6, 2, 3, 1));
+            new Station(
+                centro.getId(),
+                "Centro Histórico",
+                40.64,
+                -8.65,
+                4,
+                0,
+                Map.of(VehicleType.E_BIKE, 0, VehicleType.E_SCOOTER, 0),
+                0,
+                4),
+            new Station(
+                farol.getId(),
+                "Farol da Barra",
+                40.6431,
+                -8.7476,
+                6,
+                2,
+                Map.of(VehicleType.E_BIKE, 2, VehicleType.E_SCOOTER, 0),
+                3,
+                1));
   }
 
   @Requirement("RIA-53")

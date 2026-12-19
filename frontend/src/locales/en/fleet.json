@@ -53,6 +53,8 @@
     "noHub": "No hub",
     "actionsFor": "Actions for {{code}}",
     "changeStatus": "Change status",
+    "moveBike": "Move bike",
+    "moveBikeDisabled": "Only available or maintenance bikes can be moved.",
     "openTicket": "Open a ticket",
     "emptyTitle": "No bikes yet",
     "emptyBody": "Register bikes at a hub to see them here.",
@@ -64,7 +66,12 @@
     "lock": {
       "LOCKED": "Locked",
       "UNLOCKED": "Unlocked"
-    }
+    },
+    "type": {
+      "E_BIKE": "E-bike",
+      "E_SCOOTER": "E-scooter"
+    },
+    "typeLabel": "Type"
   },
   "status": {
     "changed": "{{code}} is now {{status}}.",
@@ -113,6 +120,23 @@
       "full": "This hub has no free slot. Choose another hub.",
       "taken": "Another bike already has this code.",
       "invalid": "Use letters, digits and hyphens, for example EB-701."
+    },
+    "type": "Vehicle type"
+  },
+  "moveBike": {
+    "title": "Move {{code}}",
+    "from": "Currently at {{hub}}.",
+    "fromNone": "Currently at no hub.",
+    "hub": "Destination hub",
+    "hubOption_one": "{{name}} · {{count}} free slot",
+    "hubOption_other": "{{name}} · {{count}} free slots",
+    "noRoom": "Every other hub is full. Free a slot or register a hub first.",
+    "submit": "Move bike",
+    "done": "{{code}} moved to {{hub}}.",
+    "errors": {
+      "full": "This hub has no free slot. Choose another hub.",
+      "notMovable": "This bike cannot be moved in its current state.",
+      "notFound": "The bike or hub no longer exists."
     }
   },
   "manageHubs": {

@@ -3,7 +3,8 @@
 
 export type PassType = 'ONE_DAY' | 'THREE_DAY' | 'STAY';
 export type PassStatus = 'PENDING' | 'INACTIVE' | 'ACTIVE' | 'CLOSED';
-export type VehicleType = 'E_BIKE';
+export type VehicleType = 'E_BIKE' | 'E_SCOOTER';
+export const VEHICLE_TYPES: readonly VehicleType[] = ['E_BIKE', 'E_SCOOTER'];
 export type VehicleStatus = 'AVAILABLE' | 'RESERVED' | 'IN_USE' | 'MAINTENANCE' | 'RETIRED';
 export type HubKind = 'HOTEL' | 'TOURIST_SPOT';
 export type TripStatus = 'STARTING' | 'IN_USE' | 'FAILED' | 'ENDED';
@@ -331,6 +332,14 @@ export interface Reservation {
 export interface UsageRule {
   maxTripDurationMinutes: number;
   effectiveFrom: string;
+}
+
+/** Allowed vehicle types for a hotel (RIA-3823, BR14). */
+export interface HotelVehicleTypeRule {
+  hotelId: string;
+  hotelName: string;
+  allowedTypes: VehicleType[];
+  updatedAt: string;
 }
 
 /** How full a hub is, as the backend's HubOccupancyRule classifies it (RIA-120). */

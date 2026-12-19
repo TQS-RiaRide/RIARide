@@ -6,6 +6,7 @@ import type {
   FleetDashboard,
   FleetVehicle,
   GuestStay,
+  HotelVehicleTypeRule,
   Hub,
   HubCapacity,
   HubVehicle,
@@ -30,6 +31,7 @@ import type {
   UsageRule,
   Vehicle,
   VehicleStatus,
+  VehicleType,
 } from './types';
 
 export type DataMode = 'live' | 'demo';
@@ -69,7 +71,7 @@ export interface Backend {
   ): Promise<Pass>;
 
   hubs(): Promise<Hub[]>;
-  hubVehicles(hubId: string): Promise<HubVehicle[]>;
+  hubVehicles(hubId: string, type?: VehicleType): Promise<HubVehicle[]>;
 
   /** Books a bike in advance; it is held for the guest for 15 minutes (RIA-90, BR11). */
   bookBike(vehicleCode: string): Promise<Reservation>;
@@ -79,6 +81,8 @@ export interface Backend {
   startTrip(vehicleCode: string): Promise<Trip>;
   trip(id: string): Promise<Trip>;
   endTrip(id: string, hubId: string): Promise<Trip>;
+  /** The guest reports a problem with the bike of this trip, in use or just ended (RIA-133). */
+  reportProblem(tripId: string, description: string): Promise<void>;
   myTrips(): Promise<Trip[]>;
 
   fleet(): Promise<FleetVehicle[]>;
@@ -95,8 +99,17 @@ export interface Backend {
   usageRule(): Promise<UsageRule>;
   /** Applies to trips that start from now on; a trip in progress keeps its rule. */
   changeUsageRule(maxTripDurationMinutes: number): Promise<UsageRule>;
-  registerVehicle(hubId: string, code: string): Promise<Vehicle>;
+  /** Per-hotel allowed vehicle types visible to the logged-in manager or admin (RIA-3823, BR14). */
+  hotelVehicleTypeRules(): Promise<HotelVehicleTypeRule[]>;
+  /** Updates the allowed vehicle types for a hotel (at least one required, RIA-3823, BR14). */
+  changeHotelVehicleTypeRule(
+    hotelId: string,
+    allowedTypes: VehicleType[],
+  ): Promise<HotelVehicleTypeRule>;
+  registerVehicle(hubId: string, code: string, type?: VehicleType): Promise<Vehicle>;
   changeVehicleStatus(vehicleId: string, status: VehicleStatus): Promise<Vehicle>;
+  /** An operator or admin moves a docked bike to another hub with a free slot (RIA-91, #329). */
+  relocateVehicle(vehicleId: string, hubId: string): Promise<Vehicle>;
 
   tickets(): Promise<Ticket[]>;
   openTicket(request: OpenTicketRequest): Promise<Ticket>;

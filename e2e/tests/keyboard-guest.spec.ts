@@ -35,20 +35,20 @@ test.describe('Book and start with the keyboard only @RIA-90', { annotation: STO
     await logIn(page, rider.guest.email, rider.guest.password);
 
     const hubTab = page.getByRole('tab', { name: new RegExp(`^${hub.name}`) });
-    // Each hub tab is a Tab stop (the list has no arrow-key handling), and other tests leave many.
-    await tabTo(page, hubTab);
-    await page.keyboard.press('Enter');
+    // WAI-ARIA tabs: only the selected tab is a Tab stop; ArrowRight moves along the list.
+    await tabTo(page, page.getByRole('tab', { selected: true }));
+    for (let step = 0; step < 1000; step += 1) {
+      if (await hubTab.evaluate((element) => element === document.activeElement)) break;
+      await page.keyboard.press('ArrowRight');
+    }
+    await expect(hubTab).toBeFocused();
+    await expect(hubTab).toHaveAttribute('aria-selected', 'true');
 
     const book = page.getByRole('button', { name: new RegExp(`^Book ${codes[0]}`) });
     await tabTo(page, book);
     await page.keyboard.press('Enter');
     await expect(page.getByText(new RegExp(`${codes[0]}[\\s\\S]*15 min`))).toBeVisible();
 
-    // Known finding (exploratory, RIA-133): while the "held for you" toast is shown (6 s), Tab
-    // alternates between the last nav tab and the toast and never reaches Unlock; it moves on
-    // once the toast closes. The test waits for that, so the flow after it is still covered.
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 10_000 });
-    await expect(page.locator('[data-sonner-toast]')).toBeHidden();
     const unlock = page.getByRole('button', { name: `Unlock ${codes[0]}` });
     await tabTo(page, unlock);
     await page.keyboard.press('Enter');

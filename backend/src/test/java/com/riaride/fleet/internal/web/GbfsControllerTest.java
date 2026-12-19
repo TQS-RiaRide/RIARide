@@ -10,8 +10,11 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.fleet.internal.application.GbfsFeedService;
 import com.riaride.fleet.internal.application.GbfsFeedService.Place;
 import com.riaride.fleet.internal.application.GbfsFeedService.Places;
+import com.riaride.fleet.internal.application.GbfsFeedService.Snapshot;
+import com.riaride.fleet.internal.application.GbfsFeedService.Station;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -103,5 +106,64 @@ class GbfsControllerTest {
     controller.stationInformation();
 
     verify(feed, never()).snapshot();
+  }
+
+  @Requirement("RIA-53")
+  @Test
+  void shouldExposeTtlAndLastUpdatedOnEveryFeed() {
+    when(feed.now()).thenReturn(NOW);
+    when(feed.places()).thenReturn(new Places(NOW, List.of()));
+    when(feed.snapshot()).thenReturn(new Snapshot(NOW, List.of()));
+    var controller = new GbfsController(feed, PUBLIC_URL);
+
+    assertThat(controller.discovery().ttl()).isEqualTo(GbfsController.TTL);
+    assertThat(controller.discovery().lastUpdated()).isEqualTo(NOW.toString());
+    assertThat(controller.systemInformation().ttl()).isEqualTo(GbfsController.TTL);
+    assertThat(controller.systemInformation().lastUpdated()).isEqualTo(NOW.toString());
+    assertThat(controller.vehicleTypes().ttl()).isEqualTo(GbfsController.TTL);
+    assertThat(controller.vehicleTypes().lastUpdated()).isEqualTo(NOW.toString());
+    assertThat(controller.stationInformation().ttl()).isEqualTo(GbfsController.TTL);
+    assertThat(controller.stationInformation().lastUpdated()).isEqualTo(NOW.toString());
+    assertThat(controller.stationStatus().ttl()).isEqualTo(GbfsController.STATUS_TTL);
+    assertThat(controller.stationStatus().lastUpdated()).isEqualTo(NOW.toString());
+  }
+
+  @Requirement("RIA-53")
+  @Test
+  void shouldReturnEmptyStationsWhenNoHubsExist() {
+    when(feed.places()).thenReturn(new Places(NOW, List.of()));
+    when(feed.snapshot()).thenReturn(new Snapshot(NOW, List.of()));
+    var controller = new GbfsController(feed, PUBLIC_URL);
+
+    var information = controller.stationInformation();
+    var status = controller.stationStatus();
+
+    assertThat(information.data().stations()).isEmpty();
+    assertThat(information.ttl()).isEqualTo(GbfsController.TTL);
+    assertThat(information.lastUpdated()).isEqualTo(NOW.toString());
+    assertThat(status.data().stations()).isEmpty();
+    assertThat(status.ttl()).isEqualTo(GbfsController.STATUS_TTL);
+    assertThat(status.lastUpdated()).isEqualTo(NOW.toString());
+  }
+
+  @Requirement("RIA-53")
+  @Test
+  void shouldReportAnEmptyHubAsRentingAndReturningWithAllDocksFree() {
+    when(feed.snapshot())
+        .thenReturn(
+            new Snapshot(
+                NOW,
+                List.of(new Station(FAROL, "Farol da Barra", 40.64, -8.75, 6, 0, Map.of(), 0, 6))));
+    var controller = new GbfsController(feed, PUBLIC_URL);
+
+    var station = controller.stationStatus().data().stations().getFirst();
+
+    assertThat(station.numVehiclesAvailable()).isZero();
+    assertThat(station.numVehiclesDisabled()).isZero();
+    assertThat(station.numDocksAvailable()).isEqualTo(6);
+    assertThat(station.isInstalled()).isTrue();
+    assertThat(station.isRenting()).isTrue();
+    assertThat(station.isReturning()).isTrue();
+    assertThat(station.lastReported()).isEqualTo(NOW.toString());
   }
 }

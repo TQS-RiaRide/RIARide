@@ -4,6 +4,7 @@ import com.riaride.fleet.FaultHandling;
 import com.riaride.fleet.ServiceReturn;
 import com.riaride.fleet.VehicleBatteryTooLowException;
 import com.riaride.fleet.VehicleNotBookableException;
+import com.riaride.fleet.VehicleType;
 import com.riaride.telemetry.VehicleTelemetryReceived;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -265,6 +266,27 @@ public class Vehicle implements Persistable<UUID> {
     if (target == VehicleStatus.RETIRED) {
       this.hubId = null;
     }
+  }
+
+  /**
+   * Moves the docked vehicle to another hub (RIA-133, redistribution).
+   *
+   * <p>Only an available vehicle, or one in maintenance (a broken bike goes to the workshop hub),
+   * can be moved: a reserved one is held for a guest, one in use is not docked, a retired one is
+   * out of the network. Asking for the hub it is at changes nothing. Whether the hub has a free
+   * slot needs the other vehicles, so RelocateVehicleService checks it.
+   *
+   * @throws IllegalArgumentException when the hub id is null
+   * @throws VehicleNotRelocatableException when the vehicle is reserved, in use or retired
+   */
+  public void relocateTo(UUID targetHubId) {
+    if (targetHubId == null) {
+      throw new IllegalArgumentException("A bike is moved to a hub");
+    }
+    if (status != VehicleStatus.AVAILABLE && status != VehicleStatus.MAINTENANCE) {
+      throw new VehicleNotRelocatableException();
+    }
+    this.hubId = targetHubId;
   }
 
   /**

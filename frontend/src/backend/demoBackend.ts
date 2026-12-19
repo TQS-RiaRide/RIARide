@@ -33,6 +33,7 @@ import {
   ASSIGNABLE_ROLES,
   type Account,
   type FleetVehicle,
+  type HotelVehicleTypeRule,
   type OccupancyLevel,
   type Hub,
   type HubVehicle,
@@ -87,6 +88,7 @@ interface DemoState {
   pass: Pass | null;
   reservation: Reservation | null;
   usageRule: UsageRule;
+  hotelVehicleTypeRules: HotelVehicleTypeRule[];
   trips: Trip[];
   tickets: Ticket[];
   stays: Stay[];
@@ -128,6 +130,12 @@ export function createDemoBackend({
     pass: null,
     reservation: null,
     usageRule: { maxTripDurationMinutes: DEFAULT_TRIP_MINUTES, effectiveFrom: at() },
+    hotelVehicleTypeRules: HOTELS.map((hotel) => ({
+      hotelId: hotel.id,
+      hotelName: hotel.name,
+      allowedTypes: ['E_BIKE', 'E_SCOOTER'],
+      updatedAt: at(),
+    })),
     trips: demoTrips(now()).map(parseTrip),
     tickets: demoTickets(now()).map(parseTicket),
     stays: demoStays(now()).map(parseStay),
@@ -268,11 +276,11 @@ export function createDemoBackend({
 
     hubs: () => settle(() => [...state.hubs]),
 
-    hubVehicles(hubId) {
+    hubVehicles(hubId, type) {
       return settle(() => {
         find(state.hubs, hubId, 'Hub');
         return state.vehicles
-          .filter((v) => v.hubId === hubId && v.status !== 'RETIRED')
+          .filter((v) => v.hubId === hubId && v.status !== 'RETIRED' && (!type || v.type === type))
           .map(toHubVehicle);
       });
     },
@@ -280,6 +288,11 @@ export function createDemoBackend({
     bookBike(vehicleCode) {
       return settle(() => {
         const vehicle = vehicleByCode(vehicleCode);
+        const guestHotel = HOTELS[0];
+        const rule = state.hotelVehicleTypeRules.find((r) => r.hotelId === guestHotel?.id);
+        if (rule && !rule.allowedTypes.includes(vehicle.type)) {
+          throw conflict('Vehicle type not allowed');
+        }
         setVehicle({ ...vehicle, status: 'RESERVED' });
         state.reservation = {
           id: crypto.randomUUID(),
@@ -298,6 +311,11 @@ export function createDemoBackend({
     startTrip(vehicleCode) {
       return settle(() => {
         const vehicle = vehicleByCode(vehicleCode);
+        const guestHotel = HOTELS[0];
+        const rule = state.hotelVehicleTypeRules.find((r) => r.hotelId === guestHotel?.id);
+        if (rule && !rule.allowedTypes.includes(vehicle.type)) {
+          throw conflict('Vehicle type not allowed');
+        }
         state.reservation = null;
         setVehicle({ ...vehicle, status: 'IN_USE', hubId: null });
         const trip: Trip = {
@@ -325,6 +343,12 @@ export function createDemoBackend({
         const ended: Trip = { ...trip, status: 'ENDED', endedAt: at(), endHubId: hubId };
         state.trips = replace(state.trips, ended);
         return ended;
+      });
+    },
+
+    reportProblem(tripId) {
+      return settle(() => {
+        find(state.trips, tripId, 'Trip');
       });
     },
 
@@ -361,6 +385,34 @@ export function createDemoBackend({
       return settle(() => {
         state.usageRule = { maxTripDurationMinutes, effectiveFrom: at() };
         return state.usageRule;
+      });
+    },
+
+    hotelVehicleTypeRules: () => settle(() => state.hotelVehicleTypeRules.map((r) => ({ ...r }))),
+
+    changeHotelVehicleTypeRule(hotelId, allowedTypes) {
+      return settle(() => {
+        if (!allowedTypes.length) {
+          throw new ProblemError(
+            400,
+            'Invalid rule of use',
+            'At least one vehicle type must be allowed.',
+            [],
+          );
+        }
+        const existing = state.hotelVehicleTypeRules.find((r) => r.hotelId === hotelId);
+        if (!existing) {
+          throw new ProblemError(404, 'Hotel not found', 'No hotel has that id.', []);
+        }
+        const updated: HotelVehicleTypeRule = {
+          ...existing,
+          allowedTypes: [...allowedTypes],
+          updatedAt: at(),
+        };
+        state.hotelVehicleTypeRules = state.hotelVehicleTypeRules.map((r) =>
+          r.hotelId === hotelId ? updated : r,
+        );
+        return updated;
       });
     },
 
@@ -407,12 +459,12 @@ export function createDemoBackend({
       });
     },
 
-    registerVehicle(hubId, code) {
+    registerVehicle(hubId, code, type = 'E_BIKE') {
       return settle(() => {
         const vehicle: Vehicle = {
           id: crypto.randomUUID(),
           code: code.trim().toUpperCase(),
-          type: 'E_BIKE',
+          type,
           status: 'AVAILABLE',
           hubId,
           batteryPct: 100,
@@ -432,6 +484,35 @@ export function createDemoBackend({
           hubId: status === 'RETIRED' ? null : vehicle.hubId,
         };
         setVehicle(next, status === 'AVAILABLE');
+        return next;
+      });
+    },
+
+    relocateVehicle(vehicleId, hubId) {
+      return settle(() => {
+        const vehicle = find(state.vehicles, vehicleId, 'Vehicle');
+        if (vehicle.hubId === hubId) return vehicle;
+        const target = find(state.hubs, hubId, 'Hub');
+        if (vehicle.status !== 'AVAILABLE' && vehicle.status !== 'MAINTENANCE') {
+          throw conflict('Bike cannot be moved');
+        }
+        if (target.freeSlots <= 0) {
+          throw conflict('Hub full');
+        }
+        const sourceId = vehicle.hubId;
+        state.hubs = state.hubs.map((hub) => {
+          if (hub.id === sourceId) {
+            const dockedBikes = Math.max(hub.dockedBikes - 1, 0);
+            return { ...hub, dockedBikes, freeSlots: Math.max(hub.capacity - dockedBikes, 0) };
+          }
+          if (hub.id === hubId) {
+            const dockedBikes = hub.dockedBikes + 1;
+            return { ...hub, dockedBikes, freeSlots: Math.max(hub.capacity - dockedBikes, 0) };
+          }
+          return hub;
+        });
+        const next: Vehicle = { ...vehicle, hubId };
+        setVehicle(next, state.bookable.get(vehicle.code) ?? false);
         return next;
       });
     },

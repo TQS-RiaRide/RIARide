@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.accounts.GuestDirectory;
 import com.riaride.fleet.ReservedVehicle;
+import com.riaride.fleet.VehicleType;
 import com.riaride.trips.internal.domain.Reservation;
 import com.riaride.trips.internal.domain.Trip;
 import com.riaride.trips.internal.persistence.TripRepository;
@@ -41,7 +42,7 @@ class TripQueryServiceTest {
     var reservation =
         Reservation.hold(
             PASS,
-            new ReservedVehicle(UUID.randomUUID(), "EB-301", UUID.randomUUID()),
+            new ReservedVehicle(UUID.randomUUID(), "EB-301", VehicleType.E_BIKE, UUID.randomUUID()),
             NOW,
             Duration.ofMinutes(15));
     return Trip.requestStart(reservation, GUEST, NOW);

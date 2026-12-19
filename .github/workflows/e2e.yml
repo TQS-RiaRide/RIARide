@@ -110,6 +110,10 @@ jobs:
         working-directory: e2e
         run: npm run typecheck
 
+      - name: MQTT contract tests
+        working-directory: e2e
+        run: npm run test:contracts
+
       # Two runs, so the tests of group-wide settings (base prices, rules of use) run alone and
       # after the others, and still run when another test fails: some fail on purpose until
       # their bug is fixed or their story is merged. Either run failing fails the job.
