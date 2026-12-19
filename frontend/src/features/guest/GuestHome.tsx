@@ -232,8 +232,12 @@ export default function GuestHome() {
                 type="button"
                 role="tab"
                 aria-selected={h.id === hubId}
-                // One Tab stop for the list (the selected tab); the arrow keys move along it.
-                tabIndex={h.id === hubId ? 0 : -1}
+                // One Tab stop for the list (the selected tab, or the first if ?hub= matches none).
+                tabIndex={
+                  h.id === hubId || (!hubs.data?.some((x) => x.id === hubId) && index === 0)
+                    ? 0
+                    : -1
+                }
                 className="hub-chip"
                 onClick={() =>
                   setParams({ hub: h.id }, { replace: true, preventScrollReset: true })

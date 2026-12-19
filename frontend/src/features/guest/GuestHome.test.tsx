@@ -60,6 +60,13 @@ describe('GuestHome', () => {
     expect(tabs[tabs.length - 1]).toHaveFocus();
   });
 
+  it('keeps the first hub tab in the Tab order when ?hub= matches no hub', async () => {
+    await renderApp({ path: '/guest?hub=unknown', user: 'guest' });
+    const first = await hubTab(/Marés Centro/);
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.filter((tab) => tab.tabIndex === 0)).toEqual([first]);
+  });
+
   it('shows the anonymous greeting when the user has no name', async () => {
     await renderApp({
       path: '/guest',
