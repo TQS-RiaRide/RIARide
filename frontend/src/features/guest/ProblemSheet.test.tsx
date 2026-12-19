@@ -11,6 +11,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   window.localStorage.clear();
 });
@@ -82,7 +83,33 @@ describe('ProblemSheet', () => {
     });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Send report' }));
 
-    expect(await within(sheet).findByRole('alert')).toBeInTheDocument();
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent(
+      'You already reported a problem with this trip. The operator has it.',
+    );
+    expect(screen.getByRole('dialog', { name: 'Report a problem' })).toBeInTheDocument();
+  });
+
+  it('explains when the 30-minute report window has passed', async () => {
+    const { backend, tripId } = await ridingBackend();
+    const refused = new ProblemError(
+      409,
+      'Problem not reportable',
+      'The report window has closed.',
+      [],
+    );
+    const sheet = await openProblemSheet(
+      { ...backend, reportProblem: () => Promise.reject(refused) },
+      tripId,
+    );
+
+    fireEvent.change(within(sheet).getByLabelText('What is wrong?'), {
+      target: { value: 'Flat tyre' },
+    });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Send report' }));
+
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent(
+      'Problems can only be reported during a trip or within 30 minutes after it ends.',
+    );
     expect(screen.getByRole('dialog', { name: 'Report a problem' })).toBeInTheDocument();
   });
 
@@ -98,6 +125,92 @@ describe('ProblemSheet', () => {
     await renderApp({ path: `/guest/trips/${trip.id}`, user: 'guest', backend });
 
     expect(await screen.findByText('Unlocking…')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Report a problem' })).not.toBeInTheDocument();
+  });
+
+  it('offers no report for a trip that failed to unlock', async () => {
+    const demo = createDemoBackend({ latencyMs: 0 });
+    await demo.buyPass('STAY', 'pm_card_visa', 'key-1');
+    const trip = await demo.startTrip('EB-401');
+    const backend: Backend = {
+      ...demo,
+      trip: () => Promise.resolve({ ...trip, status: 'FAILED', startedAt: null }),
+    };
+
+    await renderApp({ path: `/guest/trips/${trip.id}`, user: 'guest', backend });
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Report a problem' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the report button at exactly 30 minutes after the trip ended', async () => {
+    const endedAt = Date.parse('2026-12-19T10:00:00.000Z');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(endedAt + 30 * 60 * 1000);
+    const demo = createDemoBackend({ latencyMs: 0 });
+    await demo.buyPass('STAY', 'pm_card_visa', 'key-1');
+    const trip = await demo.startTrip('EB-401');
+    const backend: Backend = {
+      ...demo,
+      trip: () =>
+        Promise.resolve({
+          ...trip,
+          status: 'ENDED',
+          startedAt: new Date(endedAt - 10 * 60 * 1000).toISOString(),
+          endedAt: new Date(endedAt).toISOString(),
+        }),
+    };
+
+    await renderApp({ path: `/guest/trips/${trip.id}`, user: 'guest', backend });
+
+    expect(await screen.findByRole('button', { name: 'Report a problem' })).toBeInTheDocument();
+  });
+
+  it('hides the report button 1 ms after the 30-minute window ends', async () => {
+    const endedAt = Date.parse('2026-12-19T10:00:00.000Z');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(endedAt + 30 * 60 * 1000 + 1);
+    const demo = createDemoBackend({ latencyMs: 0 });
+    await demo.buyPass('STAY', 'pm_card_visa', 'key-1');
+    const trip = await demo.startTrip('EB-401');
+    const backend: Backend = {
+      ...demo,
+      trip: () =>
+        Promise.resolve({
+          ...trip,
+          status: 'ENDED',
+          startedAt: new Date(endedAt - 10 * 60 * 1000).toISOString(),
+          endedAt: new Date(endedAt).toISOString(),
+        }),
+    };
+
+    await renderApp({ path: `/guest/trips/${trip.id}`, user: 'guest', backend });
+
+    expect(await screen.findByRole('heading', { level: 1, name: /Ended/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Report a problem' })).not.toBeInTheDocument();
+  });
+
+  it('hides the report button 1 second after the 30-minute window ends', async () => {
+    const endedAt = Date.parse('2026-12-19T10:00:00.000Z');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(endedAt + 30 * 60 * 1000 + 1000);
+    const demo = createDemoBackend({ latencyMs: 0 });
+    await demo.buyPass('STAY', 'pm_card_visa', 'key-1');
+    const trip = await demo.startTrip('EB-401');
+    const backend: Backend = {
+      ...demo,
+      trip: () =>
+        Promise.resolve({
+          ...trip,
+          status: 'ENDED',
+          startedAt: new Date(endedAt - 10 * 60 * 1000).toISOString(),
+          endedAt: new Date(endedAt).toISOString(),
+        }),
+    };
+
+    await renderApp({ path: `/guest/trips/${trip.id}`, user: 'guest', backend });
+
+    expect(await screen.findByRole('heading', { level: 1, name: /Ended/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Report a problem' })).not.toBeInTheDocument();
   });
 });

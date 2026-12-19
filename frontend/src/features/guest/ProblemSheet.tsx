@@ -14,6 +14,11 @@ interface ProblemSheetProps {
 
 const MAX_DESCRIPTION = 500;
 
+const PROBLEM_ERRORS = {
+  '409:Problem already reported': 'guest:problem.alreadyReported',
+  '409:Problem not reportable': 'guest:problem.notReportable',
+};
+
 // The guest tells the operator what is wrong with the bike of this trip, while riding or just
 // after (RIA-133). The bike is the trip's: the guest never names another one.
 export default function ProblemSheet({
@@ -74,7 +79,7 @@ export default function ProblemSheet({
         </div>
         {report.isError && (
           <p role="alert" className="field-error">
-            {errorText(report.error)}
+            {errorText(report.error, PROBLEM_ERRORS)}
           </p>
         )}
         <Button

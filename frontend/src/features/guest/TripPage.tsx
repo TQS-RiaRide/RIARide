@@ -16,6 +16,15 @@ import './guest.css';
 
 export const INCLUDED_SECONDS = 3 * 3600; // BR7
 
+// Matches backend ReportProblemService.REPORT_WINDOW (Duration.ofMinutes(30)).
+export const PROBLEM_REPORT_WINDOW_MS = 30 * 60 * 1000;
+
+export function canReportProblem(trip: Trip, now: number): boolean {
+  if (trip.status === 'IN_USE') return true;
+  if (trip.status !== 'ENDED' || !trip.endedAt) return false;
+  return now <= Date.parse(trip.endedAt) + PROBLEM_REPORT_WINDOW_MS;
+}
+
 // The time included before overtime: up to when the backend says overtime starts (RIA-88), the
 // earliest of the rule of use, the pass expiry and the end of the stay; 3 h when it does not say.
 function includedSeconds(trip: Trip): number {
@@ -177,7 +186,7 @@ export default function TripPage() {
         </Button>
       )}
 
-      {(current.status === 'IN_USE' || current.status === 'ENDED') && (
+      {canReportProblem(current, now) && (
         <Button variant="ghost" className="trip-problem-btn" onClick={() => setProblemOpen(true)}>
           {t('trip.reportProblem')}
         </Button>

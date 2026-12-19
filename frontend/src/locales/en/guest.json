@@ -253,6 +253,8 @@
     "label": "What is wrong?",
     "placeholder": "e.g. The brake squeals",
     "submit": "Send report",
-    "done": "Thank you. The operator has your report."
+    "done": "Thank you. The operator has your report.",
+    "alreadyReported": "You already reported a problem with this trip. The operator has it.",
+    "notReportable": "Problems can only be reported during a trip or within 30 minutes after it ends."
   }
 }
