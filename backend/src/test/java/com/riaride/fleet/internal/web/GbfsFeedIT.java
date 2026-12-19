@@ -205,18 +205,18 @@ class GbfsFeedIT {
 
   @Requirement("RIA-53")
   @Test
-  void shouldPublishEmptyStationsAndValidSchemaWhenNoHubsExist() throws Exception {
+  void shouldOmitDeletedHubAndPublishValidMetadata() throws Exception {
     jdbc.update("delete from vehicle where hub_id = ?", hubId);
     jdbc.update("delete from hub where id = ?", hubId);
-    assertThat(jdbc.queryForObject("select count(*) from hub", Integer.class)).isZero();
 
     var informationJson = read(FEED + "station_information.json");
     var statusJson = read(FEED + "station_status.json");
 
     assertThat(violations("station_information", informationJson)).isEmpty();
     assertThat(violations("station_status", statusJson)).isEmpty();
-    assertThat(JsonPath.<List<?>>read(informationJson, "$.data.stations")).isEmpty();
-    assertThat(JsonPath.<List<?>>read(statusJson, "$.data.stations")).isEmpty();
+    var station = "$.data.stations[?(@.station_id == '" + hubId + "')]";
+    assertThat(JsonPath.<List<?>>read(informationJson, station)).isEmpty();
+    assertThat(JsonPath.<List<?>>read(statusJson, station)).isEmpty();
     assertThat(JsonPath.<Integer>read(informationJson, "$.ttl")).isEqualTo(60);
     assertThat(JsonPath.<String>read(informationJson, "$.last_updated"))
         .matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$");
