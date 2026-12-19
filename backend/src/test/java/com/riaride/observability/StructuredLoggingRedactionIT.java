@@ -5,14 +5,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.matchesPattern;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.OutputStreamAppender;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.riaride.TestcontainersConfiguration;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.logging.logback.StructuredLogEncoder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
-import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 
@@ -21,12 +25,10 @@ import org.springframework.context.annotation.Import;
 @SpringBootTest(
     webEnvironment = WebEnvironment.RANDOM_PORT,
     properties = {
-      "logging.structured.format.console=ecs",
       "logging.level.com.riaride=DEBUG",
       "logging.level.org.springframework.web.servlet.DispatcherServlet=DEBUG",
     })
 @Import(TestcontainersConfiguration.class)
-@ExtendWith(OutputCaptureExtension.class)
 class StructuredLoggingRedactionIT {
 
   private static final ObjectMapper JSON = new ObjectMapper();
@@ -40,40 +42,62 @@ class StructuredLoggingRedactionIT {
 
   @Requirement("RIA-175")
   @Test
-  void shouldWriteEcsJsonLogsWithoutPersonalDataOrTokens(CapturedOutput output) throws Exception {
-    String signUpTraceId =
-        given()
-            .port(port)
-            .contentType("application/json")
-            .body(
-                """
-                {"email": "%s", "password": "%s", "stayCode": "%s", "locale": "pt"}
-                """
-                    .formatted(EMAIL, PASSWORD, STAY_CODE))
-            .when()
-            .post("/api/v1/guests")
-            .then()
-            .statusCode(422)
-            .contentType("application/problem+json")
-            .body("traceId", matchesPattern(ObservabilityIT.TRACE_ID))
-            .extract()
-            .path("traceId");
+  void shouldWriteEcsJsonLogsWithoutPersonalDataOrTokens() throws Exception {
+    Logger root = (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+    var context = root.getLoggerContext();
+    var encoder = new StructuredLogEncoder();
+    encoder.setContext(context);
+    encoder.setFormat("ecs");
+    encoder.start();
+    var buffer = new ByteArrayOutputStream();
+    var appender = new OutputStreamAppender<ILoggingEvent>();
+    appender.setContext(context);
+    appender.setEncoder(encoder);
+    appender.setOutputStream(buffer);
+    appender.start();
 
-    String authTraceId =
-        given()
-            .port(port)
-            .header("Authorization", "Bearer " + BEARER_TOKEN)
-            .when()
-            .get("/api/v1/me")
-            .then()
-            .statusCode(401)
-            .contentType("application/problem+json")
-            .body("traceId", matchesPattern(ObservabilityIT.TRACE_ID))
-            .extract()
-            .path("traceId");
-    assertThat(authTraceId).matches(ObservabilityIT.TRACE_ID);
+    String signUpTraceId;
+    root.addAppender(appender);
+    try {
+      signUpTraceId =
+          given()
+              .port(port)
+              .contentType("application/json")
+              .body(
+                  """
+                  {"email": "%s", "password": "%s", "stayCode": "%s", "locale": "pt"}
+                  """
+                      .formatted(EMAIL, PASSWORD, STAY_CODE))
+              .when()
+              .post("/api/v1/guests")
+              .then()
+              .statusCode(422)
+              .contentType("application/problem+json")
+              .body("traceId", matchesPattern(ObservabilityIT.TRACE_ID))
+              .extract()
+              .path("traceId");
 
-    var jsonLines = output.getOut().lines().filter(line -> line.startsWith("{")).toList();
+      String authTraceId =
+          given()
+              .port(port)
+              .header("Authorization", "Bearer " + BEARER_TOKEN)
+              .when()
+              .get("/api/v1/me")
+              .then()
+              .statusCode(401)
+              .contentType("application/problem+json")
+              .body("traceId", matchesPattern(ObservabilityIT.TRACE_ID))
+              .extract()
+              .path("traceId");
+      assertThat(authTraceId).matches(ObservabilityIT.TRACE_ID);
+    } finally {
+      root.detachAppender(appender);
+      appender.stop();
+      encoder.stop();
+    }
+
+    String ecsOutput = buffer.toString(StandardCharsets.UTF_8);
+    var jsonLines = ecsOutput.lines().filter(line -> line.startsWith("{")).toList();
     assertThat(jsonLines).isNotEmpty();
 
     var foundSignUpTrace = false;
@@ -87,7 +111,7 @@ class StructuredLoggingRedactionIT {
         .as("expected at least one ECS JSON log line with traceId=%s", signUpTraceId)
         .isTrue();
 
-    assertThat(output.getOut())
+    assertThat(ecsOutput)
         .doesNotContain(
             EMAIL, PASSWORD, STAY_CODE, BEARER_TOKEN, "ecs-synthetic-payload", "ecs-synthetic-sig");
   }
