@@ -185,6 +185,23 @@ public class MaintenanceTicket implements Persistable<UUID> {
   }
 
   /**
+   * Opens a ticket for a problem a guest reports with the bike of their trip (RIA-133).
+   *
+   * @param now the opening time
+   * @param sla how long the ticket has to be resolved; the deadline is {@code now} plus it
+   * @throws IllegalArgumentException when the bike, the opening time or the SLA is null
+   * @throws InvalidTicketException when the description is empty or too long once stripped
+   */
+  public static MaintenanceTicket openByGuest(
+      UUID vehicleId, String description, Instant now, Duration sla) {
+    if (vehicleId == null || now == null || sla == null) {
+      throw new IllegalArgumentException("A ticket needs a bike, an opening time and an SLA");
+    }
+    return new MaintenanceTicket(
+        vehicleId, TicketSource.GUEST, null, null, validDescription(description), now, sla);
+  }
+
+  /**
    * A bike reports a fault through telemetry (RIA-97). The description is the fault code followed
    * by the bike's text, cut to the maximum length; with no text it is the code alone.
    */

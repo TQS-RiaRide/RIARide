@@ -165,7 +165,8 @@
       "PENDING_other": "Overtime of {{amount}} for {{count}} blocks of 15 minutes is being charged.",
       "UNPAID": "The overtime of {{amount}} could not be charged to your card."
     },
-    "loadError": "We could not load this trip."
+    "loadError": "We could not load this trip.",
+    "reportProblem": "Report a problem"
   },
   "end": {
     "title": "End trip",
@@ -245,5 +246,15 @@
     "seeBikes": "See the bikes at {{hub}}",
     "notFound": "This route no longer exists.",
     "loadError": "We could not load this route."
+  },
+  "problem": {
+    "title": "Report a problem",
+    "description": "Tell the operator what is wrong with this bike. They will have it checked.",
+    "label": "What is wrong?",
+    "placeholder": "e.g. The brake squeals",
+    "submit": "Send report",
+    "done": "Thank you. The operator has your report.",
+    "alreadyReported": "You already reported a problem with this trip. The operator has it.",
+    "notReportable": "Problems can only be reported during a trip or within 30 minutes after it ends."
   }
 }
