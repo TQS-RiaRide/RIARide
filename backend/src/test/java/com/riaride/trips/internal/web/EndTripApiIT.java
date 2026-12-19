@@ -49,6 +49,7 @@ class EndTripApiIT {
   private static final String RITA = "rita-token";
   private static final String TOMAS = "tomas-token";
   private static final String OPERATOR = "operator-token";
+  private static final String ADMIN = "admin-token";
   private static final String RITA_SUBJECT = "6a1e7f3b-4c2d-4e8f-9a0b-1c2d3e4f5a60";
   private static final String TOMAS_SUBJECT = "7b2f8a4c-5d3e-4f9a-8b1c-2d3e4f5a6b71";
 
@@ -73,6 +74,7 @@ class EndTripApiIT {
     when(jwtDecoder.decode(TOMAS)).thenReturn(jwt(TOMAS, TOMAS_SUBJECT, "GUEST"));
     when(jwtDecoder.decode(OPERATOR))
         .thenReturn(jwt(OPERATOR, UUID.randomUUID().toString(), "OPERATOR"));
+    when(jwtDecoder.decode(ADMIN)).thenReturn(jwt(ADMIN, UUID.randomUUID().toString(), "ADMIN"));
     centro = givenHub("Marés Centro", MARES_CENTRO, 40.6443, -8.6455, 12);
     praia = givenHub("Marés Praia", MARES_PRAIA, 40.6405, -8.7538, 2);
     salinas = givenHub("Marés Salinas", MARES_SALINAS, 40.6510, -8.6820, 8);
@@ -310,6 +312,40 @@ class EndTripApiIT {
             jdbc.queryForObject(
                 "select count(*) from vehicle where hub_id = ?", Integer.class, praia))
         .isEqualTo(2);
+  }
+
+  // BR10 under concurrency: reducing the hub's capacity (RIA-96) while a trip ends there shares
+  // the same hub row lock, so the hub never ends up with more docked bikes than its capacity.
+  @Requirement("RIA-55")
+  @Test
+  void onlyOneOfAParallelEndAndCapacityReductionSucceeds() throws Exception {
+    givenDockedBikes(praia, 1);
+
+    var statuses = together(() -> end(RITA, ritasTrip, praia), () -> putCapacity(ADMIN, praia, 1));
+
+    assertThat(statuses).containsExactlyInAnyOrder(200, 409);
+    var docked =
+        jdbc.queryForObject("select count(*) from vehicle where hub_id = ?", Integer.class, praia);
+    var capacity =
+        jdbc.queryForObject("select capacity from hub where id = ?", Integer.class, praia);
+    assertThat(docked).isLessThanOrEqualTo(capacity);
+    if (statuses.get(0) == 200) {
+      assertThat(capacity).isEqualTo(2);
+      assertThat(docked).isEqualTo(2);
+      assertThat(tripStatus(ritasTrip)).isEqualTo("ENDED");
+    } else {
+      assertThat(capacity).isEqualTo(1);
+      assertThat(docked).isEqualTo(1);
+      assertThat(tripStatus(ritasTrip)).isEqualTo("IN_USE");
+    }
+  }
+
+  private ResultActions putCapacity(String token, UUID hubId, int capacity) throws Exception {
+    return mvc.perform(
+        MockMvcRequestBuilders.put("/api/v1/hubs/{id}/capacity", hubId)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"capacity\": " + capacity + "}"));
   }
 
   private ResultActions registerBike(UUID hubId, String code) throws Exception {
