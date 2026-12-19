@@ -35,6 +35,38 @@ describe('GuestHome', () => {
     expect(await hubTab(/Marés Centro/)).toHaveAttribute('aria-selected', 'true');
   });
 
+  // WAI-ARIA tabs: one Tab stop (the selected tab) and the arrow keys move along the list.
+  it('moves between the hubs with the arrow keys, with only the selected tab in the Tab order', async () => {
+    await renderApp({ path: '/guest', user: 'guest' });
+    const first = await hubTab(/Marés Centro/);
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.filter((tab) => tab.tabIndex === 0)).toEqual([first]);
+
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+
+    const second = tabs[1];
+    expect(second).toHaveFocus();
+    expect(await screen.findByRole('tab', { selected: true })).toBe(second);
+    expect(screen.getAllByRole('tab').filter((tab) => tab.tabIndex === 0)).toEqual([second]);
+
+    fireEvent.keyDown(second, { key: 'ArrowLeft' });
+    expect(tabs[0]).toHaveFocus();
+    fireEvent.keyDown(tabs[0], { key: 'ArrowLeft' });
+    expect(tabs[tabs.length - 1]).toHaveFocus();
+    fireEvent.keyDown(tabs[tabs.length - 1], { key: 'Home' });
+    expect(tabs[0]).toHaveFocus();
+    fireEvent.keyDown(tabs[0], { key: 'End' });
+    expect(tabs[tabs.length - 1]).toHaveFocus();
+  });
+
+  it('keeps the first hub tab in the Tab order when ?hub= matches no hub', async () => {
+    await renderApp({ path: '/guest?hub=unknown', user: 'guest' });
+    const first = await hubTab(/Marés Centro/);
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.filter((tab) => tab.tabIndex === 0)).toEqual([first]);
+  });
+
   it('shows the anonymous greeting when the user has no name', async () => {
     await renderApp({
       path: '/guest',
