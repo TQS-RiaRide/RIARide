@@ -1,20 +1,16 @@
 package com.riaride.passes.internal.domain;
 
+import com.riaride.UuidEntity;
 import com.riaride.payments.Money;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.Id;
-import jakarta.persistence.PostLoad;
-import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
-import jakarta.persistence.Transient;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.DynamicUpdate;
-import org.springframework.data.domain.Persistable;
 
 /**
  * A guest's pass.
@@ -29,9 +25,7 @@ import org.springframework.data.domain.Persistable;
 // Only changed columns are written, so confirming a payment never puts back an end of the stay that
 // an early check-out changed meanwhile (RIA-1147).
 @DynamicUpdate
-public class Pass implements Persistable<UUID> {
-
-  @Id private UUID id;
+public class Pass extends UuidEntity {
 
   @Column(name = "guest_id", nullable = false, updatable = false)
   private UUID guestId;
@@ -76,9 +70,6 @@ public class Pass implements Persistable<UUID> {
   @Column(name = "created_at", insertable = false, updatable = false)
   private Instant createdAt;
 
-  // The id is assigned in the domain, so JPA cannot tell a new pass from an existing one.
-  @Transient private boolean isNew;
-
   /** Creates an empty pass for JPA. */
   protected Pass() {
     // for JPA
@@ -87,7 +78,7 @@ public class Pass implements Persistable<UUID> {
   private Pass(UUID guestId, PassPrice price, String purchaseKey, Instant stayEndsAt) {
     // Derived from the guest-scoped idempotency key: a retry builds the same pass, so the
     // payment provider receives the same reference and returns its cached result.
-    this.id = idFor(purchaseKey);
+    super(idFor(purchaseKey));
     this.guestId = guestId;
     this.passType = price.getPassType();
     this.status = PassStatus.PENDING;
@@ -95,7 +86,6 @@ public class Pass implements Persistable<UUID> {
     this.depositCents = price.getDepositCents();
     this.depositStatus = DepositStatus.HELD;
     this.stayEndsAt = stayEndsAt;
-    this.isNew = true;
   }
 
   /**
@@ -309,22 +299,6 @@ public class Pass implements Persistable<UUID> {
   /** Returns the price and the deposit, charged together at purchase (BR3, BR5). */
   public Money amountToCharge() {
     return Money.cents((long) priceCents + depositCents);
-  }
-
-  @Override
-  public UUID getId() {
-    return id;
-  }
-
-  @Override
-  public boolean isNew() {
-    return isNew;
-  }
-
-  @PostLoad
-  @PostPersist
-  void markNotNew() {
-    this.isNew = false;
   }
 
   public UUID getGuestId() {

@@ -1,19 +1,15 @@
 package com.riaride.trips.internal.domain;
 
+import com.riaride.UuidEntity;
 import com.riaride.fleet.ReservedVehicle;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.Id;
-import jakarta.persistence.PostLoad;
-import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
-import jakarta.persistence.Transient;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
-import org.springframework.data.domain.Persistable;
 
 /**
  * A bike held for a pass (BR11), booked in advance (RIA-90) or reserved by a trip that starts now
@@ -26,9 +22,7 @@ import org.springframework.data.domain.Persistable;
  */
 @Entity
 @Table(name = "reservation")
-public class Reservation implements Persistable<UUID> {
-
-  @Id private UUID id;
+public class Reservation extends UuidEntity {
 
   @Column(name = "pass_id", nullable = false, updatable = false)
   private UUID passId;
@@ -53,16 +47,13 @@ public class Reservation implements Persistable<UUID> {
   @Column(name = "expires_at", nullable = false, updatable = false)
   private Instant expiresAt;
 
-  // The id is assigned in the domain, so JPA cannot tell a new reservation from an existing one.
-  @Transient private boolean isNew;
-
   /** Creates an empty reservation for JPA. */
   protected Reservation() {
     // for JPA
   }
 
   private Reservation(UUID passId, ReservedVehicle vehicle, Instant now, Duration hold) {
-    this.id = UUID.randomUUID();
+    super(UUID.randomUUID());
     this.passId = passId;
     this.vehicleId = vehicle.vehicleId();
     this.vehicleCode = vehicle.code();
@@ -70,7 +61,6 @@ public class Reservation implements Persistable<UUID> {
     this.status = ReservationStatus.ACTIVE;
     this.createdAt = now;
     this.expiresAt = now.plus(hold);
-    this.isNew = true;
   }
 
   /**
@@ -139,22 +129,6 @@ public class Reservation implements Persistable<UUID> {
       throw new IllegalStateException("Only an active reservation can be used");
     }
     this.status = ReservationStatus.USED;
-  }
-
-  @Override
-  public UUID getId() {
-    return id;
-  }
-
-  @Override
-  public boolean isNew() {
-    return isNew;
-  }
-
-  @PostLoad
-  @PostPersist
-  void markNotNew() {
-    this.isNew = false;
   }
 
   public UUID getPassId() {

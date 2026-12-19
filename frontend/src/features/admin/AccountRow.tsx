@@ -162,7 +162,7 @@ export function LoadingRows() {
   return (
     <>
       {[0, 1, 2].map((i) => (
-        <tr key={i} aria-hidden="true">
+        <tr key={i}>
           <td>
             <Skeleton width="60%" height={14} />
           </td>

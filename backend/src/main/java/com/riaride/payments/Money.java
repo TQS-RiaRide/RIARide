@@ -52,7 +52,7 @@ public record Money(long cents) {
   }
 
   /** Returns the currency code, always {@value #CURRENCY}. */
-  public String currency() {
+  public String currencyCode() {
     return CURRENCY;
   }
 }
