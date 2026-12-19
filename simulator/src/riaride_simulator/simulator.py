@@ -170,6 +170,8 @@ class Simulator:
 
         if command.command is CommandType.UNLOCK:
             vehicle.unlock()
+        elif command.command is CommandType.SWAP_BATTERY:
+            vehicle.swap_battery()
         else:
             hub = self._fleet.hubs.get(command.hub_id) if command.hub_id else None
             if command.hub_id and hub is None:

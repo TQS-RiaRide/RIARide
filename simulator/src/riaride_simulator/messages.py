@@ -34,6 +34,7 @@ class InvalidMessageError(ValueError):
 class CommandType(StrEnum):
     UNLOCK = "UNLOCK"
     LOCK = "LOCK"
+    SWAP_BATTERY = "SWAP_BATTERY"
 
 
 @dataclass(frozen=True)
@@ -98,7 +99,7 @@ def parse_command(payload: object) -> Command:
     try:
         command = CommandType(fields.get("command"))
     except ValueError as error:
-        raise InvalidMessageError("command must be UNLOCK or LOCK") from error
+        raise InvalidMessageError("command must be UNLOCK, LOCK or SWAP_BATTERY") from error
     return Command(message_id, emitted_at, command, _hub_id(fields))
 
 

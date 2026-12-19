@@ -26,7 +26,9 @@ record AssignedTicketResponse(
     boolean outOfSla,
     Instant outOfSlaAt,
     String hubName,
-    String resolutionNote) {
+    String resolutionNote,
+    String faultCode,
+    boolean batterySwapped) {
 
   static AssignedTicketResponse from(TicketView view) {
     var ticket = view.ticket();
@@ -46,6 +48,8 @@ record AssignedTicketResponse(
         ticket.isOutOfSla(),
         ticket.getOutOfSlaAt(),
         vehicle.hubName(),
-        ticket.getResolutionNote());
+        ticket.getResolutionNote(),
+        ticket.getFaultCode(),
+        ticket.isBatterySwapped());
   }
 }

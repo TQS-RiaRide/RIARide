@@ -19,4 +19,9 @@ class DisabledVehicleCommands implements VehicleCommands {
   public void lock(String vehicleCode, String hubId) {
     log.warn("MQTT is turned off; LOCK for vehicle {} dropped", vehicleCode);
   }
+
+  @Override
+  public void swapBattery(String vehicleCode) {
+    log.warn("MQTT is turned off; SWAP_BATTERY for vehicle {} dropped", vehicleCode);
+  }
 }

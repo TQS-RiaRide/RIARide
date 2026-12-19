@@ -202,7 +202,7 @@ public final class TestMosquitto {
     private static final Pattern COMMAND_TOPIC =
         Pattern.compile("riaride/vehicles/([^/]+)/commands");
     private static final Pattern COMMAND_FIELD =
-        Pattern.compile("\"command\"\\s*:\\s*\"([A-Z]+)\"");
+        Pattern.compile("\"command\"\\s*:\\s*\"([A-Z_]+)\"");
 
     private final List<RecordedCommand> commands = new CopyOnWriteArrayList<>();
     private final MqttClient client;
