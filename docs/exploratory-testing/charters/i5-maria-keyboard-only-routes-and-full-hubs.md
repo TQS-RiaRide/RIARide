@@ -45,7 +45,25 @@ Test gaps (new tests): …
 Questions for the Product Owner:
 ```
 
-## Debrief
+## Session of 19 December (Maria)
+
+Run by Maria in her own Chrome, keyboard only, at 200 % zoom in the narrowest window, in Portuguese and English. Claude proposed the directions at each checkpoint and Maria followed its recommended order; Claude gave the commands and wrote these notes from Maria's reports and screenshots, and Maria ran every step. Claude first tried to drive the browser itself, but the built-in browser pane could not reach Keycloak, so the app never got past "A verificar a sessão…".
+
+```
+Charter: Suggested routes and a full hub, with the keyboard only (I5)
+Tester / date / duration: Maria / 19 December 2026 / 31 min (15:12 to 15:43 UTC)
+Build (commit) and environment: dev 056de4c3; local Compose stack (app and sim profiles) with the demo data; Chrome at 200 % zoom in the narrowest window
+What I covered: the routes list, a route and its stops, from a route to booking and unlocking; ending a trip at a full stop (Mercado do Peixe) and at a hub that filled while the end-of-trip dialog was open; switching language on the route page, during a trip and with the end-of-trip dialog open; BR12 at 20 % and below; a route whose first hub has no bookable bike; a guest sign-up with a stay code; a guest with no pass booking from a route; Esc, Shift+Tab and focus return in every sheet; reflow at 200 %.
+Passed: every step reachable with Tab, Shift+Tab, Enter and Esc; focus stays in the dialogs and returns to the control that opened them; a full hub is listed last as "Cheio agora" and cannot be chosen; the end-of-trip list refreshes on its own; the language switch keeps the focus and changes dates ("19/12/2026, 15:34" / "Dec 19, 2026, 3:34 PM"); a bike at 20 % can be booked and bikes at 12, 15 and 18 % cannot, and the route's count matches the list; the route page says "Não há bicicletas para reservar em Marés Salinas neste momento" in both languages; sign-up errors are announced and the focus moves to the field; a guest with no pass gets the pass sheet with the focus on its close button.
+Findings: MEDIUM ending a trip at a hub that filled after it was chosen is refused in silence: on Enter the list marks the hub full and the confirm button is disabled, with no message, and the focus stays on the disabled button (WCAG 4.1.3; confirms F2 of the I4 agent run on Tomás's charter). LOW in Portuguese at 200 % the route page (its start card) and the trips page are wider than the window and scroll sideways; the English route page fits (WCAG 1.4.10; confirms F1 of the agent run below). LOW the guest's bottom bar has four items in a three-column grid, so "Rotas" wraps to a second row and is half cut off on the route page. LOW a hub with no bookable bike shows only "+7 indisponíveis", which cannot be opened, with no reason and no other hub suggested, while its tab still says 7.
+Observations: the keyboard skips a full hub in the end-of-trip list (it is disabled), so a screen reader user does not hear that the route's stop is full; the end-of-trip list is every hub in alphabetical order, full ones last, with no distance; sighted guests see the battery only as a bar and a range in km (the percentage is in the accessible text only); the end-of-trip button says "Escolha uma estação" in Portuguese and "Choose a hub" in English; a hub tab counts docked bikes, not bookable ones; a trip with no overtime shows no amount in the list or in its detail; restarting the simulator resets the batteries to its seed.
+Bugs opened: RIA-…
+Test gaps (new tests): a Playwright check that a trip ended at a hub that filled after it was chosen announces the refusal (role alert or status); a reflow check of the route and trips pages in Portuguese at 320 CSS pixels.
+Questions for the Product Owner: should the end-of-trip list show the nearby hubs by distance, as the charter assumed? Should a guest see why a bike is unavailable (low battery)? Should a hub tab count the bookable bikes? Should a trip with no overtime show its amount (0,00 €)?
+AI use: Claude proposed the directions, gave the commands and wrote the notes from my reports; I ran every step.
+```
+
+## Debrief of the agent run (14 December)
 
 **Run by an agent.** This session was run by Claude (`ai:assisted`) on Maria's charter, on 14 December 2026, with Playwright driving Chromium, keyboard only, in a window of 195 by 422 pixels (a 390-pixel phone at 200 % zoom), in Portuguese and English. It is not the member's own 60-minute session, which is still to do: a person finds what an agent does not look for. Build: `dev` at `df7c280b` with the fix of [PR #254](https://github.com/TQS-RiaRide/RIARide/pull/254) applied locally (`e57565ba`), since Keycloak 26.8.2 refuses guest sign-up without it; local Compose stack with `--profile app --profile sim` and `SPRING_PROFILES_ACTIVE=demo`. Nothing was posted to Jira: the findings below are for the team to open as bugs.
 
