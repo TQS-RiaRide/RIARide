@@ -20,6 +20,7 @@ import { useAuth } from '../auth/useAuth';
 import TicketList from '../maintenance/TicketList';
 import HubOccupancy from './HubOccupancy';
 import ManageHubsSheet from './ManageHubsSheet';
+import MoveBikeSheet from './MoveBikeSheet';
 import RegisterBikeSheet from './RegisterBikeSheet';
 import RegisterHubSheet from './RegisterHubSheet';
 import VehiclesTable, { type StatusFilter } from './VehiclesTable';
@@ -57,6 +58,8 @@ export default function FleetPage() {
   const [hubOpen, setHubOpen] = useState(false);
   const [bikeOpen, setBikeOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
+  const [movingBike, setMovingBike] = useState<FleetVehicle | null>(null);
+  const [moveOpen, setMoveOpen] = useState(false);
 
   const canOpenTickets =
     state.status === 'authenticated' && state.user.workspaces.includes('MAINTENANCE_TICKETS');
@@ -242,6 +245,10 @@ export default function FleetPage() {
           onStatus={(value) => setParam('status', value)}
           onClearHub={() => setParam('hub', null)}
           onChangeStatus={change}
+          onMoveBike={(vehicle) => {
+            setMovingBike(vehicle);
+            setMoveOpen(true);
+          }}
           onOpenTicket={openTicketFor}
           page={page}
           now={now}
@@ -256,6 +263,7 @@ export default function FleetPage() {
         onOpenChange={setBikeOpen}
         defaultHubId={hubId ?? undefined}
       />
+      <MoveBikeSheet vehicle={movingBike} open={moveOpen} onOpenChange={setMoveOpen} />
     </div>
   );
 }
