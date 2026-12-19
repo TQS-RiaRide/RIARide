@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import mqtt, { type MqttClient } from 'mqtt';
-import { MQTT_URL } from './env';
+import { MQTT_URL } from './env.ts';
 
 // The platform reads the bikes only through MQTT (contracts/mqtt/, ADR 0006), so the tests stand
 // in for the bikes they create, the way the simulator does for the other bikes: they publish each
@@ -16,21 +16,50 @@ interface Command {
   hubId?: string | null;
 }
 
-interface BikeState {
+export type FaultCode = 'BRAKES' | 'FLAT_TYRE' | 'BATTERY' | 'LOCK' | 'LIGHTS';
+
+export interface TelemetryState {
   hubId: string | null;
   batteryPct: number;
   lockState: 'LOCKED' | 'UNLOCKED';
+}
+
+interface BikeState extends TelemetryState {
   silent: boolean;
 }
 
 // A hub position near Vila Ria; the platform takes the hub from hubId, not from the position.
 const POSITION = { lat: 40.6443, lon: -8.6455 };
 
+/** Builds a telemetry payload matching contracts/mqtt/telemetry.schema.json. */
+export function buildTelemetryPayload(bike: TelemetryState) {
+  return {
+    messageId: randomUUID(),
+    emittedAt: new Date().toISOString(),
+    batteryPct: bike.batteryPct,
+    lockState: bike.lockState,
+    hubId: bike.hubId,
+    position: POSITION,
+  };
+}
+
+/** Builds a fault event payload matching contracts/mqtt/fault-event.schema.json. */
+export function buildFaultPayload(faultCode: FaultCode, description = 'Reported by the tests') {
+  return {
+    messageId: randomUUID(),
+    emittedAt: new Date().toISOString(),
+    faultCode,
+    description,
+  };
+}
+
 export class FakeBikes {
+  private readonly client: MqttClient;
   private readonly bikes = new Map<string, BikeState>();
   readonly commands: { code: string; command: Command['command'] }[] = [];
 
-  private constructor(private readonly client: MqttClient) {
+  private constructor(client: MqttClient) {
+    this.client = client;
     client.on('message', (topic, payload) => {
       this.onCommand(topic, payload);
     });
@@ -54,17 +83,12 @@ export class FakeBikes {
   /** The bike reports a fault on its events topic, as the simulator does (fault-event schema). */
   async fault(
     code: string,
-    faultCode: 'BRAKES' | 'FLAT_TYRE' | 'BATTERY' | 'LOCK' | 'LIGHTS',
+    faultCode: FaultCode,
     description = 'Reported by the tests',
   ): Promise<void> {
     await this.client.publishAsync(
       `${VEHICLES}/${code}/events`,
-      JSON.stringify({
-        messageId: randomUUID(),
-        emittedAt: new Date().toISOString(),
-        faultCode,
-        description,
-      }),
+      JSON.stringify(buildFaultPayload(faultCode, description)),
       { qos: 1 },
     );
   }
@@ -109,14 +133,7 @@ export class FakeBikes {
     if (!bike) throw new Error(`Bike ${code} is not docked by the tests`);
     await this.client.publishAsync(
       `${VEHICLES}/${code}/telemetry`,
-      JSON.stringify({
-        messageId: randomUUID(),
-        emittedAt: new Date().toISOString(),
-        batteryPct: bike.batteryPct,
-        lockState: bike.lockState,
-        hubId: bike.hubId,
-        position: POSITION,
-      }),
+      JSON.stringify(buildTelemetryPayload(bike)),
       { qos: 1 },
     );
   }
