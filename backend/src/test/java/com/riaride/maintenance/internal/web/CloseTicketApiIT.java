@@ -128,7 +128,7 @@ class CloseTicketApiIT {
 
   private Map<String, Object> stored(UUID ticketId) {
     return jdbc.queryForMap(
-        "select status, resolved_at from maintenance_ticket where id = ?", ticketId);
+        "select status, opened_at, resolved_at from maintenance_ticket where id = ?", ticketId);
   }
 
   private String bikeStatus() {
@@ -175,6 +175,10 @@ class CloseTicketApiIT {
     assertThat(stored(ticketId))
         .containsEntry("status", "CLOSED")
         .containsEntry("resolved_at", Timestamp.from(FixedClockConfiguration.NOW));
+    var openedAt = ((Timestamp) stored(ticketId).get("opened_at")).toInstant();
+    var resolvedAt = ((Timestamp) stored(ticketId).get("resolved_at")).toInstant();
+    assertThat(java.time.Duration.between(openedAt, resolvedAt))
+        .isEqualTo(java.time.Duration.ofHours(2));
     assertThat(bikeStatus()).isEqualTo("AVAILABLE");
   }
 
