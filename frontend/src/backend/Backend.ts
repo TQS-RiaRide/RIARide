@@ -108,6 +108,8 @@ export interface Backend {
   ): Promise<HotelVehicleTypeRule>;
   registerVehicle(hubId: string, code: string, type?: VehicleType): Promise<Vehicle>;
   changeVehicleStatus(vehicleId: string, status: VehicleStatus): Promise<Vehicle>;
+  /** An operator or admin moves a docked bike to another hub with a free slot (RIA-91, #329). */
+  relocateVehicle(vehicleId: string, hubId: string): Promise<Vehicle>;
 
   tickets(): Promise<Ticket[]>;
   openTicket(request: OpenTicketRequest): Promise<Ticket>;

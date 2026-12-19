@@ -483,6 +483,25 @@ export function useChangeVehicleStatus() {
   });
 }
 
+interface RelocateVehicle {
+  vehicleId: string;
+  hubId: string;
+}
+
+export function useRelocateVehicle() {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ vehicleId, hubId }: RelocateVehicle) =>
+      backend.relocateVehicle(vehicleId, hubId),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: keys.fleet });
+      void client.invalidateQueries({ queryKey: keys.hubs });
+      void client.invalidateQueries({ queryKey: keys.fleetDashboard });
+    },
+  });
+}
+
 export function useOpenTicket() {
   const backend = useBackend();
   const client = useQueryClient();

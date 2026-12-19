@@ -62,6 +62,7 @@ interface VehiclesTableProps {
   onStatus: (status: StatusFilter) => void;
   onClearHub: () => void;
   onChangeStatus: (vehicle: FleetVehicle, status: VehicleStatus) => void;
+  onMoveBike: (vehicle: FleetVehicle) => void;
   onOpenTicket: (vehicle: FleetVehicle) => void;
   page: number;
   onPage: (page: number) => void;
@@ -226,6 +227,7 @@ export default function VehiclesTable(props: VehiclesTableProps) {
                   <VehicleActions
                     vehicle={vehicle}
                     onChangeStatus={props.onChangeStatus}
+                    onMoveBike={props.onMoveBike}
                     onOpenTicket={props.onOpenTicket}
                   />
                 </td>

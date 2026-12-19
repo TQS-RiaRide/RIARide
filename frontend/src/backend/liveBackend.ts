@@ -283,6 +283,15 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       );
     },
 
+    async relocateVehicle(vehicleId, hubId) {
+      return parseVehicle(
+        await call(`/api/v1/vehicles/${encodeURIComponent(vehicleId)}/hub`, {
+          method: 'PUT',
+          body: requestBody('RelocateVehicleRequest', { hubId }),
+        }),
+      );
+    },
+
     // The operator dashboard: each hub's occupancy and every open ticket (RIA-120).
     async fleetDashboard() {
       return parseFleetDashboard(await call('/api/v1/fleet-dashboard'));
