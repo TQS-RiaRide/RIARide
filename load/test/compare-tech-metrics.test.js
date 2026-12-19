@@ -1,35 +1,35 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { compareMetrics } from '../compare-tech-metrics.mjs';
 
-describe('compareMetrics (RIA-123)', () => {
-  it('passes for --summary-export flat layout within 20 ms or 25% tolerance', () => {
-    // Real k6 --summary-export shape: flat keys with no .values wrapper and rate in .value.
-    const k6 = {
-      metrics: {
-        http_req_duration: {
-          avg: 28.4,
-          min: 5.1,
-          med: 24.0,
-          max: 112.0,
-          'p(90)': 39.2,
-          'p(95)': 42.5,
-        },
-        http_req_failed: {
-          passes: 0,
-          fails: 1000,
-          value: 0,
-        },
-      },
-    };
-    const api = { apiP95Ms: 55, errorRatePct: 0.0, serverErrors: 0, telemetryLagSeconds: 1.2 };
+const REAL_API_METRICS_SUMMARY = JSON.parse(
+  readFileSync(new URL('./fixtures/api-metrics-summary.json', import.meta.url), 'utf8'),
+);
 
-    const result = compareMetrics(k6, api);
+describe('compareMetrics (RIA-123)', () => {
+  it('passes for real k6 --summary-export fixture within 20 ms or 25% tolerance', () => {
+    const api = { apiP95Ms: 12, errorRatePct: 0.0, serverErrors: 0, telemetryLagSeconds: 1.2 };
+
+    const result = compareMetrics(REAL_API_METRICS_SUMMARY, api);
 
     assert.equal(result.ok, true);
     assert.deepEqual(result.issues, []);
-    assert.equal(result.summary.k6P95Ms, 42.5);
+    assert.equal(
+      result.summary.k6P95Ms,
+      REAL_API_METRICS_SUMMARY.metrics.http_req_duration['p(95)'],
+    );
     assert.equal(result.summary.k6ErrorRatePct, 0);
+  });
+
+  it('treats an API p95 of 0 as missing', () => {
+    const api = { apiP95Ms: 0, errorRatePct: 0.0, serverErrors: 0, telemetryLagSeconds: 0 };
+
+    const result = compareMetrics(REAL_API_METRICS_SUMMARY, api);
+
+    assert.equal(result.ok, false);
+    assert.equal(result.issues.length, 1);
+    assert.match(result.issues[0], /Missing p95/);
   });
 
   it('passes for handleSummary nested values layout within tolerance', () => {

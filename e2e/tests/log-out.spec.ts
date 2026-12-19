@@ -20,7 +20,7 @@ test.describe('Log out @RIA-86', { annotation: STORY }, () => {
     await expect(page.getByRole('navigation', { name: 'Workspaces' })).toHaveCount(0);
 
     const authKeys = await page.evaluate(() => {
-      const pattern = /(oidc|token|keycloak)/i;
+      const pattern = /(^kc-|oidc|token|keycloak)/i;
       const local = Object.keys(window.localStorage).filter((k) => pattern.test(k));
       const session = Object.keys(window.sessionStorage).filter((k) => pattern.test(k));
       return { local, session };

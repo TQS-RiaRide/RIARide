@@ -11,6 +11,7 @@ Feature: Language preference support
     And today is "2026-11-30"
     When a guest signs up with email "<email>", password "Sunny-Ria-2026", that stay code and locale "<locale>"
     Then the response status is 201
+    And the response field "locale" is "<locale>"
     And an account exists for "<email>" linked to that stay
 
     Examples:
@@ -23,3 +24,4 @@ Feature: Language preference support
     And today is "2026-11-30"
     When a guest signs up with email "rita.fr@example.test", password "Sunny-Ria-2026", that stay code and locale "fr"
     Then the response is a problem detail with status 400
+    And no account exists for "rita.fr@example.test"

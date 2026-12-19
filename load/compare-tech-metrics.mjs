@@ -28,7 +28,7 @@ export function compareMetrics(
   const apiErrorRatePct = techMetrics?.errorRatePct;
 
   const issues = [];
-  if (typeof k6P95Ms !== 'number' || typeof apiP95Ms !== 'number') {
+  if (typeof k6P95Ms !== 'number' || typeof apiP95Ms !== 'number' || apiP95Ms <= 0) {
     issues.push('Missing p95 latency value in k6 summary or tech-metrics payload.');
   } else {
     const p95ToleranceMs = Math.max(p95MinToleranceMs, Math.abs(apiP95Ms) * p95RelativeTolerance);
