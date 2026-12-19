@@ -14,7 +14,7 @@
     "title": "Hub occupancy",
     "map": {
       "label": "Map of hubs and their occupancy",
-      "item": "{{name}}: {{docked}} of {{capacity}} slots occupied"
+      "item": "{{name}} {{docked}}/{{capacity}} slots occupied"
     },
     "countLabel": "{{docked}} of {{capacity}} slots taken",
     "level": {

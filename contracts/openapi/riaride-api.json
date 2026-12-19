@@ -616,6 +616,42 @@
         }
       }
     },
+    "/api/v1/tickets/{id}/battery-swap" : {
+      "post" : {
+        "tags" : [ "battery-swap-controller" ],
+        "operationId" : "swapBattery",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BatterySwapRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AssignedTicketResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/stays" : {
       "get" : {
         "tags" : [ "stay-controller" ],
@@ -1636,6 +1672,12 @@
           },
           "resolutionNote" : {
             "type" : "string"
+          },
+          "faultCode" : {
+            "type" : "string"
+          },
+          "batterySwapped" : {
+            "type" : "boolean"
           }
         }
       },
@@ -1969,6 +2011,9 @@
           },
           "description" : {
             "type" : "string"
+          },
+          "faultCode" : {
+            "type" : "string"
           }
         }
       },
@@ -2001,10 +2046,21 @@
           },
           "maintenancePending" : {
             "type" : "boolean"
+          },
+          "faultCode" : {
+            "type" : "string"
           }
         }
       },
       "CloseTicketRequest" : {
+        "type" : "object",
+        "properties" : {
+          "resolutionNote" : {
+            "type" : "string"
+          }
+        }
+      },
+      "BatterySwapRequest" : {
         "type" : "object",
         "properties" : {
           "resolutionNote" : {

@@ -42,12 +42,12 @@ describe('HubMapPage', () => {
 
     expect(
       await within(map).findByRole('link', {
-        name: 'Marés Praia: 4 bikes available, 3 free slots',
+        name: 'Marés Praia 4 bikes · 3 free',
       }),
     ).toHaveAttribute('href', '/guest?hub=h-praia');
     expect(
       await within(map).findByRole('link', {
-        name: 'Marés Centro: 10 bikes available, 0 free slots',
+        name: 'Marés Centro 10 bikes · 0 free',
       }),
     ).toBeInTheDocument();
     expect(within(map).getAllByRole('link')).toHaveLength(5);
@@ -116,7 +116,7 @@ describe('HubMapPage', () => {
 
     expect(
       await within(map).findByRole('link', {
-        name: 'Marés Praia: 4 bicicletas disponíveis, 3 lugares livres',
+        name: 'Marés Praia 4 bic. · 3 livres',
       }),
     ).toBeInTheDocument();
   });

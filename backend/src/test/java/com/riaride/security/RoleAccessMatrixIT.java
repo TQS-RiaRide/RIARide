@@ -248,11 +248,17 @@ class RoleAccessMatrixIT {
               "/api/v1/tickets/assigned-to-me",
               "/api/v1/tickets/assigned-to-me",
               Set.of(Role.TECHNICIAN)),
-          // Closing a ticket after the repair (RIA-94): technicians only.
+          // Closing a ticket after the repair (RIA-94) and recording a battery swap (RIA-3822):
+          // technicians only.
           new Endpoint(
               "POST",
               "/api/v1/tickets/{id}/close",
               "/api/v1/tickets/" + ANY_ID + "/close",
+              Set.of(Role.TECHNICIAN)),
+          new Endpoint(
+              "POST",
+              "/api/v1/tickets/{id}/battery-swap",
+              "/api/v1/tickets/" + ANY_ID + "/battery-swap",
               Set.of(Role.TECHNICIAN)),
           // Closed tickets with their resolution notes (RIA-1145): every one for operators and
           // admins, and their own for technicians.
@@ -361,6 +367,11 @@ class RoleAccessMatrixIT {
               "POST",
               "/api/v1/tickets/{id}/close",
               "/api/v1/tickets/not-a-uuid/close",
+              Set.of(Role.TECHNICIAN)),
+          new Endpoint(
+              "POST",
+              "/api/v1/tickets/{id}/battery-swap",
+              "/api/v1/tickets/not-a-uuid/battery-swap",
               Set.of(Role.TECHNICIAN)),
           new Endpoint(
               "GET",

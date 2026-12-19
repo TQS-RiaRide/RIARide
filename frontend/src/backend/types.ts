@@ -180,6 +180,10 @@ export interface Ticket {
   hubName?: string;
   /** What the technician wrote about the repair when closing it; absent if nothing (RIA-1145). */
   resolutionNote?: string;
+  /** Fault code from telemetry or BATTERY for an operator battery ticket (RIA-3822). */
+  faultCode?: string;
+  /** Whether the ticket was closed by recording a battery swap (RIA-3822). */
+  batterySwapped?: boolean;
 }
 
 /** The platform roles, in the order the backend lists them (RIA-86). */
@@ -303,6 +307,7 @@ export interface SignUpRequest {
 export interface OpenTicketRequest {
   vehicleCode: string;
   description: string;
+  faultCode?: 'BATTERY';
 }
 
 export type ReservationStatus = 'ACTIVE' | 'USED' | 'EXPIRED';

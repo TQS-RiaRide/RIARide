@@ -119,7 +119,7 @@ public class TripSteps {
     unlockTimeoutJob.failOverdueStarts();
   }
 
-  // RIA-133: the bike is the trip's, so the request names only what is wrong.
+  // RIA-3830: the bike is the trip's, so the request names only what is wrong.
   @When("the guest reports the problem {string} with the trip")
   public void theGuestReportsTheProblemWithTheTrip(String description) {
     assertThat(tripLocation).as("no trip was started in this scenario").isNotNull();
@@ -147,6 +147,13 @@ public class TripSteps {
     var dueAt = ((Timestamp) ticket.get("sla_due_at")).toInstant();
     assertThat(dueAt).isEqualTo(openedAt.plus(Duration.ofHours(24)));
     assertThat(ticket.get("description")).isNotNull();
+  }
+
+  // BR13: the unlock reading is real but arrives after the timeout, before UnlockTimeoutJob ran.
+  @When("telemetry reports that bike {string} is unlocked after {int} seconds")
+  public void telemetryReportsThatBikeIsUnlockedAfterSeconds(String code, int seconds) {
+    clock.advance(Duration.ofSeconds(seconds));
+    telemetryReportsThatBikeIsUnlocked(code);
   }
 
   @When("the guest ends the trip at hub {string}")

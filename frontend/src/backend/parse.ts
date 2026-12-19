@@ -242,6 +242,17 @@ export function parseTicket(value: unknown): Ticket {
     ...resolutionOf(r),
     ...slaBreachOf(r),
     ...hubOf(r),
+    ...batterySwapOf(r),
+  };
+}
+
+function batterySwapOf(
+  r: ApiFields<'AssignedTicketResponse'>,
+): Pick<Ticket, 'faultCode' | 'batterySwapped'> {
+  const faultCode = optStr(r, 'faultCode');
+  return {
+    ...(faultCode ? { faultCode } : {}),
+    ...(r.batterySwapped === true ? { batterySwapped: true } : {}),
   };
 }
 

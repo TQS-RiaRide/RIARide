@@ -33,6 +33,14 @@ Feature: Start a trip now
     And the guest's pass is not active
     And bike "EB-201" is "reserved" until the booking expires
 
+  @BR4 @BR13
+  Scenario: An unlock confirmed after 30 seconds is too late and the bike is locked again
+    Given the guest has a "starting" trip with bike "EB-201"
+    When telemetry reports that bike "EB-201" is unlocked after 31 seconds
+    Then the trip is "failed"
+    And the guest's pass is not active
+    And bike "EB-201" is "reserved" until the booking expires
+
   @BR6
   Scenario: A guest with a trip in progress cannot start another
     Given a hub "Marés Centro" with an available bike "EB-202" with 80 % battery

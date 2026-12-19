@@ -20,4 +20,11 @@ public interface VehicleCommands {
    * @param hubId the hub the vehicle locks at, or {@code null} to lock it where it is
    */
   void lock(String vehicleCode, String hubId);
+
+  /**
+   * Tells the vehicle that its battery was swapped to 100 % (RIA-3822).
+   *
+   * @param vehicleCode the vehicle's code
+   */
+  void swapBattery(String vehicleCode);
 }

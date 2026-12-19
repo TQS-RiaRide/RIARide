@@ -476,6 +476,7 @@ export function createDemoBackend({
           vehicleStatus: 'MAINTENANCE',
           maintenancePending: false,
           outOfSla: false,
+          ...(request.faultCode ? { faultCode: request.faultCode } : {}),
         };
         state.tickets = [...state.tickets, ticket];
         return ticket;
@@ -519,6 +520,25 @@ export function createDemoBackend({
           resolvedAt: at(),
           vehicleStatus: 'AVAILABLE',
           maintenancePending: false,
+          ...(resolutionNote ? { resolutionNote } : {}),
+        };
+        state.tickets = replace(state.tickets, closed);
+        return closed;
+      });
+    },
+
+    swapBattery(ticketId, resolutionNote) {
+      return settle(() => {
+        const current = find(state.tickets, ticketId, 'Ticket');
+        const vehicle = state.vehicles.find((v) => v.code === current.vehicleCode);
+        if (vehicle) setVehicle({ ...vehicle, status: 'AVAILABLE', batteryPct: 100 }, true);
+        const closed: Ticket = {
+          ...current,
+          status: 'CLOSED',
+          resolvedAt: at(),
+          vehicleStatus: 'AVAILABLE',
+          maintenancePending: false,
+          batterySwapped: true,
           ...(resolutionNote ? { resolutionNote } : {}),
         };
         state.tickets = replace(state.tickets, closed);

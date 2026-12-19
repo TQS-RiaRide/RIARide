@@ -23,11 +23,12 @@ export interface TicketAssignment {
   onAssign: (ticket: Ticket, technicianId: string) => void;
 }
 
-/** Lets the technician close each of their own tickets after the repair (RIA-94). */
+/** Lets the technician close each of their own tickets or record a battery swap (RIA-94, RIA-3822). */
 export interface TicketClosing {
-  /** The ticket being closed right now; every button waits for its answer. */
+  /** The ticket being closed or swapped right now; every button waits for its answer. */
   pendingTicketId: string | null;
   onClose: (ticket: Ticket) => void;
+  onSwapBattery?: (ticket: Ticket) => void;
 }
 
 interface TicketListProps {
@@ -92,7 +93,12 @@ export default function TicketList({
             <li key={ticket.id} className={`ticket ticket-${tone}`}>
               <span className="num ticket-code">{ticket.vehicleCode}</span>
               <span className="ticket-main">
-                <span className="ticket-desc">{ticket.description}</span>
+                <span className="ticket-desc">
+                  {ticket.description}
+                  {ticket.faultCode === 'BATTERY' && (
+                    <span className="ticket-battery-badge">{t('list.batteryBadge')}</span>
+                  )}
+                </span>
                 {!compact && (
                   <span className="ticket-sub">
                     {ticket.hubName ? t('list.hub', { hub: ticket.hubName }) : t('list.noHub')}
@@ -104,7 +110,14 @@ export default function TicketList({
                 {ticket.outOfSla && <OutOfSlaBadge outOfSlaAt={ticket.outOfSlaAt} />}
               </span>
               {assignment && !compact && <AssignSelect ticket={ticket} assignment={assignment} />}
-              {closing && !compact && <CloseButton ticket={ticket} closing={closing} />}
+              {closing && !compact && (
+                <div className="ticket-actions">
+                  {ticket.faultCode === 'BATTERY' && closing.onSwapBattery && (
+                    <SwapBatteryButton ticket={ticket} closing={closing} />
+                  )}
+                  <CloseButton ticket={ticket} closing={closing} />
+                </div>
+              )}
               <span className="num ticket-due">
                 {tone === 'overdue'
                   ? t('list.overdue', { time: formatDuration(-minutes, i18n.language) })
@@ -180,6 +193,25 @@ function AssignSelect({ ticket, assignment }: { ticket: Ticket; assignment: Tick
         </option>
       ))}
     </select>
+  );
+}
+
+function SwapBatteryButton({ ticket, closing }: { ticket: Ticket; closing: TicketClosing }) {
+  const { t } = useTranslation('maintenance');
+  const pending = closing.pendingTicketId === ticket.id;
+  return (
+    <button
+      type="button"
+      className="btn btn-sm btn-primary ticket-swap-battery"
+      aria-label={t('batterySwap.label', { code: ticket.vehicleCode })}
+      disabled={closing.pendingTicketId !== null}
+      aria-busy={pending}
+      onClick={() => {
+        closing.onSwapBattery?.(ticket);
+      }}
+    >
+      {pending ? t('batterySwap.sending') : t('batterySwap.action')}
+    </button>
   );
 }
 

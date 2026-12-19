@@ -312,6 +312,18 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       );
     },
 
+    async swapBattery(ticketId, resolutionNote) {
+      const body = resolutionNote
+        ? { body: requestBody('BatterySwapRequest', { resolutionNote }) }
+        : {};
+      return parseTicket(
+        await call(`/api/v1/tickets/${encodeURIComponent(ticketId)}/battery-swap`, {
+          method: 'POST',
+          ...body,
+        }),
+      );
+    },
+
     async closedTickets() {
       return list(await call('/api/v1/tickets/closed'), parseTicket, 'tickets');
     },

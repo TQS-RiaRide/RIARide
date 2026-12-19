@@ -10,16 +10,19 @@ interface CloseTicketDialogProps {
   open: boolean;
   vehicleCode: string;
   note: string;
+  /** Translation section: 'close' for a normal repair (RIA-1145), 'batterySwap' for a swap (RIA-3822). */
+  action?: 'close' | 'batterySwap';
   onNoteChange: (note: string) => void;
   onCancel: () => void;
   onConfirm: () => void;
 }
 
-/** Asks the technician to confirm a close, with an optional note on the repair (RIA-1145). */
+/** Asks the technician to confirm closing a ticket or recording a battery swap, with an optional note. */
 export default function CloseTicketDialog({
   open,
   vehicleCode,
   note,
+  action = 'close',
   onNoteChange,
   onCancel,
   onConfirm,
@@ -32,22 +35,22 @@ export default function CloseTicketDialog({
       onOpenChange={(next) => {
         if (!next) onCancel();
       }}
-      title={t('close.dialog.title', { code: vehicleCode })}
-      description={t('close.dialog.description')}
+      title={t(`${action}.dialog.title`, { code: vehicleCode })}
+      description={t(`${action}.dialog.description`)}
       footer={
         <div className="close-dialog-actions">
           <Button variant="secondary" onClick={onCancel}>
-            {t('close.dialog.cancel')}
+            {t(`${action}.dialog.cancel`)}
           </Button>
           <Button variant="primary" onClick={onConfirm}>
-            {t('close.dialog.confirm')}
+            {t(`${action}.dialog.confirm`)}
           </Button>
         </div>
       }
     >
       <div className="field">
         <label className="field-label" htmlFor={noteId}>
-          {t('close.dialog.note')}
+          {t(`${action}.dialog.note`)}
         </label>
         <textarea
           id={noteId}

@@ -228,6 +228,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tickets/{id}/battery-swap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["swapBattery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stays": {
         parameters: {
             query?: never;
@@ -780,6 +796,8 @@ export interface components {
             outOfSlaAt?: string;
             hubName?: string;
             resolutionNote?: string;
+            faultCode?: string;
+            batterySwapped?: boolean;
         };
         PublishRouteRequest: {
             name?: string;
@@ -910,6 +928,7 @@ export interface components {
         OpenTicketRequest: {
             vehicleCode?: string;
             description?: string;
+            faultCode?: string;
         };
         TicketResponse: {
             /** Format: uuid */
@@ -923,8 +942,12 @@ export interface components {
             slaDueAt?: string;
             vehicleStatus?: string;
             maintenancePending?: boolean;
+            faultCode?: string;
         };
         CloseTicketRequest: {
+            resolutionNote?: string;
+        };
+        BatterySwapRequest: {
             resolutionNote?: string;
         };
         RegisterStayRequest: {
@@ -1711,6 +1734,32 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": components["schemas"]["CloseTicketRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AssignedTicketResponse"];
+                };
+            };
+        };
+    };
+    swapBattery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BatterySwapRequest"];
             };
         };
         responses: {
