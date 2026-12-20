@@ -80,9 +80,8 @@ class Response:
 class Transport(Protocol):
     """Sends a POST request."""
 
-    def post(
-        self, url: str, body: bytes, headers: Mapping[str, str], timeout: float
-    ) -> Response: ...
+    def post(self, url: str, body: bytes, headers: Mapping[str, str], timeout: float) -> Response:
+        """Posts the body and returns the answer, whatever its status."""
 
 
 class UrllibTransport:

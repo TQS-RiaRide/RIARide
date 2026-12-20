@@ -103,7 +103,7 @@ class Watcher:
                 break
             if matches(message):
                 return message
-        pytest.fail("no matching message within the timeout")
+        raise AssertionError("no matching message within the timeout")
 
     def close(self) -> None:
         self._client.disconnect()
