@@ -40,7 +40,7 @@ class PassPriceProblemHandler {
 
   // The path names a pass type that does not exist; the value is not repeated.
   @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-  ProblemDetail unknownPassType(MethodArgumentTypeMismatchException exception) {
+  ProblemDetail unknownPassType() {
     return InvalidParams.problem(
         HttpStatus.NOT_FOUND,
         "Unknown pass type",
