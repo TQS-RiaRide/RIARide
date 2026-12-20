@@ -255,7 +255,9 @@
     "noBikes": "Não há bicicletas para reservar em {{hub}} neste momento",
     "seeBikes": "Ver as bicicletas em {{hub}}",
     "notFound": "Esta rota já não existe.",
-    "loadError": "Não foi possível carregar este percurso."
+    "loadError": "Não foi possível carregar este percurso.",
+    "mapStop": "{{name}} #{{order}}",
+    "mapIncomplete": "Nem todas as estações desta rota estão disponíveis no mapa."
   },
   "problem": {
     "title": "Comunicar um problema",

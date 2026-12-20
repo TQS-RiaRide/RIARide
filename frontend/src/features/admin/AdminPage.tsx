@@ -160,6 +160,11 @@ export default function AdminPage() {
             onChange={accountsPage.setPage}
             label={t('table')}
           />
+          {!search.trim() && accountsPage.total >= 100 && (
+            <p className="muted" role="status">
+              {t('firstHundredNote')}
+            </p>
+          )}
         </>
       )}
     </div>

@@ -97,33 +97,33 @@ function StaffFrame() {
                   <Icon name={item.icon} size={18} />
                   <span className="staff-link-label">{tw(`${item.workspace}.title`)}</span>
                 </NavLink>
+                {item.workspace === 'HOTEL_BACKOFFICE' && inHotel && (
+                  <nav aria-label={th('tabs.tablist')} className="staff-subnav">
+                    <ul>
+                      {HOTEL_TABS.map((tab) => {
+                        const isActive = activeHotelTab === tab;
+                        const to = tab === 'stays' ? PATHS.hotel : `${PATHS.hotel}?tab=${tab}`;
+                        return (
+                          <li key={tab}>
+                            <Link
+                              to={to}
+                              viewTransition
+                              aria-current={isActive ? 'page' : undefined}
+                              className={`staff-sublink sq ${isActive ? 'active' : ''}`}
+                            >
+                              <Icon name={HOTEL_TAB_ICONS[tab]} size={15} />
+                              <span>{th(`tabs.${tab}`)}</span>
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </nav>
+                )}
               </li>
             ))}
           </ul>
         </nav>
-        {inHotel && (
-          <nav aria-label={th('tabs.tablist')} className="staff-subnav">
-            <ul>
-              {HOTEL_TABS.map((tab) => {
-                const isActive = activeHotelTab === tab;
-                const to = tab === 'stays' ? PATHS.hotel : `${PATHS.hotel}?tab=${tab}`;
-                return (
-                  <li key={tab}>
-                    <Link
-                      to={to}
-                      viewTransition
-                      aria-current={isActive ? 'page' : undefined}
-                      className={`staff-sublink sq ${isActive ? 'active' : ''}`}
-                    >
-                      <Icon name={HOTEL_TAB_ICONS[tab]} size={15} />
-                      <span>{th(`tabs.${tab}`)}</span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
-        )}
         <div className="staff-foot">
           <HealthStatus />
           <div className="staff-tools">

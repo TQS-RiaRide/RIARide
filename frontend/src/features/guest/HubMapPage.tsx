@@ -34,7 +34,7 @@ export default function HubMapPage() {
       label: t('map.item', { name: hub.name, short }),
       content: (
         <>
-          <span className="hubmap-text">{hub.name}</span>
+          <span className="hubmap-text">{hub.name}</span>{' '}
           <span className="hubmap-meta">{short}</span>
         </>
       ),

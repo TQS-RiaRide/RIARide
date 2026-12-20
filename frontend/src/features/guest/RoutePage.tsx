@@ -65,12 +65,12 @@ export default function RoutePage() {
         latitude: hub.latitude,
         longitude: hub.longitude,
         to: PATHS.guestHub(hub.id),
-        tone: isStart ? (hasBikes ? 'ok' : 'low') : 'ok',
+        tone: hub.freeSlots === 0 ? 'full' : isStart && !hasBikes ? 'low' : 'ok',
         current: isStart,
-        label: hub.name,
+        label: t('routes.mapStop', { name: hub.name, order: orderLabels }),
         content: (
           <>
-            <span className="hubmap-text">{hub.name}</span>
+            <span className="hubmap-text">{hub.name}</span>{' '}
             <span className="hubmap-meta">#{orderLabels}</span>
           </>
         ),
@@ -135,6 +135,16 @@ export default function RoutePage() {
         {mapItems.length >= 2 && (
           <div className="route-detail-map">
             <HubMap items={mapItems} label={name} routeStopIds={stopIds} />
+            {mapItems.length < uniqueStopIds.length && (
+              <p className="muted" role="status">
+                {t('routes.mapIncomplete')}
+              </p>
+            )}
+          </div>
+        )}
+        {mapItems.length < 2 && hubs.isError && (
+          <div className="route-detail-map">
+            <LoadError message={t('map.loadError')} onRetry={() => void hubs.refetch()} />
           </div>
         )}
       </div>
