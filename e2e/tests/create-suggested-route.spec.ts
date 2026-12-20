@@ -57,6 +57,10 @@ test.describe('Create a suggested route @RIA-115', { annotation: STORY }, () => 
   }) => {
     const name = unique('Ria em família');
     await logIn(page, MANAGER_PRAIA);
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Routes' })
+      .click();
 
     await fillRoute(page, name, praiaHub.name, [spotA, spotB]);
     await publish(page);
@@ -81,6 +85,10 @@ test.describe('Create a suggested route @RIA-115', { annotation: STORY }, () => 
 
   test('a route needs a name', async ({ page }) => {
     await logIn(page, MANAGER_PRAIA);
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Routes' })
+      .click();
 
     await fillRoute(page, '', praiaHub.name, [spotA]);
     await publish(page);
@@ -93,6 +101,10 @@ test.describe('Create a suggested route @RIA-115', { annotation: STORY }, () => 
 
   test('the route name takes up to 80 characters', async ({ page }) => {
     await logIn(page, MANAGER_PRAIA);
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Routes' })
+      .click();
 
     await routeForm(page).getByLabel('Route name').fill('R'.repeat(81));
 
@@ -101,6 +113,10 @@ test.describe('Create a suggested route @RIA-115', { annotation: STORY }, () => 
 
   test('a route needs the hotel it starts and ends at', async ({ page }) => {
     await logIn(page, MANAGER_PRAIA);
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Routes' })
+      .click();
     const form = routeForm(page);
 
     await form.getByLabel('Route name').fill(unique('No hotel'));
@@ -113,6 +129,10 @@ test.describe('Create a suggested route @RIA-115', { annotation: STORY }, () => 
 
   test('a route needs at least one stop between the start and the return', async ({ page }) => {
     await logIn(page, MANAGER_PRAIA);
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Routes' })
+      .click();
     const form = routeForm(page);
 
     await form.getByLabel('Route name').fill(unique('No stops'));
@@ -126,6 +146,10 @@ test.describe('Create a suggested route @RIA-115', { annotation: STORY }, () => 
 
   test('two stops in a row cannot be the same hub', async ({ page }) => {
     await logIn(page, MANAGER_PRAIA);
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Routes' })
+      .click();
 
     await fillRoute(page, unique('Repeated'), praiaHub.name, [spotA, spotA]);
     await publish(page);
@@ -139,6 +163,10 @@ test.describe('Create a suggested route @RIA-115', { annotation: STORY }, () => 
   // (RIA-1132).
   test('a manager is not offered another hotel as the start', async ({ page }) => {
     await logIn(page, MANAGER_PRAIA);
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Routes' })
+      .click();
     const start = routeForm(page).getByLabel('Starts and ends at');
 
     await expect(start.getByRole('option', { name: praiaHub.name })).toBeAttached();
@@ -147,6 +175,10 @@ test.describe('Create a suggested route @RIA-115', { annotation: STORY }, () => 
 
   test('a stop can be removed before publishing', async ({ page }) => {
     await logIn(page, MANAGER_PRAIA);
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Routes' })
+      .click();
     await fillRoute(page, unique('Removed stop'), praiaHub.name, [spotA, spotB]);
 
     await routeForm(page).getByRole('button', { name: 'Remove stop 2' }).click();
@@ -160,6 +192,10 @@ test.describe('Create a suggested route @RIA-115', { annotation: STORY }, () => 
     page,
   }) => {
     await logIn(page, MANAGER_PRAIA);
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Routes' })
+      .click();
     await fillRoute(page, '', praiaHub.name, [spotA]);
     await publish(page);
     await expectNoSeriousAccessibilityViolations(page);

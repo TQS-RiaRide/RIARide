@@ -43,6 +43,10 @@ test.describe('Edit and remove hubs and routes @RIA-1149', { annotation: STORY }
     const name = unique('Ria curta');
     const renamed = unique('Ria longa');
     await logIn(page, MANAGER_PRAIA);
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Routes' })
+      .click();
     const panel = page.getByRole('region', { name: 'Suggested routes' });
     await panel.getByLabel('Route name').fill(name);
     await panel.getByLabel('Starts and ends at').selectOption({ label: hotelHub.name });

@@ -7,7 +7,7 @@ import type { PassRecord, Trip } from '../../backend/types';
 import i18n from '../../i18n';
 import { renderApp } from '../../testing/renderApp';
 import { requirement } from '../../test/xray';
-import { TRIPS_PAGE_SIZE } from './TripsPage';
+import { CHARGES_PAGE_SIZE, TRIPS_PAGE_SIZE } from './TripsPage';
 
 beforeEach(async () => {
   await i18n.changeLanguage('en');
@@ -405,5 +405,65 @@ describe('TripsPage closed passes', () => {
       await within(section('Charges')).findByRole('alert', {}, { timeout: 4000 }),
     ).toHaveTextContent('We could not load your charges.');
     expect(within(section('Charges')).queryByText('No charges')).not.toBeInTheDocument();
+  });
+});
+
+function manyPasses(count: number): PassRecord[] {
+  return Array.from({ length: count }, (_, i) => {
+    const n = String(i + 1).padStart(2, '0');
+    return {
+      id: `pass-${n}`,
+      passType: 'ONE_DAY',
+      status: 'CLOSED',
+      priceCents: 1000 + i * 100,
+      depositCents: 5000,
+      depositStatus: 'REFUNDED',
+      depositRefundedCents: 5000,
+      currency: 'EUR',
+      purchasedAt: `2026-11-${n}T10:00:00Z`,
+      activatedAt: `2026-11-${n}T10:00:00Z`,
+      expiresAt: `2026-11-${n}T23:59:59Z`,
+      closedAt: `2026-11-${n}T23:59:59Z`,
+    };
+  });
+}
+
+describe('TripsPage charges pagination', () => {
+  it('pages charges and moves to the next page', async () => {
+    const backend: Backend = {
+      ...createDemoBackend({ latencyMs: 0 }),
+      myTrips: () => Promise.resolve([]),
+      myPasses: () => Promise.resolve(manyPasses(8)),
+    };
+    await renderApp({ path: '/guest/trips', user: 'guest', backend });
+    const charges = section('Charges');
+
+    expect(CHARGES_PAGE_SIZE).toBe(6);
+    expect(await within(charges).findByText('€10.00')).toBeInTheDocument();
+    expect(within(charges).getByText('€15.00')).toBeInTheDocument();
+    expect(within(charges).queryByText('€16.00')).not.toBeInTheDocument();
+
+    const nav = within(charges).getByRole('navigation', { name: 'Charges, pages' });
+    expect(nav).toHaveTextContent('1–6 of 8');
+
+    fireEvent.click(within(nav).getByRole('button', { name: 'Next page' }));
+
+    expect(within(charges).getByText('€16.00')).toBeInTheDocument();
+    expect(within(charges).getByText('€17.00')).toBeInTheDocument();
+    expect(within(charges).queryByText('€10.00')).not.toBeInTheDocument();
+    expect(nav).toHaveTextContent('7–8 of 8');
+  });
+
+  it('draws no pagination when charges fit on one page', async () => {
+    const backend: Backend = {
+      ...createDemoBackend({ latencyMs: 0 }),
+      myTrips: () => Promise.resolve([]),
+      myPasses: () => Promise.resolve(manyPasses(CHARGES_PAGE_SIZE)),
+    };
+    await renderApp({ path: '/guest/trips', user: 'guest', backend });
+    const charges = section('Charges');
+
+    expect(await within(charges).findByText('€10.00')).toBeInTheDocument();
+    expect(within(charges).queryByRole('navigation')).not.toBeInTheDocument();
   });
 });
