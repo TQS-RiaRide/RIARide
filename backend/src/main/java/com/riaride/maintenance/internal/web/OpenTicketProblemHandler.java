@@ -35,12 +35,12 @@ class OpenTicketProblemHandler {
 
   // Jackson's message quotes the value, so it is not returned.
   @ExceptionHandler(HttpMessageNotReadableException.class)
-  ProblemDetail unreadableBody(HttpMessageNotReadableException exception) {
+  ProblemDetail unreadableBody() {
     return problem(HttpStatus.BAD_REQUEST, INVALID_TICKET, "The request body is not valid JSON.");
   }
 
   @ExceptionHandler(VehicleNotFoundException.class)
-  ProblemDetail vehicleNotFound(VehicleNotFoundException exception) {
+  ProblemDetail vehicleNotFound() {
     return problem(HttpStatus.NOT_FOUND, "Vehicle not found", "No bike has this code.");
   }
 

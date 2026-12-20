@@ -67,6 +67,7 @@ class VehicleFaultModuleIT {
         .publish(fault(messageId))
         .andWaitForStateChange(() -> tickets(messageId), count -> count == 1)
         .andVerify(count -> {
+          assertThat(count).isEqualTo(1);
           var ticket =
               jdbc.queryForMap(
                   "select source, opened_at, sla_due_at from maintenance_ticket"
