@@ -29,7 +29,7 @@ class GuestProblemHandler {
   }
 
   @ExceptionHandler(StayAlreadyEndedException.class)
-  ProblemDetail stayAlreadyEnded(StayAlreadyEndedException exception) {
+  ProblemDetail stayAlreadyEnded() {
     return problem(
         HttpStatus.UNPROCESSABLE_CONTENT,
         "Stay already ended",
