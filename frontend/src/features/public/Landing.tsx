@@ -51,7 +51,7 @@ export default function Landing() {
               </p>
             )}
             <div className="landing-ctas">
-              <Link to={PATHS.signUp} viewTransition className="btn btn-primary btn-lg sq">
+              <Link to={PATHS.signUp} className="btn btn-primary btn-lg sq">
                 {t('signUp')}
               </Link>
               <button type="button" className="btn btn-secondary btn-lg sq" onClick={() => login()}>

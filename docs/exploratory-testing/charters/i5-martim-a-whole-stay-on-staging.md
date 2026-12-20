@@ -47,13 +47,13 @@ Questions for the Product Owner:
 
 ## Debrief
 
-Filled in after the session, with another member or at the iteration review.
+**Conducted with AI.** Martim ran this session on staging with AI assistance (`ai:assisted`, Playwright MCP) using three isolated browser contexts (`manager.centro`, guest, `operator.rodaleve`) plus a second `manager.centro` context for RIA-1106. Session date: 20 December 2026, `main` at `c2881487` (`Publish` #50566767125), `https://deti-tqs-10.ua.pt:8443`.
 
 | Field | Value |
 |---|---|
-| Session notes | <link to the Jira comment> |
-| Time spent on the charter / off it / on setup | <for example, 40 / 5 / 15 min> |
-| Bugs | RIA-<n> (<one line>) |
-| New automated tests | <test class or PR> |
-| Open questions | <for the Product Owner, or "none"> |
-| Next charter | <area worth exploring next iteration, or "none"> |
+| Session notes | [RIA-142, comment of 20 December](https://riaride.atlassian.net/browse/RIA-142?focusedCommentId=10241) |
+| Time spent on the charter / off it / on setup | About 15 / 0 / 5 min (AI-assisted run, shorter than the 60 min timebox) |
+| Bugs | No new Jira bugs opened yet; findings fixed on branch `fix/RIA-142-staging-exploratory-fixes`: (1) **High / demo risk:** staging simulator continuously emits faults without closing tickets, leaving 10/12 bikes on page 1 of `/fleet` in `Maintenance` and rendering ~74 overdue tickets unbounded on `/fleet`; (2) **Medium / UX:** guest hub tabs showed total docked bikes instead of available bikes; (3) **Low / UI:** ticket fault badge concatenated without spacing on `/fleet` (`BATTERY: Battery faultBattery`); (4) **Low / console:** aborted ViewTransition error on redirect from `/sign-up` to `/auth`; (5) **Low / headers:** duplicate `X-Content-Type-Options: nosniff` header on `/grafana/login` |
+| New automated tests | Unit tests added with the fixes on `fix/RIA-142-staging-exploratory-fixes` (fleet SLA ticket cap, guest hub available count) |
+| Open questions | For the Product Owner: (1) On early check-out, should the Stay pass remain Active until the end of the check-out day (holding the €50 deposit until midnight), or end immediately upon front-desk check-out? (2) Should the staging simulator reset/cap fault tickets (or stop sending faults while unattended) before the demo so the fleet stays rideable? |
+| Next charter | Re-check post-midnight check-out expiry (BR9) and end-to-end 1-day/3-day pass purchases on staging once the fixes deploy |
