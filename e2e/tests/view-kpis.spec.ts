@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { MANAGER_SALINAS } from '../support/env';
-import { logIn } from '../support/pages';
+import { expectNoSeriousAccessibilityViolations, logIn, switchLanguage } from '../support/pages';
 
 // RIA-122: a hotel manager opens last month's service KPIs in the web UI (core use case, QA Manual
 // 5.3). The values on the stack's data are not asserted here: KpiApiIT and Cucumber cover the
@@ -28,5 +28,23 @@ test.describe('View the service KPIs @RIA-122', { annotation: STORY }, () => {
     const rows = table.locator('tbody tr');
     await expect(rows).toHaveCount(1);
     await expect(rows.first().getByRole('rowheader')).toHaveText('Marés Salinas');
+  });
+
+  // QA Manual 5.4 (T8): the backoffice page holds the service indicators, the technical metrics, the
+  // rules of use and the hub capacity, so one check covers the panels a manager reads.
+  test('the hotel backoffice has no serious accessibility violation, in both languages', async ({
+    page,
+  }) => {
+    await logIn(page, MANAGER_SALINAS);
+    await page.getByRole('link', { name: 'Hotel backoffice' }).click();
+    await expect(
+      page.getByRole('region', { name: 'Service indicators' }).getByRole('table'),
+    ).toBeVisible();
+
+    await expectNoSeriousAccessibilityViolations(page);
+
+    await switchLanguage(page, 'pt');
+    await expect(page.getByRole('region', { name: 'Indicadores do serviço' })).toBeVisible();
+    await expectNoSeriousAccessibilityViolations(page);
   });
 });

@@ -5,14 +5,14 @@ Staging and production run as two Docker Compose stacks on one university VM ([A
 | Environment | Address | Compose project | Deployed by |
 |---|---|---|---|
 | Staging | `https://<vm-hostname>:8443` | `riaride-staging` | Every commit on `main` whose CI passed, automatically |
-| Production | `https://<vm-hostname>` | `riaride-production` | An iteration tag (`iter*`, `final_v*`) on a commit of `main`, after approval |
+| Production | `https://<vm-hostname>` | `riaride-production` | A release tag (`iter*`, `final_v*`, `v*`) on a commit of `main`, after approval |
 
 ## Workflows
 
 | Workflow | Trigger | Runs on | What it does |
 |---|---|---|---|
 | [`publish.yml`](../../.github/workflows/publish.yml) | `CI` passed on a push to `main`; "Run workflow" on `main` | GitHub-hosted, then the VM | Builds the backend, frontend (with `VITE_KEYCLOAK_URL=/auth`), simulator and Keycloak (with the login theme) images, scans them with Trivy (fails on HIGH or CRITICAL with a fix), pushes `ghcr.io/tqs-riaride/riaride-<service>:sha-<commit>`, then deploys them to staging |
-| [`release.yml`](../../.github/workflows/release.yml) | Tag `iter*` or `final_v*` | GitHub-hosted, then the VM | Checks the tag is on `main` and its `sha-<commit>` images exist, adds the tag to them (nothing is rebuilt), then deploys them to production after approval |
+| [`release.yml`](../../.github/workflows/release.yml) | Tag `iter*`, `final_v*` or `v*` | GitHub-hosted, then the VM | Checks the tag is on `main` and its `sha-<commit>` images exist, adds the tag to them (nothing is rebuilt), then deploys them to production after approval |
 | [`deploy.yml`](../../.github/workflows/deploy.yml) | Called by the two above; "Run workflow" (environment, image tag) | VM | Pulls the images, recreates the stack, waits for every health check, runs [`configure-realm.sh`](configure-realm.sh) and [`create-demo-users.sh`](create-demo-users.sh), checks `/api/v1/health` and `/auth/realms/riaride` through the edge proxy, removes unused images. Run by hand to redeploy or roll back |
 | [`logs.yml`](../../.github/workflows/logs.yml) | "Run workflow" (environment, lines) | VM | Prints each container's recent logs. The repository is public, so the logs are too |
 | [`clean.yml`](../../.github/workflows/clean.yml) | "Run workflow" (environment, confirmation, keep data) | VM | `docker compose down`, optionally with the volumes. Production needs approval |
@@ -43,13 +43,14 @@ Nothing secret is stored on the VM or in the repository. Each GitHub environment
 | `DEMO_OPERATOR_PASSWORD` | secret | password of `operator.rodaleve` | another one, optional |
 | `DEMO_TECHNICIAN_PASSWORD` | secret | password of `technician.rodaleve` | another one, optional |
 | `DEMO_MANAGER_PASSWORD` | secret | password of the three `manager.*` | another one, optional |
+| `LOADTEST_GUEST_PASSWORD` | secret | password of the load test's `loadtest.001` to `loadtest.050`, for example `openssl rand -base64 18` | not set (the load test runs against staging only) |
 
 PostgreSQL keeps the passwords it was first started with. To change `POSTGRES_PASSWORD` or `KEYCLOAK_DB_PASSWORD` later, run Clean without keeping the data, then redeploy.
 
 Environment protection rules, required because the repository is public:
 
 - `staging`: deployment branches limited to `main`.
-- `production`: deployment branches and tags `main`, `iter*` and `final_v*` (`main` for a rollback with "Run workflow"); required reviewers (at least one member other than the author of the release); no self-review.
+- `production`: deployment branches and tags `main`, `iter*`, `final_v*` and `v*` (`main` for a rollback with "Run workflow"); required reviewers (at least one member other than the author of the release); no self-review.
 
 ## Stack
 
@@ -123,13 +124,13 @@ A self-hosted runner would run any workflow that reaches it, so these settings a
 
 - **Runner group** `riaride-deploy` (*organization Settings → Actions → Runner groups*):
   - *Repository access*: selected repositories, only `RIARide`; *Allow public repositories* on, since the repository is public (the environments' rules and the workflow list below are what keep other code off the runner).
-  - *Workflow access*: selected workflows, each as `TQS-RiaRide/RIARide/.github/workflows/<file>@<ref>`: `publish.yml`, `deploy.yml`, `logs.yml` and `clean.yml` at `refs/heads/main`, and `release.yml` and `deploy.yml` at each release tag (`refs/tags/iter4`, `iter5`, `final_v1`). References cannot be patterns: **add the next tag's two entries before pushing a tag** that is not listed.
+  - *Workflow access*: selected workflows, each as `TQS-RiaRide/RIARide/.github/workflows/<file>@<ref>`: `publish.yml`, `deploy.yml`, `logs.yml`, `clean.yml` and `load.yml` at `refs/heads/main`, and `release.yml` and `deploy.yml` at each release tag (`refs/tags/iter4`, `iter5`, `final_v1`, `v1.0.0`). References cannot be patterns: **add the next tag's two entries before pushing a tag** that is not listed.
 - **Fork pull requests** (*Settings → Actions → General*): "Require approval for all external contributors".
 - **Packages**: the first push creates `riaride-backend`, `riaride-frontend`, `riaride-simulator`, `riaride-keycloak` and `riaride-proxy` in the organization. The `org.opencontainers.image.source` label links each package to this repository, so the workflow's `GITHUB_TOKEN` can read them.
 
 ## Operations
 
-Most tasks need no SSH: "Run workflow" on Deploy (redeploy or roll back to an image tag; tags published before the edge proxy became an image, `iter1` to `iter3`, have no `riaride-proxy` and cannot be deployed), Logs or Clean. On the VM, as `riaride-deploy` (`sudo -iu riaride-deploy`; set `DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock` if the login shell does not):
+Most tasks need no SSH: "Run workflow" on Deploy (redeploy or roll back to an image tag; tags published before the edge proxy became an image, `iter1` to `iter3`, have no `riaride-proxy` and cannot be deployed), Logs, Clean or Load. Load runs the k6 book-and-start load test against staging ([`load/README.md`](../../load/README.md)): it seeds the loadtest data on the VM with [`loadtest-data.sh`](loadtest-data.sh), runs k6, and always removes the data afterwards; it refuses production. On the VM, as `riaride-deploy` (`sudo -iu riaride-deploy`; set `DOCKER_HOST=unix:///run/user/$(id -u)/docker.sock` if the login shell does not):
 
 | Task | Command |
 |---|---|

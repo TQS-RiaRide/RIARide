@@ -5,6 +5,7 @@
     "vehicleCode": "Bike code",
     "vehicleCodeHint": "e.g. EB-701",
     "description": "Fault",
+    "batteryTicket": "Battery ticket (requires battery swap)",
     "submit": "Open ticket",
     "sending": "Opening…",
     "opened": "Ticket opened for {{code}}.",
@@ -34,7 +35,8 @@
     "mineEmptyBody": "Tickets an operator gives you appear here, nearest deadline first.",
     "loadError": "We could not load the tickets.",
     "hub": "Hub: {{hub}}",
-    "noHub": "No hub"
+    "noHub": "No hub",
+    "batteryBadge": "Battery"
   },
   "pending": "The bike is on a trip: it moves to maintenance when the trip ends.",
   "assign": {
@@ -62,6 +64,7 @@
     "errors": {
       "notAssigned": "This ticket is no longer assigned to you.",
       "notOpen": "This ticket is already closed.",
+      "depositSettled": "The guest's deposit was already settled; close without attributing the damage.",
       "notFound": "This ticket no longer exists.",
       "unavailable": "The ticket could not be closed right now. Try again in a moment.",
       "sessionExpired": "Your session has ended. Log in again to close the ticket.",
@@ -71,8 +74,32 @@
       "title": "Close ticket for {{code}}?",
       "description": "Confirm that the repair is done. A closed ticket cannot be reopened.",
       "note": "Resolution note (optional)",
+      "damage": "The damage is the guest’s fault: withhold their deposit",
+      "damageHint": "The guest’s deposit is not refunded. Only for damage the guest caused on their trip.",
       "cancel": "Cancel",
       "confirm": "Confirm close"
+    }
+  },
+  "batterySwap": {
+    "label": "Record battery swap for {{code}}",
+    "action": "Record battery swap",
+    "sending": "Recording…",
+    "swapped": "Battery swapped for {{code}} (100 %). Ticket closed.",
+    "errors": {
+      "notAssigned": "This ticket is no longer assigned to you.",
+      "notOpen": "A battery swap cannot be recorded on this ticket.",
+      "depositSettled": "The guest's deposit was already settled; close without attributing the damage.",
+      "notFound": "This ticket no longer exists.",
+      "unavailable": "The battery swap could not be recorded right now. Try again in a moment.",
+      "sessionExpired": "Your session has ended. Log in again to record the battery swap.",
+      "unexpected": "The battery swap could not be recorded. Try again."
+    },
+    "dialog": {
+      "title": "Record battery swap for {{code}}?",
+      "description": "Confirm that the battery was swapped. The bike’s battery will be set to 100 % and the ticket will be closed.",
+      "note": "Resolution note (optional)",
+      "cancel": "Cancel",
+      "confirm": "Confirm swap"
     }
   },
   "history": {
@@ -83,6 +110,7 @@
     "emptyBody": "Tickets appear here once their repair is done.",
     "closedOn": "Closed {{date}}",
     "noNote": "No resolution note",
+    "batterySwapped": "Battery swapped (100 %)",
     "loadError": "We could not load the closed tickets."
   }
 }

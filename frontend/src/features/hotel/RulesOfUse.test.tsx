@@ -164,3 +164,56 @@ describe('Hub capacity', () => {
     expect(changeHubCapacity).not.toHaveBeenCalled();
   });
 });
+
+describe('Allowed vehicle types (RIA-3823)', () => {
+  it('saves updated allowed vehicle types for a hotel', async () => {
+    const backend = createDemoBackend({ latencyMs: 0 });
+    const panel = await rulesOfUse(backend);
+    const form = await within(panel).findByRole('form', { name: 'Marés Centro' });
+    const scooterBox = within(form).getByRole('checkbox', { name: 'E-scooter' });
+
+    await act(async () => {
+      fireEvent.click(scooterBox);
+    });
+    await act(async () => {
+      fireEvent.click(
+        within(form).getByRole('button', {
+          name: 'Save allowed vehicle types for Marés Centro',
+        }),
+      );
+    });
+
+    expect(await within(form).findByRole('status')).toHaveTextContent(
+      'Allowed vehicle types saved for Marés Centro.',
+    );
+    const rules = await backend.hotelVehicleTypeRules();
+    expect(rules.find((r) => r.hotelName === 'Marés Centro')?.allowedTypes).toEqual(['E_BIKE']);
+  });
+
+  it('refuses saving when no vehicle type is selected', async () => {
+    const changeHotelVehicleTypeRule = vi.fn();
+    const backend: Backend = {
+      ...createDemoBackend({ latencyMs: 0 }),
+      changeHotelVehicleTypeRule,
+    };
+    const panel = await rulesOfUse(backend);
+    const form = await within(panel).findByRole('form', { name: 'Marés Centro' });
+
+    await act(async () => {
+      fireEvent.click(within(form).getByRole('checkbox', { name: 'E-bike' }));
+      fireEvent.click(within(form).getByRole('checkbox', { name: 'E-scooter' }));
+    });
+    await act(async () => {
+      fireEvent.click(
+        within(form).getByRole('button', {
+          name: 'Save allowed vehicle types for Marés Centro',
+        }),
+      );
+    });
+
+    expect(await within(form).findByRole('alert')).toHaveTextContent(
+      'At least one vehicle type must be allowed.',
+    );
+    expect(changeHotelVehicleTypeRule).not.toHaveBeenCalled();
+  });
+});

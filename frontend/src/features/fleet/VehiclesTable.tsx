@@ -62,6 +62,7 @@ interface VehiclesTableProps {
   onStatus: (status: StatusFilter) => void;
   onClearHub: () => void;
   onChangeStatus: (vehicle: FleetVehicle, status: VehicleStatus) => void;
+  onMoveBike: (vehicle: FleetVehicle) => void;
   onOpenTicket: (vehicle: FleetVehicle) => void;
   page: number;
   onPage: (page: number) => void;
@@ -148,6 +149,7 @@ export default function VehiclesTable(props: VehiclesTableProps) {
           <thead>
             <tr>
               <th scope="col">{t('table.bike')}</th>
+              <th scope="col">{t('table.typeLabel')}</th>
               <th scope="col">{t('table.hub')}</th>
               <th scope="col">{t('table.status')}</th>
               <th scope="col">{t('table.battery')}</th>
@@ -160,9 +162,12 @@ export default function VehiclesTable(props: VehiclesTableProps) {
           <tbody aria-busy={loading}>
             {loading &&
               [0, 1, 2, 3, 4].map((i) => (
-                <tr key={i} aria-hidden="true">
+                <tr key={i}>
                   <td>
                     <Skeleton width={60} height={12} />
+                  </td>
+                  <td>
+                    <Skeleton width={64} height={12} />
                   </td>
                   <td>
                     <Skeleton width={110} height={12} />
@@ -187,6 +192,7 @@ export default function VehiclesTable(props: VehiclesTableProps) {
                 <th scope="row" className="num cell-code">
                   {vehicle.code}
                 </th>
+                <td>{t(`table.type.${vehicle.type}`)}</td>
                 <td>
                   {vehicle.hubName ??
                     t(vehicle.status === 'IN_USE' ? 'table.onTrip' : 'table.noHub')}
@@ -221,6 +227,7 @@ export default function VehiclesTable(props: VehiclesTableProps) {
                   <VehicleActions
                     vehicle={vehicle}
                     onChangeStatus={props.onChangeStatus}
+                    onMoveBike={props.onMoveBike}
                     onOpenTicket={props.onOpenTicket}
                   />
                 </td>

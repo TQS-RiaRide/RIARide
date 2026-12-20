@@ -6,6 +6,7 @@ import {
   parseAccount,
   parseCreatedAccount,
   parseFleetDashboard,
+  parseHotelVehicleTypeRule,
   parseHub,
   parseHubCapacity,
   parseHubVehicle,
@@ -26,7 +27,7 @@ import {
   parseVehicle,
 } from './parse';
 import { requestBody } from './api';
-import type { FleetVehicle, Hub, Trip } from './types';
+import type { FleetVehicle, Hub, Trip, VehicleType } from './types';
 
 const ACTIVE_TRIP = new Set(['STARTING', 'IN_USE']);
 
@@ -42,9 +43,11 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
   const call = (path: string, options?: Parameters<typeof requestJson>[2]) =>
     requestJson(getToken, path, options, fetchImpl);
 
-  const hubVehicles = async (hubId: string) =>
+  const hubVehicles = async (hubId: string, type?: VehicleType) =>
     list(
-      await call(`/api/v1/hubs/${encodeURIComponent(hubId)}/vehicles`),
+      await call(
+        `/api/v1/hubs/${encodeURIComponent(hubId)}/vehicles${type ? `?type=${encodeURIComponent(type)}` : ''}`,
+      ),
       parseHubVehicle,
       'vehicles',
     );
@@ -174,6 +177,13 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       );
     },
 
+    async reportProblem(tripId, description) {
+      await call(`/api/v1/trips/${encodeURIComponent(tripId)}/problem`, {
+        method: 'POST',
+        body: requestBody('ReportProblemRequest', { description }),
+      });
+    },
+
     // RIA-1097: every trip of the guest, newest first, whichever device started it.
     async myTrips() {
       return list(await call('/api/v1/trips'), parseTrip, 'trips');
@@ -216,6 +226,23 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       );
     },
 
+    async hotelVehicleTypeRules() {
+      return list(
+        await call('/api/v1/usage-rules/hotels'),
+        parseHotelVehicleTypeRule,
+        'hotel vehicle type rules',
+      );
+    },
+
+    async changeHotelVehicleTypeRule(hotelId, allowedTypes) {
+      return parseHotelVehicleTypeRule(
+        await call(`/api/v1/usage-rules/hotels/${encodeURIComponent(hotelId)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ allowedTypes }),
+        }),
+      );
+    },
+
     async registerHub(request) {
       return parseHub(
         await call('/api/v1/hubs', {
@@ -238,11 +265,11 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       await call(`/api/v1/hubs/${encodeURIComponent(hubId)}`, { method: 'DELETE' });
     },
 
-    async registerVehicle(hubId, code) {
+    async registerVehicle(hubId, code, type = 'E_BIKE') {
       return parseVehicle(
         await call(`/api/v1/hubs/${encodeURIComponent(hubId)}/vehicles`, {
           method: 'POST',
-          body: requestBody('RegisterVehicleRequest', { code, type: 'E_BIKE' }),
+          body: requestBody('RegisterVehicleRequest', { code, type }),
         }),
       );
     },
@@ -252,6 +279,15 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
         await call(`/api/v1/vehicles/${encodeURIComponent(vehicleId)}/status`, {
           method: 'PUT',
           body: requestBody('ChangeVehicleStatusRequest', { status }),
+        }),
+      );
+    },
+
+    async relocateVehicle(vehicleId, hubId) {
+      return parseVehicle(
+        await call(`/api/v1/vehicles/${encodeURIComponent(vehicleId)}/hub`, {
+          method: 'PUT',
+          body: requestBody('RelocateVehicleRequest', { hubId }),
         }),
       );
     },
@@ -292,13 +328,28 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       return list(await call('/api/v1/tickets/assigned-to-me'), parseTicket, 'tickets');
     },
 
-    async closeTicket(ticketId, resolutionNote) {
-      // No note, no body (RIA-1145).
-      const body = resolutionNote
-        ? { body: requestBody('CloseTicketRequest', { resolutionNote }) }
-        : {};
+    async closeTicket(ticketId, resolutionNote, damageAttributedToGuest) {
+      // Nothing to say, no body (RIA-1145, RIA-114).
+      const fields = {
+        ...(resolutionNote ? { resolutionNote } : {}),
+        ...(damageAttributedToGuest ? { damageAttributedToGuest } : {}),
+      };
+      const body =
+        Object.keys(fields).length > 0 ? { body: requestBody('CloseTicketRequest', fields) } : {};
       return parseTicket(
         await call(`/api/v1/tickets/${encodeURIComponent(ticketId)}/close`, {
+          method: 'POST',
+          ...body,
+        }),
+      );
+    },
+
+    async swapBattery(ticketId, resolutionNote) {
+      const body = resolutionNote
+        ? { body: requestBody('BatterySwapRequest', { resolutionNote }) }
+        : {};
+      return parseTicket(
+        await call(`/api/v1/tickets/${encodeURIComponent(ticketId)}/battery-swap`, {
           method: 'POST',
           ...body,
         }),

@@ -57,7 +57,7 @@ Details in [`infra/deploy/README.md`](infra/deploy/README.md). When CI passes on
 | Task | Command |
 |---|---|
 | One-time VM setup (over SSH, eduroam or VPN) | `sudo infra/deploy/bootstrap-vm.sh <vm-hostname>` |
-| Redeploy or roll back | Run the `Deploy` workflow (environment, image tag `sha-<commit>` or `iter<n>`) |
+| Redeploy or roll back | Run the `Deploy` workflow (environment, image tag `sha-<commit>`, `iter<n>`, `final_v<n>` or `v<major>.<minor>.<patch>`) |
 | Logs or take a stack down | Run the `Logs` or `Clean` workflow |
 | Lint the workflows and deploy scripts (the `Infra lint` workflow also checks the Dockerfiles with hadolint, that both Compose stacks resolve, the Prometheus config and Grafana dashboards, and the SLO alert rules, on every change to them; it is not part of `CI result`) | `actionlint` and `shellcheck -x infra/deploy/*.sh infra/keycloak/*.sh infra/monitoring/alerting-tests/*.sh` |
 
@@ -95,10 +95,14 @@ Run from `e2e/` against the Compose stack started with the `app` profile, after 
 
 ### Load tests
 
-Run from the repository root with Docker, against a running backend (`BASE_URL`, default `http://localhost:8080`). Details and the comparison with the technical metrics in [`load/README.md`](load/README.md). `load/api-metrics.js` loads the public `pass-prices` endpoint; it is not yet the book-and-start load test.
+Run from the repository root with Docker, against a running backend (`BASE_URL`, default `http://localhost:8080`). Details and the comparison with the technical metrics in [`load/README.md`](load/README.md). `load/book-and-start.js` is the SLO1/SLO2 test of book, start and end (scenarios `smoke`, `load`, `peak`); it needs the stack with the `app` and `sim` profiles and the loadtest data (`infra/loadtest/`), and `LOADTEST_GUEST_PASSWORD` (any value locally) in the environment. `load/api-metrics.js` loads the public `pass-prices` endpoint.
 
 | Task | Command |
 |---|---|
+| Seed / remove the loadtest data on the local stack (seed again before each run) | `infra/loadtest/loadtest-data-local.sh seed` / `infra/loadtest/loadtest-data-local.sh remove` |
+| k6 book-and-start, `smoke` (1 VU, 1 min), `load` (50 VUs, 10 min) or `peak` (15 → 50 → 15 VUs, 9 min) | `docker run --rm --user "$(id -u):$(id -g)" --network host -e SCENARIO=smoke -e LOADTEST_GUEST_PASSWORD -v "$PWD/load:/load:ro" -v "$PWD/load/results:/load/results" grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e run --summary-export /load/results/smoke-summary.json /load/book-and-start.js` |
+| Unit tests of the k6 helpers (Node 24, no dependencies; also in CI) | `cd load && npm test` |
+| Against staging (seed, smoke, the chosen scenario and cleanup; results as an artifact) | `gh workflow run load.yml -f scenario=load -f generator=github-hosted` (once on `main`; needs the `LOADTEST_GUEST_PASSWORD` secret of `staging`) |
 | k6 at 50 virtual users on `pass-prices` (summary in `load/results/`, git-ignored) | `docker run --rm --user "$(id -u):$(id -g)" --network host -e BASE_URL=http://localhost:8080 -v "$PWD/load:/load:ro" -v "$PWD/load/results:/load/results" grafana/k6@sha256:3d8e5c7f1d53ec59408c2ffbd9943602a0985ffcbd4a2430ec00f3ffca89796e run --summary-export /load/results/api-metrics-summary.json /load/api-metrics.js` |
 
 ### Simulator commands
@@ -169,6 +173,7 @@ Product definitions and backlog:
 | BR11 | Booking | Can be made in advance; the bike is held for 15 min |
 | BR12 | Battery | A vehicle below 20 % cannot be booked, nor started from a booking (value comes from telemetry) |
 | BR13 | Unlock timeout | A trip whose unlock is not confirmed by telemetry within 30 s fails; the pass stays inactive and the bike stays reserved until the booking expires (BR11) |
+| BR14 | Vehicle types *(draft, pending PO approval)* | Each hotel defines which vehicle types (e-bike, e-scooter) its guests may book and ride; at least one type must be allowed |
 
 Gherkin scenarios tag the rules they cover with these IDs (`@BR10`); hub capacity is part of BR10.
 
@@ -215,7 +220,7 @@ Pending team review. Full rationale, diagrams and ADRs are in [`docs/architectur
 - Branch names: `<type>/RIA-<n>-<short-description>`, for example `feat/RIA-31-book-vehicle`. The `PR rules` check (`.github/workflows/pr-rules.yml`) enforces the branch name and the Jira key in the pull request title, and is a required check on `dev` and `main`; Dependabot and the `dev` → `main` release pull request are exempt.
 - Commits: Conventional Commits with the key, for example `feat: RIA-31 add booking endpoint`. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `perf`.
 - Merge with a merge commit, never squash, so test-first (TDD) commits stay in the history of `dev` and `main`. For TDD components, commit the failing test before the implementation.
-- Tags at the end of each iteration: `iter1`, `iter2`, ..., `final_v1`. At each tag, a PDF of each report goes in `docs/`.
+- Tags at the end of each iteration: `iter1`, `iter2`, ..., `final_v1`, or semver release tags `v<major>.<minor>.<patch>`. At each tag, a PDF of each report goes in `docs/`.
 
 ### Expected tests
 

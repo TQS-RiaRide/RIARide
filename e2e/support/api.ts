@@ -105,6 +105,21 @@ export async function ticketAssignedTo(
   return ticket.id;
 }
 
+// Opens a battery ticket and assigns it to the technician (RIA-3822).
+export async function batteryTicketAssignedTo(
+  operatorToken: string,
+  bikeCode: string,
+  technicianId: string,
+): Promise<string> {
+  const ticket = (await call(operatorToken, 'POST', '/api/v1/tickets', {
+    vehicleCode: bikeCode,
+    description: 'Battery depleted during E2E test',
+    faultCode: 'BATTERY',
+  })) as { id: string };
+  await call(operatorToken, 'PUT', `/api/v1/tickets/${ticket.id}/technician`, { technicianId });
+  return ticket.id;
+}
+
 // The technician closes the ticket (RIA-94), so a test leaves no open ticket in their list.
 export async function closeTicket(technicianToken: string, ticketId: string): Promise<void> {
   await call(technicianToken, 'POST', `/api/v1/tickets/${ticketId}/close`);
@@ -119,6 +134,21 @@ export async function bikeStatus(token: string, hubId: string, code: string): Pr
   const bike = bikes.find((b) => b.code === code);
   if (!bike) throw new Error(`Bike ${code} is not listed at its hub`);
   return bike.status;
+}
+
+// The latest battery percentage of a bike, as the hub lists it (RIA-3822).
+export async function bikeBattery(
+  token: string,
+  hubId: string,
+  code: string,
+): Promise<number | null> {
+  const bikes = (await call(token, 'GET', `/api/v1/hubs/${hubId}/vehicles`)) as {
+    code: string;
+    batteryPct: number | null;
+  }[];
+  const bike = bikes.find((b) => b.code === code);
+  if (!bike) throw new Error(`Bike ${code} is not listed at its hub`);
+  return bike.batteryPct;
 }
 
 interface Account {

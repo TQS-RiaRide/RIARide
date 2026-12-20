@@ -104,7 +104,8 @@
       "oneAtATime": "Já tem uma bicicleta. Termine essa viagem primeiro.",
       "reservedElsewhere": "Tem uma reserva para outra bicicleta.",
       "unavailable": "Esta bicicleta não está disponível agora. Escolha outra.",
-      "lowBattery": "A bateria desta bicicleta está demasiado fraca para andar (abaixo de 20 %). Escolha outra."
+      "lowBattery": "A bateria desta bicicleta está demasiado fraca para andar (abaixo de 20 %). Escolha outra.",
+      "vehicleTypeNotAllowed": "O seu hotel não permite este tipo de veículo."
     }
   },
   "bikes": {
@@ -121,7 +122,15 @@
     "noHubsTitle": "Ainda não há estações para mostrar",
     "noHubsBody": "Está ao lado de uma bicicleta? Comece com o código no quadro.",
     "loadErrorEmpty": "Não foi possível carregar as bicicletas.",
-    "offline": "Sem ligação. Mostramos a última lista."
+    "offline": "Sem ligação. Mostramos a última lista.",
+    "type": {
+      "E_BIKE": "Bicicleta elétrica",
+      "E_SCOOTER": "Trotinete elétrica"
+    },
+    "filter": {
+      "label": "Filtrar por tipo de veículo",
+      "ALL": "Todos"
+    }
   },
   "booking": {
     "title": "A sua reserva",
@@ -165,7 +174,8 @@
       "PENDING_other": "O tempo extra de {{amount}} por {{count}} blocos de 15 minutos está a ser cobrado.",
       "UNPAID": "Não foi possível cobrar ao seu cartão o tempo extra de {{amount}}."
     },
-    "loadError": "Não foi possível carregar esta viagem."
+    "loadError": "Não foi possível carregar esta viagem.",
+    "reportProblem": "Comunicar um problema"
   },
   "end": {
     "title": "Terminar viagem",
@@ -206,8 +216,7 @@
       "PENDING": "A ser cobrado",
       "UNPAID": "Não foi possível cobrar ao cartão"
     },
-    "loadError": "Não foi possível carregar as suas viagens.",
-    "chargesError": "Não foi possível carregar os seus pagamentos."
+    "loadError": "Não foi possível carregar as suas viagens."
   },
   "map": {
     "title": "Mapa",
@@ -224,7 +233,7 @@
     "slots_zero": "{{count}} lugares livres",
     "slots_one": "{{count}} lugar livre",
     "slots_other": "{{count}} lugares livres",
-    "item": "{{name}}: {{bikes}}, {{slots}}",
+    "item": "{{name}} {{short}}",
     "short": "{{bikes}} bic. · {{slots}} livres",
     "kind": {
       "HOTEL": "Hotel",
@@ -245,5 +254,15 @@
     "seeBikes": "Ver as bicicletas em {{hub}}",
     "notFound": "Esta rota já não existe.",
     "loadError": "Não foi possível carregar este percurso."
+  },
+  "problem": {
+    "title": "Comunicar um problema",
+    "description": "Diga ao operador o que se passa com esta bicicleta. Ele manda-a verificar.",
+    "label": "O que se passa?",
+    "placeholder": "ex.: O travão chia",
+    "submit": "Enviar comunicação",
+    "done": "Obrigado. O operador recebeu a sua comunicação.",
+    "alreadyReported": "Já comunicou um problema nesta viagem. O operador já o recebeu.",
+    "notReportable": "Só pode comunicar um problema durante a viagem ou até 30 minutos depois de terminar."
   }
 }

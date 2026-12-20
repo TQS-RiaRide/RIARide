@@ -1,6 +1,6 @@
 package com.riaride.fleet.internal.application;
 
-import com.riaride.fleet.internal.domain.VehicleType;
+import com.riaride.fleet.VehicleType;
 import java.util.UUID;
 
 /** An operator registers a vehicle with its code and type at a hub (RIA-57). */

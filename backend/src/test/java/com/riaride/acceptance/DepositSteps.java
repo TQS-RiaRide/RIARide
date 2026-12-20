@@ -74,6 +74,12 @@ public class DepositSteps {
         .isEqualTo("REFUNDED");
   }
 
+  @Then("the guest's deposit is withheld")
+  public void theGuestsDepositIsWithheld() {
+    assertThat(jdbc.queryForObject("select deposit_status from pass", String.class))
+        .isEqualTo("WITHHELD");
+  }
+
   @Then("no deposit is refunded")
   public void noDepositIsRefunded() {
     CucumberSpringConfiguration.STRIPE.verify(0, postRequestedFor(urlPathEqualTo(REFUNDS)));

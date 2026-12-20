@@ -1,0 +1,13 @@
+ActiveStay	UsablePass	TripInProgress	Hold	Battery
+yes	yes	no	NONE	19
+yes	yes	no	NONE	20
+yes	yes	no	OWN_LIVE	19
+yes	yes	no	OWN_LIVE	20
+yes	yes	no	OWN_EXPIRED	19
+yes	yes	no	OWN_EXPIRED	20
+yes	yes	no	OTHER_LIVE	19
+yes	yes	no	OTHER_LIVE	20
+yes	yes	no	OWN_NOT_RESERVED	19
+yes	yes	no	OWN_NOT_RESERVED	20
+yes	yes	yes	NONE	100
+yes	yes	yes	OWN_LIVE	100

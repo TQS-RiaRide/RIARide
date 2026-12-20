@@ -53,12 +53,14 @@ const FLEET: readonly Bike[] = [
   ['EB-099', null, 'RETIRED', null, false],
 ];
 
-/** The bikes, as the fleet's vehicle responses. */
+const DEMO_SCOOTER_CODES = new Set(['EB-111', 'EB-412', 'EB-702']);
+
+/** The vehicles, as the fleet's vehicle responses. */
 export function demoVehicles(): ApiBody<'VehicleResponse'>[] {
   return FLEET.map(([code, hubId, status, batteryPct], index) => ({
     id: `v-${index + 1}`,
     code,
-    type: 'E_BIKE',
+    type: DEMO_SCOOTER_CODES.has(code) ? 'E_SCOOTER' : 'E_BIKE',
     status,
     ...(hubId ? { hubId } : {}),
     ...(batteryPct === null ? {} : { batteryPct }),

@@ -6,6 +6,7 @@ import com.riaride.accounts.internal.persistence.HotelRepository;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,6 +17,12 @@ class JpaHotelDirectory implements HotelDirectory {
 
   JpaHotelDirectory(HotelRepository hotels) {
     this.hotels = hotels;
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public Optional<HotelSummary> findById(UUID id) {
+    return hotels.findById(id).map(hotel -> new HotelSummary(hotel.getId(), hotel.getName()));
   }
 
   @Override

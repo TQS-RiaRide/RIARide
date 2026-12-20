@@ -29,6 +29,9 @@ export default defineConfig({
           // Annotations become JUnit properties: "requirements" links a result to its story in Xray.
           { outputFile: `test-results/junit-${RUN}.xml`, embedAnnotationsAsProperties: true },
         ],
+        // JUnit shows a test that passed on its retry as a plain pass; this report keeps the
+        // "flaky" status, which .github/workflows/e2e.yml lists on the run's summary.
+        ['json', { outputFile: `test-results/results-${RUN}.json` }],
       ]
     : [['list'], ['html', { open: 'never', outputFolder: `playwright-report/${RUN}` }]],
   use: {

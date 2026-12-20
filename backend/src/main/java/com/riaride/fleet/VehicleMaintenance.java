@@ -52,4 +52,15 @@ public interface VehicleMaintenance {
    * @throws VehicleNotFoundException when no bike has this id
    */
   void lock(UUID vehicleId);
+
+  /**
+   * Records a battery swap on the bike, setting its battery to 100 % and notifying the simulator
+   * after the transaction commits (RIA-3822).
+   *
+   * <p>Joins the caller's transaction and locks the vehicle row.
+   *
+   * @throws VehicleNotFoundException when no bike has this id
+   * @throws VehicleRetiredException when the bike is retired
+   */
+  void swapBattery(UUID vehicleId);
 }

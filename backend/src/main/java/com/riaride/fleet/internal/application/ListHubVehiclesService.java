@@ -1,7 +1,7 @@
 package com.riaride.fleet.internal.application;
 
+import com.riaride.fleet.VehicleType;
 import com.riaride.fleet.internal.domain.BookingBatteryPolicy;
-import com.riaride.fleet.internal.domain.VehicleType;
 import com.riaride.fleet.internal.persistence.HubRepository;
 import com.riaride.fleet.internal.persistence.VehicleRepository;
 import java.util.List;

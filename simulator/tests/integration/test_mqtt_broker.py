@@ -25,6 +25,7 @@ from testcontainers.core.waiting_utils import wait_for_logs
 from riaride_simulator import topics
 from riaride_simulator.__main__ import run
 from riaride_simulator.config import Config
+from tests.test_contract import validate
 
 pytestmark = pytest.mark.integration
 
@@ -35,6 +36,8 @@ TIMEOUT_SECONDS = 30
 # forwarded port open), so the simulator notices only through the keepalive, after about
 # twice this. The default of 30 s would exceed TIMEOUT_SECONDS.
 KEEPALIVE_SECONDS = 5
+# A hub of the default fleet (src/riaride_simulator/fleet.json), where bikes can be docked.
+DEFAULT_FLEET_HUB = "3249f7af-8922-558b-be13-7de56e9b83d4"
 TELEMETRY_101 = topics.telemetry_topic("EB-101")
 COMMANDS_101 = "riaride/vehicles/EB-101/commands"
 
@@ -134,20 +137,34 @@ def watchers():
         watcher.close()
 
 
-@pytest.fixture
-def simulator(broker):
-    """Runs the simulator as `python -m riaride_simulator` would; the event stops it."""
+def _run_simulator(broker: Broker, fault_probability: float):
     stop = threading.Event()
     config = Config(
         mqtt_host=broker.host,
         mqtt_port=broker.port,
         mqtt_keepalive_seconds=KEEPALIVE_SECONDS,
         telemetry_interval_seconds=0.5,
-        fault_probability=0.0,
+        fault_probability=fault_probability,
         random_seed=1,
     )
     thread = threading.Thread(target=run, args=(config, stop), daemon=True)
     thread.start()
+    return stop, thread
+
+
+@pytest.fixture
+def simulator(broker):
+    """Runs the simulator as `python -m riaride_simulator` would; the event stops it."""
+    stop, thread = _run_simulator(broker, fault_probability=0.0)
+    yield stop, thread
+    stop.set()
+    thread.join(TIMEOUT_SECONDS)
+
+
+@pytest.fixture
+def faulty_simulator(broker):
+    """A simulator whose vehicles raise a fault on every tick."""
+    stop, thread = _run_simulator(broker, fault_probability=1.0)
     yield stop, thread
     stop.set()
     thread.join(TIMEOUT_SECONDS)
@@ -238,3 +255,55 @@ def test_publishes_offline_retained_when_stopped(broker, simulator, watchers):
 
     assert not thread.is_alive()
     watchers(broker, topics.STATUS_TOPIC).wait_for(_retained_status("OFFLINE"))
+
+
+def test_messages_on_the_broker_match_the_contracts(broker, simulator, watchers, schemas):
+    watcher = watchers(broker, TELEMETRY_101, topics.STATUS_TOPIC)
+    # The retained status arrives on subscribing; wait_for drops what it does not match, so the
+    # status is read first.
+    status = watcher.wait_for(_status("ONLINE"))
+    telemetry = watcher.wait_for(lambda message: message[0] == TELEMETRY_101)
+
+    validate(schemas["telemetry"], telemetry[1])
+    validate(schemas["simulator-status"], status[1])
+
+
+def test_fault_event_is_published_on_the_events_topic(broker, faulty_simulator, watchers, schemas):
+    events = topics.events_topic("EB-101")
+    watcher = watchers(broker, events)
+
+    event = watcher.wait_for(lambda message: message[0] == events)
+
+    validate(schemas["fault-event"], event[1])
+    assert event[1]["faultCode"]
+
+
+def test_lock_round_trip_docks_the_bike_at_the_hub(broker, simulator, watchers):
+    watcher = watchers(broker, TELEMETRY_101)
+    watcher.wait_for(lambda message: message[0] == TELEMETRY_101)
+    now = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+    watcher.publish(
+        COMMANDS_101, {"messageId": str(uuid.uuid4()), "emittedAt": now, "command": "UNLOCK"}
+    )
+    watcher.wait_for(
+        lambda message: message[0] == TELEMETRY_101 and message[1]["lockState"] == "UNLOCKED"
+    )
+
+    watcher.publish(
+        COMMANDS_101,
+        {
+            "messageId": str(uuid.uuid4()),
+            "emittedAt": now,
+            "command": "LOCK",
+            "hubId": DEFAULT_FLEET_HUB,
+        },
+    )
+
+    docked = watcher.wait_for(
+        lambda message: (
+            message[0] == TELEMETRY_101
+            and message[1]["lockState"] == "LOCKED"
+            and message[1]["hubId"] == DEFAULT_FLEET_HUB
+        )
+    )
+    assert docked[1]["hubId"] == DEFAULT_FLEET_HUB

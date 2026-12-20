@@ -24,6 +24,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpHeaders;
@@ -420,6 +422,43 @@ class BookBikeApiIT {
                     "This bike's battery is too low to ride (below 20 %). Choose another bike."));
 
     assertThat(bikeStatus("EB-703")).isEqualTo("AVAILABLE");
+  }
+
+  // BR12 boundary: exactly 20 % can be booked.
+  @Requirement("RIA-90")
+  @Test
+  void shouldBookABikeAtExactly20Percent() throws Exception {
+    jdbc.update("update vehicle set battery_pct = 20 where code = 'EB-703'");
+
+    book(RITA, "EB-703").andExpect(status().isCreated());
+
+    assertThat(bikeStatus("EB-703")).isEqualTo("RESERVED");
+  }
+
+  // Lifecycle: a bike in maintenance or retired is never bookable.
+  @Requirement("RIA-90")
+  @ParameterizedTest
+  @ValueSource(strings = {"MAINTENANCE", "RETIRED"})
+  void shouldRefuseABikeThatIsNotInService(String status) throws Exception {
+    jdbc.update("update vehicle set status = ? where code = 'EB-701'", status);
+
+    book(RITA, "EB-701").andExpect(status().isConflict());
+
+    assertThat(bikeStatus("EB-701")).isEqualTo(status);
+    assertThat(activeBookings()).isZero();
+  }
+
+  // BR1: once the stay has ended the guest cannot book, and the bike stays available.
+  @Requirement("RIA-90")
+  @Test
+  void shouldRefuseABookingOnceTheStayHasEndedAndLeaveTheBikeAvailable() throws Exception {
+    jdbc.update("update stay set check_out = date '2026-11-29' where stay_code = 'BKPA2345'");
+    jdbc.update("update pass set stay_ends_at = timestamptz '2026-11-29T23:59:00Z'");
+
+    book(RITA, "EB-701").andExpect(status().is4xxClientError());
+
+    assertThat(bikeStatus("EB-701")).isEqualTo("AVAILABLE");
+    assertThat(activeBookings()).isZero();
   }
 
   @Requirement("RIA-90")

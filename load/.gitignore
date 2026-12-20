@@ -1,1 +1,2 @@
-results/api-metrics-summary.json
+results/*.json
+results/*.txt

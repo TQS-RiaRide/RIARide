@@ -1,19 +1,17 @@
 package com.riaride.fleet.internal.domain;
 
+import com.riaride.UuidEntity;
 import com.riaride.fleet.FaultHandling;
 import com.riaride.fleet.ServiceReturn;
 import com.riaride.fleet.VehicleBatteryTooLowException;
 import com.riaride.fleet.VehicleNotBookableException;
+import com.riaride.fleet.VehicleType;
 import com.riaride.telemetry.VehicleTelemetryReceived;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.Id;
-import jakarta.persistence.PostLoad;
-import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
-import jakarta.persistence.Transient;
 import jakarta.persistence.Version;
 import java.time.Duration;
 import java.time.Instant;
@@ -21,7 +19,6 @@ import java.util.EnumSet;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
-import org.springframework.data.domain.Persistable;
 
 /**
  * A vehicle of the fleet and its latest known state.
@@ -32,7 +29,7 @@ import org.springframework.data.domain.Persistable;
  */
 @Entity
 @Table(name = "vehicle")
-public class Vehicle implements Persistable<UUID> {
+public class Vehicle extends UuidEntity {
 
   /**
    * How far ahead of the server clock a telemetry timestamp may be (clock skew between the
@@ -45,13 +42,12 @@ public class Vehicle implements Persistable<UUID> {
 
   // The same rule as the MQTT topics (riaride/vehicles/{code}/telemetry): letters, digits and
   // hyphens only, so every registered code can appear in a topic. No spaces, slashes or wildcards.
-  private static final Pattern CODE = Pattern.compile("[A-Za-z0-9-]{1," + MAX_CODE_LENGTH + "}");
+  private static final Pattern CODE_PATTERN =
+      Pattern.compile("[A-Za-z0-9-]{1," + MAX_CODE_LENGTH + "}");
 
   // The statuses an operator may ask for (RIA-91): activate, deactivate and retire.
   private static final Set<VehicleStatus> OPERATOR_STATUSES =
       EnumSet.of(VehicleStatus.AVAILABLE, VehicleStatus.MAINTENANCE, VehicleStatus.RETIRED);
-
-  @Id private UUID id;
 
   @Column(nullable = false, updatable = false, length = 32)
   private String code;
@@ -112,21 +108,17 @@ public class Vehicle implements Persistable<UUID> {
   // lock, a transaction that loaded the vehicle earlier would write its old status back.
   @Version private long version;
 
-  // The id is assigned in the domain, so JPA cannot tell a new vehicle from an existing one.
-  @Transient private boolean isNew;
-
   /** Creates an empty vehicle; for JPA only. */
   protected Vehicle() {
     // for JPA
   }
 
   private Vehicle(String code, VehicleType type, UUID hubId) {
-    this.id = UUID.randomUUID();
+    super(UUID.randomUUID());
     this.code = code;
     this.type = type;
     this.status = VehicleStatus.AVAILABLE;
     this.hubId = hubId;
-    this.isNew = true;
   }
 
   /**
@@ -142,7 +134,7 @@ public class Vehicle implements Persistable<UUID> {
    * @throws InvalidVehicleException when the code is invalid or the type or hub is missing
    */
   public static Vehicle register(String code, VehicleType type, UUID hubId) {
-    if (code == null || !CODE.matcher(code).matches()) {
+    if (code == null || !CODE_PATTERN.matcher(code).matches()) {
       throw new InvalidVehicleException(
           "code", "A vehicle code has 1 to " + MAX_CODE_LENGTH + " letters, digits or hyphens.");
     }
@@ -268,6 +260,27 @@ public class Vehicle implements Persistable<UUID> {
   }
 
   /**
+   * Moves the docked vehicle to another hub (RIA-133, redistribution).
+   *
+   * <p>Only an available vehicle, or one in maintenance (a broken bike goes to the workshop hub),
+   * can be moved: a reserved one is held for a guest, one in use is not docked, a retired one is
+   * out of the network. Asking for the hub it is at changes nothing. Whether the hub has a free
+   * slot needs the other vehicles, so RelocateVehicleService checks it.
+   *
+   * @throws IllegalArgumentException when the hub id is null
+   * @throws VehicleNotRelocatableException when the vehicle is reserved, in use or retired
+   */
+  public void relocateTo(UUID targetHubId) {
+    if (targetHubId == null) {
+      throw new IllegalArgumentException("A bike is moved to a hub");
+    }
+    if (status != VehicleStatus.AVAILABLE && status != VehicleStatus.MAINTENANCE) {
+      throw new VehicleNotRelocatableException();
+    }
+    this.hubId = targetHubId;
+  }
+
+  /**
    * Puts the reserved vehicle in use once telemetry confirmed the unlock; it leaves its hub, so it
    * no longer takes a slot.
    *
@@ -361,6 +374,29 @@ public class Vehicle implements Persistable<UUID> {
   }
 
   /**
+   * Replaces the bike's battery with a fully charged pack (100 %) at {@code now} (RIA-3822).
+   *
+   * <p>Also advances {@code lastTelemetryAt} to at least {@code now}, so an in-flight telemetry
+   * reading emitted before the swap cannot overwrite the 100 % charge with the old low battery.
+   *
+   * @param now the server's current instant
+   * @throws IllegalArgumentException when {@code now} is null
+   * @throws VehicleStatusChangeRefusedException when the bike is retired
+   */
+  public void swapBattery(Instant now) {
+    if (now == null) {
+      throw new IllegalArgumentException("A battery swap needs a time");
+    }
+    if (status == VehicleStatus.RETIRED) {
+      throw new VehicleStatusChangeRefusedException(status, status);
+    }
+    this.batteryPct = 100;
+    if (this.lastTelemetryAt == null || now.isAfter(this.lastTelemetryAt)) {
+      this.lastTelemetryAt = now;
+    }
+  }
+
+  /**
    * Records a telemetry battery reading. It never changes the status.
    *
    * <p>A reading older than the last one is ignored: with QoS 1, a redelivered or late message must
@@ -431,22 +467,6 @@ public class Vehicle implements Persistable<UUID> {
   /** Returns the latest battery reading, or null before the first telemetry reading. */
   public BatteryLevel battery() {
     return batteryPct == null ? null : BatteryLevel.of(batteryPct);
-  }
-
-  @Override
-  public UUID getId() {
-    return id;
-  }
-
-  @Override
-  public boolean isNew() {
-    return isNew;
-  }
-
-  @PostLoad
-  @PostPersist
-  void markNotNew() {
-    this.isNew = false;
   }
 
   public String getCode() {

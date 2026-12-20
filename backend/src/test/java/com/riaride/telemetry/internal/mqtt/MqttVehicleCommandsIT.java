@@ -95,6 +95,21 @@ class MqttVehicleCommandsIT {
     }
   }
 
+  @Requirement("RIA-3822")
+  @Test
+  void shouldPublishSwapBatteryCommandToVehicleTopic() {
+    try (var recorder = TestMosquitto.recordCommands()) {
+      vehicleCommands.swapBattery("EB-951");
+
+      await().atMost(MQTT_DELIVERY).until(() -> !recorder.commands().isEmpty());
+      var command = recorder.commands().getFirst();
+      assertThat(command.vehicleCode()).isEqualTo("EB-951");
+      assertThat(command.command()).isEqualTo("SWAP_BATTERY");
+      assertThat(MqttContracts.commandViolations(command.payload())).isEmpty();
+      assertThat(json.readTree(command.payload()).get("hubId").isNull()).isTrue();
+    }
+  }
+
   @Requirement("RIA-54")
   @Test
   void shouldPublishVehicleUnlockedWhenSimulatorReportsUnlocked() {

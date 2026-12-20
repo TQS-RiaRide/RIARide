@@ -2,6 +2,7 @@ package com.riaride.fleet.internal.application;
 
 import static java.util.stream.Collectors.groupingBy;
 
+import com.riaride.fleet.VehicleType;
 import com.riaride.fleet.internal.domain.BookingBatteryPolicy;
 import com.riaride.fleet.internal.domain.Hub;
 import com.riaride.fleet.internal.domain.Vehicle;
@@ -10,7 +11,9 @@ import com.riaride.fleet.internal.persistence.VehicleRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -93,8 +96,18 @@ public class GbfsFeedService {
     return new Snapshot(now(), stations);
   }
 
-  private Station station(Hub hub, List<Vehicle> bikes) {
-    var available = (int) bikes.stream().filter(bike -> bike.isBookable(policy)).count();
+  private Station station(Hub hub, List<Vehicle> vehiclesAtHub) {
+    var availableByType = new EnumMap<VehicleType, Integer>(VehicleType.class);
+    for (var type : VehicleType.values()) {
+      availableByType.put(type, 0);
+    }
+    var available = 0;
+    for (var vehicle : vehiclesAtHub) {
+      if (vehicle.isBookable(policy)) {
+        available++;
+        availableByType.merge(vehicle.getType(), 1, Integer::sum);
+      }
+    }
     return new Station(
         hub.getId(),
         hub.getName(),
@@ -102,8 +115,9 @@ public class GbfsFeedService {
         hub.getLongitude(),
         hub.getCapacity(),
         available,
-        bikes.size() - available,
-        Math.max(0, hub.getCapacity() - bikes.size()));
+        Collections.unmodifiableMap(availableByType),
+        vehiclesAtHub.size() - available,
+        Math.max(0, hub.getCapacity() - vehiclesAtHub.size()));
   }
 
   /**
@@ -141,8 +155,9 @@ public class GbfsFeedService {
    * @param latitude the hub's latitude
    * @param longitude the hub's longitude
    * @param capacity the hub's slots
-   * @param availableBikes the docked bikes a guest could book now (BR12)
-   * @param disabledBikes the other docked bikes
+   * @param availableBikes the docked vehicles a guest could book now (BR12)
+   * @param availableByType the bookable vehicles grouped by type (RIA-3823)
+   * @param disabledBikes the other docked vehicles
    * @param freeDocks the free slots, where a trip can end (BR10)
    */
   public record Station(
@@ -152,6 +167,7 @@ public class GbfsFeedService {
       double longitude,
       int capacity,
       int availableBikes,
+      Map<VehicleType, Integer> availableByType,
       int disabledBikes,
       int freeDocks) {}
 }

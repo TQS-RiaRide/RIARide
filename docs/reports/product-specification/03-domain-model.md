@@ -49,6 +49,7 @@ The rules below are the constraints and calculations the product enforces, whate
 | BR11 | A bike can be booked in advance and is held for 15 minutes | Trip started at 14 min 59 s: accepted; at 15 min 00 s: the reservation expires and the bike becomes available | Stories 3.2 and 3.3; unit and integration tests and Gherkin @BR11 (RIA-54, RIA-90) |
 | BR12 | A vehicle with battery below 20 % cannot be booked, nor started from a booking made when its battery was higher (RIA-1155); the battery level comes from telemetry | 19 %: refused; 20 %: accepted | Stories 3.1 and 9.2; unit tests and Gherkin @BR12 (RIA-53, RIA-59) |
 | BR13 | A trip whose unlock is not confirmed by telemetry in time fails | Unlock confirmed within 30 s: the trip starts; not confirmed within 30 s: the trip fails, the pass stays inactive and the bike stays reserved until the booking expires (BR11) | Story 3.2; unit tests and Gherkin @BR13 (RIA-54) |
+| BR14 *(draft, pending PO approval)* | Each hotel defines which vehicle types (`E_BIKE`, `E_SCOOTER`) its guests may book and ride; at least one type must be allowed | Disallowed type on booking or start: 409; empty allowed set: 400. Applied by the guest's stay hotel (to be confirmed by PO vs hub hotel) | RIA-3823; unit, integration and Gherkin @BR14 |
 
 All payments (pass, deposit and overtime) are made by the guest. Invoicing the hotel group is out of scope.
 
@@ -68,4 +69,4 @@ All payments (pass, deposit and overtime) are made by the guest. Invoicing the h
 | `maintenance` | `available` | The ticket is resolved, unless the operator deactivated the vehicle, or the operator activates it |
 | `available` or `maintenance` | `retired` | The operator retires the vehicle; it never returns to service |
 
-A battery below 20 % blocks booking without changing the status. A vehicle in use cannot be retired. When a fault is reported during a trip, the trip continues: the vehicle is flagged `maintenancePending` and moves to `maintenance` when the trip ends.
+A battery below 20 % blocks booking without changing the status. A vehicle in use cannot be retired. An operator can also move an `available` or `maintenance` vehicle to another hub with a free slot; its status does not change. When a fault is reported during a trip, the trip continues: the vehicle is flagged `maintenancePending` and moves to `maintenance` when the trip ends.

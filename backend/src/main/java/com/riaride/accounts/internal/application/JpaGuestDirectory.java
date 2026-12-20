@@ -44,7 +44,7 @@ class JpaGuestDirectory implements GuestDirectory {
     if (!stay.hasStartedOn(today)) {
       throw new StayNotStartedException(stay.getCheckIn());
     }
-    return new ActiveGuest(guestId, stay.getId(), stay.getCheckOut());
+    return new ActiveGuest(guestId, stay.getId(), stay.getHotelId(), stay.getCheckOut());
   }
 
   @Override
