@@ -154,6 +154,24 @@ class BatterySwapApiIT {
 
   @Requirement("RIA-3822")
   @Test
+  void shouldRefuseSecondBatterySwapOnClosedTicketWith409AndKeepResolvedAt() throws Exception {
+    var firstResolvedAt = FixedClockConfiguration.NOW.minusSeconds(3600);
+    var ticketId = ticket("BATTERY", BRUNO, firstResolvedAt);
+
+    postSwap("BRUNO", ticketId, "{\"resolutionNote\": \"Second swap\"}")
+        .andExpect(status().isConflict())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON));
+
+    assertThat(
+            jdbc.queryForObject(
+                "select resolved_at from maintenance_ticket where id = ?",
+                java.sql.Timestamp.class,
+                ticketId))
+        .isEqualTo(java.sql.Timestamp.from(firstResolvedAt));
+  }
+
+  @Requirement("RIA-3822")
+  @Test
   void shouldRefuseBatterySwapOnNonBatteryTicketWith409() throws Exception {
     var ticketId = ticket(null, BRUNO, null);
 
