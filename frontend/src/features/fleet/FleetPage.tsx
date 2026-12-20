@@ -17,7 +17,7 @@ import { formatRelative } from '../../lib/format';
 import { useNow, useShortcuts } from '../../lib/hooks';
 import { usePageCommands } from '../command/commands';
 import { useAuth } from '../auth/useAuth';
-import TicketList from '../maintenance/TicketList';
+import TicketList, { FLEET_TICKETS_LIMIT } from '../maintenance/TicketList';
 import HubOccupancy from './HubOccupancy';
 import ManageHubsSheet from './ManageHubsSheet';
 import MoveBikeSheet from './MoveBikeSheet';
@@ -230,8 +230,17 @@ export default function FleetPage() {
                 loading={dashboard.isPending}
                 retryLoad={dashboard.isError ? () => void dashboard.refetch() : undefined}
                 compact
+                limit={FLEET_TICKETS_LIMIT}
               />
             </div>
+            {(dashboard.data?.openTickets?.length ?? 0) > FLEET_TICKETS_LIMIT && (
+              <p className="panel-foot-note">
+                {t('tickets.showing', {
+                  shown: FLEET_TICKETS_LIMIT,
+                  total: dashboard.data?.openTickets?.length ?? 0,
+                })}
+              </p>
+            )}
           </section>
         </div>
 

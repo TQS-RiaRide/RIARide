@@ -271,7 +271,13 @@ export default function GuestHome() {
                 }}
               >
                 {h.name}
-                <span className="num hub-chip-count">{h.dockedBikes}</span>
+                <span
+                  className="num hub-chip-count"
+                  title={t('home.hubDocked', { count: h.dockedBikes })}
+                  aria-label={t('home.hubDocked', { count: h.dockedBikes })}
+                >
+                  {h.dockedBikes}
+                </span>
               </button>
             ))}
           </div>

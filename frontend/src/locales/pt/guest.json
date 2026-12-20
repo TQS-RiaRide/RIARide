@@ -93,6 +93,8 @@
     "bikes": "Bicicletas",
     "haveCode": "Usar código da bicicleta",
     "hubs": "Estações",
+    "hubDocked_one": "{{count}} bicicleta estacionada",
+    "hubDocked_other": "{{count}} bicicletas estacionadas",
     "hubsError": "Não foi possível carregar os pontos."
   },
   "start": {

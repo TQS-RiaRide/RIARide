@@ -32,7 +32,11 @@ describe('GuestHome', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Bikes' })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Unlock EB-101' })).toBeInTheDocument();
-    expect(await hubTab(/Marés Centro/)).toHaveAttribute('aria-selected', 'true');
+    const firstTab = await hubTab(/Marés Centro/);
+    expect(firstTab).toHaveAttribute('aria-selected', 'true');
+    const countBadge = firstTab.querySelector('.hub-chip-count');
+    expect(countBadge).toHaveAttribute('aria-label', expect.stringMatching(/\d+ bikes? docked/));
+    expect(countBadge).toHaveAttribute('title', expect.stringMatching(/\d+ bikes? docked/));
   });
 
   // WAI-ARIA tabs: one Tab stop (the selected tab) and the arrow keys move along the list.
