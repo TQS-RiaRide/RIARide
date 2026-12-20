@@ -584,7 +584,7 @@ export function createDemoBackend({
     myClosedTickets: () =>
       settle(() => closedOf(state.tickets).filter((t) => t.technicianId === DEMO_TECHNICIAN_ID)),
 
-    closeTicket(ticketId, resolutionNote) {
+    closeTicket(ticketId, resolutionNote, damageAttributedToGuest) {
       return settle(() => {
         const current = find(state.tickets, ticketId, 'Ticket');
         const vehicle = state.vehicles.find((v) => v.code === current.vehicleCode);
@@ -596,6 +596,9 @@ export function createDemoBackend({
           vehicleStatus: 'AVAILABLE',
           maintenancePending: false,
           ...(resolutionNote ? { resolutionNote } : {}),
+          ...(damageAttributedToGuest && current.linkedToGuest
+            ? { damageAttributedToGuest: true }
+            : {}),
         };
         state.tickets = replace(state.tickets, closed);
         return closed;

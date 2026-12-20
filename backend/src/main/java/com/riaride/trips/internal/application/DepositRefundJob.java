@@ -1,5 +1,6 @@
 package com.riaride.trips.internal.application;
 
+import com.riaride.maintenance.TicketPassLinks;
 import com.riaride.passes.PassDeposits;
 import com.riaride.payments.OvertimeChargeResult;
 import com.riaride.payments.OvertimeCharges;
@@ -24,7 +25,9 @@ import org.springframework.stereotype.Component;
  * charged or left unpaid. The unpaid amount is the one the payment recorded, not what today's
  * overtime rules would compute, and it is taken from the deposit (Product Owner, 3 December). It
  * lives in trips, since passes cannot depend on trips. A pass whose trips are not all settled yet,
- * or whose refund failed for now, stays for the next run, so a retry needs no event of its own.
+ * or whose refund failed for now, stays for the next run, so a retry needs no event of its own. A
+ * pass with an open maintenance ticket linked to it stays too: its technician may still attribute
+ * damage to the guest, which withholds the deposit.
  */
 @Component
 public class DepositRefundJob {
@@ -39,6 +42,7 @@ public class DepositRefundJob {
   private final TripRepository trips;
   private final TripOvertimeReader overtime;
   private final OvertimeCharges charges;
+  private final TicketPassLinks ticketLinks;
   private final Clock clock;
 
   DepositRefundJob(
@@ -46,11 +50,13 @@ public class DepositRefundJob {
       TripRepository trips,
       TripOvertimeReader overtime,
       OvertimeCharges charges,
+      TicketPassLinks ticketLinks,
       Clock clock) {
     this.deposits = deposits;
     this.trips = trips;
     this.overtime = overtime;
     this.charges = charges;
+    this.ticketLinks = ticketLinks;
     this.clock = clock;
   }
 
@@ -67,6 +73,10 @@ public class DepositRefundJob {
   public void settleDeposits() {
     for (var passId : deposits.findClosedPassesWithHeldDeposit()) {
       try {
+        // A ticket linked to the pass may still end with damage attributed to the guest.
+        if (ticketLinks.hasOpenTicketLinkedTo(passId)) {
+          continue;
+        }
         var unpaid = unpaidOvertimeOnceSettled(passId);
         if (unpaid.isPresent()) {
           deposits.settleDeposit(passId, unpaid.getAsLong());

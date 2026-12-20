@@ -51,9 +51,10 @@ Feature: Deposit refund
     Then no deposit is refunded
     And the guest's pass is closed, with its deposit still held
 
-  # Needs tickets linked to the pass and damage attributed by the technician (RIA-97).
-  @wip @BR5
-  Scenario: The deposit is held when damage is attributed to the guest
+  # A ticket opened for the bike the guest has just returned is linked to the guest's pass; its
+  # technician may attribute the damage to the guest (architecture, section 5).
+  @BR5
+  Scenario: The deposit is withheld when damage is attributed to the guest
     Given the trip has lasted 1 h 0 min
     And the guest ends the trip at hub "Marés Praia"
     And a technician attributes damage to bike "EB-301" to the guest
@@ -61,3 +62,28 @@ Feature: Deposit refund
     And the job that closes ended passes runs
     When the deposits of the passes that ended are settled
     Then no deposit is refunded
+    And the guest's deposit is withheld
+
+  @BR5
+  Scenario: The deposit is not refunded while a ticket for the guest's bike is still open
+    Given the trip has lasted 1 h 0 min
+    And the guest ends the trip at hub "Marés Praia"
+    And the operator opens a ticket for bike "EB-301" with the fault "Bent frame"
+    And it is "3 December 2026, 00:05" in Vila Ria
+    And the job that closes ended passes runs
+    When the deposits of the passes that ended are settled
+    Then no deposit is refunded
+    And the guest's pass is closed, with its deposit still held
+
+  @BR5
+  Scenario: The deposit is refunded once the ticket is closed with no damage attributed
+    Given the trip has lasted 1 h 0 min
+    And the guest ends the trip at hub "Marés Praia"
+    And the operator opens a ticket for bike "EB-301" with the fault "Worn brake pads"
+    And the ticket for bike "EB-301" is assigned to technician "Bruno Costa"
+    And technician "Bruno Costa" has closed the ticket for bike "EB-301"
+    And it is "3 December 2026, 00:05" in Vila Ria
+    And the job that closes ended passes runs
+    When the deposits of the passes that ended are settled
+    Then the payment sandbox refunds 50.00 EUR of the deposit
+    And the guest's deposit is refunded

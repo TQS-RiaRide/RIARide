@@ -106,6 +106,39 @@ class DepositSettlementServiceTest {
 
   @Requirement("RIA-114")
   @Test
+  void shouldWithholdTheWholeDepositWhenDamageWasAttributedToTheGuest() {
+    givenThePassIsClosed();
+    service.recordDamage(pass.getId());
+
+    assertThat(service.settleDeposit(pass.getId(), 0L)).isEqualTo(DepositSettlement.WITHHELD);
+    assertThat(pass.getDepositStatus()).isEqualTo(DepositStatus.WITHHELD);
+    verifyNoInteractions(refunds);
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldRefuseToRecordDamageOnAnUnknownPass() {
+    var unknown = UUID.randomUUID();
+    when(passes.findByIdForUpdate(unknown)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.recordDamage(unknown))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldRefuseToRecordDamageWhenDepositIsAlreadySettled() {
+    pass.closeIfEndedAt(STAY_ENDS.plusSeconds(60));
+    pass.depositRefunded(5000);
+    when(passes.findByIdForUpdate(pass.getId())).thenReturn(Optional.of(pass));
+
+    assertThatThrownBy(() -> service.recordDamage(pass.getId()))
+        .isInstanceOf(com.riaride.passes.internal.domain.DepositAlreadySettledException.class);
+    assertThat(pass.isDamageAttributed()).isFalse();
+  }
+
+  @Requirement("RIA-114")
+  @Test
   void shouldTakeTheUnpaidOvertimeFromTheDeposit() {
     givenThePassIsClosed();
     when(refunds.refund(pass.getId(), Money.cents(4600), key()))

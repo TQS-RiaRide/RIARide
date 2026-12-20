@@ -246,6 +246,7 @@ export function parseTicket(value: unknown): Ticket {
     ...slaBreachOf(r),
     ...hubOf(r),
     ...batterySwapOf(r),
+    ...guestLinkOf(r),
   };
 }
 
@@ -256,6 +257,16 @@ function batterySwapOf(
   return {
     ...(faultCode ? { faultCode } : {}),
     ...(r.batterySwapped === true ? { batterySwapped: true } : {}),
+  };
+}
+
+// Present only when true (RIA-114): most tickets are linked to no guest.
+function guestLinkOf(
+  r: ApiFields<'AssignedTicketResponse'>,
+): Pick<Ticket, 'linkedToGuest' | 'damageAttributedToGuest'> {
+  return {
+    ...(r.linkedToGuest === true ? { linkedToGuest: true } : {}),
+    ...(r.damageAttributedToGuest === true ? { damageAttributedToGuest: true } : {}),
   };
 }
 

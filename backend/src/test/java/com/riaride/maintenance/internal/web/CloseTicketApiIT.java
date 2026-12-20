@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.FixedClockConfiguration;
 import com.riaride.IntegrationTest;
+import com.riaride.TestRows;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -193,6 +194,94 @@ class CloseTicketApiIT {
 
     assertThat(stored(ticketId)).containsEntry("status", "CLOSED");
     assertThat(bikeStatus()).isEqualTo("MAINTENANCE");
+  }
+
+  // RIA-114: damage attributed to the guest of the pass a ticket is linked to.
+
+  private ResultActions closeWithBody(String token, Object ticketId, String body) throws Exception {
+    return mvc.perform(
+        post("/api/v1/tickets/{id}/close", ticketId)
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body));
+  }
+
+  private void linkToAPass(UUID ticketId) {
+    jdbc.update(
+        "update maintenance_ticket set trip_id = ?, pass_id = ? where id = ?",
+        UUID.randomUUID(),
+        UUID.randomUUID(),
+        ticketId);
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldShowWhetherTheTicketIsLinkedToAGuestAndNoDamageByDefault() throws Exception {
+    var ticketId = ticket(BRUNO, null);
+    linkToAPass(ticketId);
+
+    close("BRUNO", ticketId)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.linkedToGuest").value(true))
+        .andExpect(jsonPath("$.damageAttributedToGuest").value(false));
+
+    assertThat(
+            jdbc.queryForObject(
+                "select damage_attributed from maintenance_ticket where id = ?",
+                Boolean.class,
+                ticketId))
+        .isFalse();
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldRefuseDamageOnATicketLinkedToNoGuestWith400AndKeepItOpen() throws Exception {
+    var ticketId = ticket(BRUNO, null);
+
+    var response = closeWithBody("BRUNO", ticketId, "{\"damageAttributedToGuest\": true}");
+
+    expectAProblem(response, 400);
+    response.andExpect(jsonPath("$.invalid-params[0].name").value("damageAttributedToGuest"));
+    assertThat(stored(ticketId)).containsEntry("status", "OPEN");
+    assertThat(bikeStatus()).isEqualTo("MAINTENANCE");
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldRefuseDamageWhenPassDepositIsAlreadyRefundedWith409AndRollBack() throws Exception {
+    var stayCode = "CT" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+    var guestId =
+        TestRows.guest(jdbc, stayCode, "close-ticket-" + UUID.randomUUID() + "@test.invalid");
+    var stayId = jdbc.queryForObject("select stay_id from guest where id = ?", UUID.class, guestId);
+    var passId = TestRows.pass(jdbc, guestId, "CLOSED");
+    jdbc.update(
+        "update pass set deposit_status = 'REFUNDED', deposit_refunded_cents = 5000 where id = ?",
+        passId);
+    var ticketId = ticket(BRUNO, null);
+    jdbc.update(
+        "update maintenance_ticket set trip_id = ?, pass_id = ? where id = ?",
+        UUID.randomUUID(),
+        passId,
+        ticketId);
+    try {
+      var response = closeWithBody("BRUNO", ticketId, "{\"damageAttributedToGuest\": true}");
+
+      expectAProblem(response, 409, ticketId.toString(), passId.toString());
+      assertThat(stored(ticketId))
+          .containsEntry("status", "OPEN")
+          .containsEntry("resolved_at", null);
+      assertThat(bikeStatus()).isEqualTo("MAINTENANCE");
+      assertThat(
+              jdbc.queryForMap(
+                  "select deposit_status, damage_attributed from pass where id = ?", passId))
+          .containsEntry("deposit_status", "REFUNDED")
+          .containsEntry("damage_attributed", false);
+    } finally {
+      jdbc.update("delete from maintenance_ticket where id = ?", ticketId);
+      jdbc.update("delete from pass where id = ?", passId);
+      jdbc.update("delete from guest where id = ?", guestId);
+      jdbc.update("delete from stay where id = ?", stayId);
+    }
   }
 
   @Requirement("RIA-94")

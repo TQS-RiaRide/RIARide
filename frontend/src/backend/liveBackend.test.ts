@@ -863,6 +863,22 @@ describe('live backend: closing a ticket (RIA-94)', () => {
     );
   });
 
+  it('sends the damage attributed to the guest and reads the link back (RIA-114)', async () => {
+    const blamed = { ...CLOSED, linkedToGuest: true, damageAttributedToGuest: true };
+    route('POST', '/api/v1/tickets/t-1/close', json(blamed));
+
+    expect(await backend.closeTicket('t-1', undefined, true)).toEqual({
+      ...CLOSED,
+      outOfSla: false,
+      linkedToGuest: true,
+      damageAttributedToGuest: true,
+    });
+
+    expect(requestTo('POST', '/api/v1/tickets/t-1/close').body).toBe(
+      JSON.stringify({ damageAttributedToGuest: true }),
+    );
+  });
+
   it.each([
     ['every closed ticket (RIA-1145)', '/api/v1/tickets/closed', 'closedTickets'],
     [

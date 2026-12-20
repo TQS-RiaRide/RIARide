@@ -57,6 +57,10 @@ public class Pass extends UuidEntity {
   @Column(name = "deposit_refund_requested_at")
   private Instant depositRefundRequestedAt;
 
+  // Set when a technician attributes damage to the guest (RIA-114): the deposit is then withheld.
+  @Column(name = "damage_attributed", nullable = false)
+  private boolean damageAttributed;
+
   @Column(name = "activated_at")
   private Instant activatedAt;
 
@@ -227,7 +231,8 @@ public class Pass extends UuidEntity {
    * Returns the part of the deposit to refund once unpaid overtime is taken from it (BR5).
    *
    * <p>Product Owner, 3 December: overtime left unpaid is taken from the deposit; the rest is
-   * refunded, nothing when the overtime takes all of it.
+   * refunded, nothing when the overtime takes all of it. Damage a technician attributed to the
+   * guest withholds the whole deposit (RIA-114).
    *
    * @param unpaidOvertimeCents the overtime left unpaid, in cents
    * @return the refund in cents, from zero to the deposit
@@ -237,7 +242,32 @@ public class Pass extends UuidEntity {
     if (unpaidOvertimeCents < 0) {
       throw new IllegalArgumentException("Unpaid overtime cannot be negative");
     }
+    if (damageAttributed) {
+      return 0;
+    }
     return Math.max(0, depositCents - unpaidOvertimeCents);
+  }
+
+  /**
+   * Records that a technician attributed damage to the guest, so the deposit is withheld (RIA-114).
+   *
+   * <p>It may be recorded before the pass is closed. If the deposit is no longer {@code HELD}
+   * (already refunded, withheld or failed), it is refused so the caller does not report a
+   * withholding that did not happen.
+   *
+   * @throws DepositAlreadySettledException if the deposit is no longer {@code HELD}
+   */
+  public void damageAttributed() {
+    if (depositStatus != DepositStatus.HELD || depositRefundRequestedAt != null) {
+      throw new DepositAlreadySettledException(
+          "The deposit is already settled and cannot be withheld for damage.");
+    }
+    this.damageAttributed = true;
+  }
+
+  /** Tells whether damage was attributed to the guest (RIA-114). */
+  public boolean isDamageAttributed() {
+    return damageAttributed;
   }
 
   /**
