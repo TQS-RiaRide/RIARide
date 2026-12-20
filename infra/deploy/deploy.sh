@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploys one environment on the VM: pulls the images tagged IMAGE_TAG from GHCR, recreates the
-# stack, waits until every service is healthy, points the realm at the public address, creates the
+# stack, waits until every service is healthy, (for staging) deploys the shared monitoring stack, points the realm at the public address, creates the
 # demo users and links the demo data to them, checks the public path end to end and removes this
 # project's images no container uses any more.
 # Run by the Deploy workflow on the self-hosted runner, with the environment's secrets and
@@ -23,14 +23,19 @@ IMAGE_SOURCE_LABEL="org.opencontainers.image.source=https://github.com/TQS-RiaRi
 echo "Deploying $IMAGE_TAG to $ENV_NAME"
 stack pull --quiet --ignore-buildable
 stack up -d --remove-orphans --wait --wait-timeout "$WAIT_TIMEOUT_SECONDS"
+register_monitoring_target "$ENV_NAME"
 "$DEPLOY_DIR/configure-realm.sh" "$ENV_NAME"
-if [[ "$MONITORING_ENABLED" != true ]]; then
-  remove_monitoring
-else
-  # Grafana keeps the password of its first start in grafana-data, so a rotated secret is applied
-  # here. The password goes in through the container's environment, never an argument.
+remove_monitoring
+if [[ "$MONITORING_ENABLED" == true ]]; then
+  # The one monitoring stack, for both environments (compose.monitoring.yaml). Its Grafana keeps the
+  # password of its first start in grafana-data, so a rotated secret is applied here. The password
+  # goes in through the container's environment, never an argument.
+  ensure_monitoring_volumes
+  monitoring_stack pull --quiet "${MONITORING_SERVICES[@]}"
+  # --force-recreate ensures bind-mounted config edits (Prometheus, Alloy, alert rules) apply.
+  monitoring_stack up -d --force-recreate --wait --wait-timeout "$WAIT_TIMEOUT_SECONDS" "${MONITORING_SERVICES[@]}"
   # shellcheck disable=SC2016 # $GF_SECURITY_ADMIN_PASSWORD expands inside the container
-  stack exec -T grafana sh -c 'grafana cli admin reset-admin-password "$GF_SECURITY_ADMIN_PASSWORD"' >/dev/null
+  monitoring_stack exec -T grafana sh -c 'grafana cli admin reset-admin-password "$GF_SECURITY_ADMIN_PASSWORD"' >/dev/null
 fi
 "$DEPLOY_DIR/create-demo-users.sh" "$ENV_NAME"
 
@@ -41,6 +46,10 @@ curl -fsSk --retry 10 --retry-delay 3 --retry-all-errors "$base/api/v1/health" >
 curl -fsSk --retry 10 --retry-delay 3 --retry-all-errors "$base/auth/realms/riaride" >/dev/null
 if [[ "$MONITORING_ENABLED" == true ]]; then
   curl -fsSk --retry 10 --retry-delay 3 --retry-all-errors "$base/grafana/api/health" >/dev/null
+  # Confirm Prometheus (running as nobody under rootless Docker) can read the target file and
+  # scrape this environment's backend.
+  monitoring_stack exec -T prometheus wget -qO- 'http://127.0.0.1:9090/api/v1/targets?state=active' \
+    | grep -q "\"environment\":\"$ENV_NAME\""
 fi
 echo "Smoke test passed at $base"
 

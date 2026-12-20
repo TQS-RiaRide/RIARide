@@ -80,15 +80,23 @@ jobs:
           POSTGRES_PASSWORD: not-a-secret
           KEYCLOAK_DB_PASSWORD: not-a-secret
           KEYCLOAK_ADMIN_PASSWORD: not-a-secret
+          COMPOSE_PROJECT: riaride-staging
         # As infra/deploy/lib.sh stack() runs it: compose.deploy.yaml is applied on top of compose.yaml.
         run: docker compose --env-file /dev/null -f infra/compose.yaml -f infra/compose.deploy.yaml --profile app --profile sim config --quiet
+
+      # The one monitoring stack of the VM, started by naming its services on top of compose.yaml.
+      - name: Monitoring stack resolves
+        env:
+          PUBLIC_URL: https://example.test
+          GRAFANA_ADMIN_PASSWORD: not-a-secret
+        run: docker compose --env-file infra/.env.example -f infra/compose.yaml -f infra/compose.monitoring.yaml --profile monitoring config --quiet
 
       # The same image, pinned by digest, that the monitoring profile runs.
       - name: Prometheus configuration is valid
         run: |
           docker run --rm --entrypoint promtool -v "$PWD/infra/monitoring:/monitoring:ro" \
             prom/prometheus:v3@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06 \
-            check config /monitoring/prometheus.yml
+            check config /monitoring/prometheus.yml /monitoring/prometheus.deployed.yml
 
       # The Grafana alert rules on the SLOs (RIA-143), as Prometheus rules, with promtool's unit
       # tests: each SLO fires above its target, after its pending period, and not at the target.

@@ -5,8 +5,11 @@
 #
 # Grafana replaces $NAME and ${NAME} in provisioning files with environment variables: never write
 # a dollar sign here (a "math" expression on $A would lose its $A), use threshold expressions.
-# Prometheus scrapes two backend targets and one of them is always down (prometheus.yml), so every
-# query aggregates with max() or sum() over the job.
+# One Prometheus scrapes the backends of every environment (the label environment: staging or
+# production) and, locally, one target that may be down (prometheus.yml), so every query aggregates
+# with max() or sum() by (environment): one alert instance per environment, which carries the label
+# and names it in its summary. The summaries write $$ for a dollar sign, which Grafana's provisioning
+# turns back into one for its own templates.
 apiVersion: 1
 
 groups:
@@ -27,7 +30,7 @@ groups:
             model:
               refId: A
               instant: true
-              expr: histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri=~"/api/v1/reservations|/api/v1/trips"}[5m])))
+              expr: histogram_quantile(0.95, sum by (environment, le) (rate(http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri=~"/api/v1/reservations|/api/v1/trips"}[5m])))
           - refId: C
             datasourceUid: __expr__
             model:
@@ -44,7 +47,7 @@ groups:
         labels:
           slo: SLO1
         annotations:
-          summary: "SLO1: book and start p95 above 500 ms"
+          summary: "SLO1: book and start p95 above 500 ms ({{ $$labels.environment }})"
           description: The p95 latency of booking (POST /api/v1/reservations) and starting a trip (POST /api/v1/trips) over the last 5 minutes has been above the 500 ms target for 5 minutes. Open the RiaRide deployment dashboard for the latency per endpoint and the logs.
 
       - uid: slo2-server-error-rate
@@ -59,7 +62,7 @@ groups:
             model:
               refId: A
               instant: true
-              expr: sum(rate(http_server_requests_seconds_count{job="riaride-backend", uri!~"/actuator.*", status=~"5.."}[5m])) / sum(rate(http_server_requests_seconds_count{job="riaride-backend", uri!~"/actuator.*"}[5m]))
+              expr: sum by (environment) (rate(http_server_requests_seconds_count{job="riaride-backend", uri!~"/actuator.*", status=~"5.."}[5m])) / sum by (environment) (rate(http_server_requests_seconds_count{job="riaride-backend", uri!~"/actuator.*"}[5m]))
           - refId: C
             datasourceUid: __expr__
             model:
@@ -76,7 +79,7 @@ groups:
         labels:
           slo: SLO2
         annotations:
-          summary: "SLO2: server errors above 1 % of requests"
+          summary: "SLO2: server errors above 1 % of requests ({{ $$labels.environment }})"
           description: Server errors (5xx) have been above 1 % of the API requests over the last 5 minutes, for 5 minutes; business rejections (4xx) do not count. Open the RiaRide deployment dashboard for the failed requests per endpoint, and search the logs by trace id.
 
       - uid: slo3-telemetry-lag
@@ -91,7 +94,7 @@ groups:
             model:
               refId: A
               instant: true
-              expr: histogram_quantile(0.95, sum by (le) (rate(riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend"}[5m])))
+              expr: histogram_quantile(0.95, sum by (environment, le) (rate(riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend"}[5m])))
           - refId: C
             datasourceUid: __expr__
             model:
@@ -108,7 +111,7 @@ groups:
         labels:
           slo: SLO3
         annotations:
-          summary: "SLO3: telemetry lag p95 above 5 s"
+          summary: "SLO3: telemetry lag p95 above 5 s ({{ $$labels.environment }})"
           description: The p95 of the time from a telemetry reading's emission to its processing has been above 5 s over the last 5 minutes, for 5 minutes. Open the RiaRide technical metrics dashboard, and check the MQTT broker and the backend's health.
 
       - uid: slo3-telemetry-stopped
@@ -123,7 +126,7 @@ groups:
             model:
               refId: A
               instant: true
-              expr: sum(increase(riaride_telemetry_reading_lag_seconds_count{job="riaride-backend"}[2m]))
+              expr: sum by (environment) (increase(riaride_telemetry_reading_lag_seconds_count{job="riaride-backend"}[2m]))
           - refId: C
             datasourceUid: __expr__
             model:
@@ -140,7 +143,7 @@ groups:
         labels:
           slo: SLO3
         annotations:
-          summary: "SLO3: no telemetry reading for 2 minutes"
+          summary: "SLO3: no telemetry reading for 2 minutes ({{ $$labels.environment }})"
           description: The backend has received no telemetry reading for 2 minutes, for a minute; the simulator reports every 5 s, so the feed has stopped, or never started since the backend did. Check the simulator, the MQTT broker and the backend's MQTT health on the RiaRide deployment dashboard.
 
       - uid: slo4-backend-unavailable
@@ -155,7 +158,7 @@ groups:
             model:
               refId: A
               instant: true
-              expr: max(up{job="riaride-backend"}) * on() (max(riaride_health_up{job="riaride-backend", component="backend"}) or on() vector(0))
+              expr: max by (environment) (up{job="riaride-backend"}) * on(environment) (max by (environment) (riaride_health_up{job="riaride-backend", component="backend"}) or 0 * max by (environment) (up{job="riaride-backend"}))
           - refId: C
             datasourceUid: __expr__
             model:
@@ -172,5 +175,5 @@ groups:
         labels:
           slo: SLO4
         annotations:
-          summary: "SLO4: backend unreachable or unhealthy"
+          summary: "SLO4: backend unreachable or unhealthy ({{ $$labels.environment }})"
           description: For 2 minutes Prometheus could not scrape the backend, or the backend's overall health (database, Keycloak and MQTT) was not UP. Open the RiaRide deployment dashboard for the health of each component and the logs.

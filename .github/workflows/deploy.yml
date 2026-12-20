@@ -140,6 +140,10 @@ jobs:
         run: |
           docker compose -p "riaride-$DEPLOY_ENV" ps -a
           docker compose -p "riaride-$DEPLOY_ENV" logs --tail=80 --no-color
+          if [[ "$DEPLOY_ENV" == staging ]]; then
+            docker compose -p riaride-monitoring ps -a || true
+            docker compose -p riaride-monitoring logs --tail=80 --no-color || true
+          fi
 
       - name: Log out of GHCR
         if: always()

@@ -73,7 +73,8 @@ jobs:
     secrets: inherit
 
   # Staging is needed only until the release is approved; stopping it frees memory for
-  # production (ADR 0011). The next commit on main starts it again.
+  # production until the combined footprint is measured on the 3.7 GB VM (ADR 0011).
+  # Also removes staging's Prometheus file_sd target so SLO4 does not alert while stopped.
   stop-staging:
     name: Stop staging
     needs: deploy-production
@@ -81,4 +82,6 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Stop the staging stack
-        run: docker compose -p riaride-staging stop
+        run: |
+          rm -f /srv/riaride/monitoring/targets/staging.json
+          docker compose -p riaride-staging stop
