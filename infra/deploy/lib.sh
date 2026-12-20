@@ -9,6 +9,11 @@ DEPLOY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INFRA_DIR="$(cd "$DEPLOY_DIR/.." && pwd)"
 # Host-only directory with each environment's tls/ (created by bootstrap-vm.sh).
 RIARIDE_ROOT="${RIARIDE_ROOT:-/srv/riaride}"
+MONITORING_PROJECT=riaride-monitoring
+MONITORING_NETWORK=riaride-monitoring
+MONITORING_VOLUMES=(riaride-staging_prometheus-data riaride-staging_grafana-data riaride-staging_loki-data)
+# shellcheck disable=SC2034 # used by deploy.sh, which sources this file
+MONITORING_SERVICES=(prometheus loki alloy docker-socket-proxy grafana)
 REQUIRED_SETTINGS=(
   PUBLIC_URL
   HTTPS_PORT
@@ -65,9 +70,10 @@ load_environment() {
   esac
   ENV_DIR="$RIARIDE_ROOT/$ENV_NAME"
   export COMPOSE_PROJECT="riaride-$ENV_NAME"
-  # Monitoring (RIA-175, ADR 0015) runs in staging only until its memory is measured there:
-  # staging and production share a 3.7 GB VM, and the containers add up to about 1.1 GB per stack.
-  # To enable it in production, make this true for production after recording the numbers.
+  # The one monitoring stack (RIA-175, ADR 0015, compose.monitoring.yaml) watches both
+  # environments and is deployed with staging, whose GitHub environment holds its secrets (Grafana's
+  # password and the alert email). Production's deploy only joins its backend and proxy to the
+  # shared network.
   MONITORING_ENABLED=false
   [[ "$ENV_NAME" == staging ]] && MONITORING_ENABLED=true
   if [[ "${DOCKER_HOST:-}" == unix://* ]]; then
@@ -96,27 +102,49 @@ load_environment() {
     exit 1
   fi
   check_demo_passwords_differ
+  ensure_monitoring_network
 }
 
-# Docker Compose on the environment's stack, with the deploy override and its profiles (monitoring
-# only where MONITORING_ENABLED).
-# Alloy collects the logs of this project's containers, through the Docker daemon's socket: the
-# rootless daemon's, which DOCKER_HOST names, not /var/run/docker.sock.
+# The network the backends, the edge proxies and the monitoring stack share, so Prometheus reaches
+# both backends and the proxies reach Grafana. Compose files name it as external, so it must exist
+# before any stack starts. Compose never deletes it.
+ensure_monitoring_network() {
+  docker network inspect "$MONITORING_NETWORK" >/dev/null 2>&1 ||
+    docker network create "$MONITORING_NETWORK" >/dev/null
+}
+
+# The monitoring stack's data lives in the volumes the per-stack monitoring created in staging
+# (compose.monitoring.yaml names them), so Grafana keeps its account and history. Created here only
+# on a VM that never had them, because Compose does not create external volumes.
+ensure_monitoring_volumes() {
+  local volume
+  for volume in "${MONITORING_VOLUMES[@]}"; do
+    docker volume inspect "$volume" >/dev/null 2>&1 || docker volume create "$volume" >/dev/null
+  done
+}
+
+# Docker Compose on the environment's stack, with the deploy override and its profiles.
 # --env-file /dev/null: only the process environment counts, never a stray infra/.env.
 stack() {
-  local profiles=(--profile app --profile sim)
-  if [[ "$MONITORING_ENABLED" == true ]]; then
-    profiles+=(--profile monitoring)
-  fi
   docker compose -p "$COMPOSE_PROJECT" --env-file /dev/null \
     -f "$INFRA_DIR/compose.yaml" -f "$INFRA_DIR/compose.deploy.yaml" \
-    "${profiles[@]}" "$@"
+    --profile app --profile sim "$@"
 }
 
-# Removes the monitoring containers of this project where monitoring is off, so a stack that had it
-# does not keep Grafana reachable (--remove-orphans leaves services of an inactive profile alone).
+# Docker Compose on the shared monitoring stack (its own project), whose services are named on
+# the command line of `up`. Alloy collects the logs of both stacks, through the Docker daemon's
+# socket: the rootless daemon's, which DOCKER_HOST names, not /var/run/docker.sock.
+monitoring_stack() {
+  docker compose -p "$MONITORING_PROJECT" --env-file /dev/null \
+    -f "$INFRA_DIR/compose.yaml" -f "$INFRA_DIR/compose.monitoring.yaml" \
+    --profile monitoring "$@"
+}
+
+# Removes the monitoring containers this stack's own project still has, from before the monitoring
+# stack was shared: otherwise two Grafanas would use the same data volume (--remove-orphans leaves
+# services of an inactive profile alone). Volumes stay: the shared stack reuses them.
 remove_monitoring() {
   docker compose -p "$COMPOSE_PROJECT" --env-file /dev/null \
     -f "$INFRA_DIR/compose.yaml" -f "$INFRA_DIR/compose.deploy.yaml" \
-    --profile monitoring rm -sf -v grafana alloy prometheus loki docker-socket-proxy >/dev/null
+    --profile monitoring rm -sf grafana alloy prometheus loki docker-socket-proxy >/dev/null
 }

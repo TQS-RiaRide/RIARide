@@ -1,0 +1,86 @@
+# The one monitoring stack of the VM (RIA-175, ADR 0015): Prometheus, Loki, Alloy and Grafana
+# watch both the staging and the production stack. Applied on top of compose.yaml, as its own
+# Compose project (riaride-monitoring), by infra/deploy/deploy.sh when staging is deployed
+# (see monitoring_stack() in infra/deploy/lib.sh):
+#   docker compose -p riaride-monitoring -f infra/compose.yaml -f infra/compose.monitoring.yaml \
+#     --profile monitoring up -d --wait prometheus loki alloy docker-socket-proxy grafana
+# Only those five services are named, so none of the application services of compose.yaml starts.
+# Differences from the local stack:
+# - Prometheus scrapes both backends and Alloy collects the logs of both stacks, over the external
+#   network riaride-monitoring, which the deployed backends and edge proxies also join
+#   (compose.deploy.yaml). The edge proxies reach Grafana on it, under /grafana/;
+# - the data stays in the volumes the per-stack monitoring had in staging, so Grafana keeps its
+#   account, settings and history: they are external volumes, named as Compose named them then.
+# Every value comes from the process environment, as for compose.deploy.yaml.
+
+x-deployed: &deployed
+  restart: unless-stopped
+
+services:
+  prometheus:
+    <<: *deployed
+    mem_limit: 192m
+    # The image's default arguments, plus 7 days of retention (the default is 15 days).
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./monitoring/prometheus.deployed.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports: !reset []
+    networks: [default, monitoring]
+
+  loki:
+    <<: *deployed
+    mem_limit: 256m
+
+  alloy:
+    <<: *deployed
+    mem_limit: 128m
+
+  docker-socket-proxy:
+    <<: *deployed
+    mem_limit: 32m
+
+  grafana:
+    <<: *deployed
+    # It uses about 330 MiB once started; under 192m it was killed for lack of memory before it
+    # answered, and the deploy's password reset runs a second process inside the same limit.
+    mem_limit: 512m
+    environment:
+      # Not the default "admin", which every login guess starts with.
+      GF_SECURITY_ADMIN_USER: riaride-admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD}
+      # Behind the proxy, under /grafana, and only for who has the login.
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      # No password in an Authorization header: the API takes the session of the login form,
+      # which the proxy rate-limits, so /grafana/api/ cannot be used to guess the password.
+      GF_AUTH_BASIC_ENABLED: "false"
+      # The staging address: Grafana has one root URL. The production proxy routes /grafana/ to
+      # the same Grafana, but its login belongs at the staging address.
+      GF_SERVER_ROOT_URL: ${PUBLIC_URL:?set the PUBLIC_URL variable of the GitHub environment}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: !reset []
+    networks: [default, monitoring]
+
+networks:
+  # Created by infra/deploy/lib.sh before any stack starts.
+  monitoring:
+    external: true
+    name: riaride-monitoring
+
+volumes:
+  prometheus-data:
+    external: true
+    name: riaride-staging_prometheus-data
+  grafana-data:
+    external: true
+    name: riaride-staging_grafana-data
+  loki-data:
+    external: true
+    name: riaride-staging_loki-data

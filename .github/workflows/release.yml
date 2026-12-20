@@ -71,14 +71,3 @@ jobs:
       environment: production
       image_tag: ${{ github.ref_name }}
     secrets: inherit
-
-  # Staging is needed only until the release is approved; stopping it frees memory for
-  # production (ADR 0011). The next commit on main starts it again.
-  stop-staging:
-    name: Stop staging
-    needs: deploy-production
-    runs-on: [self-hosted, riaride-deploy]
-    timeout-minutes: 5
-    steps:
-      - name: Stop the staging stack
-        run: docker compose -p riaride-staging stop

@@ -15,3 +15,7 @@ scrape_configs:
       - targets:
           - backend:9081
           - host.docker.internal:9081
+        # The dashboards and alerts tell environments apart by this label (the deployed stack
+        # sets staging and production in prometheus.deployed.yml).
+        labels:
+          environment: local

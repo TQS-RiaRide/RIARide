@@ -43,7 +43,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "1000 * max(riaride_api_latency_seconds{quantile=\"0.95\"})",
+          "expr": "1000 * max(riaride_api_latency_seconds{quantile=\"0.95\", environment=\"$environment\"})",
           "legendFormat": "p95"
         }
       ]
@@ -78,7 +78,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * max(riaride_api_server_errors_total) / clamp_min(max(riaride_api_requests_total), 1)",
+          "expr": "100 * max(riaride_api_server_errors_total{environment=\"$environment\"}) / clamp_min(max(riaride_api_requests_total{environment=\"$environment\"}), 1)",
           "legendFormat": "5xx share"
         }
       ]
@@ -113,7 +113,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(riaride_telemetry_lag_seconds)",
+          "expr": "max(riaride_telemetry_lag_seconds{environment=\"$environment\"})",
           "legendFormat": "latest reading"
         },
         {
@@ -122,7 +122,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(riaride_telemetry_reading_lag_seconds_bucket[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(riaride_telemetry_reading_lag_seconds_bucket{environment=\"$environment\"}[5m])))",
           "legendFormat": "p95 (5 min)"
         }
       ]
@@ -157,7 +157,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(riaride_trips_active)",
+          "expr": "max(riaride_trips_active{environment=\"$environment\"})",
           "legendFormat": "trips"
         },
         {
@@ -166,10 +166,33 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(riaride_reservations_active)",
+          "expr": "max(riaride_reservations_active{environment=\"$environment\"})",
           "legendFormat": "bookings"
         }
       ]
     }
-  ]
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "environment",
+        "label": "Environment",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": {
+          "query": "label_values(up{job=\"riaride-backend\"}, environment)",
+          "refId": "environment"
+        },
+        "definition": "label_values(up{job=\"riaride-backend\"}, environment)",
+        "refresh": 1,
+        "sort": 1,
+        "multi": false,
+        "includeAll": false,
+        "options": []
+      }
+    ]
+  }
 }

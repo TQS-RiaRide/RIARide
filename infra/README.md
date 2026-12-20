@@ -83,7 +83,7 @@ docker compose -f infra/compose.yaml --profile app --profile sim --profile monit
 - **Logs:** the backend container logs JSON (`LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs`); from the IDE and in the tests it logs plain text, with the trace id on each line. Every problem detail has a `traceId`: paste it in the dashboard's "Trace id" box to see that request's log lines, or search in Explore with `{service="backend"} | traceId="<id>"`.
 - **Dashboard changes:** the dashboard is read from [`monitoring/grafana/dashboards/riaride-deployment.json`](monitoring/grafana/dashboards/riaride-deployment.json) and cannot be saved from the UI. Edit a copy in Grafana, export its JSON (Share, Export, without "Export for sharing externally") over that file, and commit it.
 - **Failure scenario:** stop the database (`docker compose -f infra/compose.yaml stop postgres`): within a minute the database and backend tiles turn DOWN, API calls answer 503 and show on the error panels, and their `traceId` finds the exception in the logs. Recorded in [`docs/reports/qa-manual/evidence/ria-175-database-down.md`](../docs/reports/qa-manual/evidence/ria-175-database-down.md), with the memory each monitoring container uses.
-- **Deployed:** staging runs this profile, with Grafana at `<PUBLIC_URL>/grafana/`; production does not yet (architecture, section 13).
+- **Deployed:** one monitoring stack watches staging and production, with Grafana at the staging `<PUBLIC_URL>/grafana/` and an `environment` variable on the dashboards ([`deploy/README.md`](deploy/README.md#monitoring)). Locally the series carry `environment=local`.
 
 ### SLO alerts (RIA-143)
 

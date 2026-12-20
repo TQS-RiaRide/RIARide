@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploys one environment on the VM: pulls the images tagged IMAGE_TAG from GHCR, recreates the
-# stack, waits until every service is healthy, points the realm at the public address, creates the
+# stack, waits until every service is healthy, (for staging) deploys the shared monitoring stack, points the realm at the public address, creates the
 # demo users and links the demo data to them, checks the public path end to end and removes this
 # project's images no container uses any more.
 # Run by the Deploy workflow on the self-hosted runner, with the environment's secrets and
@@ -24,13 +24,16 @@ echo "Deploying $IMAGE_TAG to $ENV_NAME"
 stack pull --quiet --ignore-buildable
 stack up -d --remove-orphans --wait --wait-timeout "$WAIT_TIMEOUT_SECONDS"
 "$DEPLOY_DIR/configure-realm.sh" "$ENV_NAME"
-if [[ "$MONITORING_ENABLED" != true ]]; then
-  remove_monitoring
-else
-  # Grafana keeps the password of its first start in grafana-data, so a rotated secret is applied
-  # here. The password goes in through the container's environment, never an argument.
+remove_monitoring
+if [[ "$MONITORING_ENABLED" == true ]]; then
+  # The one monitoring stack, for both environments (compose.monitoring.yaml). Its Grafana keeps the
+  # password of its first start in grafana-data, so a rotated secret is applied here. The password
+  # goes in through the container's environment, never an argument.
+  ensure_monitoring_volumes
+  monitoring_stack pull --quiet "${MONITORING_SERVICES[@]}"
+  monitoring_stack up -d --wait --wait-timeout "$WAIT_TIMEOUT_SECONDS" "${MONITORING_SERVICES[@]}"
   # shellcheck disable=SC2016 # $GF_SECURITY_ADMIN_PASSWORD expands inside the container
-  stack exec -T grafana sh -c 'grafana cli admin reset-admin-password "$GF_SECURITY_ADMIN_PASSWORD"' >/dev/null
+  monitoring_stack exec -T grafana sh -c 'grafana cli admin reset-admin-password "$GF_SECURITY_ADMIN_PASSWORD"' >/dev/null
 fi
 "$DEPLOY_DIR/create-demo-users.sh" "$ENV_NAME"
 

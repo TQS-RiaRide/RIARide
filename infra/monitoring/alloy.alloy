@@ -1,18 +1,36 @@
 // Grafana Alloy for the "monitoring" profile of infra/compose.yaml (RIA-175): sends the logs of
-// the containers of the Compose project named by COMPOSE_PROJECT (riaride locally, riaride-staging
-// or riaride-production on the VM) to Loki, labelled with their Compose service.
+// the containers of the RiaRide Compose projects (riaride locally; riaride-staging and
+// riaride-production on the VM, where one shared monitoring stack watches both) to Loki, labelled
+// with their Compose service and their environment.
 
 discovery.docker "riaride" {
   host = "tcp://docker-socket-proxy:2375"
-
-  filter {
-    name   = "label"
-    values = ["com.docker.compose.project=" + sys.env("COMPOSE_PROJECT")]
-  }
 }
 
 discovery.relabel "riaride" {
   targets = []
+
+  // Only the RiaRide stacks: the monitoring stack's own containers and anything else on the
+  // Docker daemon are dropped. Regular expressions are anchored.
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    regex         = "riaride|riaride-staging|riaride-production"
+    action        = "keep"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    regex         = "riaride"
+    replacement   = "local"
+    target_label  = "environment"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    regex         = "riaride-(staging|production)"
+    replacement   = "$1"
+    target_label  = "environment"
+  }
 
   rule {
     source_labels = ["__meta_docker_container_label_com_docker_compose_service"]

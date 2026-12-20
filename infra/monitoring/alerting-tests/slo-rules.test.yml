@@ -22,11 +22,11 @@ tests:
   - name: SLO1 stays quiet while every booking and start answers within 500 ms
     interval: 1m
     input_series:
-      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/trips", status="201", le="0.5"}'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="staging", method="POST", uri="/api/v1/trips", status="201", le="0.5"}'
         values: '0+100x15'
-      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/trips", status="201", le="0.55"}'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="staging", method="POST", uri="/api/v1/trips", status="201", le="0.55"}'
         values: '0+100x15'
-      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/trips", status="201", le="+Inf"}'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="staging", method="POST", uri="/api/v1/trips", status="201", le="+Inf"}'
         values: '0+100x15'
     alert_rule_test:
       - eval_time: 10m
@@ -36,11 +36,11 @@ tests:
   - name: SLO1 stays quiet when the p95 is exactly 500 ms
     interval: 1m
     input_series:
-      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/reservations", status="201", le="0.5"}'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="staging", method="POST", uri="/api/v1/reservations", status="201", le="0.5"}'
         values: '0+95x15'
-      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/reservations", status="201", le="0.55"}'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="staging", method="POST", uri="/api/v1/reservations", status="201", le="0.55"}'
         values: '0+100x15'
-      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/reservations", status="201", le="+Inf"}'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="staging", method="POST", uri="/api/v1/reservations", status="201", le="+Inf"}'
         values: '0+100x15'
     alert_rule_test:
       - eval_time: 10m
@@ -50,11 +50,11 @@ tests:
   - name: SLO1 fires once the p95 has been just above 500 ms for 5 minutes
     interval: 1m
     input_series:
-      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/trips", status="201", le="0.5"}'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="staging", method="POST", uri="/api/v1/trips", status="201", le="0.5"}'
         values: '0+94x15'
-      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/trips", status="201", le="0.55"}'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="staging", method="POST", uri="/api/v1/trips", status="201", le="0.55"}'
         values: '0+100x15'
-      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/trips", status="201", le="+Inf"}'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="staging", method="POST", uri="/api/v1/trips", status="201", le="+Inf"}'
         values: '0+100x15'
     alert_rule_test:
       - eval_time: 5m
@@ -65,21 +65,22 @@ tests:
         exp_alerts:
           - exp_labels:
               slo: SLO1
+              environment: staging
 
   - name: SLO1 ignores slow requests to other endpoints and methods
     interval: 1m
     input_series:
-      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="GET", uri="/api/v1/trips", status="200", le="0.5"}'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="staging", method="GET", uri="/api/v1/trips", status="200", le="0.5"}'
         values: '0+90x15'
-      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="GET", uri="/api/v1/trips", status="200", le="0.55"}'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="staging", method="GET", uri="/api/v1/trips", status="200", le="0.55"}'
         values: '0+100x15'
-      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="GET", uri="/api/v1/trips", status="200", le="+Inf"}'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="staging", method="GET", uri="/api/v1/trips", status="200", le="+Inf"}'
         values: '0+100x15'
-      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/trips/{id}/end", status="200", le="0.5"}'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="staging", method="POST", uri="/api/v1/trips/{id}/end", status="200", le="0.5"}'
         values: '0+90x15'
-      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/trips/{id}/end", status="200", le="0.55"}'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="staging", method="POST", uri="/api/v1/trips/{id}/end", status="200", le="0.55"}'
         values: '0+100x15'
-      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/trips/{id}/end", status="200", le="+Inf"}'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="staging", method="POST", uri="/api/v1/trips/{id}/end", status="200", le="+Inf"}'
         values: '0+100x15'
     alert_rule_test:
       - eval_time: 10m
@@ -89,11 +90,11 @@ tests:
   - name: SLO1 stays quiet with no bookings or starts at all
     interval: 1m
     input_series:
-      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/trips", status="201", le="0.5"}'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="staging", method="POST", uri="/api/v1/trips", status="201", le="0.5"}'
         values: '0x15'
-      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/trips", status="201", le="0.55"}'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="staging", method="POST", uri="/api/v1/trips", status="201", le="0.55"}'
         values: '0x15'
-      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri="/api/v1/trips", status="201", le="+Inf"}'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="staging", method="POST", uri="/api/v1/trips", status="201", le="+Inf"}'
         values: '0x15'
     alert_rule_test:
       - eval_time: 10m
@@ -106,9 +107,9 @@ tests:
   - name: SLO2 stays quiet at exactly 1 % of server errors
     interval: 1m
     input_series:
-      - series: 'http_server_requests_seconds_count{job="riaride-backend", method="GET", uri="/api/v1/hubs", status="200"}'
+      - series: 'http_server_requests_seconds_count{job="riaride-backend", environment="staging", method="GET", uri="/api/v1/hubs", status="200"}'
         values: '0+99x15'
-      - series: 'http_server_requests_seconds_count{job="riaride-backend", method="GET", uri="/api/v1/hubs", status="500"}'
+      - series: 'http_server_requests_seconds_count{job="riaride-backend", environment="staging", method="GET", uri="/api/v1/hubs", status="500"}'
         values: '0+1x15'
     alert_rule_test:
       - eval_time: 10m
@@ -118,9 +119,9 @@ tests:
   - name: SLO2 fires once server errors have been just above 1 % for 5 minutes
     interval: 1m
     input_series:
-      - series: 'http_server_requests_seconds_count{job="riaride-backend", method="GET", uri="/api/v1/hubs", status="200"}'
+      - series: 'http_server_requests_seconds_count{job="riaride-backend", environment="staging", method="GET", uri="/api/v1/hubs", status="200"}'
         values: '0+988x15'
-      - series: 'http_server_requests_seconds_count{job="riaride-backend", method="GET", uri="/api/v1/hubs", status="503"}'
+      - series: 'http_server_requests_seconds_count{job="riaride-backend", environment="staging", method="GET", uri="/api/v1/hubs", status="503"}'
         values: '0+12x15'
     alert_rule_test:
       - eval_time: 5m
@@ -131,13 +132,14 @@ tests:
         exp_alerts:
           - exp_labels:
               slo: SLO2
+              environment: staging
 
   - name: SLO2 does not count business rejections (4xx)
     interval: 1m
     input_series:
-      - series: 'http_server_requests_seconds_count{job="riaride-backend", method="POST", uri="/api/v1/trips", status="201"}'
+      - series: 'http_server_requests_seconds_count{job="riaride-backend", environment="staging", method="POST", uri="/api/v1/trips", status="201"}'
         values: '0+50x15'
-      - series: 'http_server_requests_seconds_count{job="riaride-backend", method="POST", uri="/api/v1/trips", status="409"}'
+      - series: 'http_server_requests_seconds_count{job="riaride-backend", environment="staging", method="POST", uri="/api/v1/trips", status="409"}'
         values: '0+50x15'
     alert_rule_test:
       - eval_time: 10m
@@ -147,9 +149,9 @@ tests:
   - name: SLO2 does not count the Actuator endpoints
     interval: 1m
     input_series:
-      - series: 'http_server_requests_seconds_count{job="riaride-backend", method="GET", uri="/api/v1/hubs", status="200"}'
+      - series: 'http_server_requests_seconds_count{job="riaride-backend", environment="staging", method="GET", uri="/api/v1/hubs", status="200"}'
         values: '0+100x15'
-      - series: 'http_server_requests_seconds_count{job="riaride-backend", method="GET", uri="/actuator/health", status="503"}'
+      - series: 'http_server_requests_seconds_count{job="riaride-backend", environment="staging", method="GET", uri="/actuator/health", status="503"}'
         values: '0+10x15'
     alert_rule_test:
       - eval_time: 10m
@@ -162,11 +164,11 @@ tests:
   - name: SLO3 stays quiet when the lag p95 is exactly 5 s
     interval: 1m
     input_series:
-      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", le="5.0"}'
+      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", environment="staging", le="5.0"}'
         values: '0+570x15'
-      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", le="5.5"}'
+      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", environment="staging", le="5.5"}'
         values: '0+600x15'
-      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", le="+Inf"}'
+      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", environment="staging", le="+Inf"}'
         values: '0+600x15'
     alert_rule_test:
       - eval_time: 10m
@@ -176,11 +178,11 @@ tests:
   - name: SLO3 fires once the lag p95 has been just above 5 s for 5 minutes
     interval: 1m
     input_series:
-      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", le="5.0"}'
+      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", environment="staging", le="5.0"}'
         values: '0+564x15'
-      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", le="5.5"}'
+      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", environment="staging", le="5.5"}'
         values: '0+600x15'
-      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", le="+Inf"}'
+      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", environment="staging", le="+Inf"}'
         values: '0+600x15'
     alert_rule_test:
       - eval_time: 5m
@@ -191,15 +193,16 @@ tests:
         exp_alerts:
           - exp_labels:
               slo: SLO3
+              environment: staging
 
   - name: SLO3 lag stays quiet with no readings in the window
     interval: 1m
     input_series:
-      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", le="5.0"}'
+      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", environment="staging", le="5.0"}'
         values: '0x15'
-      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", le="5.5"}'
+      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", environment="staging", le="5.5"}'
         values: '0x15'
-      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", le="+Inf"}'
+      - series: 'riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend", environment="staging", le="+Inf"}'
         values: '0x15'
     alert_rule_test:
       - eval_time: 10m
@@ -209,7 +212,7 @@ tests:
   - name: SLO3 stopped stays quiet while readings arrive
     interval: 1m
     input_series:
-      - series: 'riaride_telemetry_reading_lag_seconds_count{job="riaride-backend"}'
+      - series: 'riaride_telemetry_reading_lag_seconds_count{job="riaride-backend", environment="staging"}'
         values: '0+12x15'
     alert_rule_test:
       - eval_time: 10m
@@ -219,7 +222,7 @@ tests:
   - name: SLO3 stopped fires once no reading has arrived for 2 minutes, for a minute
     interval: 1m
     input_series:
-      - series: 'riaride_telemetry_reading_lag_seconds_count{job="riaride-backend"}'
+      - series: 'riaride_telemetry_reading_lag_seconds_count{job="riaride-backend", environment="staging"}'
         values: '0+12x4 48x11'
     alert_rule_test:
       - eval_time: 5m
@@ -230,11 +233,12 @@ tests:
         exp_alerts:
           - exp_labels:
               slo: SLO3
+              environment: staging
 
   - name: SLO3 stopped fires after the backend starts when no reading ever arrives
     interval: 1m
     input_series:
-      - series: 'riaride_telemetry_reading_lag_seconds_count{job="riaride-backend"}'
+      - series: 'riaride_telemetry_reading_lag_seconds_count{job="riaride-backend", environment="staging"}'
         values: '0x15'
     alert_rule_test:
       - eval_time: 1m
@@ -245,13 +249,14 @@ tests:
         exp_alerts:
           - exp_labels:
               slo: SLO3
+              environment: staging
 
   # Scraped every 15 s, as the stack does: readings until 5m, the backend restarts (its series goes
   # stale, then its counter starts again from 0) and no reading arrives after the restart.
   - name: SLO3 stopped fires after a backend restart when no reading arrives again
     interval: 15s
     input_series:
-      - series: 'riaride_telemetry_reading_lag_seconds_count{job="riaride-backend"}'
+      - series: 'riaride_telemetry_reading_lag_seconds_count{job="riaride-backend", environment="staging"}'
         values: '0+3x20 stale _x3 0x60'
     alert_rule_test:
       - eval_time: 7m
@@ -262,6 +267,7 @@ tests:
         exp_alerts:
           - exp_labels:
               slo: SLO3
+              environment: staging
 
 
 
@@ -270,13 +276,13 @@ tests:
   - name: SLO4 stays quiet while the backend is up and healthy, with the IDE target down
     interval: 1m
     input_series:
-      - series: 'up{job="riaride-backend", instance="backend:9081"}'
+      - series: 'up{job="riaride-backend", environment="staging", instance="backend:9081"}'
         values: '1x15'
-      - series: 'up{job="riaride-backend", instance="host.docker.internal:9081"}'
+      - series: 'up{job="riaride-backend", environment="staging", instance="host.docker.internal:9081"}'
         values: '0x15'
-      - series: 'riaride_health_up{job="riaride-backend", instance="backend:9081", component="backend"}'
+      - series: 'riaride_health_up{job="riaride-backend", environment="staging", instance="backend:9081", component="backend"}'
         values: '1x15'
-      - series: 'riaride_health_up{job="riaride-backend", instance="backend:9081", component="mqtt"}'
+      - series: 'riaride_health_up{job="riaride-backend", environment="staging", instance="backend:9081", component="mqtt"}'
         values: '0x15'
     alert_rule_test:
       - eval_time: 10m
@@ -286,9 +292,9 @@ tests:
   - name: SLO4 fires once the backend has been unreachable for 2 minutes
     interval: 1m
     input_series:
-      - series: 'up{job="riaride-backend", instance="backend:9081"}'
+      - series: 'up{job="riaride-backend", environment="staging", instance="backend:9081"}'
         values: '0x15'
-      - series: 'up{job="riaride-backend", instance="host.docker.internal:9081"}'
+      - series: 'up{job="riaride-backend", environment="staging", instance="host.docker.internal:9081"}'
         values: '0x15'
     alert_rule_test:
       - eval_time: 1m
@@ -299,15 +305,16 @@ tests:
         exp_alerts:
           - exp_labels:
               slo: SLO4
+              environment: staging
 
   - name: SLO4 fires while the backend is unhealthy, and resolves once it is healthy again
     interval: 1m
     input_series:
-      - series: 'up{job="riaride-backend", instance="backend:9081"}'
+      - series: 'up{job="riaride-backend", environment="staging", instance="backend:9081"}'
         values: '1x15'
-      - series: 'up{job="riaride-backend", instance="host.docker.internal:9081"}'
+      - series: 'up{job="riaride-backend", environment="staging", instance="host.docker.internal:9081"}'
         values: '0x15'
-      - series: 'riaride_health_up{job="riaride-backend", instance="backend:9081", component="backend"}'
+      - series: 'riaride_health_up{job="riaride-backend", environment="staging", instance="backend:9081", component="backend"}'
         values: '0x3 1x11'
     alert_rule_test:
       - eval_time: 1m
@@ -318,6 +325,107 @@ tests:
         exp_alerts:
           - exp_labels:
               slo: SLO4
+              environment: staging
       - eval_time: 5m
         alertname: slo4-backend-unavailable
         exp_alerts: []
+
+
+  # One shared Prometheus watches several environments: an incident in one never alerts for another.
+
+  - name: SLO1 fires for staging only when staging is slow and production is fast
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="staging", method="POST", uri="/api/v1/trips", status="201", le="0.5"}'
+        values: '0+94x15'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="staging", method="POST", uri="/api/v1/trips", status="201", le="0.55"}'
+        values: '0+100x15'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="staging", method="POST", uri="/api/v1/trips", status="201", le="+Inf"}'
+        values: '0+100x15'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="production", method="POST", uri="/api/v1/trips", status="201", le="0.5"}'
+        values: '0+100x15'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="production", method="POST", uri="/api/v1/trips", status="201", le="0.55"}'
+        values: '0+100x15'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="production", method="POST", uri="/api/v1/trips", status="201", le="+Inf"}'
+        values: '0+100x15'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: slo1-book-start-latency
+        exp_alerts:
+          - exp_labels:
+              slo: SLO1
+              environment: staging
+
+  - name: SLO1 fires for production only when production is slow and staging is fast
+    interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="staging", method="POST", uri="/api/v1/trips", status="201", le="0.5"}'
+        values: '0+100x15'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="staging", method="POST", uri="/api/v1/trips", status="201", le="0.55"}'
+        values: '0+100x15'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="staging", method="POST", uri="/api/v1/trips", status="201", le="+Inf"}'
+        values: '0+100x15'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="production", method="POST", uri="/api/v1/trips", status="201", le="0.5"}'
+        values: '0+94x15'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="production", method="POST", uri="/api/v1/trips", status="201", le="0.55"}'
+        values: '0+100x15'
+      - series: 'http_server_requests_seconds_bucket{job="riaride-backend", environment="production", method="POST", uri="/api/v1/trips", status="201", le="+Inf"}'
+        values: '0+100x15'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: slo1-book-start-latency
+        exp_alerts:
+          - exp_labels:
+              slo: SLO1
+              environment: production
+
+  - name: SLO4 fires for staging only when staging is down and production is healthy
+    interval: 1m
+    input_series:
+      - series: 'up{job="riaride-backend", environment="staging", instance="staging-backend:9081"}'
+        values: '0x15'
+      - series: 'up{job="riaride-backend", environment="production", instance="production-backend:9081"}'
+        values: '1x15'
+      - series: 'riaride_health_up{job="riaride-backend", environment="production", instance="production-backend:9081", component="backend"}'
+        values: '1x15'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: slo4-backend-unavailable
+        exp_alerts:
+          - exp_labels:
+              slo: SLO4
+              environment: staging
+
+  - name: SLO4 fires for production only when production is down and staging is healthy
+    interval: 1m
+    input_series:
+      - series: 'up{job="riaride-backend", environment="staging", instance="staging-backend:9081"}'
+        values: '1x15'
+      - series: 'riaride_health_up{job="riaride-backend", environment="staging", instance="staging-backend:9081", component="backend"}'
+        values: '1x15'
+      - series: 'up{job="riaride-backend", environment="production", instance="production-backend:9081"}'
+        values: '0x15'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: slo4-backend-unavailable
+        exp_alerts:
+          - exp_labels:
+              slo: SLO4
+              environment: production
+
+  - name: SLO4 fires for an environment that is up but reports no health, not for the healthy one
+    interval: 1m
+    input_series:
+      - series: 'up{job="riaride-backend", environment="staging", instance="staging-backend:9081"}'
+        values: '1x15'
+      - series: 'riaride_health_up{job="riaride-backend", environment="staging", instance="staging-backend:9081", component="backend"}'
+        values: '1x15'
+      - series: 'up{job="riaride-backend", environment="production", instance="production-backend:9081"}'
+        values: '1x15'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: slo4-backend-unavailable
+        exp_alerts:
+          - exp_labels:
+              slo: SLO4
+              environment: production
