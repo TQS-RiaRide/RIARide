@@ -41,7 +41,11 @@ test.describe('Close a maintenance ticket @RIA-94', { annotation: STORY }, () =>
     // The last ticket closed is the first one listed (RIA-1145).
     await page.getByRole('button', { name: 'Show closed tickets' }).click();
     const history = page.getByRole('region', { name: 'Closed tickets' });
-    const closedRow = history.getByRole('listitem').filter({ hasText: toRepair });
+    const closedRow = history
+      .getByRole('listitem')
+      .filter({ hasText: toRepair })
+      .filter({ hasText: 'Replaced the chain.' })
+      .first();
     await expect(closedRow).toContainText('Closed ');
     await expect(closedRow).toContainText('Replaced the chain.');
     await expectNoSeriousAccessibilityViolations(page);

@@ -328,11 +328,14 @@ export function createLiveBackend({ getToken, fetchImpl }: LiveBackendOptions): 
       return list(await call('/api/v1/tickets/assigned-to-me'), parseTicket, 'tickets');
     },
 
-    async closeTicket(ticketId, resolutionNote) {
-      // No note, no body (RIA-1145).
-      const body = resolutionNote
-        ? { body: requestBody('CloseTicketRequest', { resolutionNote }) }
-        : {};
+    async closeTicket(ticketId, resolutionNote, damageAttributedToGuest) {
+      // Nothing to say, no body (RIA-1145, RIA-114).
+      const fields = {
+        ...(resolutionNote ? { resolutionNote } : {}),
+        ...(damageAttributedToGuest ? { damageAttributedToGuest } : {}),
+      };
+      const body =
+        Object.keys(fields).length > 0 ? { body: requestBody('CloseTicketRequest', fields) } : {};
       return parseTicket(
         await call(`/api/v1/tickets/${encodeURIComponent(ticketId)}/close`, {
           method: 'POST',

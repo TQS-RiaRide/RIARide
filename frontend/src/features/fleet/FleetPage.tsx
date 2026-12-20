@@ -218,7 +218,13 @@ export default function FleetPage() {
                 </div>
               )}
             </header>
-            <div className="ticket-scroll" role="group" aria-labelledby="sla-title" tabIndex={0}>
+            {/* Scrollable region must be keyboard-focusable (WCAG 2.1.1 / axe scrollable-region-focusable). */}
+            <div
+              className="ticket-scroll"
+              role="group"
+              aria-labelledby="sla-title"
+              tabIndex={0} // NOSONAR
+            >
               <TicketList
                 tickets={dashboard.data?.openTickets}
                 loading={dashboard.isPending}

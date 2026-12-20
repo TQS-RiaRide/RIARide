@@ -5,11 +5,13 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import com.riaride.maintenance.TicketPassLinks;
 import com.riaride.passes.DepositSettlement;
 import com.riaride.passes.PassDeposits;
 import com.riaride.payments.OvertimeChargeResult;
@@ -58,12 +60,15 @@ class DepositRefundJobTest {
 
   @Mock private OvertimeCharges charges;
 
+  @Mock private TicketPassLinks ticketLinks;
+
   private DepositRefundJob job;
 
   @BeforeEach
   void setUp() {
     job =
-        new DepositRefundJob(deposits, trips, overtime, charges, Clock.fixed(NOW, ZoneOffset.UTC));
+        new DepositRefundJob(
+            deposits, trips, overtime, charges, ticketLinks, Clock.fixed(NOW, ZoneOffset.UTC));
   }
 
   // Only an ended trip is looked up by its id, for the payment of its overtime.
@@ -113,6 +118,33 @@ class DepositRefundJobTest {
   private void givenOnePassWithTrips(Trip... ofThePass) {
     when(deposits.findClosedPassesWithHeldDeposit()).thenReturn(List.of(PASS));
     when(trips.findByPassId(PASS)).thenReturn(List.of(ofThePass));
+  }
+
+  // A ticket linked to the pass may still end with damage attributed to the guest, so the deposit
+  // is not settled while one is open (architecture, section 5).
+  @Requirement("RIA-114")
+  @Test
+  void shouldKeepTheDepositHeldWhileATicketLinkedToThePassIsOpen() {
+    when(deposits.findClosedPassesWithHeldDeposit()).thenReturn(List.of(PASS));
+    when(ticketLinks.hasOpenTicketLinkedTo(PASS)).thenReturn(true);
+
+    job.settleDeposits();
+
+    verify(deposits, never()).settleDeposit(any(), anyLong());
+    verifyNoInteractions(trips);
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldSettleTheOtherPassesWhileOneWaitsForItsTicket() {
+    when(deposits.findClosedPassesWithHeldDeposit()).thenReturn(List.of(PASS, OTHER_PASS));
+    when(ticketLinks.hasOpenTicketLinkedTo(PASS)).thenReturn(true);
+    when(trips.findByPassId(OTHER_PASS)).thenReturn(List.of());
+
+    job.settleDeposits();
+
+    verify(deposits).settleDeposit(OTHER_PASS, 0L);
+    verify(deposits, never()).settleDeposit(PASS, 0L);
   }
 
   @Requirement("RIA-114")
@@ -221,6 +253,25 @@ class DepositRefundJobTest {
     job.settleDeposits();
 
     verify(deposits).settleDeposit(OTHER_PASS, 0L);
+  }
+
+  // A transient failure leaves the pass held for the next run, which retries and settles it.
+  @Requirement("RIA-114")
+  @Test
+  void shouldRetryTransientRefundFailureOnNextRunAndSucceed(CapturedOutput output) {
+    givenOnePassWithTrips();
+    when(deposits.settleDeposit(PASS, 0L))
+        .thenThrow(new TransientPaymentException("api_error", "Stripe is down", null))
+        .thenReturn(DepositSettlement.REFUNDED);
+
+    job.settleDeposits();
+    job.settleDeposits();
+
+    verify(deposits, times(2)).settleDeposit(PASS, 0L);
+    assertThat(output.getAll())
+        .contains("WARN")
+        .contains("failed for now (api_error)")
+        .contains(PASS.toString());
   }
 
   // The log says why, so an error that will not go away can be followed up.

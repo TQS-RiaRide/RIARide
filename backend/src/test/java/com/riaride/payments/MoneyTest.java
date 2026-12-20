@@ -15,7 +15,7 @@ class MoneyTest {
     var money = Money.euros(75, 50);
 
     assertThat(money.cents()).isEqualTo(7550);
-    assertThat(money.currency()).isEqualTo("eur");
+    assertThat(money.currencyCode()).isEqualTo("eur");
   }
 
   @Requirement("RIA-52")

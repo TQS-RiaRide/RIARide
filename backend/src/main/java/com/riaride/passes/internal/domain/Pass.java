@@ -1,20 +1,16 @@
 package com.riaride.passes.internal.domain;
 
+import com.riaride.UuidEntity;
 import com.riaride.payments.Money;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.Id;
-import jakarta.persistence.PostLoad;
-import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
-import jakarta.persistence.Transient;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.DynamicUpdate;
-import org.springframework.data.domain.Persistable;
 
 /**
  * A guest's pass.
@@ -29,9 +25,7 @@ import org.springframework.data.domain.Persistable;
 // Only changed columns are written, so confirming a payment never puts back an end of the stay that
 // an early check-out changed meanwhile (RIA-1147).
 @DynamicUpdate
-public class Pass implements Persistable<UUID> {
-
-  @Id private UUID id;
+public class Pass extends UuidEntity {
 
   @Column(name = "guest_id", nullable = false, updatable = false)
   private UUID guestId;
@@ -63,6 +57,10 @@ public class Pass implements Persistable<UUID> {
   @Column(name = "deposit_refund_requested_at")
   private Instant depositRefundRequestedAt;
 
+  // Set when a technician attributes damage to the guest (RIA-114): the deposit is then withheld.
+  @Column(name = "damage_attributed", nullable = false)
+  private boolean damageAttributed;
+
   @Column(name = "activated_at")
   private Instant activatedAt;
 
@@ -76,9 +74,6 @@ public class Pass implements Persistable<UUID> {
   @Column(name = "created_at", insertable = false, updatable = false)
   private Instant createdAt;
 
-  // The id is assigned in the domain, so JPA cannot tell a new pass from an existing one.
-  @Transient private boolean isNew;
-
   /** Creates an empty pass for JPA. */
   protected Pass() {
     // for JPA
@@ -87,7 +82,7 @@ public class Pass implements Persistable<UUID> {
   private Pass(UUID guestId, PassPrice price, String purchaseKey, Instant stayEndsAt) {
     // Derived from the guest-scoped idempotency key: a retry builds the same pass, so the
     // payment provider receives the same reference and returns its cached result.
-    this.id = idFor(purchaseKey);
+    super(idFor(purchaseKey));
     this.guestId = guestId;
     this.passType = price.getPassType();
     this.status = PassStatus.PENDING;
@@ -95,7 +90,6 @@ public class Pass implements Persistable<UUID> {
     this.depositCents = price.getDepositCents();
     this.depositStatus = DepositStatus.HELD;
     this.stayEndsAt = stayEndsAt;
-    this.isNew = true;
   }
 
   /**
@@ -237,7 +231,8 @@ public class Pass implements Persistable<UUID> {
    * Returns the part of the deposit to refund once unpaid overtime is taken from it (BR5).
    *
    * <p>Product Owner, 3 December: overtime left unpaid is taken from the deposit; the rest is
-   * refunded, nothing when the overtime takes all of it.
+   * refunded, nothing when the overtime takes all of it. Damage a technician attributed to the
+   * guest withholds the whole deposit (RIA-114).
    *
    * @param unpaidOvertimeCents the overtime left unpaid, in cents
    * @return the refund in cents, from zero to the deposit
@@ -247,7 +242,32 @@ public class Pass implements Persistable<UUID> {
     if (unpaidOvertimeCents < 0) {
       throw new IllegalArgumentException("Unpaid overtime cannot be negative");
     }
+    if (damageAttributed) {
+      return 0;
+    }
     return Math.max(0, depositCents - unpaidOvertimeCents);
+  }
+
+  /**
+   * Records that a technician attributed damage to the guest, so the deposit is withheld (RIA-114).
+   *
+   * <p>It may be recorded before the pass is closed. If the deposit is no longer {@code HELD}
+   * (already refunded, withheld or failed), it is refused so the caller does not report a
+   * withholding that did not happen.
+   *
+   * @throws DepositAlreadySettledException if the deposit is no longer {@code HELD}
+   */
+  public void damageAttributed() {
+    if (depositStatus != DepositStatus.HELD || depositRefundRequestedAt != null) {
+      throw new DepositAlreadySettledException(
+          "The deposit is already settled and cannot be withheld for damage.");
+    }
+    this.damageAttributed = true;
+  }
+
+  /** Tells whether damage was attributed to the guest (RIA-114). */
+  public boolean isDamageAttributed() {
+    return damageAttributed;
   }
 
   /**
@@ -309,22 +329,6 @@ public class Pass implements Persistable<UUID> {
   /** Returns the price and the deposit, charged together at purchase (BR3, BR5). */
   public Money amountToCharge() {
     return Money.cents((long) priceCents + depositCents);
-  }
-
-  @Override
-  public UUID getId() {
-    return id;
-  }
-
-  @Override
-  public boolean isNew() {
-    return isNew;
-  }
-
-  @PostLoad
-  @PostPersist
-  void markNotNew() {
-    this.isNew = false;
   }
 
   public UUID getGuestId() {

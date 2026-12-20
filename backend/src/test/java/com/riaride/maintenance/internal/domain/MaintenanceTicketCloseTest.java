@@ -32,6 +32,9 @@ class MaintenanceTicketCloseTest {
   private static final String BRUNO = "3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b";
   private static final String CARLA = "8a9b0c1d-2e3f-4a5b-8c6d-7e8f9a0b1c2d";
 
+  private static final UUID TRIP = UUID.fromString("00000000-0000-0000-0000-0000000f0001");
+  private static final UUID PASS = UUID.fromString("00000000-0000-0000-0000-0000000b0001");
+
   private static MaintenanceTicket openTicket() {
     return MaintenanceTicket.openByOperator(
         VEHICLE, "Chain keeps slipping", OPENED_AT, Duration.ofHours(24));
@@ -190,5 +193,90 @@ class MaintenanceTicketCloseTest {
 
   static Stream<String> invalidNotes() {
     return Stream.of("x".repeat(501), "Replaced\u0000the chain");
+  }
+
+  // RIA-114: a ticket for a bike a guest has just used is linked to that trip and pass, and the
+  // technician may attribute the damage to the guest when closing it.
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldLinkAnOpenTicketToATripAndItsPass() {
+    var ticket = openTicket();
+
+    var linked = ticket.linkToTrip(TRIP, PASS);
+
+    assertThat(linked).isTrue();
+    assertThat(ticket.getTripId()).isEqualTo(TRIP);
+    assertThat(ticket.getPassId()).isEqualTo(PASS);
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldKeepTheFirstLinkWhenLinkedAgain() {
+    var ticket = openTicket();
+    ticket.linkToTrip(TRIP, PASS);
+
+    var linked = ticket.linkToTrip(UUID.randomUUID(), UUID.randomUUID());
+
+    assertThat(linked).isFalse();
+    assertThat(ticket.getTripId()).isEqualTo(TRIP);
+    assertThat(ticket.getPassId()).isEqualTo(PASS);
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldNotLinkAClosedTicket() {
+    var ticket = ticketAssignedToBruno();
+    ticket.close(BRUNO, RESOLVED_AT, null);
+
+    assertThat(ticket.linkToTrip(TRIP, PASS)).isFalse();
+    assertThat(ticket.getPassId()).isNull();
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldRefuseALinkWithoutATripOrAPass() {
+    var ticket = openTicket();
+
+    assertThatThrownBy(() -> ticket.linkToTrip(null, PASS))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> ticket.linkToTrip(TRIP, null))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldRecordDamageAttributedToTheGuestWhenTheTicketIsLinkedToAPass() {
+    var ticket = ticketAssignedToBruno();
+    ticket.linkToTrip(TRIP, PASS);
+
+    ticket.close(BRUNO, RESOLVED_AT, null, true);
+
+    assertThat(ticket.getStatus()).isEqualTo(TicketStatus.CLOSED);
+    assertThat(ticket.isDamageAttributed()).isTrue();
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldAttributeNoDamageByDefault() {
+    var ticket = ticketAssignedToBruno();
+    ticket.linkToTrip(TRIP, PASS);
+
+    ticket.close(BRUNO, RESOLVED_AT, null);
+
+    assertThat(ticket.isDamageAttributed()).isFalse();
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldRefuseDamageOnATicketLinkedToNoPassAndLeaveItOpen() {
+    var ticket = ticketAssignedToBruno();
+
+    assertThatThrownBy(() -> ticket.close(BRUNO, RESOLVED_AT, null, true))
+        .isInstanceOfSatisfying(
+            InvalidTicketException.class,
+            refused -> assertThat(refused.getField()).isEqualTo("damageAttributedToGuest"));
+    assertThat(ticket.getStatus()).isEqualTo(TicketStatus.OPEN);
+    assertThat(ticket.isDamageAttributed()).isFalse();
   }
 }

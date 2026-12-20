@@ -1,19 +1,15 @@
 package com.riaride.fleet.internal.domain;
 
+import com.riaride.UuidEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.Id;
-import jakarta.persistence.PostLoad;
-import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
-import jakarta.persistence.Transient;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.hibernate.annotations.SQLRestriction;
-import org.springframework.data.domain.Persistable;
 
 /**
  * A place where bikes are docked and where trips start and end (RIA-56).
@@ -27,7 +23,7 @@ import org.springframework.data.domain.Persistable;
 @Entity
 @Table(name = "hub")
 @SQLRestriction("removed_at is null")
-public class Hub implements Persistable<UUID> {
+public class Hub extends UuidEntity {
 
   public static final int MAX_NAME_LENGTH = 120;
   static final int MIN_CAPACITY = 1;
@@ -42,8 +38,6 @@ public class Hub implements Persistable<UUID> {
   // Cc, which includes the NUL that PostgreSQL rejects) and no format character (category Cf, such
   // as the zero-width space or the right-to-left override).
   private static final Pattern INVISIBLE_CHARACTER = Pattern.compile("[\\p{Cc}\\p{Cf}]");
-
-  @Id private UUID id;
 
   @Column(nullable = false, length = MAX_NAME_LENGTH)
   private String name;
@@ -67,9 +61,6 @@ public class Hub implements Persistable<UUID> {
   @Column(name = "removed_at")
   private Instant removedAt;
 
-  // The id is assigned in the domain, so JPA cannot tell a new hub from an existing one.
-  @Transient private boolean isNew;
-
   /** Creates an empty hub; for JPA only. */
   protected Hub() {
     // for JPA
@@ -77,14 +68,13 @@ public class Hub implements Persistable<UUID> {
 
   private Hub(
       String name, HubKind kind, UUID hotelId, double latitude, double longitude, int capacity) {
-    this.id = UUID.randomUUID();
+    super(UUID.randomUUID());
     this.name = name;
     this.kind = kind;
     this.hotelId = hotelId;
     this.latitude = latitude;
     this.longitude = longitude;
     this.capacity = capacity;
-    this.isNew = true;
   }
 
   /**
@@ -234,22 +224,6 @@ public class Hub implements Persistable<UUID> {
                 * Math.cos(toLatitude)
                 * Math.pow(Math.sin(longitudeDelta / 2), 2);
     return 2 * EARTH_RADIUS_METERS * Math.asin(Math.sqrt(haversine));
-  }
-
-  @Override
-  public UUID getId() {
-    return id;
-  }
-
-  @Override
-  public boolean isNew() {
-    return isNew;
-  }
-
-  @PostLoad
-  @PostPersist
-  void markNotNew() {
-    this.isNew = false;
   }
 
   public String getName() {

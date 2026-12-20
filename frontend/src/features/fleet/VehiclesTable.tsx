@@ -162,7 +162,7 @@ export default function VehiclesTable(props: VehiclesTableProps) {
           <tbody aria-busy={loading}>
             {loading &&
               [0, 1, 2, 3, 4].map((i) => (
-                <tr key={i} aria-hidden="true">
+                <tr key={i}>
                   <td>
                     <Skeleton width={60} height={12} />
                   </td>

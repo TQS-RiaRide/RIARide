@@ -1,20 +1,16 @@
 package com.riaride.trips.internal.domain;
 
+import com.riaride.UuidEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.Id;
-import jakarta.persistence.PostLoad;
-import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
-import jakarta.persistence.Transient;
 import jakarta.persistence.Version;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.OptionalLong;
 import java.util.UUID;
-import org.springframework.data.domain.Persistable;
 
 /**
  * A guest's trip on the bike their pass holds (Reservation).
@@ -26,14 +22,12 @@ import org.springframework.data.domain.Persistable;
  */
 @Entity
 @Table(name = "trip")
-public class Trip implements Persistable<UUID> {
+public class Trip extends UuidEntity {
 
   // How far the simulator's clock may be behind the server's, as for battery readings. It is longer
   // than the unlock timeout, so an UNLOCKED reading left from a failed attempt can confirm a retry
   // made within the minute; that is accepted, since the bike is physically unlocked.
   static final Duration MAX_CLOCK_SKEW = Duration.ofMinutes(1);
-
-  @Id private UUID id;
 
   @Column(name = "guest_id", nullable = false, updatable = false)
   private UUID guestId;
@@ -88,16 +82,13 @@ public class Trip implements Persistable<UUID> {
 
   @Version private long version;
 
-  // The id is assigned in the domain, so JPA cannot tell a new trip from an existing one.
-  @Transient private boolean isNew;
-
   /** Creates an empty trip for JPA. */
   protected Trip() {
     // for JPA
   }
 
   private Trip(Reservation reservation, UUID guestId, Instant now) {
-    this.id = UUID.randomUUID();
+    super(UUID.randomUUID());
     this.guestId = guestId;
     this.passId = reservation.getPassId();
     this.reservationId = reservation.getId();
@@ -106,7 +97,6 @@ public class Trip implements Persistable<UUID> {
     this.hubId = reservation.getHubId();
     this.status = TripStatus.STARTING;
     this.requestedAt = now;
-    this.isNew = true;
   }
 
   /**
@@ -258,22 +248,6 @@ public class Trip implements Persistable<UUID> {
    */
   public OptionalLong recordedOvertimeCents() {
     return overtimeCents == null ? OptionalLong.empty() : OptionalLong.of(overtimeCents);
-  }
-
-  @Override
-  public UUID getId() {
-    return id;
-  }
-
-  @Override
-  public boolean isNew() {
-    return isNew;
-  }
-
-  @PostLoad
-  @PostPersist
-  void markNotNew() {
-    this.isNew = false;
   }
 
   public UUID getGuestId() {
