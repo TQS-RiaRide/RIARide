@@ -23,6 +23,7 @@ IMAGE_SOURCE_LABEL="org.opencontainers.image.source=https://github.com/TQS-RiaRi
 echo "Deploying $IMAGE_TAG to $ENV_NAME"
 stack pull --quiet --ignore-buildable
 stack up -d --remove-orphans --wait --wait-timeout "$WAIT_TIMEOUT_SECONDS"
+register_monitoring_target "$ENV_NAME"
 "$DEPLOY_DIR/configure-realm.sh" "$ENV_NAME"
 remove_monitoring
 if [[ "$MONITORING_ENABLED" == true ]]; then

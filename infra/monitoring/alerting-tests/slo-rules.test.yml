@@ -429,3 +429,15 @@ tests:
           - exp_labels:
               slo: SLO4
               environment: production
+
+  - name: SLO4 stays quiet for a never-deployed or stopped environment that has no scrape target
+    interval: 1m
+    input_series:
+      - series: 'up{job="riaride-backend", environment="staging", instance="staging-backend:9081"}'
+        values: '1x15'
+      - series: 'riaride_health_up{job="riaride-backend", environment="staging", instance="staging-backend:9081", component="backend"}'
+        values: '1x15'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: slo4-backend-unavailable
+        exp_alerts: []

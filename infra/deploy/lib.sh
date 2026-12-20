@@ -10,6 +10,7 @@ INFRA_DIR="$(cd "$DEPLOY_DIR/.." && pwd)"
 # Host-only directory with each environment's tls/ (created by bootstrap-vm.sh).
 RIARIDE_ROOT="${RIARIDE_ROOT:-/srv/riaride}"
 MONITORING_PROJECT=riaride-monitoring
+MONITORING_TARGETS_DIR="$RIARIDE_ROOT/monitoring/targets"
 MONITORING_VOLUMES=(riaride-staging_prometheus-data riaride-staging_grafana-data riaride-staging_loki-data)
 # shellcheck disable=SC2034 # used by deploy.sh, which sources this file
 MONITORING_SERVICES=(prometheus loki alloy docker-socket-proxy grafana)
@@ -102,6 +103,26 @@ load_environment() {
   fi
   check_demo_passwords_differ
   ensure_monitoring_networks
+  ensure_monitoring_targets_dir
+}
+
+# Host directory holding one file_sd JSON file per deployed environment so Prometheus only scrapes
+# environments that are currently deployed (prevents SLO4 from firing for a never-deployed or
+# stopped stack).
+ensure_monitoring_targets_dir() {
+  mkdir -p "$MONITORING_TARGETS_DIR"
+}
+
+# Registers an environment as a Prometheus file_sd target once its stack is healthy. Written to a
+# temporary file and moved into place so Prometheus never reads a partial JSON file.
+register_monitoring_target() {
+  local env_name="$1"
+  local target_file="$MONITORING_TARGETS_DIR/$env_name.json"
+  local tmp_file="$target_file.tmp"
+  ensure_monitoring_targets_dir
+  printf '[{"targets":["riaride-%s-backend:9081"],"labels":{"environment":"%s"}}]\n' \
+    "$env_name" "$env_name" >"$tmp_file"
+  mv "$tmp_file" "$target_file"
 }
 
 # One network per environment, shared by that environment's backend and edge proxy and the monitoring

@@ -29,6 +29,7 @@ services:
       - --storage.tsdb.retention.time=7d
     volumes:
       - ./monitoring/prometheus.deployed.yml:/etc/prometheus/prometheus.yml:ro
+      - ${RIARIDE_ROOT:-/srv/riaride}/monitoring/targets:/etc/prometheus/targets:ro
       - prometheus-data:/prometheus
     ports: !reset []
     networks: [default, staging-monitoring, production-monitoring]

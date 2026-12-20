@@ -1,8 +1,11 @@
 # Scrapes the staging and production backends from the one shared monitoring stack on the VM
 # (RIA-175, infra/compose.monitoring.yaml). Each backend joins its environment's external Docker
 # network (riaride-<environment>-monitoring) with the alias <Compose project>-backend, and exposes Actuator on the
-# management port, 9081, which Compose does not publish. A stack that is not running just shows as
-# down. The `environment` label is what the dashboards and the SLO alerts tell the stacks apart by.
+# management port, 9081, which Compose does not publish. Only deployed environments have a file in
+# /etc/prometheus/targets (written by infra/deploy/deploy.sh and removed by release.yml's
+# stop-staging job and clean.yml), so a never-deployed or intentionally stopped environment never
+# produces `up == 0` and never triggers SLO4. The `environment` label is what the dashboards and
+# the SLO alerts tell the stacks apart by.
 global:
   scrape_interval: 5s
 
@@ -12,10 +15,7 @@ scrape_configs:
     # Every 15 s, like the health gauge riaride_health_up, which the backend refreshes every 10 s.
     scrape_interval: 15s
     scrape_timeout: 10s
-    static_configs:
-      - targets: ["riaride-staging-backend:9081"]
-        labels:
-          environment: staging
-      - targets: ["riaride-production-backend:9081"]
-        labels:
-          environment: production
+    file_sd_configs:
+      - files:
+          - /etc/prometheus/targets/*.json
+        refresh_interval: 30s
