@@ -25,7 +25,7 @@ class CloseTicketProblemHandler {
   static final String INVALID_CLOSE = "Invalid close";
 
   @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-  ProblemDetail invalidTicketId(MethodArgumentTypeMismatchException exception) {
+  ProblemDetail invalidTicketId() {
     return problem(HttpStatus.BAD_REQUEST, "Invalid ticket id", "The ticket id must be a UUID.");
   }
 
@@ -41,7 +41,7 @@ class CloseTicketProblemHandler {
 
   // Jackson's message quotes the body, so it is not returned.
   @ExceptionHandler(HttpMessageNotReadableException.class)
-  ProblemDetail unreadableBody(HttpMessageNotReadableException exception) {
+  ProblemDetail unreadableBody() {
     return problem(HttpStatus.BAD_REQUEST, INVALID_CLOSE, "The request body is not valid JSON.");
   }
 
