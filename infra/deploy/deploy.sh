@@ -46,6 +46,10 @@ curl -fsSk --retry 10 --retry-delay 3 --retry-all-errors "$base/api/v1/health" >
 curl -fsSk --retry 10 --retry-delay 3 --retry-all-errors "$base/auth/realms/riaride" >/dev/null
 if [[ "$MONITORING_ENABLED" == true ]]; then
   curl -fsSk --retry 10 --retry-delay 3 --retry-all-errors "$base/grafana/api/health" >/dev/null
+  # Confirm Prometheus (running as nobody under rootless Docker) can read the target file and
+  # scrape this environment's backend.
+  monitoring_stack exec -T prometheus wget -qO- 'http://127.0.0.1:9090/api/v1/targets?state=active' \
+    | grep -q "\"environment\":\"$ENV_NAME\""
 fi
 echo "Smoke test passed at $base"
 

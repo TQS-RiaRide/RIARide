@@ -122,6 +122,7 @@ register_monitoring_target() {
   ensure_monitoring_targets_dir
   printf '[{"targets":["riaride-%s-backend:9081"],"labels":{"environment":"%s"}}]\n' \
     "$env_name" "$env_name" >"$tmp_file"
+  chmod 644 "$tmp_file"
   mv "$tmp_file" "$target_file"
 }
 
