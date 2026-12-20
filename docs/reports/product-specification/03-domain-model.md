@@ -1,21 +1,21 @@
 # 3. Domain model
 
-> Draft for section 3 of the Product Specification report (RIA-16). The [architecture proposal](../../architecture/README.md) is the source of truth; this section condenses its sections 5, 6 and 8.
+> Section 3 of the Product Specification report (RIA-16), final version (I5, 20 December 2026). The PDF is [`docs/product-specification-final.pdf`](../../product-specification-final.pdf). The [architecture proposal](../../architecture/README.md) is the source of truth; this section condenses its sections 5, 6 and 8.
 
 ## 3.1 Domain concepts
 
 ![Domain model](../../architecture/diagrams/10-domain-model.drawio.svg)
 
-The class diagram shows the business concepts of RiaRide and how they relate, independent of database tables. The border colour of each class shows the backend module that owns it.
+The class diagram shows the business concepts of RiaRide and how they relate, independent of database tables. The border colour of each class shows the backend module that owns it. The diagram dates from the architecture proposal; the concepts added in I5 are described in the table below.
 
 | Module | Concepts | Role in the domain |
 |---|---|---|
-| `accounts` | Hotel, Stay, Guest | At check-in, the hotel registers a stay, which yields a stay code. A guest registers with that code; a returning guest adds the code of a new stay to the same account, once the previous stay has ended (RIA-1142). |
-| `passes` | PassPrice, Pass, UsageRule | A guest buys a pass at the chain's base price. The pass copies the price and deposit at purchase, so later price changes do not affect it. The deposit is refunded when the pass ends, unless a maintenance ticket linked to it is still open or unpaid overtime was taken from it. UsageRule holds the thresholds the hotel manager configures. |
+| `accounts` | Hotel, Stay, Guest | At check-in, the hotel registers a stay, which yields a stay code. A guest registers with that code; a returning guest adds the code of a new stay to the same account, once the previous stay has ended (RIA-1142). A hotel manager can check a guest out early or cancel a stay that has not started (RIA-1147). |
+| `passes` | PassPrice, Pass, UsageRule | A guest buys a pass at the chain's base price. The pass copies the price and deposit at purchase, so later price changes do not affect it. The deposit is refunded when the pass ends, unless a maintenance ticket linked to it is still open; unpaid overtime is taken from it, and damage attributed to the guest withholds it (RIA-114). UsageRule holds the thresholds the hotel manager configures and, per hotel, the vehicle types its guests may use (BR14, draft). |
 | `payments` | Payment | The purchase, the deposit refund and any overtime charge of a pass. |
-| `trips` | Reservation, Trip | A reservation holds a vehicle. It can lead to several trips, because a trip that fails to start leaves the reservation active until it expires. |
-| `fleet` | Hub, Vehicle | Hubs at hotels and tourist spots, each with a capacity and a position. Vehicles keep their latest telemetry state. |
-| `maintenance` | MaintenanceTicket | One ticket per reported fault, with an SLA deadline and an optional technician. Damage can be attributed to a trip. |
+| `trips` | Reservation, Trip | A reservation holds a vehicle. It can lead to several trips, because a trip that fails to start leaves the reservation active until it expires. A guest can report a problem with the bike of their trip, once per trip (RIA-3830). |
+| `fleet` | Hub, Vehicle | Hubs at hotels and tourist spots, each with a capacity and a position. Vehicles, e-bikes and e-scooters (RIA-3823), keep their latest telemetry state. An operator can move a docked vehicle to another hub. |
+| `maintenance` | MaintenanceTicket | One ticket per reported fault, opened by an operator, by telemetry or by the guest of the trip, with an SLA deadline and an optional technician. A ticket is linked to the trip and pass of the guest who last used the bike, and its technician can attribute the damage to that guest (RIA-114). A battery ticket can be closed by recording a battery swap (RIA-3822). |
 | `telemetry` | TelemetryEvent | Events from the simulator, ignored when a `messageId` repeats. Telemetry older than the vehicle's last state is also ignored; fault events never are. |
 | `backoffice` | SuggestedRoute, RouteStop | Routes published by the hotel group: an ordered list of hubs that starts and ends at a hotel. |
 
@@ -40,7 +40,7 @@ The rules below are the constraints and calculations the product enforces, whate
 | BR2 | There are three pass types: 1-day, 3-day and stay | 1-day pass: valid for 24 h after activation; 3-day pass: 72 h after activation (to confirm); stay pass: valid until check-out | Stories 2.1 and 2.2; unit tests and Gherkin @BR2 (RIA-87) |
 | BR3 | One base price per pass type is used by all the hotels in the chain | A price change applies only to new purchases; a pass keeps the price it was bought at | Story 2.1: purchase at the base price, Gherkin @BR3 and unit tests (RIA-52); price changes in story 8.1 (RIA-121) |
 | BR4 | A pass is activated on its first trip, not at purchase | Validity starts when the unlock of the first trip is confirmed; if the unlock is not confirmed within 30 s, the trip fails and the pass stays inactive | Story 2.1: a bought pass is not active, Gherkin @BR4 (RIA-52); activation on the first trip in stories 2.2 and 3.2, unit tests and Gherkin @BR4 (RIA-54, RIA-87) |
-| BR5 | The deposit is charged at purchase and refunded at the end of the pass if there are no problems | Not refunded while a trip is in progress or a maintenance ticket linked to the pass is open | Story 2.1: deposit charged at purchase, Gherkin @BR5, unit tests and integration tests of the payment adapter, including the refund when the pass cannot be stored (RIA-52); refund at the end of the pass in story 2.4 (RIA-114) |
+| BR5 | The deposit is charged at purchase and refunded at the end of the pass if there are no problems | Not refunded while a trip is in progress or a maintenance ticket linked to the pass is open. Unpaid overtime is taken from it. Withheld in full when the technician attributes the damage on a linked ticket to the guest (RIA-114); a deposit already settled cannot be withheld (409) | Story 2.1: deposit charged at purchase, Gherkin @BR5, unit tests and integration tests of the payment adapter, including the refund when the pass cannot be stored (RIA-52); refund at the end of the pass in story 2.4 and withholding for damage in story 7.7, unit, integration (`CloseTicketApiIT`) and Gherkin @BR5 (RIA-114) |
 | BR6 | Each pass can have only one vehicle in use at a time | A second trip while one is in progress is refused | Story 3.2; unit and integration tests and Gherkin @BR6 (RIA-54) |
 | BR7 | The maximum trip duration is 3 h, or the value a hotel manager sets as a rule of use (RIA-96); beyond it, overtime is charged for each started 15-minute block | 3 h 00 min → 0 blocks; 3 h 01 min → 1 block; 3 h 15 min → 1 block; 3 h 16 min → 2 blocks | Stories 2.3 and 8.2; unit tests and Gherkin @BR7 (RIA-88, RIA-96) |
 | BR8 | If the pass expires during a trip, the trip continues, and the time after expiry is charged as overtime | Same 15-minute blocks as BR7. Example: pass expires at 15:00, trip ends at 15:30 → 2 blocks | Story 2.5 (RIA-89); unit tests and Gherkin @BR8 |

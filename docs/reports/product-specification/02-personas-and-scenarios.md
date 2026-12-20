@@ -1,6 +1,6 @@
 # 2.2 Personas and scenarios
 
-> Draft for section 2.2 of the Product Specification report (RIA-8). There is one persona for each main actor (guest, operator, hotel manager) and one scenario for each persona.
+> Section 2.2 of the Product Specification report (RIA-8), final version (I5, 20 December 2026). The PDF is [`docs/product-specification-final.pdf`](../../product-specification-final.pdf). There is one persona for each main actor (guest, operator, hotel manager) and one scenario for each persona.
 
 The technician and the admin have no persona of their own. The technician appears in Rui's scenario, and the admin only manages accounts and roles.
 

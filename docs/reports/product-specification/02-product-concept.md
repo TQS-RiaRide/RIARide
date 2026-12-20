@@ -1,6 +1,6 @@
 # 2. Product concept and requirements
 
-> Draft for section 2.1 of the Product Specification report (RIA-16).
+> Section 2.1 of the Product Specification report (RIA-16), final version (I5, 20 December 2026). The PDF is [`docs/product-specification-final.pdf`](../../product-specification-final.pdf).
 
 ## 2.1 Vision statement
 

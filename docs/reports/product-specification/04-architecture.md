@@ -1,6 +1,6 @@
 # 4. Architecture
 
-> Draft for section 4 of the Product Specification report (RIA-16). The [architecture proposal](../../architecture/README.md) is the source of truth, and each decision has a record in [`adr/`](../../architecture/adr/). This section condenses them.
+> Section 4 of the Product Specification report (RIA-16), final version (I5, 20 December 2026). The PDF is [`docs/product-specification-final.pdf`](../../product-specification-final.pdf). The [architecture proposal](../../architecture/README.md) is the source of truth, and each decision has a record in [`adr/`](../../architecture/adr/). This section condenses them.
 
 ## 4.1 Key requirements and constraints
 
@@ -11,7 +11,7 @@
 - **Evidence of quality:** module boundaries, adapters and flows must be testable in isolation, and the quality gate must block merges.
 - **Team size:** four people and five weeks call for one deployable and few moving parts.
 
-The [traceability table](../../architecture/README.md#traceability-to-the-assignment) maps each requirement of the assignment guidelines to where the architecture answers it. Three gaps are open questions for the Product Owner: booking for a period, who may use which vehicles, and problem reports by end users.
+The [traceability table](../../architecture/README.md#traceability-to-the-assignment) maps each requirement of the assignment guidelines to where the architecture answers it. Of the three gaps that were open questions for the Product Owner, two are now answered in the product: who may use which vehicles, by the allowed vehicle types per hotel (BR14, draft, RIA-3823), and problem reports by end users, by the guest's report on the bike of their trip (RIA-3830). Booking for a period is still open.
 
 ## 4.2 Non-functional requirements and SLOs
 
@@ -26,16 +26,16 @@ The SLOs cover what a guest notices first (booking speed and failures), what the
 | SLO3 | Telemetry is processed promptly | p95 of the telemetry lag (`received_at` minus `emitted_at`) < 5 s with the simulator emitting 10 readings per second | Simulator run at that rate on staging, read from the Micrometer telemetry lag histogram; Grafana alerts on its p95 and on a stopped feed in staging, and in production once monitoring runs there |
 | SLO4 | The service is available | 99 % of health checks succeed per week | Prometheus scraping the backend and its health gauge (`up`, `riaride_health_up`) on staging, and on production once monitoring runs there; Grafana health panels and alert |
 
-The alert rules for each SLO are in the QA Manual, section 4.3. SLO4 is measurable from the first deployment, which moved from I3 to I4 with the rest of continuous delivery; SLO1 to SLO3 need the k6 scripts and the simulator, so they could not be measured before those were written.
+The alert rules for each SLO are in the QA Manual, section 4.3.
 
-**Results at the end of I4.** None of the four SLOs has been measured yet, and they are carried to I5:
+**Results at 20 December.**
 
-| ID | Status at the end of I4 |
+| ID | Status |
 |---|---|
-| SLO1 | Not measured: the k6 scenario of booking and starting a trip (RIA-126) is not written. A first k6 script loads the public price list at the same 50 virtual users, to check that the technical metrics match k6's numbers (RIA-123, merged on 12 December); it is not SLO1's flow |
-| SLO2 | Not measured: it is checked in the same run as SLO1 |
-| SLO3 | Not measured: the telemetry lag is now a metric (RIA-123), but the simulator has not run at 10 readings per second against a deployed stack |
-| SLO4 | Not measured: there is no deployment yet, so nothing is probed |
+| SLO1 | Met in local runs only. `load/book-and-start.js` (RIA-126) ran its `load` scenario at 50 virtual users on the Compose stack on 12 December: p95 of 18.2 ms for booking and 12.7 ms for starting, against a target of 500 ms ([`load/results/2026-12-12-book-and-start-local.md`](../../../load/results/2026-12-12-book-and-start-local.md)). No run against staging is recorded, so the SLO is not shown on the deployed system |
+| SLO2 | Met in the same local run: 0 of 15 382 requests failed with a server error. 273 of 3 245 bookings were refused with a 4xx answer, which SLO2 does not count; the cause is not known |
+| SLO3 | Not measured. The telemetry lag is a metric with a p95 alert (RIA-123, RIA-143), but the simulator has not run at 10 readings per second against a deployed stack |
+| SLO4 | Monitored on staging since the monitoring stack was deployed there (RIA-175), with the `slo4-backend-unavailable` alert. No weekly availability figure has been recorded |
 
 Other non-functional requirements already have a fixed target and an automated check:
 
@@ -47,7 +47,7 @@ Other non-functional requirements already have a fixed target and an automated c
 
 ![System context](../../architecture/diagrams/01-system-context.drawio.svg)
 
-Guests, RodaLeve operators and technicians, Marés hotel managers and admins use one web application. Stripe test mode processes payments, and the simulator stands in for the e-bikes.
+Guests, RodaLeve operators and technicians, Marés hotel managers and admins use one web application. Stripe test mode processes payments, and the simulator stands in for the e-bikes. A public GBFS v3.0 feed lets trip-planning apps read the hubs and bikes (RIA-1116).
 
 ![Containers](../../architecture/diagrams/02-containers.drawio.svg)
 
@@ -64,7 +64,7 @@ Each box with the Docker icon runs as its own container in the Compose stack; th
 | Prometheus *(monitoring)* | Metrics store | Scrapes the backend's Actuator metrics; the backoffice reads technical metrics from it |
 | Grafana *(monitoring)* | Dashboards and alerts | Dashboards and SLO alerts by email |
 
-Prometheus and Grafana run in the same Compose project but outside the system boundary: they observe RiaRide, and no user flow depends on them. If Prometheus is down, only the backoffice's technical metrics are unavailable.
+Prometheus and Grafana, with Loki and Alloy for the logs, run in the same Compose project but outside the system boundary: they observe RiaRide, and no user flow depends on them. If Prometheus is down, only the backoffice's technical metrics are unavailable.
 
 ![Backend modules](../../architecture/diagrams/03-backend-modules.drawio.svg)
 
@@ -92,7 +92,7 @@ The sign-up request is `POST /api/v1/guests`.
 
 ![End trip](../../architecture/diagrams/07-seq-end-trip-overtime.drawio.svg)
 
-**Faults.** `maintenance` opens one ticket per fault. `fleet` takes the vehicle out of service, or flags it `maintenancePending` while a trip is in progress. `trips` cancels the vehicle's reservation, or attaches the trip to the ticket so that damage can be charged against the deposit. The deposit stays held until the ticket is resolved. Fault events are deduplicated by `messageId` but never dropped as stale, because MQTT does not order messages across topics.
+**Faults.** `maintenance` opens one ticket per fault, whether telemetry reports it, an operator opens it or the guest of the trip reports it (RIA-3830). `fleet` takes the vehicle out of service, or flags it `maintenancePending` while a trip is in progress. `trips` cancels the vehicle's reservation and links the ticket to the trip and pass of the guest who used the bike: the trip of the guest's report, or else the latest trip in use or ended within 24 hours (RIA-114). While a linked ticket is open, the deposit stays held. When the technician closes it with the damage attributed to the guest, `passes` marks the deposit as withheld in the same transaction, so both happen or neither does; a deposit already settled is refused with 409, and the close is rolled back. Fault events are deduplicated by `messageId` but never dropped as stale, because MQTT does not order messages across topics.
 
 ### Integration contracts
 
@@ -111,7 +111,7 @@ The sign-up request is `POST /api/v1/guests`.
 |---|---|---|
 | `riaride/vehicles/{id}/telemetry` | Simulator to platform | Battery, position or hub, lock state |
 | `riaride/vehicles/{id}/events` | Simulator to platform | Fault events |
-| `riaride/vehicles/{id}/commands` | Platform to simulator | `UNLOCK`, `LOCK` |
+| `riaride/vehicles/{id}/commands` | Platform to simulator | `UNLOCK`, `LOCK`, `SWAP_BATTERY` (RIA-3822) |
 | `riaride/vehicles/{id}/registration` | Platform to simulator | Retained: the vehicles that exist and where each one is |
 | `riaride/simulator/status` | Simulator to platform | Retained status and last will |
 
@@ -119,12 +119,14 @@ The message formats are JSON Schemas in [`contracts/mqtt/`](../../../contracts/m
 
 **Payments** ([ADR 0008](../../architecture/adr/0008-stripe-test-mode.md)). `PaymentGateway` offers charges and refunds, each with an idempotency key. The purchase saves the payment method in Stripe, and overtime is charged to it off-session.
 
+A battery swap recorded by a technician sends `SWAP_BATTERY` to the simulator after commit, so the vehicle reports 100 % from then on (RIA-3822).
+
 **REST.** Versioned under `/api/v1` and documented with OpenAPI. Errors use RFC 9457 Problem Details.
 
 ## 4.4 Deployment view
 
 ![Deployment](../../architecture/diagrams/09-deployment.drawio.svg)
 
-A merge to `main` builds and tests in GitHub Actions, pushes versioned images to GHCR and deploys them to a staging Compose stack on the university VM, through a self-hosted runner. An iteration tag promotes the same images to production after a manual approval ([ADR 0011](../../architecture/adr/0011-deployment.md)). The only public port is 443. Secrets come from GitHub Secrets and a host-only `.env` file. The local development stack ([`infra/compose.yaml`](../../../infra/compose.yaml)) already runs PostgreSQL, Keycloak, Mosquitto and the simulator.
+A merge to `main` builds and tests in GitHub Actions, scans the images with Trivy, pushes them to GHCR and deploys them to a staging Compose stack on the university VM, through a self-hosted runner. A release tag promotes the same images to production after a manual approval ([ADR 0011](../../architecture/adr/0011-deployment.md)). The only public port is 443. Secrets come from GitHub environment secrets, never from files on the VM. The local development stack ([`infra/compose.yaml`](../../../infra/compose.yaml)) runs the same containers.
 
-Staging runs on the university VM at `https://deti-tqs-10.ua.pt:8443` (the proxy's HTTPS port; Grafana is at `/grafana/`), deployed with the `Deploy` workflow on 14 and 15 December. The automatic deploy after `Publish` has not yet succeeded, and production (port 443, no monitoring) has not been deployed: the run links are in the QA Manual's compliance table (D3 to D5). The hosts and ports of the individual containers are in [`infra/deploy/README.md`](../../../infra/deploy/README.md).
+Staging runs on the university VM at `https://deti-tqs-10.ua.pt:8443` (the proxy's HTTPS port; Grafana is at `/grafana/`), deployed with the `Deploy` workflow on 14 and 15 December, with the demo data and the demo users. The automatic deploy after `Publish` has not succeeded yet, and production (port 443, without the monitoring stack) has not been deployed (section 1.2); the run links are in the QA Manual's compliance table (D3 to D5). The hosts and ports of the individual containers are in [`infra/deploy/README.md`](../../../infra/deploy/README.md).
