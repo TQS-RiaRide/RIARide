@@ -6,9 +6,11 @@
 #     --profile monitoring up -d --wait prometheus loki alloy docker-socket-proxy grafana
 # Only those five services are named, so none of the application services of compose.yaml starts.
 # Differences from the local stack:
-# - Prometheus scrapes both backends and Alloy collects the logs of both stacks, over the external
-#   network riaride-monitoring, which the deployed backends and edge proxies also join
-#   (compose.deploy.yaml). The edge proxies reach Grafana on it, under /grafana/;
+# - Prometheus scrapes both backends over one external network per environment
+#   (riaride-staging-monitoring, riaride-production-monitoring), which that environment's backend
+#   and edge proxy also join (compose.deploy.yaml); only Prometheus and Grafana are on both, so
+#   staging and production never share a network. The edge proxies reach Grafana on theirs, under
+#   /grafana/. Alloy collects the logs of both stacks through the Docker socket proxy;
 # - the data stays in the volumes the per-stack monitoring had in staging, so Grafana keeps its
 #   account, settings and history: they are external volumes, named as Compose named them then.
 # Every value comes from the process environment, as for compose.deploy.yaml.
@@ -29,7 +31,7 @@ services:
       - ./monitoring/prometheus.deployed.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
     ports: !reset []
-    networks: [default, monitoring]
+    networks: [default, staging-monitoring, production-monitoring]
 
   loki:
     <<: *deployed
@@ -66,13 +68,16 @@ services:
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     ports: !reset []
-    networks: [default, monitoring]
+    networks: [default, staging-monitoring, production-monitoring]
 
 networks:
   # Created by infra/deploy/lib.sh before any stack starts.
-  monitoring:
+  staging-monitoring:
     external: true
-    name: riaride-monitoring
+    name: riaride-staging-monitoring
+  production-monitoring:
+    external: true
+    name: riaride-production-monitoring
 
 volumes:
   prometheus-data:

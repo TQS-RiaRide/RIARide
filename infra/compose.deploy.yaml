@@ -9,7 +9,8 @@
 #   routes /auth/ to Keycloak and everything else to the frontend (which forwards /api/v1);
 # - Keycloak runs in production mode under /auth, behind the proxy, with PUBLIC_URL as hostname.
 # - the backend runs with the `demo` profile;
-# - the backend and the edge proxy also join the external network riaride-monitoring: the one
+# - the backend and the edge proxy also join this environment's external network
+#   (riaride-staging-monitoring or riaride-production-monitoring): the one
 #   monitoring stack (compose.monitoring.yaml, RIA-175, ADR 0015) scrapes the backend on it, and the
 #   proxy serves that Grafana under /grafana/, with its own login;
 # - heaps are capped, so both stacks fit the VM (3.7 GB, ADR 0011): without a cap each JVM sizes
@@ -68,7 +69,7 @@ services:
     networks:
       default: {}
       # The alias Prometheus scrapes (riaride-staging-backend or riaride-production-backend):
-      # both backends are called `backend` on their own network, so the shared one needs a name each.
+      # Prometheus is on both environments' networks, where `backend` would be ambiguous.
       monitoring:
         aliases:
           - ${COMPOSE_PROJECT:?set COMPOSE_PROJECT}-backend
@@ -110,7 +111,9 @@ services:
       retries: 10
 
 networks:
-  # Created by infra/deploy/lib.sh before any stack starts, and shared with compose.monitoring.yaml.
+  # One per environment, created by infra/deploy/lib.sh before any stack starts. Only this stack's
+  # backend and proxy and the monitoring stack are on it, so no staging container shares a network
+  # with a production one.
   monitoring:
     external: true
-    name: riaride-monitoring
+    name: ${COMPOSE_PROJECT:?set COMPOSE_PROJECT}-monitoring

@@ -10,7 +10,6 @@ INFRA_DIR="$(cd "$DEPLOY_DIR/.." && pwd)"
 # Host-only directory with each environment's tls/ (created by bootstrap-vm.sh).
 RIARIDE_ROOT="${RIARIDE_ROOT:-/srv/riaride}"
 MONITORING_PROJECT=riaride-monitoring
-MONITORING_NETWORK=riaride-monitoring
 MONITORING_VOLUMES=(riaride-staging_prometheus-data riaride-staging_grafana-data riaride-staging_loki-data)
 # shellcheck disable=SC2034 # used by deploy.sh, which sources this file
 MONITORING_SERVICES=(prometheus loki alloy docker-socket-proxy grafana)
@@ -102,15 +101,18 @@ load_environment() {
     exit 1
   fi
   check_demo_passwords_differ
-  ensure_monitoring_network
+  ensure_monitoring_networks
 }
 
-# The network the backends, the edge proxies and the monitoring stack share, so Prometheus reaches
-# both backends and the proxies reach Grafana. Compose files name it as external, so it must exist
-# before any stack starts. Compose never deletes it.
-ensure_monitoring_network() {
-  docker network inspect "$MONITORING_NETWORK" >/dev/null 2>&1 ||
-    docker network create "$MONITORING_NETWORK" >/dev/null
+# One network per environment, shared by that environment's backend and edge proxy and the monitoring
+# stack, so Prometheus reaches both backends and the proxies reach Grafana without a staging container
+# ever sharing a network with a production one. Compose files name them as external, so both must
+# exist before any stack starts (the monitoring stack joins both). Compose never deletes them.
+ensure_monitoring_networks() {
+  local network
+  for network in riaride-staging-monitoring riaride-production-monitoring; do
+    docker network inspect "$network" >/dev/null 2>&1 || docker network create "$network" >/dev/null
+  done
 }
 
 # The monitoring stack's data lives in the volumes the per-stack monitoring created in staging

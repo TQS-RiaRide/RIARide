@@ -1,6 +1,6 @@
 # Scrapes the staging and production backends from the one shared monitoring stack on the VM
-# (RIA-175, infra/compose.monitoring.yaml). Each backend joins the external Docker network
-# riaride-monitoring with the alias <Compose project>-backend, and exposes Actuator on the
+# (RIA-175, infra/compose.monitoring.yaml). Each backend joins its environment's external Docker
+# network (riaride-<environment>-monitoring) with the alias <Compose project>-backend, and exposes Actuator on the
 # management port, 9081, which Compose does not publish. A stack that is not running just shows as
 # down. The `environment` label is what the dashboards and the SLO alerts tell the stacks apart by.
 global:
