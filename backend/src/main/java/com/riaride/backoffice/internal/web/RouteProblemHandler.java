@@ -59,7 +59,7 @@ class RouteProblemHandler {
 
   // As for tickets and hubs: the path id is not a UUID. The value is not repeated.
   @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-  ProblemDetail malformedId(MethodArgumentTypeMismatchException exception) {
+  ProblemDetail malformedId() {
     return problem(HttpStatus.BAD_REQUEST, "Invalid route id", "The route id must be a UUID.");
   }
 

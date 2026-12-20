@@ -24,7 +24,7 @@ class KpiProblemHandler {
   }
 
   @ExceptionHandler(MonthNotStartedException.class)
-  ProblemDetail monthNotStarted(MonthNotStartedException exception) {
+  ProblemDetail monthNotStarted() {
     return invalid("A month that has not started has no KPIs.");
   }
 
