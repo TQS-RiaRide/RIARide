@@ -15,8 +15,9 @@ import org.springframework.stereotype.Component;
  *
  * <p>It uses the same rule the charge uses (OvertimeChargeListener): the maximum duration in force
  * when the trip started, the pass expiry and the end of the stay. Nothing for a trip that never
- * started. An ended trip's charge status comes from the payments ledger, under the key the charge
- * uses.
+ * started. An ended trip's amount is the one it recorded when it ended (RIA-114), so a later change
+ * to the overtime settings does not change what the guest sees. Its charge status comes from the
+ * payments ledger, under the key the charge uses.
  */
 @Component
 public class TripOvertimeReader {
@@ -56,8 +57,10 @@ public class TripOvertimeReader {
    * Returns what the guest is told about the trip's overtime.
    *
    * <p>For a trip not ended yet only the time overtime starts is given. For an ended trip the
-   * outcome is computed with the rule above; its status is NONE without overtime, otherwise read
-   * from the payments ledger (PENDING while nothing is recorded).
+   * amount is the one the trip recorded when it ended (RIA-114), computed with the rule above only
+   * for a trip that ended before that. The blocks are not recorded, so they are always computed.
+   * The status is NONE when the amount is zero, otherwise read from the payments ledger (PENDING
+   * while nothing is recorded there).
    *
    * @param trip the trip to read
    * @return the trip's overtime, or empty for a trip that never started
@@ -76,13 +79,11 @@ public class TripOvertimeReader {
     var charged =
         policy.overtimeOf(
             trip.getStartedAt(), trip.getEndedAt(), limits.expiresAt(), limits.stayEndsAt());
+    var amountCents = trip.recordedOvertimeCents().orElse(charged.amountCents());
     var status =
-        charged.blocks() == 0
-            ? OvertimeStatus.NONE
-            : statusOf("trip-" + trip.getId() + ":overtime");
+        amountCents == 0 ? OvertimeStatus.NONE : statusOf("trip-" + trip.getId() + ":overtime");
     return Optional.of(
-        new TripOvertime(
-            startsAt, new OvertimeOutcome(charged.blocks(), charged.amountCents(), status)));
+        new TripOvertime(startsAt, new OvertimeOutcome(charged.blocks(), amountCents, status)));
   }
 
   private OvertimePolicy policyFor(Trip trip) {
