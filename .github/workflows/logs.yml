@@ -13,7 +13,7 @@ on:
         description: Environment
         required: true
         type: choice
-        options: [staging, production]
+        options: [staging, production, monitoring]
       tail:
         description: Lines per container (at most 2000)
         required: false
@@ -28,9 +28,9 @@ jobs:
     name: Logs of ${{ inputs.environment }}
     runs-on: [self-hosted, riaride-deploy]
     timeout-minutes: 5
-    environment: ${{ inputs.environment }}
+    environment: ${{ inputs.environment == 'monitoring' && 'staging' || inputs.environment }}
     env:
-      PROJECT: riaride-${{ inputs.environment }}
+      PROJECT: ${{ inputs.environment == 'monitoring' && 'riaride-monitoring' || format('riaride-{0}', inputs.environment) }}
       TAIL: ${{ inputs.tail }}
     steps:
       - name: Print logs

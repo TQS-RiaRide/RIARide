@@ -32,7 +32,8 @@ if [[ "$MONITORING_ENABLED" == true ]]; then
   # goes in through the container's environment, never an argument.
   ensure_monitoring_volumes
   monitoring_stack pull --quiet "${MONITORING_SERVICES[@]}"
-  monitoring_stack up -d --wait --wait-timeout "$WAIT_TIMEOUT_SECONDS" "${MONITORING_SERVICES[@]}"
+  # --force-recreate ensures bind-mounted config edits (Prometheus, Alloy, alert rules) apply.
+  monitoring_stack up -d --force-recreate --wait --wait-timeout "$WAIT_TIMEOUT_SECONDS" "${MONITORING_SERVICES[@]}"
   # shellcheck disable=SC2016 # $GF_SECURITY_ADMIN_PASSWORD expands inside the container
   monitoring_stack exec -T grafana sh -c 'grafana cli admin reset-admin-password "$GF_SECURITY_ADMIN_PASSWORD"' >/dev/null
 fi

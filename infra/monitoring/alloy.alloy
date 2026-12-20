@@ -8,7 +8,7 @@ discovery.docker "riaride" {
 }
 
 discovery.relabel "riaride" {
-  targets = []
+  targets = discovery.docker.riaride.targets
 
   // Only the RiaRide stacks: the monitoring stack's own containers and anything else on the
   // Docker daemon are dropped. Regular expressions are anchored.
@@ -39,10 +39,9 @@ discovery.relabel "riaride" {
 }
 
 loki.source.docker "riaride" {
-  host          = "tcp://docker-socket-proxy:2375"
-  targets       = discovery.docker.riaride.targets
-  relabel_rules = discovery.relabel.riaride.rules
-  forward_to    = [loki.process.backend.receiver]
+  host       = "tcp://docker-socket-proxy:2375"
+  targets    = discovery.relabel.riaride.output
+  forward_to = [loki.process.backend.receiver]
 }
 
 // The backend logs one JSON object per line (Elastic Common Schema). Its level becomes a label,
