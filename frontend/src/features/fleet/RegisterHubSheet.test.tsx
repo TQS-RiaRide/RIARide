@@ -125,7 +125,7 @@ describe('RegisterHubSheet', () => {
     // jsdom never ends the closing animation, so the closed sheet stays mounted.
     await waitFor(() => expect(sheet).toHaveAttribute('data-state', 'closed'));
     // While the closed sheet stays mounted the page behind it is still aria-hidden.
-    expect(await screen.findByText('Ponte Nova')).toBeInTheDocument();
+    expect((await screen.findAllByText('Ponte Nova')).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByLabelText('0 of 1 slots taken')).toBeInTheDocument();
   });
 

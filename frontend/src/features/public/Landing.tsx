@@ -14,6 +14,7 @@ import './public.css';
 export default function Landing() {
   const { t, i18n } = useTranslation('landing');
   const { t: tAuth } = useTranslation('auth');
+  const { t: tShell } = useTranslation('shell');
   const { state, login, logout } = useAuth();
   // The Keycloak session exists but the account did not load: logging in again would only come
   // back to the same error, so the way out is to end the session.
@@ -24,6 +25,9 @@ export default function Landing() {
 
   return (
     <div className="landing">
+      <a className="skip-link" href="#main">
+        {tShell('skip')}
+      </a>
       <header className="landing-top">
         <Wordmark />
         <div className="landing-top-actions">
@@ -38,7 +42,7 @@ export default function Landing() {
         </div>
       </header>
 
-      <main className="landing-main">
+      <main id="main" className="landing-main">
         <section className="landing-hero" aria-labelledby="landing-title">
           <div className="landing-copy">
             <h1 id="landing-title" className="landing-title display">
@@ -51,7 +55,7 @@ export default function Landing() {
               </p>
             )}
             <div className="landing-ctas">
-              <Link to={PATHS.signUp} viewTransition className="btn btn-primary btn-lg sq">
+              <Link to={PATHS.signUp} className="btn btn-primary btn-lg sq">
                 {t('signUp')}
               </Link>
               <button type="button" className="btn btn-secondary btn-lg sq" onClick={() => login()}>

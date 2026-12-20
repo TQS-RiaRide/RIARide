@@ -34,6 +34,10 @@ function escape(text: string): string {
 test.describe('Service KPIs @RIA-122', { annotation: KPIS }, () => {
   test('the manager sees the four indicators', async ({ page }) => {
     await logIn(page, MANAGER_PRAIA);
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Indicators' })
+      .click();
 
     await expect(indicators(page)).toBeVisible();
     await expect(indicators(page).getByText('The indicators are not available yet')).toHaveCount(0);
@@ -45,6 +49,10 @@ test.describe('Service KPIs @RIA-122', { annotation: KPIS }, () => {
   test('the indicators are given per hotel', async ({ page }) => {
     await logIn(page, ADMIN);
     await page.getByRole('link', { name: 'Hotel backoffice' }).click();
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Indicators' })
+      .click();
 
     for (const hotel of ['Marés Centro', 'Marés Praia', 'Marés Salinas']) {
       await expect(indicators(page)).toContainText(hotel);
@@ -64,6 +72,10 @@ test.describe('Service KPIs @RIA-122', { annotation: KPIS }, () => {
     page,
   }) => {
     await logIn(page, MANAGER_PRAIA);
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Indicators' })
+      .click();
     await expect(indicators(page)).toBeVisible();
     await expectNoSeriousAccessibilityViolations(page);
 
@@ -89,6 +101,10 @@ function monthInVilaRia(monthsBack: number): string {
 test.describe('Choosing the month @RIA-1151', { annotation: MONTH }, () => {
   test('the manager chooses the month with the keyboard', async ({ page }) => {
     await logIn(page, MANAGER_PRAIA);
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Indicators' })
+      .click();
     const select = indicators(page).getByRole('combobox', { name: 'Month' });
     await expect(select).toHaveValue(monthInVilaRia(1));
     await expect(select.getByRole('option')).toHaveCount(13);
@@ -103,6 +119,10 @@ test.describe('Choosing the month @RIA-1151', { annotation: MONTH }, () => {
 
   test('a month without data says so', async ({ page }) => {
     await logIn(page, MANAGER_PRAIA);
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Indicators' })
+      .click();
 
     // A year back is before the platform had any bike or trip.
     await indicators(page)
@@ -119,6 +139,10 @@ test.describe('Technical metrics @RIA-123', { annotation: METRICS }, () => {
     page,
   }) => {
     await logIn(page, MANAGER_PRAIA);
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Indicators' })
+      .click();
 
     for (const label of TECHNICAL) {
       await expectIndicatorWithValue(page, label);

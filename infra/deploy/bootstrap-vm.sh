@@ -136,6 +136,10 @@ for env in staging production; do
   chmod 750 "$dir/tls"
   chmod 640 "$dir/tls/key.pem"
 done
+# Shared Prometheus file_sd target directory (RIA-175): written by deploy.sh and removed by
+# release.yml's stop-staging job and clean.yml as the deploy user. Mode 755 so prom/prometheus
+# (uid 65534, mapped to a subuid / "other" under rootless Docker) can read the target files.
+install -d -m 755 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$RIARIDE_ROOT/monitoring" "$RIARIDE_ROOT/monitoring/targets"
 
 step "GitHub Actions runner"
 runner_dir="/home/$DEPLOY_USER/actions-runner"

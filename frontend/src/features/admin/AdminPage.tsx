@@ -4,7 +4,9 @@ import { toast } from 'sonner';
 import { isProblem } from '../../backend/problem';
 import { useAccounts, useChangeAccountRoles, useChangeAccountStatus } from '../../backend/queries';
 import { ASSIGNABLE_ROLES, type Account, type AccountRole } from '../../backend/types';
+import Pagination from '../../components/ui/Pagination';
 import { Button, EmptyState, Icon } from '../../components/ui/ui';
+import { usePagination } from '../../lib/pagination';
 import { useAuth } from '../auth/useAuth';
 import AccountRow, { LoadingRows } from './AccountRow';
 import NewAccountSheet from './NewAccountSheet';
@@ -22,6 +24,8 @@ function changeErrorOf(error: unknown): ChangeError {
   return 'unexpected';
 }
 
+export const ACCOUNTS_PAGE_SIZE = 10;
+
 // Accounts and roles (RIA-113): an admin gives or takes away the staff roles and deactivates or
 // reactivates accounts. Their own admin role and account cannot be changed, so an admin never
 // locks themself out; the platform refuses it too.
@@ -32,7 +36,9 @@ export default function AdminPage() {
   const { state } = useAuth();
   const selfId = state.status === 'authenticated' ? state.user.id : null;
   const [search, setSearch] = useState('');
-  const accounts = useAccounts(useDeferredValue(search));
+  const deferredSearch = useDeferredValue(search);
+  const accounts = useAccounts(deferredSearch);
+  const accountsPage = usePagination(accounts.data ?? [], ACCOUNTS_PAGE_SIZE, deferredSearch);
   const changeRoles = useChangeAccountRoles();
   const changeStatus = useChangeAccountStatus();
   const [error, setError] = useState<ChangeError | null>(null);
@@ -113,39 +119,53 @@ export default function AdminPage() {
           {t('unavailable.body')}
         </EmptyState>
       ) : (
-        <div className="accounts-scroll">
-          <table className="accounts-table" aria-busy={accounts.isLoading}>
-            <caption className="visually-hidden">{t('table')}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t('columns.account')}</th>
-                <th scope="col">{t('columns.roles')}</th>
-                <th scope="col">{t('columns.otherRoles')}</th>
-                <th scope="col">{t('columns.status')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {accounts.isLoading && <LoadingRows />}
-              {accounts.data?.length === 0 && (
+        <>
+          <div className="accounts-scroll">
+            <table className="accounts-table" aria-busy={accounts.isLoading}>
+              <caption className="visually-hidden">{t('table')}</caption>
+              <thead>
                 <tr>
-                  <td colSpan={4}>
-                    <EmptyState title={t('empty.title')}>{t('empty.body')}</EmptyState>
-                  </td>
+                  <th scope="col">{t('columns.account')}</th>
+                  <th scope="col">{t('columns.roles')}</th>
+                  <th scope="col">{t('columns.otherRoles')}</th>
+                  <th scope="col">{t('columns.status')}</th>
                 </tr>
-              )}
-              {accounts.data?.map((account) => (
-                <AccountRow
-                  key={account.id}
-                  account={account}
-                  isSelf={account.id === selfId}
-                  pending={pendingId === account.id}
-                  onToggleRole={toggleRole}
-                  onSetActive={setActive}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {accounts.isLoading && <LoadingRows />}
+                {accounts.data?.length === 0 && (
+                  <tr>
+                    <td colSpan={4}>
+                      <EmptyState title={t('empty.title')}>{t('empty.body')}</EmptyState>
+                    </td>
+                  </tr>
+                )}
+                {accountsPage.items.map((account) => (
+                  <AccountRow
+                    key={account.id}
+                    account={account}
+                    isSelf={account.id === selfId}
+                    pending={pendingId === account.id}
+                    onToggleRole={toggleRole}
+                    onSetActive={setActive}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pagination
+            page={accountsPage.page}
+            total={accountsPage.total}
+            pageSize={ACCOUNTS_PAGE_SIZE}
+            onChange={accountsPage.setPage}
+            label={t('table')}
+          />
+          {!search.trim() && accountsPage.total >= 100 && (
+            <p className="muted" role="status">
+              {t('firstHundredNote')}
+            </p>
+          )}
+        </>
       )}
     </div>
   );

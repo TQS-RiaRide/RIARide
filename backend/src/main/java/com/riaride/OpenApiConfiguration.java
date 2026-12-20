@@ -8,8 +8,9 @@ import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-// The OpenAPI document of the REST API (RIA-107), served at /v3/api-docs and shown by Swagger UI at
-// /swagger-ui.html. springdoc builds the paths from the controllers; this adds the title and the
+// The OpenAPI document of the REST API (RIA-107), served at /api/v1/docs and shown by Swagger UI at
+// /api/v1/swagger-ui.html, under /api/v1 so the deployed frontend forwards them. springdoc builds
+// the paths from the controllers; this adds the title and the
 // Keycloak bearer token every endpoint needs. Guest sign-up (POST /api/v1/guests) overrides it with
 // an empty @SecurityRequirements.
 @Configuration(proxyBeanMethods = false)

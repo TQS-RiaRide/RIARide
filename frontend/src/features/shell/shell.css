@@ -51,17 +51,21 @@
 /* Staff shell */
 .staff {
   min-height: 100dvh;
-  display: grid;
-  grid-template-columns: 252px minmax(0, 1fr);
+  padding-left: 252px;
 }
 
 .staff-side {
-  position: sticky;
+  position: fixed;
   top: 0;
-  height: 100dvh;
+  left: 0;
+  bottom: 0;
+  width: 252px;
+  z-index: 20;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: calc(var(--space-5) + var(--safe-top)) var(--space-3)
     calc(var(--space-4) + var(--safe-bottom));
   padding-left: calc(var(--space-3) + var(--safe-left));
@@ -92,6 +96,18 @@
 .demo-tag-on-ink {
   border-color: var(--color-ink-line);
   color: var(--color-on-ink-3);
+}
+
+.demo-tag-staging {
+  border-color: #d9b978;
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+}
+
+.demo-tag-staging.demo-tag-on-ink {
+  border-color: rgb(240 180 90 / 0.45);
+  background: rgb(240 180 90 / 0.14);
+  color: #f6c97a;
 }
 
 .guest-brand {
@@ -159,6 +175,43 @@
   flex: 1;
 }
 
+.staff-subnav {
+  margin: var(--space-1) 0 var(--space-2) var(--space-3);
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--color-ink-line);
+}
+
+.staff-subnav ul {
+  display: grid;
+  gap: 2px;
+}
+
+.staff-sublink {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border-radius: 10px;
+  color: var(--color-on-ink-2);
+  text-decoration: none;
+  font-size: var(--text-sm);
+  transition:
+    background-color var(--duration-fast) ease-out,
+    color var(--duration-fast) ease-out;
+}
+
+.staff-sublink:hover {
+  background: var(--color-ink-raised);
+  color: var(--color-on-ink);
+}
+
+.staff-sublink.active {
+  background: var(--color-ink-raised);
+  color: var(--color-on-ink);
+  font-weight: 600;
+}
+
 .staff-foot {
   margin-top: auto;
   display: grid;
@@ -218,13 +271,19 @@
 
 @media (max-width: 1023px) {
   .staff {
+    padding-left: 0;
+    display: grid;
     grid-template-columns: minmax(0, 1fr);
   }
 
   .staff-side {
     position: sticky;
-    z-index: 20;
+    top: 0;
+    bottom: auto;
+    width: auto;
     height: auto;
+    overflow-y: visible;
+    z-index: 20;
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
@@ -267,6 +326,27 @@
   .staff-link {
     white-space: nowrap;
     min-height: var(--hit);
+  }
+
+  .staff-subnav {
+    order: 5;
+    flex-basis: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border-left: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .staff-subnav ul {
+    display: flex;
+    gap: var(--space-1);
+  }
+
+  .staff-sublink {
+    white-space: nowrap;
+    min-height: 38px;
   }
 
   .staff-foot {

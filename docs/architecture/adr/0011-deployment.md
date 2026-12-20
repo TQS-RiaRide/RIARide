@@ -28,7 +28,7 @@ Run two Docker Compose stacks, staging and production, on one university VM. Bot
 - The same Compose description runs locally, in staging and in production.
 - `main` deploys automatically to staging (D4); production changes only through a tag and an approval (D5).
 - The self-hosted runner on a public repository must stay restricted as described, or a pull request could run code on the VM.
-- Two stacks on one VM double the memory needed. If the VM cannot hold both, monitoring is shared and staging stops between uses.
+- Two stacks on one VM double the memory needed. Monitoring is shared (one Prometheus, Loki and Grafana for both, ADR 0015). If the VM cannot hold both stacks, staging stops between uses.
 - VM availability, and public reachability for the teaching staff, still need confirmation.
 - One host is a single point of failure, acceptable for this project.
 

@@ -79,6 +79,7 @@ test.describe('Manage accounts and roles @RIA-113', { annotation: STORY }, () =>
     await logIn(page, ADMIN);
     await page.getByRole('link', { name: 'Accounts and roles' }).click();
     await expect(page.getByRole('table', { name: 'Accounts' })).toBeVisible();
+    await page.getByLabel('Search accounts').fill(NEWCOMER);
     await expect(page.getByRole('row').filter({ hasText: NEWCOMER })).toHaveCount(1);
 
     await expectNoSeriousAccessibilityViolations(page);

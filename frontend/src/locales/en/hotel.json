@@ -1,5 +1,12 @@
 {
   "title": "Hotel backoffice",
+  "tabs": {
+    "tablist": "Sections",
+    "stays": "Stays",
+    "kpis": "Indicators",
+    "routes": "Routes",
+    "settings": "Settings"
+  },
   "stay": {
     "title": "Register a stay",
     "guestName": "Guest name",

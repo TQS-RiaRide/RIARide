@@ -2,6 +2,7 @@
   "intro": "Create staff and hotel manager accounts, give or take away the staff roles and deactivate accounts. A role change applies at the user's next login.",
   "search": "Search accounts",
   "searchPlaceholder": "Name, username or email",
+  "firstHundredNote": "Showing the first 100 accounts. Search to find others.",
   "table": "Accounts",
   "columns": {
     "account": "Account",

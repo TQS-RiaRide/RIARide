@@ -11,6 +11,7 @@ import { usePagination } from '../../lib/pagination';
 export const URGENT_HOURS = 4;
 
 export const TICKETS_PAGE_SIZE = 8;
+export const FLEET_TICKETS_LIMIT = 10;
 
 /** Lets operators and admins give each ticket to a technician (RIA-93). */
 export interface TicketAssignment {
@@ -35,6 +36,8 @@ interface TicketListProps {
   tickets: Ticket[] | undefined;
   loading: boolean;
   compact?: boolean;
+  /** Maximum rows rendered in compact mode; omitted shows every ticket. */
+  limit?: number;
   assignment?: TicketAssignment;
   closing?: TicketClosing;
   emptyTitle?: string;
@@ -55,6 +58,7 @@ export default function TicketList({
   tickets,
   loading,
   compact = false,
+  limit,
   assignment,
   closing,
   emptyTitle,
@@ -64,8 +68,12 @@ export default function TicketList({
   const { t, i18n } = useTranslation('maintenance');
   const now = useNow(30_000);
   const sorted = [...(tickets ?? [])].sort((a, b) => a.slaDueAt.localeCompare(b.slaDueAt));
-  // The dashboard's compact list shows every open ticket in a scrolling box; the full list pages.
-  const page = usePagination(sorted, compact ? Math.max(sorted.length, 1) : TICKETS_PAGE_SIZE);
+  // The dashboard's compact list shows nearest deadlines in a scrolling box (optionally capped);
+  // the full list pages.
+  const pageSize = compact
+    ? Math.max(limit !== undefined ? Math.min(sorted.length, limit) : sorted.length, 1)
+    : TICKETS_PAGE_SIZE;
+  const page = usePagination(sorted, pageSize);
 
   return (
     <>
@@ -96,18 +104,25 @@ export default function TicketList({
                 <span className="ticket-desc">
                   {ticket.description}
                   {ticket.faultCode === 'BATTERY' && (
-                    <span className="ticket-battery-badge">{t('list.batteryBadge')}</span>
+                    <>
+                      {' '}
+                      <span className="ticket-battery-badge">{t('list.batteryBadge')}</span>
+                    </>
                   )}
                 </span>
-                {!compact && (
-                  <span className="ticket-sub">
-                    {ticket.hubName ? t('list.hub', { hub: ticket.hubName }) : t('list.noHub')}
+                {(!compact || ticket.outOfSla) && (
+                  <span className="ticket-meta">
+                    {!compact && (
+                      <span className="ticket-sub">
+                        {ticket.hubName ? t('list.hub', { hub: ticket.hubName }) : t('list.noHub')}
+                      </span>
+                    )}
+                    {!compact && ticket.maintenancePending && (
+                      <span className="ticket-sub">{t('pending')}</span>
+                    )}
+                    {ticket.outOfSla && <OutOfSlaBadge outOfSlaAt={ticket.outOfSlaAt} />}
                   </span>
                 )}
-                {!compact && ticket.maintenancePending && (
-                  <span className="ticket-sub">{t('pending')}</span>
-                )}
-                {ticket.outOfSla && <OutOfSlaBadge outOfSlaAt={ticket.outOfSlaAt} />}
               </span>
               {assignment && !compact && <AssignSelect ticket={ticket} assignment={assignment} />}
               {closing && !compact && (

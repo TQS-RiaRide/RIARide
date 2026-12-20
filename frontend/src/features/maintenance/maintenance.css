@@ -4,7 +4,7 @@
 
 .tickets-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr);
+  grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
   gap: var(--space-6);
   align-items: start;
 }
@@ -21,37 +21,73 @@
 
 .tickets {
   display: grid;
-  padding: 0 var(--space-2) var(--space-2);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4) var(--space-4);
+}
+
+.tickets-compact {
+  padding: var(--space-2) var(--space-4) var(--space-3);
 }
 
 .ticket {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) auto;
+  grid-template-columns: 78px minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-3);
-  min-height: 56px;
-  padding: var(--space-2) var(--space-3);
+  min-height: 58px;
+  padding: var(--space-3) var(--space-4);
   border-radius: 12px;
+  border: 1px solid var(--color-line);
+  border-left: 4px solid var(--color-line-strong);
+  background: var(--color-surface);
+  color: var(--color-ink);
 }
 
-.ticket + .ticket {
-  box-shadow: 0 -1px 0 var(--color-line-soft);
+.tickets-compact .ticket {
+  padding: var(--space-2) var(--space-3);
+  min-height: 52px;
 }
 
 .ticket-code {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--color-line);
+  background: var(--color-surface-sunk);
+  color: var(--color-ink);
+  font-size: var(--text-sm);
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .ticket-main {
   display: grid;
+  gap: 4px;
   min-width: 0;
 }
 
 .ticket-desc {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  font-size: var(--text-base);
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+.tickets-compact .ticket-desc {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--text-sm);
+}
+
+.ticket-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .ticket-sub {
@@ -62,56 +98,58 @@
 .ticket-due {
   font-size: var(--text-sm);
   color: var(--color-ink-3);
+  white-space: nowrap;
 }
 
 .ticket-urgent {
-  background: var(--color-action-soft);
+  background: #fdf9ee;
+  border-color: #e8d7b0;
+  border-left-color: var(--color-warn-dot);
 }
 
 .ticket-urgent .ticket-due {
-  color: var(--color-danger);
+  color: var(--color-warn);
   font-weight: 600;
 }
 
 .ticket-overdue {
-  background: var(--color-danger-strong);
-  color: var(--color-on-action);
+  background: #fef6f3;
+  border-color: #f0cfc2;
+  border-left-color: var(--color-danger);
+  color: var(--color-ink);
 }
 
 .ticket-overdue .ticket-due {
-  color: var(--color-on-action);
+  color: var(--color-danger-strong);
   font-weight: 600;
 }
 
 /* A ticket the platform marked out of SLA (RIA-95). */
 .ticket-out-of-sla {
-  justify-self: start;
-  font-size: var(--text-sm);
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.75rem;
   font-weight: 600;
-  color: var(--color-danger);
-  border: 1px solid currentColor;
+  line-height: 1.4;
+  color: var(--color-danger-strong);
+  background: #fbe8e0;
+  border: 1px solid #ebbdb0;
   border-radius: 999px;
-  padding: 0 0.5em;
-}
-
-.ticket-overdue .ticket-out-of-sla {
-  color: var(--color-on-action);
+  padding: 1px 8px;
+  white-space: nowrap;
 }
 
 .ticket-battery-badge {
   display: inline-block;
   margin-left: var(--space-2);
-  font-size: var(--text-xs, 0.75rem);
+  font-size: 0.75rem;
   font-weight: 600;
-  color: var(--color-action);
-  border: 1px solid currentColor;
+  color: var(--color-action-hover);
+  background: var(--color-action-soft);
+  border: 1px solid #f0c3b2;
   border-radius: 999px;
   padding: 0 0.5em;
   vertical-align: middle;
-}
-
-.ticket-overdue .ticket-battery-badge {
-  color: var(--color-on-action);
 }
 
 .ticket-actions {
@@ -182,9 +220,32 @@
   font-size: var(--text-sm);
 }
 
-/* Closing a ticket after the repair (RIA-94): the button takes a column of its own. */
+/* Closing or assigning a ticket (RIA-93, RIA-94): actions sit on a clean second row under the description. */
 .ticket:has(.ticket-close, .ticket-assign) {
-  grid-template-columns: 72px minmax(0, 1fr) auto auto;
+  grid-template-columns: 78px minmax(0, 1fr) auto;
+  row-gap: var(--space-2);
+}
+
+.ticket:has(.ticket-close, .ticket-assign) .ticket-code {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.ticket:has(.ticket-close, .ticket-assign) .ticket-main {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.ticket:has(.ticket-close, .ticket-assign) .ticket-due {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.ticket:has(.ticket-close, .ticket-assign) .ticket-assign,
+.ticket:has(.ticket-close, .ticket-assign) .ticket-actions {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  justify-self: start;
 }
 
 .ticket-due {
@@ -194,9 +255,11 @@
 
 @media (max-width: 560px) {
   .ticket:has(.ticket-close, .ticket-assign) {
-    grid-template-columns: 72px minmax(0, 1fr) auto;
+    grid-template-columns: 78px minmax(0, 1fr) auto;
   }
 
+  .ticket:has(.ticket-close, .ticket-assign) .ticket-assign,
+  .ticket:has(.ticket-close, .ticket-assign) .ticket-actions,
   .ticket-close,
   .ticket-assign {
     grid-column: 1 / -1;
@@ -206,7 +269,7 @@
 
 /* Where the bike is, readable on an overdue ticket too (RIA-1145). */
 .ticket-overdue .ticket-sub {
-  color: var(--color-on-action);
+  color: var(--color-ink-3);
 }
 
 /* Confirming a close, and the closed tickets (RIA-1145). */

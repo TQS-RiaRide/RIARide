@@ -13,6 +13,10 @@ test.describe('View the service KPIs @RIA-122', { annotation: STORY }, () => {
     await logIn(page, MANAGER_SALINAS);
 
     await page.getByRole('link', { name: 'Hotel backoffice' }).click();
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Indicators' })
+      .click();
     const panel = page.getByRole('region', { name: 'Service indicators' });
     const table = panel.getByRole('table');
     await expect(table).toBeVisible();
@@ -37,6 +41,10 @@ test.describe('View the service KPIs @RIA-122', { annotation: STORY }, () => {
   }) => {
     await logIn(page, MANAGER_SALINAS);
     await page.getByRole('link', { name: 'Hotel backoffice' }).click();
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Indicators' })
+      .click();
     await expect(
       page.getByRole('region', { name: 'Service indicators' }).getByRole('table'),
     ).toBeVisible();

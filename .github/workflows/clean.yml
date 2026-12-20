@@ -43,6 +43,9 @@ jobs:
             exit 1
           fi
 
+      - name: Remove Prometheus target
+        run: rm -f "/srv/riaride/monitoring/targets/${DEPLOY_ENV}.json"
+
       - name: Down (keeping data)
         if: ${{ inputs.keep_volumes }}
         run: docker compose -p "$PROJECT" down --remove-orphans

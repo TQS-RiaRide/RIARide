@@ -93,6 +93,8 @@
     "bikes": "Bicicletas",
     "haveCode": "Usar código da bicicleta",
     "hubs": "Estações",
+    "hubDocked_one": "{{count}} bicicleta estacionada",
+    "hubDocked_other": "{{count}} bicicletas estacionadas",
     "hubsError": "Não foi possível carregar os pontos."
   },
   "start": {
@@ -234,6 +236,8 @@
     "slots_one": "{{count}} lugar livre",
     "slots_other": "{{count}} lugares livres",
     "item": "{{name}} {{short}}",
+    "short_one": "{{bikes}} bic. · {{slots}} livres",
+    "short_other": "{{bikes}} bic. · {{slots}} livres",
     "short": "{{bikes}} bic. · {{slots}} livres",
     "kind": {
       "HOTEL": "Hotel",
@@ -253,7 +257,9 @@
     "noBikes": "Não há bicicletas para reservar em {{hub}} neste momento",
     "seeBikes": "Ver as bicicletas em {{hub}}",
     "notFound": "Esta rota já não existe.",
-    "loadError": "Não foi possível carregar este percurso."
+    "loadError": "Não foi possível carregar este percurso.",
+    "mapStop": "{{name}} #{{order}}",
+    "mapIncomplete": "Nem todas as estações desta rota estão disponíveis no mapa."
   },
   "problem": {
     "title": "Comunicar um problema",

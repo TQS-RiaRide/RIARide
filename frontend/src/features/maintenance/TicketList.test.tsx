@@ -114,6 +114,27 @@ describe('TicketList pagination', () => {
     expect(shownCodes()).toHaveLength(20);
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });
+
+  it('caps the compact list when limit is provided', () => {
+    const list = tickets(20);
+    render(<TicketList tickets={list} loading={false} compact limit={5} />);
+
+    expect(shownCodes()).toEqual(list.slice(0, 5).map((ticket) => ticket.vehicleCode));
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+
+  it('separates the battery badge from the ticket description with a space', () => {
+    const [first] = tickets(1);
+    render(
+      <TicketList
+        tickets={[{ ...first, description: 'BATTERY: Battery fault', faultCode: 'BATTERY' }]}
+        loading={false}
+      />,
+    );
+
+    const row = screen.getByText('EB-301').closest('li');
+    expect(row?.querySelector('.ticket-desc')?.textContent).toBe('BATTERY: Battery fault Battery');
+  });
 });
 
 describe('TicketList out of SLA (RIA-95)', () => {

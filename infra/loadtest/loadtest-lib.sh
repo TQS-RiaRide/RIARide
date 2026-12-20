@@ -74,11 +74,11 @@ loadtest_clear_registrations() {
 loadtest_restart_platform() {
   compose_cmd restart backend simulator
   if [[ -n "${1:-}" ]]; then
-    SIMULATOR_FAULT_PROBABILITY="$1" compose_cmd up -d --wait --wait-timeout 300 backend simulator
+    SIMULATOR_FAULT_PROBABILITY="$1" compose_cmd up -d --pull never --wait --wait-timeout 300 backend simulator
   else
     (
       unset SIMULATOR_FAULT_PROBABILITY
-      compose_cmd up -d --wait --wait-timeout 300 backend simulator
+      compose_cmd up -d --pull never --wait --wait-timeout 300 backend simulator
     )
   fi
 }

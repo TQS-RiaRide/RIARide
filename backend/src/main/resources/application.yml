@@ -50,10 +50,14 @@ spring:
 # The API documentation (RIA-107): the OpenAPI document and Swagger UI describe only this
 # application's endpoints, not Actuator's. API_DOCS_ENABLED=false turns both off.
 springdoc:
+  # Under /api/v1, the only path the deployed frontend forwards to the backend, so the
+  # documentation is reachable at the public address (RIA-107).
   api-docs:
     enabled: ${API_DOCS_ENABLED:true}
+    path: /api/v1/docs
   swagger-ui:
     enabled: ${API_DOCS_ENABLED:true}
+    path: /api/v1/swagger-ui.html
   packages-to-scan: com.riaride
   show-actuator: false
 

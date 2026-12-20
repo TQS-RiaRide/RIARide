@@ -62,7 +62,11 @@ async function submit(panel: HTMLElement) {
 describe('publishing a suggested route', () => {
   it('starts and ends at the chosen hotel and keeps the stops in order', async () => {
     const publishRoute = vi.fn(async (request: PublishRouteRequest) => published(request));
-    await renderApp({ path: '/hotel', user: praiaManager, backend: demoWith({ publishRoute }) });
+    await renderApp({
+      path: '/hotel?tab=routes',
+      user: praiaManager,
+      backend: demoWith({ publishRoute }),
+    });
 
     const panel = await form();
     fireEvent.change(within(panel).getByRole('textbox', { name: 'Route name' }), {
@@ -87,7 +91,7 @@ describe('publishing a suggested route', () => {
   });
 
   it('offers only hotel hubs as the start', async () => {
-    await renderApp({ path: '/hotel', user: praiaManager });
+    await renderApp({ path: '/hotel?tab=routes', user: praiaManager });
 
     const panel = await form();
     const start = within(panel).getByRole('combobox', { name: 'Starts and ends at' });
@@ -96,7 +100,7 @@ describe('publishing a suggested route', () => {
 
   // RIA-1132: a manager may only publish routes from their own hotel, so it is the only start.
   it('offers a manager only the hub of the hotel they manage as the start', async () => {
-    await renderApp({ path: '/hotel', user: praiaManager });
+    await renderApp({ path: '/hotel?tab=routes', user: praiaManager });
 
     const panel = await form();
     const start = within(panel).getByRole('combobox', { name: 'Starts and ends at' });
@@ -108,7 +112,7 @@ describe('publishing a suggested route', () => {
   });
 
   it('offers an admin the hub of every hotel as the start', async () => {
-    await renderApp({ path: '/hotel', user: 'admin' });
+    await renderApp({ path: '/hotel?tab=routes', user: 'admin' });
 
     const panel = await form();
     const start = within(panel).getByRole('combobox', { name: 'Starts and ends at' });
@@ -121,7 +125,11 @@ describe('publishing a suggested route', () => {
 
   it('removes a stop', async () => {
     const publishRoute = vi.fn(async (request: PublishRouteRequest) => published(request));
-    await renderApp({ path: '/hotel', user: 'admin', backend: demoWith({ publishRoute }) });
+    await renderApp({
+      path: '/hotel?tab=routes',
+      user: 'admin',
+      backend: demoWith({ publishRoute }),
+    });
 
     const panel = await form();
     fireEvent.change(within(panel).getByRole('textbox', { name: 'Route name' }), {
@@ -151,7 +159,11 @@ describe('publishing a suggested route', () => {
     ],
   ])('refuses a route with %s before asking the platform', async (_case, name, stop, message) => {
     const publishRoute = vi.fn();
-    await renderApp({ path: '/hotel', user: praiaManager, backend: demoWith({ publishRoute }) });
+    await renderApp({
+      path: '/hotel?tab=routes',
+      user: praiaManager,
+      backend: demoWith({ publishRoute }),
+    });
 
     const panel = await form();
     fireEvent.change(within(panel).getByRole('textbox', { name: 'Route name' }), {
@@ -168,7 +180,7 @@ describe('publishing a suggested route', () => {
   // AI review of #129: the error is announced on the field it is about, and goes once fixed.
   it('links the stop error to the stop field and clears it once the stop is chosen', async () => {
     await renderApp({
-      path: '/hotel',
+      path: '/hotel?tab=routes',
       user: praiaManager,
       backend: demoWith({ publishRoute: vi.fn() }),
     });
@@ -190,7 +202,7 @@ describe('publishing a suggested route', () => {
 
   it('links the start error to the start field', async () => {
     await renderApp({
-      path: '/hotel',
+      path: '/hotel?tab=routes',
       user: praiaManager,
       backend: demoWith({ publishRoute: vi.fn() }),
     });
@@ -216,7 +228,7 @@ describe('publishing a suggested route', () => {
         throw new ProblemError(status, 'Refused', null, []);
       },
     });
-    await renderApp({ path: '/hotel', user: praiaManager, backend });
+    await renderApp({ path: '/hotel?tab=routes', user: praiaManager, backend });
 
     const panel = await form();
     fireEvent.change(within(panel).getByRole('textbox', { name: 'Route name' }), {
@@ -230,7 +242,7 @@ describe('publishing a suggested route', () => {
   });
 
   it('lists the published routes with their hubs', async () => {
-    await renderApp({ path: '/hotel', user: praiaManager });
+    await renderApp({ path: '/hotel?tab=routes', user: praiaManager });
 
     const panel = await form();
     const list = within(panel).getByRole('list', { name: 'Published routes' });

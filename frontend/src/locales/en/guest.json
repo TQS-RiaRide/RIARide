@@ -93,6 +93,8 @@
     "bikes": "Bikes",
     "haveCode": "Use a bike code",
     "hubs": "Hubs",
+    "hubDocked_one": "{{count}} bike docked",
+    "hubDocked_other": "{{count}} bikes docked",
     "hubsError": "We could not load the hubs."
   },
   "start": {
@@ -234,6 +236,8 @@
     "slots_one": "{{count}} free slot",
     "slots_other": "{{count}} free slots",
     "item": "{{name}} {{short}}",
+    "short_one": "{{bikes}} bike · {{slots}} free",
+    "short_other": "{{bikes}} bikes · {{slots}} free",
     "short": "{{bikes}} bikes · {{slots}} free",
     "kind": {
       "HOTEL": "Hotel",
@@ -253,7 +257,9 @@
     "noBikes": "No bikes to book at {{hub}} right now",
     "seeBikes": "See the bikes at {{hub}}",
     "notFound": "This route no longer exists.",
-    "loadError": "We could not load this route."
+    "loadError": "We could not load this route.",
+    "mapStop": "{{name}} #{{order}}",
+    "mapIncomplete": "Some stations on this route could not be shown on the map."
   },
   "problem": {
     "title": "Report a problem",

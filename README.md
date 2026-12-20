@@ -36,8 +36,8 @@
 ## Project bookmarks
 
 - [Backlog (Jira)](https://riaride.atlassian.net/jira/software/projects/RIA/boards/1)
-- [Deployed application (staging)](https://deti-tqs-10.ua.pt:8443): university VM, reachable from the university network or the VPN; self-signed certificate (the browser warns once), see [infra/deploy/README.md](infra/deploy/README.md). Production is not deployed yet
+- [Deployed application (staging)](https://deti-tqs-10.ua.pt:8443): university VM, reachable from the university network or the VPN; self-signed certificate (the browser warns once), see [infra/deploy/README.md](infra/deploy/README.md). Production is deployed from release tags (since `v0.4.2`)
 - [CI pipeline (GitHub Actions)](https://github.com/TQS-RiaRide/RIARide/actions/workflows/ci.yml)
-- [API documentation](docs/reports/product-specification/05-api.md): endpoints, roles and stories; Swagger UI at `/swagger-ui.html` and the OpenAPI document at `/v3/api-docs` on a running backend
+- [API documentation](docs/reports/product-specification/05-api.md): endpoints, roles and stories; Swagger UI at `/api/v1/swagger-ui.html` and the OpenAPI document at `/api/v1/docs` (also deployed, at the public address, since the frontend forwards `/api/v1/`) on a running backend
 - [Quality and coverage dashboard (SonarQube Cloud)](https://sonarcloud.io/project/overview?id=TQS-RiaRide_RIARide)
 - [Grafana dashboards and SLO alerts (staging)](https://deti-tqs-10.ua.pt:8443/grafana/): login required ([infra/deploy/README.md](infra/deploy/README.md#monitoring))

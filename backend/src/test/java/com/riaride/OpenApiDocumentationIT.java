@@ -29,7 +29,7 @@ class OpenApiDocumentationIT {
   private RequestMappingHandlerMapping handlerMapping;
 
   private String apiDocs() throws Exception {
-    return mvc.perform(get("/v3/api-docs"))
+    return mvc.perform(get("/api/v1/docs"))
         .andExpect(status().isOk())
         .andReturn()
         .getResponse()
@@ -81,11 +81,11 @@ class OpenApiDocumentationIT {
 
   @Test
   void shouldServeTheYamlDocumentWithoutAToken() throws Exception {
-    mvc.perform(get("/v3/api-docs.yaml")).andExpect(status().isOk());
+    mvc.perform(get("/api/v1/docs.yaml")).andExpect(status().isOk());
   }
 
   @Test
   void shouldServeSwaggerUiWithoutAToken() throws Exception {
-    mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
+    mvc.perform(get("/api/v1/swagger-ui/index.html")).andExpect(status().isOk());
   }
 }

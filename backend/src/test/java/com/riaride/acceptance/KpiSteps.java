@@ -110,17 +110,20 @@ public class KpiSteps {
   @Given("these tickets for bikes of hub {string} were closed in {word} {int}:")
   public void theseTicketsWereClosed(
       String hubName, String monthName, int year, DataTable tickets) {
+    var month = month(monthName, year);
     var bike =
         jdbc.queryForObject(
             "select id from vehicle where hub_id = ? order by code limit 1",
             UUID.class,
             hubId(hubName));
     for (Map<String, String> ticket : tickets.asMaps()) {
-      TestRows.ticket(
-          jdbc,
-          bike,
-          PassEndSteps.inVilaRia(ticket.get("opened")),
-          PassEndSteps.inVilaRia(ticket.get("closed")));
+      var closed = PassEndSteps.inVilaRia(ticket.get("closed"));
+      // The step names the month: a row closed outside it would test another month's KPIs.
+      assertThat(closed)
+          .as("ticket closed at %s, in %s", ticket.get("closed"), month)
+          .isAfterOrEqualTo(startOf(month))
+          .isBefore(startOf(month.plusMonths(1)));
+      TestRows.ticket(jdbc, bike, PassEndSteps.inVilaRia(ticket.get("opened")), closed);
     }
   }
 
