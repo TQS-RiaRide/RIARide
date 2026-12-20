@@ -74,7 +74,7 @@ export default function PassCard({ pass, loading, onBuy, fromPrice }: PassCardPr
   return (
     <section
       className="pass-card sq"
-      aria-labelledby="pass-title"
+      aria-label={t('pass.label')}
       style={{ viewTransitionName: 'pass-card' }}
     >
       <svg className="pass-waves" aria-hidden="true" width="240" height="130" viewBox="0 0 240 130">
