@@ -30,6 +30,10 @@ test.describe('Set the rules of use @RIA-96', { annotation: STORY }, () => {
     const manager = await tokenFor(MANAGER_PRAIA);
     const before = (await call(manager, 'GET', '/api/v1/usage-rules')) as UsageRules;
     await logIn(page, MANAGER_PRAIA);
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Settings' })
+      .click();
 
     try {
       await rulesOfUse(page)
@@ -60,6 +64,10 @@ test.describe('Set the rules of use @RIA-96', { annotation: STORY }, () => {
       HOTELS.praia.name,
     );
     await logIn(page, MANAGER_PRAIA);
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Settings' })
+      .click();
 
     const capacity = backoffice(page).getByLabel(`Capacity of ${hub.name}`, { exact: true });
     await capacity.fill('8');

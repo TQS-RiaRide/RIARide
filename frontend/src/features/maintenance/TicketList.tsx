@@ -99,15 +99,19 @@ export default function TicketList({
                     <span className="ticket-battery-badge">{t('list.batteryBadge')}</span>
                   )}
                 </span>
-                {!compact && (
-                  <span className="ticket-sub">
-                    {ticket.hubName ? t('list.hub', { hub: ticket.hubName }) : t('list.noHub')}
+                {(!compact || ticket.outOfSla) && (
+                  <span className="ticket-meta">
+                    {!compact && (
+                      <span className="ticket-sub">
+                        {ticket.hubName ? t('list.hub', { hub: ticket.hubName }) : t('list.noHub')}
+                      </span>
+                    )}
+                    {!compact && ticket.maintenancePending && (
+                      <span className="ticket-sub">{t('pending')}</span>
+                    )}
+                    {ticket.outOfSla && <OutOfSlaBadge outOfSlaAt={ticket.outOfSlaAt} />}
                   </span>
                 )}
-                {!compact && ticket.maintenancePending && (
-                  <span className="ticket-sub">{t('pending')}</span>
-                )}
-                {ticket.outOfSla && <OutOfSlaBadge outOfSlaAt={ticket.outOfSlaAt} />}
               </span>
               {assignment && !compact && <AssignSelect ticket={ticket} assignment={assignment} />}
               {closing && !compact && (

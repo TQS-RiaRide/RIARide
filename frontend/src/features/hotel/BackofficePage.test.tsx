@@ -178,3 +178,35 @@ describe('BackofficePage stays pagination', () => {
     expect(within(region).queryByRole('navigation')).not.toBeInTheDocument();
   });
 });
+
+describe('BackofficePage sidebar navigation', () => {
+  it('switches between stays, indicators, routes and settings from the sidebar', async () => {
+    await renderApp({ path: '/hotel', user: 'manager' });
+
+    const nav = await screen.findByRole('navigation', { name: 'Sections' });
+    const staysLink = within(nav).getByRole('link', { name: 'Stays' });
+    const indicatorsLink = within(nav).getByRole('link', { name: 'Indicators' });
+    const routesLink = within(nav).getByRole('link', { name: 'Routes' });
+    const settingsLink = within(nav).getByRole('link', { name: 'Settings' });
+
+    expect(staysLink).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('region', { name: 'Stays' })).toBeInTheDocument();
+
+    fireEvent.click(indicatorsLink);
+    expect(indicatorsLink).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByRole('region', { name: 'Service indicators' })).toBeInTheDocument();
+
+    fireEvent.click(routesLink);
+    expect(routesLink).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByRole('region', { name: 'Suggested routes' })).toBeInTheDocument();
+
+    fireEvent.click(settingsLink);
+    expect(settingsLink).toHaveAttribute('aria-current', 'page');
+    expect(
+      await screen.findByRole('region', { name: 'Base prices of the passes' }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(staysLink);
+    expect(staysLink).toHaveAttribute('aria-current', 'page');
+  });
+});

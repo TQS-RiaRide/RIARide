@@ -31,6 +31,10 @@ test.describe('Set the base pass prices @RIA-121', { annotation: STORY }, () => 
   }) => {
     await logIn(page, HOTEL_MANAGER);
     await page.getByRole('link', { name: 'Hotel backoffice' }).click();
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Settings' })
+      .click();
 
     const prices = page.getByRole('region', { name: 'Base prices of the passes' });
     await prices.getByLabel('Price of the 1-day pass (€)').fill('9.50');
@@ -52,6 +56,10 @@ test.describe('Set the base pass prices @RIA-121', { annotation: STORY }, () => 
   test('a new 1-day price is used by new purchases at the three hotels @BR3', async ({ page }) => {
     await logIn(page, HOTEL_MANAGER);
     await page.getByRole('link', { name: 'Hotel backoffice' }).click();
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Settings' })
+      .click();
 
     const prices = page.getByRole('region', { name: 'Base prices of the passes' });
     await prices.getByLabel('Price of the 1-day pass (€)').fill('9.50');
@@ -74,6 +82,10 @@ test.describe('Set the base pass prices @RIA-121', { annotation: STORY }, () => 
     const bought = await buyPass(await guestToken(guest), 'ONE_DAY');
     await logIn(page, HOTEL_MANAGER);
     await page.getByRole('link', { name: 'Hotel backoffice' }).click();
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Settings' })
+      .click();
 
     const prices = page.getByRole('region', { name: 'Base prices of the passes' });
     const changed = bought.priceCents === 950 ? '9.75' : '9.50';
@@ -88,6 +100,10 @@ test.describe('Set the base pass prices @RIA-121', { annotation: STORY }, () => 
     test(`a price of ${price} is refused`, async ({ page }) => {
       await logIn(page, HOTEL_MANAGER);
       await page.getByRole('link', { name: 'Hotel backoffice' }).click();
+      await page
+        .getByRole('navigation', { name: 'Sections' })
+        .getByRole('link', { name: 'Settings' })
+        .click();
 
       const prices = page.getByRole('region', { name: 'Base prices of the passes' });
       await prices.getByLabel('Price of the 1-day pass (€)').fill(price);
@@ -101,6 +117,10 @@ test.describe('Set the base pass prices @RIA-121', { annotation: STORY }, () => 
   test('a price above 500 euros is refused and the price stays', async ({ page }) => {
     await logIn(page, HOTEL_MANAGER);
     await page.getByRole('link', { name: 'Hotel backoffice' }).click();
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Settings' })
+      .click();
 
     const prices = page.getByRole('region', { name: 'Base prices of the passes' });
     await prices.getByLabel('Price of the 1-day pass (€)').fill('1000.00');
@@ -119,6 +139,10 @@ test.describe('Set the base pass prices @RIA-121', { annotation: STORY }, () => 
   }) => {
     await logIn(page, HOTEL_MANAGER);
     await page.getByRole('link', { name: 'Hotel backoffice' }).click();
+    await page
+      .getByRole('navigation', { name: 'Sections' })
+      .getByRole('link', { name: 'Settings' })
+      .click();
     await expect(page.getByRole('heading', { name: 'Base prices of the passes' })).toBeVisible();
 
     await expectNoSeriousAccessibilityViolations(page);

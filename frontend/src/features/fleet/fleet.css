@@ -25,9 +25,9 @@
   font-weight: 500;
 }
 
-/* About four compact ticket rows; the rest scrolls (the box is focusable, see FleetPage). */
+/* About five compact ticket rows; the rest scrolls (the box is focusable, see FleetPage). */
 .ticket-scroll {
-  max-height: 15rem;
+  max-height: 24rem;
   overflow-y: auto;
 }
 
@@ -35,6 +35,11 @@
 .occupancy {
   display: grid;
   padding: 0 var(--space-2) var(--space-2);
+}
+
+.occupancy .hubmap {
+  margin: var(--space-1) var(--space-2) var(--space-3);
+  width: calc(100% - var(--space-4));
 }
 
 .occupancy-row {

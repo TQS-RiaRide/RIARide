@@ -234,6 +234,8 @@
     "slots_one": "{{count}} free slot",
     "slots_other": "{{count}} free slots",
     "item": "{{name}} {{short}}",
+    "short_one": "{{bikes}} bike · {{slots}} free",
+    "short_other": "{{bikes}} bikes · {{slots}} free",
     "short": "{{bikes}} bikes · {{slots}} free",
     "kind": {
       "HOTEL": "Hotel",

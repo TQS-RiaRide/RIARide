@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink, Outlet, useNavigate } from 'react-router';
-import { WORKSPACE_PATHS } from '../../app/paths';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { PATHS, WORKSPACE_PATHS } from '../../app/paths';
 import { Icon, type IconName } from '../../components/ui/ui';
 import LanguageSwitcher from '../../components/LanguageSwitcher';
 import { IS_MAC, useShortcuts } from '../../lib/hooks';
@@ -10,6 +10,7 @@ import CommandMenu from '../command/CommandMenu';
 import { CommandProvider, useCommands } from '../command/commands';
 import ShortcutsHelp from '../command/ShortcutsHelp';
 import HealthStatus from '../health/HealthStatus';
+import { asHotelTab, HOTEL_TAB_ICONS, HOTEL_TABS } from '../hotel/hotelTabs';
 import DemoTag from './DemoTag';
 import type { Workspace } from '../workspaces/workspace';
 import Wordmark from './Wordmark';
@@ -43,10 +44,14 @@ function initials(name: string): string {
 function StaffFrame() {
   const { t } = useTranslation('shell');
   const { t: tw } = useTranslation('workspaces');
+  const { t: th } = useTranslation('hotel');
   const { state, logout } = useAuth();
   const { setOpen } = useCommands();
   const navigate = useNavigate();
+  const location = useLocation();
   const [helpOpen, setHelpOpen] = useState(false);
+  const inHotel = location.pathname === PATHS.hotel;
+  const activeHotelTab = asHotelTab(new URLSearchParams(location.search).get('tab'));
 
   const user = state.status === 'authenticated' ? state.user : null;
   const items = STAFF_WORKSPACES.filter((item) => user?.workspaces.includes(item.workspace));
@@ -96,6 +101,29 @@ function StaffFrame() {
             ))}
           </ul>
         </nav>
+        {inHotel && (
+          <nav aria-label={th('tabs.tablist')} className="staff-subnav">
+            <ul>
+              {HOTEL_TABS.map((tab) => {
+                const isActive = activeHotelTab === tab;
+                const to = tab === 'stays' ? PATHS.hotel : `${PATHS.hotel}?tab=${tab}`;
+                return (
+                  <li key={tab}>
+                    <Link
+                      to={to}
+                      viewTransition
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`staff-sublink sq ${isActive ? 'active' : ''}`}
+                    >
+                      <Icon name={HOTEL_TAB_ICONS[tab]} size={15} />
+                      <span>{th(`tabs.${tab}`)}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        )}
         <div className="staff-foot">
           <HealthStatus />
           <div className="staff-tools">
