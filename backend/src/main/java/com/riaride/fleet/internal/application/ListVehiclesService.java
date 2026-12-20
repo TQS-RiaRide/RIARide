@@ -1,5 +1,6 @@
 package com.riaride.fleet.internal.application;
 
+import com.riaride.fleet.VehicleType;
 import com.riaride.fleet.internal.domain.BookingBatteryPolicy;
 import com.riaride.fleet.internal.persistence.VehicleRepository;
 import java.util.List;
@@ -26,7 +27,18 @@ public class ListVehiclesService {
   /** Returns every vehicle, ordered by code. */
   @Transactional(readOnly = true)
   public List<ListedVehicle> list() {
+    return list(null);
+  }
+
+  /**
+   * Returns every vehicle of the given type, ordered by code (RIA-3823).
+   *
+   * @param type the vehicle type to filter by, or null for every type
+   */
+  @Transactional(readOnly = true)
+  public List<ListedVehicle> list(VehicleType type) {
     return vehicles.findAll(Sort.by("code")).stream()
+        .filter(vehicle -> type == null || vehicle.getType() == type)
         .map(vehicle -> ListedVehicle.of(vehicle, vehicle.isBookable(policy)))
         .toList();
   }

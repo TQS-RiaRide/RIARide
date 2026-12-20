@@ -4,6 +4,7 @@ import type {
   CreatedAccount,
   GuestStay,
   HotelKpis,
+  HotelVehicleTypeRule,
   DashboardHub,
   FleetDashboard,
   Hub,
@@ -28,6 +29,7 @@ import type {
   UsageRule,
   Vehicle,
   VehicleStatus,
+  VehicleType,
 } from './types';
 import {
   ACCOUNT_ROLES,
@@ -36,6 +38,7 @@ import {
   OVERTIME_STATUSES,
   PASS_TYPES,
   VEHICLE_STATUSES,
+  VEHICLE_TYPES,
 } from './types';
 import type { ApiFields, ApiSchemas } from './api';
 
@@ -160,7 +163,7 @@ export function parseHubVehicle(value: unknown): HubVehicle {
   return {
     id: optStr(r, 'id'),
     code: str(r, 'code', 'vehicle'),
-    type: oneOf(r, 'type', ['E_BIKE'] as const, 'vehicle'),
+    type: oneOf<VehicleType>(r, 'type', VEHICLE_TYPES, 'vehicle'),
     status: oneOf<VehicleStatus>(r, 'status', VEHICLE_STATUSES, 'vehicle'),
     batteryPct: optNum(r, 'batteryPct'),
     bookable: r.bookable === true,
@@ -184,7 +187,7 @@ export function parseVehicle(value: unknown): Vehicle {
   return {
     id: str(r, 'id', 'vehicle'),
     code: str(r, 'code', 'vehicle'),
-    type: oneOf(r, 'type', ['E_BIKE'] as const, 'vehicle'),
+    type: oneOf<VehicleType>(r, 'type', VEHICLE_TYPES, 'vehicle'),
     status: oneOf<VehicleStatus>(r, 'status', VEHICLE_STATUSES, 'vehicle'),
     hubId: optStr(r, 'hubId'),
     batteryPct: optNum(r, 'batteryPct'),
@@ -242,6 +245,28 @@ export function parseTicket(value: unknown): Ticket {
     ...resolutionOf(r),
     ...slaBreachOf(r),
     ...hubOf(r),
+    ...batterySwapOf(r),
+    ...guestLinkOf(r),
+  };
+}
+
+function batterySwapOf(
+  r: ApiFields<'AssignedTicketResponse'>,
+): Pick<Ticket, 'faultCode' | 'batterySwapped'> {
+  const faultCode = optStr(r, 'faultCode');
+  return {
+    ...(faultCode ? { faultCode } : {}),
+    ...(r.batterySwapped === true ? { batterySwapped: true } : {}),
+  };
+}
+
+// Present only when true (RIA-114): most tickets are linked to no guest.
+function guestLinkOf(
+  r: ApiFields<'AssignedTicketResponse'>,
+): Pick<Ticket, 'linkedToGuest' | 'damageAttributedToGuest'> {
+  return {
+    ...(r.linkedToGuest === true ? { linkedToGuest: true } : {}),
+    ...(r.damageAttributedToGuest === true ? { damageAttributedToGuest: true } : {}),
   };
 }
 
@@ -400,6 +425,26 @@ export function parseUsageRule(value: unknown): UsageRule {
   return {
     maxTripDurationMinutes: num(r, 'maxTripDurationMinutes', 'rules of use'),
     effectiveFrom: str(r, 'effectiveFrom', 'rules of use'),
+  };
+}
+
+export function parseHotelVehicleTypeRule(value: unknown): HotelVehicleTypeRule {
+  if (!value || typeof value !== 'object') {
+    throw new InvalidResponseError('hotel vehicle type rule');
+  }
+  const r = value as Record<string, unknown>;
+  const allowed = Array.isArray(r.allowedTypes) ? r.allowedTypes : [];
+  const allowedTypes = allowed.filter((item): item is VehicleType =>
+    VEHICLE_TYPES.includes(item as VehicleType),
+  );
+  if (typeof r.hotelId !== 'string' || typeof r.hotelName !== 'string') {
+    throw new InvalidResponseError('hotel vehicle type rule');
+  }
+  return {
+    hotelId: r.hotelId,
+    hotelName: r.hotelName,
+    allowedTypes,
+    updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : '',
   };
 }
 

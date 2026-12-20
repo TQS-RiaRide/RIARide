@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.fleet.ServiceReturn;
 import com.riaride.fleet.VehicleMaintenance;
+import com.riaride.maintenance.TicketResolved;
 import com.riaride.maintenance.internal.domain.InvalidTicketException;
 import com.riaride.maintenance.internal.domain.MaintenanceTicket;
 import com.riaride.maintenance.internal.domain.NotAssignedTechnicianException;
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 // Unit test (Surefire): the technician assigned to a ticket closes it after the repair (RIA-94).
 // The ticket is read with its row locked, closed at the time of the clock (truncated to the
@@ -55,11 +57,13 @@ class CloseTicketServiceTest {
 
   @Mock private VehicleMaintenance fleet;
 
+  @Mock private ApplicationEventPublisher events;
+
   private CloseTicketService service;
 
   @BeforeEach
   void setUp() {
-    service = new CloseTicketService(tickets, fleet, Clock.fixed(NOW, ZoneOffset.UTC));
+    service = new CloseTicketService(tickets, fleet, events, Clock.fixed(NOW, ZoneOffset.UTC));
   }
 
   private MaintenanceTicket givenATicketAssignedToBruno() {
@@ -185,5 +189,52 @@ class CloseTicketServiceTest {
         .isInstanceOf(InvalidTicketException.class);
 
     verifyNoInteractions(tickets, fleet);
+  }
+
+  // RIA-114: a ticket linked to a guest's pass tells the passes module how it was resolved.
+  private static final UUID TRIP = UUID.fromString("00000000-0000-0000-0000-0000000f0001");
+  private static final UUID PASS = UUID.fromString("00000000-0000-0000-0000-0000000b0001");
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldPublishTheDamageAttributedToTheGuestOfTheLinkedPass() {
+    var ticket = givenATicketAssignedToBruno();
+    ticket.linkToTrip(TRIP, PASS);
+
+    service.close(TICKET, BRUNO, "Frame bent", true);
+
+    verify(events).publishEvent(new TicketResolved(ticket.getId(), PASS, true));
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldPublishNoDamageWhenTheTechnicianAttributesNone() {
+    var ticket = givenATicketAssignedToBruno();
+    ticket.linkToTrip(TRIP, PASS);
+
+    service.close(TICKET, BRUNO, null);
+
+    verify(events).publishEvent(new TicketResolved(ticket.getId(), PASS, false));
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldPublishNothingForATicketLinkedToNoPass() {
+    givenATicketAssignedToBruno();
+
+    service.close(TICKET, BRUNO, null);
+
+    verifyNoInteractions(events);
+  }
+
+  @Requirement("RIA-114")
+  @Test
+  void shouldRefuseDamageOnATicketLinkedToNoPassAndPublishNothing() {
+    var ticket = givenATicketAssignedToBruno();
+
+    assertThatThrownBy(() -> service.close(TICKET, BRUNO, null, true))
+        .isInstanceOf(InvalidTicketException.class);
+    assertThat(ticket.getStatus()).isEqualTo(TicketStatus.OPEN);
+    verifyNoInteractions(events);
   }
 }

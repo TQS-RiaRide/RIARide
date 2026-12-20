@@ -1,0 +1,351 @@
+<!DOCTYPE html><html lang="en"><head><script>
+
+
+const kcContext = {
+    "social": {
+        /* class: org.keycloak.forms.login.freemarker.model.IdentityProviderBean */
+        "baseURI": {
+            "path": "\/",
+            "rawPath": "\/",
+            "rawSchemeSpecificPart": "\/?client_id=riaride-spa&tab_id=yNoWxDz5nw0&client_data=eyJydSI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MS8iLCJydCI6ImNvZGUiLCJzdCI6InMifQ&session_code=QVl7UmWb43mhnN30GFlWJbiSLvf5VuayO_WvsT96sKo",
+            "opaque": false,
+            "query": "client_id=riaride-spa&tab_id=yNoWxDz5nw0&client_data=eyJydSI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MS8iLCJydCI6ImNvZGUiLCJzdCI6InMifQ&session_code=QVl7UmWb43mhnN30GFlWJbiSLvf5VuayO_WvsT96sKo",
+            "schemeSpecificPart": "\/?client_id=riaride-spa&tab_id=yNoWxDz5nw0&client_data=eyJydSI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MS8iLCJydCI6ImNvZGUiLCJzdCI6InMifQ&session_code=QVl7UmWb43mhnN30GFlWJbiSLvf5VuayO_WvsT96sKo",
+            "port": -1,
+            "absolute": false,
+            "rawQuery": "client_id=riaride-spa&tab_id=yNoWxDz5nw0&client_data=eyJydSI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MS8iLCJydCI6ImNvZGUiLCJzdCI6InMifQ&session_code=QVl7UmWb43mhnN30GFlWJbiSLvf5VuayO_WvsT96sKo",
+        },
+        "providers": [
+        ],
+    },
+    "auth": {
+        /* class: org.keycloak.forms.login.freemarker.model.AuthenticationContextBean */
+        "showResetCredentials": false,
+        "authenticationSelections": [
+            {
+                "helpText": "auth-username-password-form-help-text",
+                "displayName": "auth-username-password-form-display-name",
+                "iconCssClass": "kcAuthenticatorDefaultClass",
+                "authExecId": "75559e0c-7f67-41d5-8407-281ab821f51f",
+                /*authenticationExecution: Should not be exposed */
+            },
+        ],
+        "showUsername": false,
+        "showTryAnotherWayLink": false,
+        /*auth.attemptedUsername excluded*/
+    },
+    "title": "Sign in to RiaRide",
+    "locale": {
+        /* class: org.keycloak.theme.beans.LocaleBean */
+        "rtl": false,
+        "current": "English",
+        "supported": [
+            {
+                /* class: org.keycloak.theme.beans.LocaleBean$Locale */
+                "languageTag": "en",
+                "label": "English",
+                "url": "\/realms/riaride/login-actions/authenticate?client_id=riaride-spa&tab_id=yNoWxDz5nw0&client_data=eyJydSI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MS8iLCJydCI6ImNvZGUiLCJzdCI6InMifQ&execution=75559e0c-7f67-41d5-8407-281ab821f51f&kc_locale=en",
+            },
+            {
+                /* class: org.keycloak.theme.beans.LocaleBean$Locale */
+                "languageTag": "pt",
+                "label": "Portuguese (Português)",
+                "url": "\/realms/riaride/login-actions/authenticate?client_id=riaride-spa&tab_id=yNoWxDz5nw0&client_data=eyJydSI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MS8iLCJydCI6ImNvZGUiLCJzdCI6InMifQ&execution=75559e0c-7f67-41d5-8407-281ab821f51f&kc_locale=pt",
+            },
+        ],
+        "currentLanguageTag": "en",
+    },
+    "login": {
+        /* class: org.keycloak.forms.login.freemarker.model.LoginBean */
+    },
+    "pageId": "login",
+    "url": {
+        /* class: org.keycloak.forms.login.freemarker.model.UrlBean */
+        "oauthAction": "\/realms/riaride/login-actions/authenticate",
+        "resourcesPath": "\/resources/3v6bz/login/riaride",
+        "loginAction": "http://localhost:8180/realms/riaride/login-actions/authenticate?session_code=QVl7UmWb43mhnN30GFlWJbiSLvf5VuayO_WvsT96sKo&execution=75559e0c-7f67-41d5-8407-281ab821f51f&client_id=riaride-spa&tab_id=yNoWxDz5nw0&client_data=eyJydSI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MS8iLCJydCI6ImNvZGUiLCJzdCI6InMifQ",
+        "loginUrl": "\/realms/riaride/login-actions/authenticate?client_id=riaride-spa&tab_id=yNoWxDz5nw0&client_data=eyJydSI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MS8iLCJydCI6ImNvZGUiLCJzdCI6InMifQ",
+        "resourcesCommonPath": "\/resources/3v6bz/common/keycloak",
+        "firstBrokerLoginUrl": "\/realms/riaride/login-actions/first-broker-login?client_id=riaride-spa&tab_id=yNoWxDz5nw0&client_data=eyJydSI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MS8iLCJydCI6ImNvZGUiLCJzdCI6InMifQ",
+        "registrationUrl": "\/realms/riaride/login-actions/registration?client_id=riaride-spa&tab_id=yNoWxDz5nw0&client_data=eyJydSI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MS8iLCJydCI6ImNvZGUiLCJzdCI6InMifQ",
+        "logoutConfirmAction": "\/realms/riaride/protocol/openid-connect/logout/logout-confirm?client_id=riaride-spa&tab_id=yNoWxDz5nw0&client_data=eyJydSI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MS8iLCJydCI6ImNvZGUiLCJzdCI6InMifQ",
+        "registrationAction": "http://localhost:8180/realms/riaride/login-actions/authenticate?session_code=QVl7UmWb43mhnN30GFlWJbiSLvf5VuayO_WvsT96sKo&execution=75559e0c-7f67-41d5-8407-281ab821f51f&client_id=riaride-spa&tab_id=yNoWxDz5nw0&client_data=eyJydSI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MS8iLCJydCI6ImNvZGUiLCJzdCI6InMifQ",
+        "loginResetCredentialsUrl": "\/realms/riaride/login-actions/reset-credentials?client_id=riaride-spa&tab_id=yNoWxDz5nw0&client_data=eyJydSI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MS8iLCJydCI6ImNvZGUiLCJzdCI6InMifQ",
+        "ssoLoginInOtherTabsUrl": "\/realms/riaride/login-actions/restart?client_id=riaride-spa&tab_id=yNoWxDz5nw0&client_data=eyJydSI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MS8iLCJydCI6ImNvZGUiLCJzdCI6InMifQ&skip_logout=true",
+        "resourcesUrl": "\/resources/3v6bz?client_id=riaride-spa&tab_id=yNoWxDz5nw0&client_data=eyJydSI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MS8iLCJydCI6ImNvZGUiLCJzdCI6InMifQ/login/riaride",
+        "loginRestartFlowUrl": "\/realms/riaride/login-actions/restart?client_id=riaride-spa&tab_id=yNoWxDz5nw0&client_data=eyJydSI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MS8iLCJydCI6ImNvZGUiLCJzdCI6InMifQ&skip_logout=false",
+        "resourcesCommonUrl": "\/resources/3v6bz?client_id=riaride-spa&tab_id=yNoWxDz5nw0&client_data=eyJydSI6Imh0dHA6Ly9sb2NhbGhvc3Q6ODA4MS8iLCJydCI6ImNvZGUiLCJzdCI6InMifQ/common/keycloak",
+        "oauth2DeviceVerificationAction": "\/realms/riaride/login-actions/authenticate",
+    },
+    "authenticationSession": {
+        /* class: org.keycloak.forms.login.freemarker.model.AuthenticationSessionBean */
+        "tabId": "yNoWxDz5nw0",
+        "authSessionId": "w0TdUvPvLGzQ3MDHK2hfYgl3",
+        "authSessionIdHash": "TSG5E9hd2ej1HWb65ladDye5UoLTK6o+ou56vSUeA3o2bJNw7zr+kGMxa435SRDI",
+    },
+    "themeResources": {
+        /* class: org.keycloak.theme.ThemeResources */
+        "stylesCommon": [
+            {
+                /* class: org.keycloak.theme.ThemeResourceDescriptor */
+                "path": "vendor/patternfly-v4/patternfly.min.css",
+            },
+            {
+                /* class: org.keycloak.theme.ThemeResourceDescriptor */
+                "path": "vendor/patternfly-v3/css/patternfly.min.css",
+            },
+            {
+                /* class: org.keycloak.theme.ThemeResourceDescriptor */
+                "path": "vendor/patternfly-v3/css/patternfly-additions.min.css",
+            },
+            {
+                /* class: org.keycloak.theme.ThemeResourceDescriptor */
+                "path": "lib/pficon/pficon.css",
+            },
+        ],
+        "favicons": [
+        ],
+        "styles": [
+            {
+                /* class: org.keycloak.theme.ThemeResourceDescriptor */
+                "path": "css/login.css",
+            },
+        ],
+        "scripts": [
+        ],
+    },
+    "messagesPerField": {
+        /* class: org.keycloak.theme.beans.MessagesPerFieldBean */
+        "get": function (fieldName) { if(fieldName === 'firstName'){ return ''; } if(fieldName === 'lastName'){ return ''; } if(fieldName === 'email'){ return ''; } if(fieldName === 'username' || fieldName === 'password' ){ return ''; } if(fieldName === 'password-confirm'){ return ''; } if(fieldName === 'global'){ return ''; } if(fieldName === 'totp'){ return ''; } if(fieldName === 'userLabel'){ return ''; } if(fieldName === 'recoveryCodeInput'){ return ''; } if(fieldName === 'termsAccepted'){ return ''; } },
+        "existsError": function (fieldName) { if(fieldName === 'firstName' ){ return false; }if(fieldName === 'lastName' ){ return false; }if(fieldName === 'email' ){ return false; }if(fieldName === 'username' || fieldName === 'password' ){ return false; } if(fieldName === 'password-confirm' ){ return false; }if(fieldName === 'global' ){ return false; }if(fieldName === 'totp' ){ return false; }if(fieldName === 'userLabel' ){ return false; }if(fieldName === 'recoveryCodeInput' ){ return false; }if(fieldName === 'termsAccepted' ){ return false; }},
+    },
+    "templateName": "login.ftl",
+    "client": {
+        /* class: org.keycloak.forms.login.freemarker.model.ClientBean */
+        "clientId": "riaride-spa",
+        "name": "RiaRide web application",
+        "attributes": {
+            "post.logout.redirect.uris": "http://localhost:5173/*##http://localhost:8081/*",
+            "pkce.code.challenge.method": "S256",
+        },
+    },
+    "passwordPolicies": {
+        /* class: org.keycloak.forms.login.freemarker.model.PasswordPoliciesBean */
+        "notEmail": false,
+        "notUsername": false,
+    },
+    "realm": {
+        /* class: org.keycloak.forms.login.freemarker.model.RealmBean */
+        "displayName": "RiaRide",
+        "registrationAllowed": false,
+        "displayNameHtml": "RiaRide",
+        "resetPasswordAllowed": true,
+        "resetCredentialsActionTokenLifespanMinutes": 5,
+        "password": true,
+        "actionTokenGeneratedByUserLifespanMinutes": 5,
+        "internationalizationEnabled": true,
+        "idpVerifyAccountLinkActionTokenLifespanMinutes": 5,
+        "verifyEmailActionTokenLifespanMinutes": 5,
+        "loginWithEmailAllowed": true,
+        "duplicateEmailsAllowed": false,
+        "editUsernameAllowed": false,
+        "name": "riaride",
+        "rememberMe": false,
+        "registrationEmailAsUsername": false,
+        "identityFederationEnabled": false,
+    },
+    "darkMode": true,
+    "scripts": [
+    ],
+    "lang": "en",
+    "properties": {
+        "parent": "keycloak",
+        "styles": "css/login.css",
+        "stylesCommon": "vendor/patternfly-v4/patternfly.min.css vendor/patternfly-v3/css/patternfly.min.css vendor/patternfly-v3/css/patternfly-additions.min.css lib/pficon/pficon.css",
+        "KEYCLOAKIFY_SPA_DEV_SERVER_PORT": "",
+        "abstract": "true",
+        "darkMode": "true",
+    },
+};
+kcContext.keycloakifyVersion = "11.16.4";
+kcContext.themeVersion = "0.1.0";
+kcContext.themeType = "login";
+kcContext.themeName = "riaride";
+kcContext.pageId = "login.ftl";
+kcContext.ftlTemplateFileName = "login.ftl";
+
+
+kcContext["x-keycloakify"] = {};
+
+kcContext["x-keycloakify"].resourcesPath = "/resources/3v6bz/login/riaride";
+
+{
+    var messages = {};
+        messages["auth-username-password-form-help-text"] = decodeHtmlEntities("Sign in by entering your username and password.");
+        messages["auth-username-password-form-display-name"] = decodeHtmlEntities("Username and password");
+    kcContext["x-keycloakify"].messages = messages;
+}
+
+if( 
+    kcContext.url instanceof Object &&
+    typeof kcContext.url.resourcesPath === "string"
+){
+    kcContext.url.resourcesCommonPath = kcContext.url.resourcesPath + "/resources-common";
+}
+
+if( kcContext.messagesPerField ){
+    var existsError_singleFieldName = kcContext.messagesPerField.existsError;
+    kcContext.messagesPerField.existsError = function (){
+        for( let i = 0; i < arguments.length; i++ ){
+            if( existsError_singleFieldName(arguments[i]) ){
+                return true;
+            }
+        }
+        return false;
+    };
+    kcContext.messagesPerField.exists = function (fieldName) {
+        return kcContext.messagesPerField.get(fieldName) !== "";
+    };
+    kcContext.messagesPerField.printIfExists = function (fieldName, text) {
+        return kcContext.messagesPerField.exists(fieldName) ? text : undefined;
+    };
+    kcContext.messagesPerField.getFirstError = function () {
+        for( let i = 0; i < arguments.length; i++ ){
+            const fieldName = arguments[i];
+            if( kcContext.messagesPerField.existsError(fieldName) ){
+                return kcContext.messagesPerField.get(fieldName);
+            }
+        }
+    };
+}
+attributes_to_attributesByName: {
+    if( !kcContext.profile ){
+        break attributes_to_attributesByName;
+    }
+    if( !kcContext.profile.attributes ){
+        break attributes_to_attributesByName;
+    }
+    var attributes = kcContext.profile.attributes;
+    delete kcContext.profile.attributes;
+    kcContext.profile.attributesByName = {};
+    attributes.forEach(function(attribute){
+        kcContext.profile.attributesByName[attribute.name] = attribute;
+    });
+}
+
+redirect_to_dev_server: {
+
+    switch(kcContext.themeType){
+        case "login":
+            break redirect_to_dev_server;
+        case "account":
+            if( kcContext.pageId !== "index.ftl" ){
+                break redirect_to_dev_server;
+            }
+            break;
+        case "admin":
+            break;
+        default: 
+            break redirect_to_dev_server;
+    }
+
+    const devSeverPort = kcContext.properties.KEYCLOAKIFY_SPA_DEV_SERVER_PORT;
+
+    if( !devSeverPort ){
+        break redirect_to_dev_server;
+    }
+
+    const redirectUrl = new URL(window.location.href);
+
+    const keycloakServerPort = redirectUrl.port;
+
+    redirectUrl.port = devSeverPort;
+
+    delete kcContext.msgJSON;
+
+    console.log(kcContext);
+
+    redirectUrl.searchParams.set("kcContext", JSON.stringify(kcContext));
+    redirectUrl.searchParams.set("keycloakServerPort", keycloakServerPort);
+
+    window.location.href = redirectUrl.toString();
+
+}
+
+// See: https://github.com/keycloakify/keycloakify/issues/1044
+normalize_current_language_tag: {
+    const locale = kcContext.locale;
+
+    if( !locale ){
+        break normalize_current_language_tag;
+    }
+
+    const currentLanguageTag = locale.currentLanguageTag;
+    const supported = locale.supported;
+
+    if( typeof currentLanguageTag !== "string" || !Array.isArray(supported) ){
+        break normalize_current_language_tag;
+    }
+
+    const supportedLanguageTags = supported
+        .map(function(supportedLocale){
+            return supportedLocale && supportedLocale.languageTag;
+        })
+        .filter(function(languageTag){
+            return typeof languageTag === "string";
+        });
+
+    if( supportedLanguageTags.indexOf(currentLanguageTag) !== -1 ){
+        break normalize_current_language_tag;
+    }
+
+    const normalizedCurrentLanguageTag = currentLanguageTag
+        .toLowerCase()
+        .replace(/_/g, "-");
+    const matchingLanguageTags = supportedLanguageTags.filter(function(languageTag){
+        return languageTag.toLowerCase().replace(/_/g, "-") === normalizedCurrentLanguageTag;
+    });
+
+    if( matchingLanguageTags.length === 1 ){
+        locale.currentLanguageTag = matchingLanguageTags[0];
+        break normalize_current_language_tag;
+    }
+
+    console.error(
+        "Keycloak returned a locale.currentLanguageTag that does not exactly match a supported locale, and Keycloakify could not correct it unambiguously. Please open an issue with Keycloak and include this diagnostic context.",
+        {
+            currentLanguageTag: currentLanguageTag,
+            normalizedCurrentLanguageTag: normalizedCurrentLanguageTag,
+            matchingLanguageTags: matchingLanguageTags,
+            supportedLanguageTags: supportedLanguageTags,
+            locale: locale
+        }
+    );
+}
+
+window.kcContext = kcContext;
+
+function decodeHtmlEntities(htmlStr){
+    var element = decodeHtmlEntities.element;
+    if (!element) {
+        element = document.createElement("textarea");
+        decodeHtmlEntities.element = element;
+    }
+    element.innerHTML = htmlStr;
+    return element.value;
+}
+
+
+</script>
+<base href="/resources/3v6bz/login/riaride/dist/">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RiaRide</title>
+    <script type="module" crossorigin="" src="/resources/3v6bz/login/riaride/dist/assets/index-C_OhQLDJ.js"></script>
+    <link rel="stylesheet" crossorigin="" href="/resources/3v6bz/login/riaride/dist/assets/index-DY7NF6Q_.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  
+
+</body></html>

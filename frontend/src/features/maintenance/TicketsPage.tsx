@@ -9,6 +9,7 @@ import {
   useAssignTicket,
   useCloseTicket,
   useMyTickets,
+  useSwapBattery,
   useTechnicians,
   useTickets,
 } from '../../backend/queries';
@@ -52,12 +53,19 @@ type AssignOutcome =
   { kind: 'assigned'; code: string; name: string } | { kind: 'refused'; reason: AssignError };
 
 type CloseError =
-  'notAssigned' | 'notOpen' | 'notFound' | 'unavailable' | 'sessionExpired' | 'unexpected';
+  | 'notAssigned'
+  | 'notOpen'
+  | 'depositSettled'
+  | 'notFound'
+  | 'unavailable'
+  | 'sessionExpired'
+  | 'unexpected';
 
-// The reason a close was refused, in the words the page shows (RIA-94). The texts never name the
-// ticket's technician or id.
+// The reason a close was refused, in the words the page shows (RIA-94, RIA-114). The texts never
+// name the ticket's technician or id.
 function closeErrorOf(error: unknown): CloseError {
   if (isProblem(error, 403)) return 'notAssigned';
+  if (isProblem(error, 409) && error.title === 'Deposit already settled') return 'depositSettled';
   if (isProblem(error, 409)) return 'notOpen';
   if (isProblem(error, 404)) return 'notFound';
   if (isProblem(error, 503) || error instanceof NetworkError) return 'unavailable';
@@ -66,7 +74,10 @@ function closeErrorOf(error: unknown): CloseError {
 }
 
 type CloseOutcome =
-  { kind: 'closed'; code: string; available: boolean } | { kind: 'refused'; reason: CloseError };
+  | { kind: 'closed'; code: string; available: boolean }
+  | { kind: 'swapped'; code: string; available: boolean }
+  | { kind: 'refused'; reason: CloseError }
+  | { kind: 'swapRefused'; reason: CloseError };
 
 // Maps the backend adapter's errors to the form's error kinds, so the form keeps one contract.
 function asTicketError(error: unknown): TicketError {
@@ -104,12 +115,20 @@ export default function TicketsPage() {
   const [pendingTicketId, setPendingTicketId] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<AssignOutcome | null>(null);
   const close = useCloseTicket();
+  const swap = useSwapBattery();
   const [closingTicketId, setClosingTicketId] = useState<string | null>(null);
   const [closeOutcome, setCloseOutcome] = useState<CloseOutcome | null>(null);
   // The ticket whose close is being confirmed (RIA-1145). It is kept, with the note, after the
   // dialog closes: a failed close need not be written again.
-  const [draft, setDraft] = useState<{ ticket: Ticket; note: string } | null>(null);
+  const [draft, setDraft] = useState<{
+    ticket: Ticket;
+    note: string;
+    damageAttributed: boolean;
+  } | null>(null);
   const [confirming, setConfirming] = useState(false);
+  // The battery ticket whose swap is being confirmed (RIA-3822).
+  const [swapDraft, setSwapDraft] = useState<{ ticket: Ticket; note: string } | null>(null);
+  const [confirmingSwap, setConfirmingSwap] = useState(false);
   // The close button that opened the dialog is disabled and then gone, so the outcome takes focus.
   const outcomeRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => outcomeRef.current?.focus(), [closeOutcome]);
@@ -135,6 +154,7 @@ export default function TicketsPage() {
     setDraft((previous) => ({
       ticket,
       note: previous?.ticket.id === ticket.id ? previous.note : '',
+      damageAttributed: previous?.ticket.id === ticket.id && previous.damageAttributed,
     }));
     setConfirming(true);
   };
@@ -145,11 +165,15 @@ export default function TicketsPage() {
     // arrive before React renders them. A second mutate would also replace the first one's
     // callbacks, so its answer would never be shown.
     if (!draft || closingTicketId !== null) return;
-    const { ticket, note } = draft;
+    const { ticket, note, damageAttributed } = draft;
     setClosingTicketId(ticket.id);
     setCloseOutcome(null);
     close.mutate(
-      { ticketId: ticket.id, note: note.trim() || undefined },
+      {
+        ticketId: ticket.id,
+        note: note.trim() || undefined,
+        ...(damageAttributed ? { damageAttributedToGuest: true } : {}),
+      },
       {
         onSuccess: (closed) => {
           setCloseOutcome({
@@ -158,13 +182,53 @@ export default function TicketsPage() {
             available: closed.vehicleStatus === 'AVAILABLE',
           });
         },
-        onError: (error) => setCloseOutcome({ kind: 'refused', reason: closeErrorOf(error) }),
+        onError: (error) => {
+          const reason = closeErrorOf(error);
+          if (reason === 'depositSettled') {
+            setDraft((previous) =>
+              previous?.ticket.id === ticket.id
+                ? { ...previous, damageAttributed: false }
+                : previous,
+            );
+          }
+          setCloseOutcome({ kind: 'refused', reason });
+        },
         onSettled: () => setClosingTicketId(null),
       },
     );
   };
 
-  const closing: TicketClosing = { pendingTicketId: closingTicketId, onClose };
+  const onSwapBattery = (ticket: Ticket) => {
+    setSwapDraft((previous) => ({
+      ticket,
+      note: previous?.ticket.id === ticket.id ? previous.note : '',
+    }));
+    setConfirmingSwap(true);
+  };
+
+  const confirmSwapBattery = () => {
+    setConfirmingSwap(false);
+    if (!swapDraft || closingTicketId !== null) return;
+    const { ticket, note } = swapDraft;
+    setClosingTicketId(ticket.id);
+    setCloseOutcome(null);
+    swap.mutate(
+      { ticketId: ticket.id, note: note.trim() || undefined },
+      {
+        onSuccess: (closed) => {
+          setCloseOutcome({
+            kind: 'swapped',
+            code: closed.vehicleCode,
+            available: closed.vehicleStatus === 'AVAILABLE',
+          });
+        },
+        onError: (error) => setCloseOutcome({ kind: 'swapRefused', reason: closeErrorOf(error) }),
+        onSettled: () => setClosingTicketId(null),
+      },
+    );
+  };
+
+  const closing: TicketClosing = { pendingTicketId: closingTicketId, onClose, onSwapBattery };
 
   const assignment: TicketAssignment | undefined = canOpen
     ? {
@@ -232,9 +296,25 @@ export default function TicketsPage() {
                 {closeOutcome.available && ` ${t('close.available')}`}
               </p>
             )}
+            {closeOutcome?.kind === 'swapped' && (
+              <p
+                ref={outcomeRef}
+                tabIndex={-1}
+                role="status"
+                className="form-success ticket-assign-status"
+              >
+                {t('batterySwap.swapped', { code: closeOutcome.code })}
+                {closeOutcome.available && ` ${t('close.available')}`}
+              </p>
+            )}
             {closeOutcome?.kind === 'refused' && (
               <p ref={outcomeRef} tabIndex={-1} role="alert" className="ticket-assign-error">
                 {t(`close.errors.${closeOutcome.reason}`)}
+              </p>
+            )}
+            {closeOutcome?.kind === 'swapRefused' && (
+              <p ref={outcomeRef} tabIndex={-1} role="alert" className="ticket-assign-error">
+                {t(`batterySwap.errors.${closeOutcome.reason}`)}
               </p>
             )}
             <TicketList
@@ -289,9 +369,23 @@ export default function TicketsPage() {
         open={confirming}
         vehicleCode={draft?.ticket.vehicleCode ?? ''}
         note={draft?.note ?? ''}
+        linkedToGuest={draft?.ticket.linkedToGuest === true}
+        damageAttributed={draft?.damageAttributed ?? false}
         onNoteChange={(note) => setDraft((previous) => previous && { ...previous, note })}
+        onDamageChange={(damageAttributed) =>
+          setDraft((previous) => previous && { ...previous, damageAttributed })
+        }
         onCancel={() => setConfirming(false)}
         onConfirm={confirmClose}
+      />
+      <CloseTicketDialog
+        action="batterySwap"
+        open={confirmingSwap}
+        vehicleCode={swapDraft?.ticket.vehicleCode ?? ''}
+        note={swapDraft?.note ?? ''}
+        onNoteChange={(note) => setSwapDraft((previous) => previous && { ...previous, note })}
+        onCancel={() => setConfirmingSwap(false)}
+        onConfirm={confirmSwapBattery}
       />
     </div>
   );

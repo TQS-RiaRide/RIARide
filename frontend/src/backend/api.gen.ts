@@ -20,6 +20,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/vehicles/{id}/hub": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["relocate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/usage-rules": {
         parameters: {
             query?: never;
@@ -29,6 +45,22 @@ export interface paths {
         };
         get: operations["current"];
         put: operations["change_1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/usage-rules/hotels/{hotelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["change_2"];
         post?: never;
         delete?: never;
         options?: never;
@@ -60,7 +92,7 @@ export interface paths {
             cookie?: never;
         };
         get: operations["route"];
-        put: operations["change_2"];
+        put: operations["change_3"];
         post?: never;
         delete: operations["remove"];
         options?: never;
@@ -76,7 +108,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["change_3"];
+        put: operations["change_4"];
         post?: never;
         delete?: never;
         options?: never;
@@ -108,7 +140,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["change_4"];
+        put: operations["change_5"];
         post?: never;
         delete?: never;
         options?: never;
@@ -164,6 +196,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/trips/{id}/problem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reportProblem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/trips/{id}/end": {
         parameters: {
             query?: never;
@@ -206,6 +254,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tickets/{id}/battery-swap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["swapBattery"];
         delete?: never;
         options?: never;
         head?: never;
@@ -396,6 +460,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["listFleet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/usage-rules/hotels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -721,13 +801,17 @@ export interface components {
             id?: string;
             code?: string;
             /** @enum {string} */
-            type?: "E_BIKE";
+            type?: "E_BIKE" | "E_SCOOTER";
             /** @enum {string} */
             status?: "AVAILABLE" | "RESERVED" | "IN_USE" | "MAINTENANCE" | "RETIRED";
             /** Format: uuid */
             hubId?: string;
             /** Format: int32 */
             batteryPct?: number;
+        };
+        RelocateVehicleRequest: {
+            /** Format: uuid */
+            hubId: string;
         };
         UsageRuleRequest: {
             /** Format: int32 */
@@ -738,6 +822,17 @@ export interface components {
             maxTripDurationMinutes?: number;
             /** Format: date-time */
             effectiveFrom?: string;
+        };
+        HotelVehicleTypeRuleRequest: {
+            allowedTypes: ("E_BIKE" | "E_SCOOTER")[];
+        };
+        HotelVehicleTypeRuleResponse: {
+            /** Format: uuid */
+            hotelId?: string;
+            hotelName?: string;
+            allowedTypes?: ("E_BIKE" | "E_SCOOTER")[];
+            /** Format: date-time */
+            updatedAt?: string;
         };
         AssignTechnicianRequest: {
             technicianId?: string;
@@ -764,6 +859,10 @@ export interface components {
             outOfSlaAt?: string;
             hubName?: string;
             resolutionNote?: string;
+            faultCode?: string;
+            batterySwapped?: boolean;
+            linkedToGuest?: boolean;
+            damageAttributedToGuest?: boolean;
         };
         PublishRouteRequest: {
             name?: string;
@@ -880,6 +979,13 @@ export interface components {
             overtimeStartsAt?: string;
             overtime?: components["schemas"]["Overtime"];
         };
+        ReportProblemRequest: {
+            description: string;
+        };
+        ProblemReportResponse: {
+            /** Format: uuid */
+            ticketId?: string;
+        };
         EndTripRequest: {
             /** Format: uuid */
             hubId: string;
@@ -887,6 +993,7 @@ export interface components {
         OpenTicketRequest: {
             vehicleCode?: string;
             description?: string;
+            faultCode?: string;
         };
         TicketResponse: {
             /** Format: uuid */
@@ -900,8 +1007,13 @@ export interface components {
             slaDueAt?: string;
             vehicleStatus?: string;
             maintenancePending?: boolean;
+            faultCode?: string;
         };
         CloseTicketRequest: {
+            resolutionNote?: string;
+            damageAttributedToGuest?: boolean;
+        };
+        BatterySwapRequest: {
             resolutionNote?: string;
         };
         RegisterStayRequest: {
@@ -987,7 +1099,7 @@ export interface components {
         RegisterVehicleRequest: {
             code?: string;
             /** @enum {string} */
-            type?: "E_BIKE";
+            type?: "E_BIKE" | "E_SCOOTER";
         };
         SignUpGuestRequest: {
             /** Format: email */
@@ -1031,7 +1143,7 @@ export interface components {
             id?: string;
             code?: string;
             /** @enum {string} */
-            type?: "E_BIKE";
+            type?: "E_BIKE" | "E_SCOOTER";
             /** @enum {string} */
             status?: "AVAILABLE" | "RESERVED" | "IN_USE" | "MAINTENANCE" | "RETIRED";
             /** Format: int32 */
@@ -1087,7 +1199,7 @@ export interface components {
             id?: string;
             code?: string;
             /** @enum {string} */
-            type?: "E_BIKE";
+            type?: "E_BIKE" | "E_SCOOTER";
             /** @enum {string} */
             status?: "AVAILABLE" | "RESERVED" | "IN_USE" | "MAINTENANCE" | "RETIRED";
             /** Format: int32 */
@@ -1248,6 +1360,32 @@ export interface operations {
             };
         };
     };
+    relocate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RelocateVehicleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VehicleResponse"];
+                };
+            };
+        };
+    };
     current: {
         parameters: {
             query?: never;
@@ -1288,6 +1426,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["UsageRuleResponse"];
+                };
+            };
+        };
+    };
+    change_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hotelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HotelVehicleTypeRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HotelVehicleTypeRuleResponse"];
                 };
             };
         };
@@ -1340,7 +1504,7 @@ export interface operations {
             };
         };
     };
-    change_2: {
+    change_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -1386,7 +1550,7 @@ export interface operations {
             };
         };
     };
-    change_3: {
+    change_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -1458,7 +1622,7 @@ export interface operations {
             };
         };
     };
-    change_4: {
+    change_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -1580,6 +1744,32 @@ export interface operations {
             };
         };
     };
+    reportProblem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportProblemRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProblemReportResponse"];
+                };
+            };
+        };
+    };
     end: {
         parameters: {
             query?: never;
@@ -1662,6 +1852,32 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": components["schemas"]["CloseTicketRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AssignedTicketResponse"];
+                };
+            };
+        };
+    };
+    swapBattery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BatterySwapRequest"];
             };
         };
         responses: {
@@ -1925,7 +2141,7 @@ export interface operations {
     list_2: {
         parameters: {
             query?: {
-                type?: "E_BIKE";
+                type?: "E_BIKE" | "E_SCOOTER";
             };
             header?: never;
             path: {
@@ -2070,7 +2286,9 @@ export interface operations {
     };
     listFleet: {
         parameters: {
-            query?: never;
+            query?: {
+                type?: "E_BIKE" | "E_SCOOTER";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2084,6 +2302,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ListedVehicle"][];
+                };
+            };
+        };
+    };
+    list_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HotelVehicleTypeRuleResponse"][];
                 };
             };
         };

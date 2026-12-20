@@ -1,14 +1,10 @@
 package com.riaride.accounts.internal.domain;
 
+import com.riaride.UuidEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
-import jakarta.persistence.PostLoad;
-import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
-import jakarta.persistence.Transient;
 import java.util.UUID;
-import org.springframework.data.domain.Persistable;
 
 /**
  * A guest's account: the Keycloak user, linked to the stay whose code they signed up with, or to
@@ -18,9 +14,7 @@ import org.springframework.data.domain.Persistable;
  */
 @Entity
 @Table(name = "guest")
-public class Guest implements Persistable<UUID> {
-
-  @Id private UUID id;
+public class Guest extends UuidEntity {
 
   @Column(name = "keycloak_id", nullable = false, updatable = false)
   private String keycloakId;
@@ -34,21 +28,17 @@ public class Guest implements Persistable<UUID> {
   @Column(nullable = false)
   private String locale;
 
-  // The id is assigned in the domain, so JPA cannot tell a new guest from an existing one.
-  @Transient private boolean isNew;
-
   /** Creates an empty guest for JPA. */
   protected Guest() {
     // for JPA
   }
 
   private Guest(String keycloakId, UUID stayId, String email, String locale) {
-    this.id = UUID.randomUUID();
+    super(UUID.randomUUID());
     this.keycloakId = keycloakId;
     this.stayId = stayId;
     this.email = email;
     this.locale = locale;
-    this.isNew = true;
   }
 
   /**
@@ -71,22 +61,6 @@ public class Guest implements Persistable<UUID> {
    */
   public void moveTo(UUID nextStayId) {
     this.stayId = nextStayId;
-  }
-
-  @Override
-  public UUID getId() {
-    return id;
-  }
-
-  @Override
-  public boolean isNew() {
-    return isNew;
-  }
-
-  @PostLoad
-  @PostPersist
-  void markNotNew() {
-    this.isNew = false;
   }
 
   public String getKeycloakId() {

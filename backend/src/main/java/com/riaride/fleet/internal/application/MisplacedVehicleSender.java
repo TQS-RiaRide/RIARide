@@ -20,6 +20,13 @@ class MisplacedVehicleSender {
     this.commands = commands;
   }
 
+  // An operator moved the bike to this hub (RIA-133): once the move commits, the bike is sent LOCK
+  // there, as for a misplaced one, and its next reading names the new hub.
+  @TransactionalEventListener
+  void on(VehicleRelocated relocated) {
+    on(new MisplacedVehicle(relocated.vehicleCode(), relocated.hubId()));
+  }
+
   // The reading is already stored: a command that fails must not stop the telemetry thread. The
   // bike's next reading sends it again.
   @TransactionalEventListener

@@ -35,7 +35,8 @@ class CloseTicketController {
       @RequestBody(required = false) CloseTicketRequest request,
       @AuthenticationPrincipal Jwt jwt) {
     var note = request == null ? null : request.resolutionNote();
-    var ticket = closeTicket.close(id, jwt.getSubject(), note);
+    var damage = request != null && request.damageAttributed();
+    var ticket = closeTicket.close(id, jwt.getSubject(), note, damage);
     return AssignedTicketResponse.from(ticketViews.of(ticket));
   }
 }

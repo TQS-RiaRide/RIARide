@@ -16,8 +16,10 @@ import com.riaride.accounts.GuestDirectory;
 import com.riaride.fleet.ReservedVehicle;
 import com.riaride.fleet.VehicleNotBookableException;
 import com.riaride.fleet.VehicleReservations;
+import com.riaride.fleet.VehicleType;
 import com.riaride.passes.PassUsage;
 import com.riaride.passes.UsablePass;
+import com.riaride.passes.UsageRules;
 import com.riaride.trips.internal.domain.Reservation;
 import com.riaride.trips.internal.domain.ReservationStatus;
 import com.riaride.trips.internal.domain.TripStatus;
@@ -52,16 +54,27 @@ class BookBikeServiceTest {
   private static final String KEYCLOAK_ID = "6a1e7f3b-4c2d-4e8f-9a0b-1c2d3e4f5a60";
   private static final UUID GUEST = UUID.fromString("00000000-0000-0000-0000-0000000c0001");
   private static final UUID STAY = UUID.fromString("00000000-0000-0000-0000-0000000d0001");
+  private static final UUID HOTEL = UUID.fromString("00000000-0000-0000-0000-000000000001");
   private static final UUID PASS = UUID.fromString("0ca7add9-0d29-380f-80b5-f8bed8397bea");
   private static final UUID HUB = UUID.fromString("00000000-0000-0000-0000-00000000a001");
   private static final ReservedVehicle EB_701 =
-      new ReservedVehicle(UUID.fromString("00000000-0000-0000-0000-0000000e0701"), "EB-701", HUB);
+      new ReservedVehicle(
+          UUID.fromString("00000000-0000-0000-0000-0000000e0701"),
+          "EB-701",
+          VehicleType.E_BIKE,
+          HUB);
   private static final ReservedVehicle EB_702 =
-      new ReservedVehicle(UUID.fromString("00000000-0000-0000-0000-0000000e0702"), "EB-702", HUB);
+      new ReservedVehicle(
+          UUID.fromString("00000000-0000-0000-0000-0000000e0702"),
+          "EB-702",
+          VehicleType.E_BIKE,
+          HUB);
 
   @Mock private GuestDirectory guests;
 
   @Mock private PassUsage passes;
+
+  @Mock private UsageRules usageRules;
 
   @Mock private VehicleReservations vehicles;
 
@@ -77,16 +90,23 @@ class BookBikeServiceTest {
         new BookBikeService(
             guests,
             passes,
+            usageRules,
             vehicles,
             reservations,
             trips,
             Clock.fixed(NOW, ZoneOffset.UTC),
             new TripsProperties(Duration.ofSeconds(30), HOLD));
+    org.mockito.Mockito.lenient()
+        .when(vehicles.requireTypeByCode(any()))
+        .thenReturn(VehicleType.E_BIKE);
+    org.mockito.Mockito.lenient()
+        .when(usageRules.isVehicleTypeAllowed(any(), any()))
+        .thenReturn(true);
   }
 
   private void givenAGuestWithAUsablePass() {
     when(guests.findActiveGuest(KEYCLOAK_ID))
-        .thenReturn(Optional.of(new ActiveGuest(GUEST, STAY, LocalDate.of(2026, 12, 2))));
+        .thenReturn(Optional.of(new ActiveGuest(GUEST, STAY, HOTEL, LocalDate.of(2026, 12, 2))));
     when(passes.findUsablePass(GUEST)).thenReturn(Optional.of(new UsablePass(PASS)));
   }
 
@@ -133,7 +153,7 @@ class BookBikeServiceTest {
   @Test
   void shouldRefuseAGuestWithoutAUsablePass() {
     when(guests.findActiveGuest(KEYCLOAK_ID))
-        .thenReturn(Optional.of(new ActiveGuest(GUEST, STAY, LocalDate.of(2026, 12, 2))));
+        .thenReturn(Optional.of(new ActiveGuest(GUEST, STAY, HOTEL, LocalDate.of(2026, 12, 2))));
     when(passes.findUsablePass(GUEST)).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> book("EB-701")).isInstanceOf(NoUsablePassException.class);

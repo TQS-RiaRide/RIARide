@@ -1,20 +1,16 @@
 package com.riaride.trips.internal.domain;
 
+import com.riaride.UuidEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
-import jakarta.persistence.Id;
-import jakarta.persistence.PostLoad;
-import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
-import jakarta.persistence.Transient;
 import jakarta.persistence.Version;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.OptionalLong;
 import java.util.UUID;
-import org.springframework.data.domain.Persistable;
 
 /**
  * A guest's trip on the bike their pass holds (Reservation).
@@ -26,14 +22,12 @@ import org.springframework.data.domain.Persistable;
  */
 @Entity
 @Table(name = "trip")
-public class Trip implements Persistable<UUID> {
+public class Trip extends UuidEntity {
 
   // How far the simulator's clock may be behind the server's, as for battery readings. It is longer
   // than the unlock timeout, so an UNLOCKED reading left from a failed attempt can confirm a retry
   // made within the minute; that is accepted, since the bike is physically unlocked.
   static final Duration MAX_CLOCK_SKEW = Duration.ofMinutes(1);
-
-  @Id private UUID id;
 
   @Column(name = "guest_id", nullable = false, updatable = false)
   private UUID guestId;
@@ -82,10 +76,11 @@ public class Trip implements Persistable<UUID> {
   @Column(name = "overtime_cents")
   private Long overtimeCents;
 
-  @Version private long version;
+  // The ticket of the problem the guest reported with this trip's bike (RIA-133), at most one.
+  @Column(name = "problem_ticket_id")
+  private UUID problemTicketId;
 
-  // The id is assigned in the domain, so JPA cannot tell a new trip from an existing one.
-  @Transient private boolean isNew;
+  @Version private long version;
 
   /** Creates an empty trip for JPA. */
   protected Trip() {
@@ -93,7 +88,7 @@ public class Trip implements Persistable<UUID> {
   }
 
   private Trip(Reservation reservation, UUID guestId, Instant now) {
-    this.id = UUID.randomUUID();
+    super(UUID.randomUUID());
     this.guestId = guestId;
     this.passId = reservation.getPassId();
     this.reservationId = reservation.getId();
@@ -102,7 +97,6 @@ public class Trip implements Persistable<UUID> {
     this.hubId = reservation.getHubId();
     this.status = TripStatus.STARTING;
     this.requestedAt = now;
-    this.isNew = true;
   }
 
   /**
@@ -256,22 +250,6 @@ public class Trip implements Persistable<UUID> {
     return overtimeCents == null ? OptionalLong.empty() : OptionalLong.of(overtimeCents);
   }
 
-  @Override
-  public UUID getId() {
-    return id;
-  }
-
-  @Override
-  public boolean isNew() {
-    return isNew;
-  }
-
-  @PostLoad
-  @PostPersist
-  void markNotNew() {
-    this.isNew = false;
-  }
-
   public UUID getGuestId() {
     return guestId;
   }
@@ -286,6 +264,54 @@ public class Trip implements Persistable<UUID> {
 
   public UUID getVehicleId() {
     return vehicleId;
+  }
+
+  public UUID getProblemTicketId() {
+    return problemTicketId;
+  }
+
+  /** Whether the guest already reported a problem with this trip's bike (RIA-133). */
+  public boolean hasProblemReported() {
+    return problemTicketId != null;
+  }
+
+  /**
+   * Whether the guest may report a problem with this trip's bike: they hold it (IN_USE) or returned
+   * it no longer than {@code window} ago (ENDED). Later, someone else may have the bike, and a
+   * report would flag their ride. A trip still starting, or one that failed, never gave them the
+   * bike.
+   *
+   * @param now the time of the report
+   * @param window how long after the end a report is still accepted
+   */
+  public boolean canReportProblem(Instant now, Duration window) {
+    return isReportable(status, endedAt, now, window);
+  }
+
+  /**
+   * Whether a trip in this status and end time accepts a guest problem report at {@code now}.
+   *
+   * @param status the trip's status
+   * @param endedAt when the trip ended, required when {@code status} is {@link TripStatus#ENDED}
+   * @param now the time of the report
+   * @param window how long after the end a report is still accepted
+   */
+  public static boolean isReportable(
+      TripStatus status, Instant endedAt, Instant now, Duration window) {
+    return status == TripStatus.IN_USE
+        || (status == TripStatus.ENDED && !now.isAfter(endedAt.plus(window)));
+  }
+
+  /**
+   * Remembers the ticket of the problem the guest reported (RIA-133).
+   *
+   * @throws IllegalStateException if a problem was already reported with this trip
+   */
+  public void recordProblem(UUID ticketId) {
+    if (problemTicketId != null) {
+      throw new IllegalStateException("A problem was already reported with this trip");
+    }
+    this.problemTicketId = ticketId;
   }
 
   public String getVehicleCode() {

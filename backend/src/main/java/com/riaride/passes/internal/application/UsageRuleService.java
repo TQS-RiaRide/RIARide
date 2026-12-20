@@ -1,17 +1,20 @@
 package com.riaride.passes.internal.application;
 
+import com.riaride.fleet.VehicleType;
 import com.riaride.passes.UsageRules;
 import com.riaride.passes.internal.domain.UsageRule;
 import com.riaride.passes.internal.persistence.UsageRuleRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Set;
+import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Reads and changes the rules of use (RIA-96).
+ * Reads and changes the rules of use (RIA-96, RIA-3823).
  *
  * <p>A change applies from the moment it is made; the unique effective_from lets only one of two
  * changes made at the same instant through.
@@ -20,11 +23,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class UsageRuleService implements UsageRules {
 
   private final UsageRuleRepository rules;
+  private final HotelVehicleTypeRuleService hotelVehicleTypeRules;
   private final Clock clock;
 
-  /** Creates the service with the rule repository and the clock. */
-  public UsageRuleService(UsageRuleRepository rules, Clock clock) {
+  /** Creates the service with the rule repository, per-hotel vehicle type rules, and clock. */
+  public UsageRuleService(
+      UsageRuleRepository rules, HotelVehicleTypeRuleService hotelVehicleTypeRules, Clock clock) {
     this.rules = rules;
+    this.hotelVehicleTypeRules = hotelVehicleTypeRules;
     this.clock = clock;
   }
 
@@ -61,6 +67,18 @@ public class UsageRuleService implements UsageRules {
   @Transactional(readOnly = true)
   public Duration maxTripDurationAt(Instant tripStartedAt) {
     return inForceAt(tripStartedAt).maxTripDuration();
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public boolean isVehicleTypeAllowed(UUID hotelId, VehicleType vehicleType) {
+    return hotelVehicleTypeRules.isAllowed(hotelId, vehicleType);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public Set<VehicleType> allowedVehicleTypesFor(UUID hotelId) {
+    return hotelVehicleTypeRules.allowedTypesFor(hotelId);
   }
 
   private UsageRule inForceAt(Instant at) {

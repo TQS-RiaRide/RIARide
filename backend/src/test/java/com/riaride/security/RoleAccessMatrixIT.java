@@ -152,6 +152,16 @@ class RoleAccessMatrixIT {
               "/api/v1/usage-rules",
               "/api/v1/usage-rules",
               Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
+          new Endpoint(
+              "GET",
+              "/api/v1/usage-rules/hotels",
+              "/api/v1/usage-rules/hotels",
+              Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
+          new Endpoint(
+              "PUT",
+              "/api/v1/usage-rules/hotels/{hotelId}",
+              "/api/v1/usage-rules/hotels/" + ANY_ID,
+              Set.of(Role.HOTEL_MANAGER, Role.ADMIN)),
           // The base pass prices (RIA-121): the empty body is refused with 400, so nothing changes.
           new Endpoint(
               "PUT",
@@ -209,6 +219,12 @@ class RoleAccessMatrixIT {
               "/api/v1/vehicles/{id}/status",
               "/api/v1/vehicles/" + ANY_ID + "/status",
               Set.of(Role.OPERATOR, Role.ADMIN)),
+          // An operator moves a docked bike to another hub (RIA-133).
+          new Endpoint(
+              "PUT",
+              "/api/v1/vehicles/{id}/hub",
+              "/api/v1/vehicles/" + ANY_ID + "/hub",
+              Set.of(Role.OPERATOR, Role.ADMIN)),
           new Endpoint("POST", "/api/v1/trips", "/api/v1/trips", Set.of(Role.GUEST)),
           new Endpoint("GET", "/api/v1/trips", "/api/v1/trips", Set.of(Role.GUEST)),
           new Endpoint("GET", "/api/v1/trips/{id}", "/api/v1/trips/" + ANY_ID, Set.of(Role.GUEST)),
@@ -216,6 +232,12 @@ class RoleAccessMatrixIT {
               "POST",
               "/api/v1/trips/{id}/end",
               "/api/v1/trips/" + ANY_ID + "/end",
+              Set.of(Role.GUEST)),
+          // A guest reports a problem with the bike of their trip (RIA-133).
+          new Endpoint(
+              "POST",
+              "/api/v1/trips/{id}/problem",
+              "/api/v1/trips/" + ANY_ID + "/problem",
               Set.of(Role.GUEST)),
           new Endpoint("POST", "/api/v1/reservations", "/api/v1/reservations", Set.of(Role.GUEST)),
           // The guest's current booking (RIA-1098).
@@ -242,11 +264,17 @@ class RoleAccessMatrixIT {
               "/api/v1/tickets/assigned-to-me",
               "/api/v1/tickets/assigned-to-me",
               Set.of(Role.TECHNICIAN)),
-          // Closing a ticket after the repair (RIA-94): technicians only.
+          // Closing a ticket after the repair (RIA-94) and recording a battery swap (RIA-3822):
+          // technicians only.
           new Endpoint(
               "POST",
               "/api/v1/tickets/{id}/close",
               "/api/v1/tickets/" + ANY_ID + "/close",
+              Set.of(Role.TECHNICIAN)),
+          new Endpoint(
+              "POST",
+              "/api/v1/tickets/{id}/battery-swap",
+              "/api/v1/tickets/" + ANY_ID + "/battery-swap",
               Set.of(Role.TECHNICIAN)),
           // Closed tickets with their resolution notes (RIA-1145): every one for operators and
           // admins, and their own for technicians.
@@ -340,7 +368,17 @@ class RoleAccessMatrixIT {
               "/api/v1/vehicles/not-a-uuid/status",
               Set.of(Role.OPERATOR, Role.ADMIN)),
           new Endpoint(
+              "PUT",
+              "/api/v1/vehicles/{id}/hub",
+              "/api/v1/vehicles/not-a-uuid/hub",
+              Set.of(Role.OPERATOR, Role.ADMIN)),
+          new Endpoint(
               "POST", "/api/v1/trips/{id}/end", "/api/v1/trips/not-a-uuid/end", Set.of(Role.GUEST)),
+          new Endpoint(
+              "POST",
+              "/api/v1/trips/{id}/problem",
+              "/api/v1/trips/not-a-uuid/problem",
+              Set.of(Role.GUEST)),
           new Endpoint(
               "PUT",
               "/api/v1/tickets/{id}/technician",
@@ -350,6 +388,11 @@ class RoleAccessMatrixIT {
               "POST",
               "/api/v1/tickets/{id}/close",
               "/api/v1/tickets/not-a-uuid/close",
+              Set.of(Role.TECHNICIAN)),
+          new Endpoint(
+              "POST",
+              "/api/v1/tickets/{id}/battery-swap",
+              "/api/v1/tickets/not-a-uuid/battery-swap",
               Set.of(Role.TECHNICIAN)),
           new Endpoint(
               "GET",

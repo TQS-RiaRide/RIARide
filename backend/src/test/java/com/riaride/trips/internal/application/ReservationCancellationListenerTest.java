@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.FixedClockConfiguration;
 import com.riaride.fleet.ReservedVehicle;
+import com.riaride.fleet.VehicleType;
 import com.riaride.maintenance.MaintenanceTicketOpened;
 import com.riaride.trips.internal.domain.Reservation;
 import com.riaride.trips.internal.domain.ReservationStatus;
@@ -52,7 +53,7 @@ class ReservationCancellationListenerTest {
     var reservation =
         Reservation.hold(
             PASS,
-            new ReservedVehicle(VEHICLE, "EB-911", HUB),
+            new ReservedVehicle(VEHICLE, "EB-911", VehicleType.E_BIKE, HUB),
             NOW.minusSeconds(60),
             Duration.ofMinutes(15));
     when(reservations.findByVehicleIdAndStatus(VEHICLE, ReservationStatus.ACTIVE))

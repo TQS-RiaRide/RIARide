@@ -25,6 +25,7 @@ class OpenTicketController {
   @PreAuthorize("hasAnyRole('OPERATOR', 'ADMIN')")
   @ResponseStatus(HttpStatus.CREATED)
   TicketResponse open(@RequestBody OpenTicketRequest request) {
-    return TicketResponse.from(openTicket.open(request.vehicleCode(), request.description()));
+    return TicketResponse.from(
+        openTicket.open(request.vehicleCode(), request.description(), request.faultCode()));
   }
 }

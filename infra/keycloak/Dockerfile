@@ -11,12 +11,12 @@ RUN npm ci --ignore-scripts
 COPY . .
 RUN npm run build:keycloak-theme
 
-FROM quay.io/keycloak/keycloak:26.8.2 AS keycloak-base
+FROM quay.io/keycloak/keycloak:26.8.3 AS keycloak-base
 
 # Keycloak's image has no package manager, so the OS fixes it does not carry yet (Trivy fails
 # Publish on a fixed HIGH) are applied to a copy of its root file system with Red Hat's UBI,
 # which has dnf. Only the files of the updated packages and the package database are copied back.
-FROM registry.access.redhat.com/ubi9/ubi@sha256:27cd4d7a9fb967d498008b5d1691b4d867d2c391d5e1a55bdfd36c8b3164a83b AS os-fixes
+FROM registry.access.redhat.com/ubi9/ubi@sha256:35c93b76060e80aa3c44d2581b35e8d8bc1273e49af5fcb26de3ddf0c8d2c61c AS os-fixes
 COPY --from=keycloak-base / /mnt/kc
 RUN dnf -y --installroot=/mnt/kc --releasever=9 --setopt=install_weak_deps=false \
         --setopt=tsflags=nodocs update glibc glibc-common glibc-langpack-en \
@@ -33,24 +33,15 @@ RUN dnf -y --installroot=/mnt/kc --releasever=9 --setopt=install_weak_deps=false
        done \
     && mkdir -p /delta/etc && mv /delta/etc-ld.so.cache /delta/etc/ld.so.cache
 
-# Keycloak ships Guava 33.6.0, which has a HIGH vulnerability fixed in 33.7.2; the checksum is the
-# one Maven Central publishes. Remove this stage once the base image carries a fixed Guava.
-FROM registry.access.redhat.com/ubi9/ubi@sha256:27cd4d7a9fb967d498008b5d1691b4d867d2c391d5e1a55bdfd36c8b3164a83b AS guava
-ARG GUAVA_VERSION=33.7.2-jre
-ARG GUAVA_SHA256=b530942257fb935f8b2cfaa5f8eb5bd59c555fd8e8d01b8ce98912e077ea606c
-RUN curl -fsSL --proto '=https' --tlsv1.2 -o /guava.jar "https://repo1.maven.org/maven2/com/google/guava/guava/${GUAVA_VERSION}/guava-${GUAVA_VERSION}.jar" \
-    && echo "${GUAVA_SHA256}  /guava.jar" | sha256sum -c -
-
 FROM keycloak-base
 USER 0
 COPY --from=os-fixes /delta/ /
-# Keycloak's class path names the jar file, so the new Guava keeps the old file name. If a Keycloak
-# bump changes the Guava file name, this fails the build instead of leaving a second, stale jar.
-RUN test -f /opt/keycloak/lib/lib/main/com.google.guava.guava-33.6.0-jre.jar \
-    || { echo "Base image has no Guava 33.6.0: remove or update the guava stage" >&2; exit 1; }
-COPY --from=guava --chown=1000:0 /guava.jar /opt/keycloak/lib/lib/main/com.google.guava.guava-33.6.0-jre.jar
+# Guava before 33.7.2 has a HIGH vulnerability. The base image carries 33.7.2 since Keycloak 26.8.3;
+# a bump that brings an older or different Guava fails the build here instead of shipping it.
+RUN test "$(ls /opt/keycloak/lib/lib/main | grep -i 'com.google.guava.guava-')" = "com.google.guava.guava-33.7.2-jre.jar" \
+    || { echo "Expected the only Guava jar to be 33.7.2-jre, check the Keycloak base image" >&2; exit 1; }
 COPY --from=theme /app/dist_keycloak/riaride-keycloak-theme.jar /opt/keycloak/providers/
 # Keycloak's own unprivileged user, as in the base image.
 USER 1000
-# Smoke test: a broken glibc or Guava overlay fails the build, not the deploy.
+# Smoke test: a broken glibc overlay fails the build, not the deploy.
 RUN /opt/keycloak/bin/kc.sh --version

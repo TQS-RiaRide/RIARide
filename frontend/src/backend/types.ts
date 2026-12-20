@@ -3,7 +3,8 @@
 
 export type PassType = 'ONE_DAY' | 'THREE_DAY' | 'STAY';
 export type PassStatus = 'PENDING' | 'INACTIVE' | 'ACTIVE' | 'CLOSED';
-export type VehicleType = 'E_BIKE';
+export type VehicleType = 'E_BIKE' | 'E_SCOOTER';
+export const VEHICLE_TYPES: readonly VehicleType[] = ['E_BIKE', 'E_SCOOTER'];
 export type VehicleStatus = 'AVAILABLE' | 'RESERVED' | 'IN_USE' | 'MAINTENANCE' | 'RETIRED';
 export type HubKind = 'HOTEL' | 'TOURIST_SPOT';
 export type TripStatus = 'STARTING' | 'IN_USE' | 'FAILED' | 'ENDED';
@@ -180,6 +181,14 @@ export interface Ticket {
   hubName?: string;
   /** What the technician wrote about the repair when closing it; absent if nothing (RIA-1145). */
   resolutionNote?: string;
+  /** Fault code from telemetry or BATTERY for an operator battery ticket (RIA-3822). */
+  faultCode?: string;
+  /** Whether the ticket was closed by recording a battery swap (RIA-3822). */
+  batterySwapped?: boolean;
+  /** Whether the ticket is linked to the pass of the guest who used the bike (RIA-114). */
+  linkedToGuest?: boolean;
+  /** Whether the technician attributed the damage to that guest when closing it (RIA-114). */
+  damageAttributedToGuest?: boolean;
 }
 
 /** The platform roles, in the order the backend lists them (RIA-86). */
@@ -303,6 +312,7 @@ export interface SignUpRequest {
 export interface OpenTicketRequest {
   vehicleCode: string;
   description: string;
+  faultCode?: 'BATTERY';
 }
 
 export type ReservationStatus = 'ACTIVE' | 'USED' | 'EXPIRED';
@@ -322,6 +332,14 @@ export interface Reservation {
 export interface UsageRule {
   maxTripDurationMinutes: number;
   effectiveFrom: string;
+}
+
+/** Allowed vehicle types for a hotel (RIA-3823, BR14). */
+export interface HotelVehicleTypeRule {
+  hotelId: string;
+  hotelName: string;
+  allowedTypes: VehicleType[];
+  updatedAt: string;
 }
 
 /** How full a hub is, as the backend's HubOccupancyRule classifies it (RIA-120). */

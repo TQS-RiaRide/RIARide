@@ -101,6 +101,24 @@ public class TicketClosingSteps {
     clock.advance(BETWEEN_CLOSES);
   }
 
+  // RIA-114: the ticket opened for the bike a guest has just returned is linked to the guest's pass
+  // when it is opened, and its technician blames the guest for the damage when closing it.
+  @Given("a technician attributes damage to bike {string} to the guest")
+  public void aTechnicianAttributesDamageToTheGuest(String code) {
+    theOperatorHasOpenedATicket(code, "Frame bent after the trip");
+    theTicketIsAssignedToTechnician(code, "Bruno Costa");
+    var closed =
+        given()
+            .auth()
+            .oauth2(technician("Bruno Costa").accessToken())
+            .contentType(ContentType.JSON)
+            .body(Map.of("damageAttributedToGuest", true))
+            .when()
+            .post(CLOSE, ticketOf(code));
+    assertThat(closed.statusCode()).as("close with damage attributed").isEqualTo(200);
+    assertThat(closed.jsonPath().getBoolean("damageAttributedToGuest")).isTrue();
+  }
+
   // --- When ----------------------------------------------------------------------------------
 
   @When("technician {string} closes the ticket for bike {string}")
@@ -200,7 +218,7 @@ public class TicketClosingSteps {
   }
 
   // The technician with this name, created and logged in the first time the scenario names them.
-  private KeycloakTestUsers.LoggedInUser technician(String name) {
+  KeycloakTestUsers.LoggedInUser technician(String name) {
     return technicians.computeIfAbsent(name, key -> users.logInUser(key, "TECHNICIAN", null));
   }
 

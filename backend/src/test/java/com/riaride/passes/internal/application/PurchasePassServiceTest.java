@@ -40,6 +40,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -54,7 +56,11 @@ class PurchasePassServiceTest {
   private static final String KEYCLOAK_ID = "8d1f7c52-3c1e-4a8e-9b0e-2f4f6d7a9c11";
   private static final UUID GUEST = UUID.fromString("5b7f0c2e-0d1a-4a7e-9a55-3c2d1e0f4a11");
   private static final ActiveGuest ACTIVE_GUEST =
-      new ActiveGuest(GUEST, UUID.randomUUID(), LocalDate.of(2026, 12, 2));
+      new ActiveGuest(
+          GUEST,
+          UUID.randomUUID(),
+          UUID.fromString("00000000-0000-0000-0000-000000000001"),
+          LocalDate.of(2026, 12, 2));
   // Check-out on 2 December: the stay ends at midnight in Vila Ria, UTC+0 in winter (RIA-87).
   private static final Instant STAY_ENDS = Instant.parse("2026-12-03T00:00:00Z");
   private static final Clock CLOCK =
@@ -195,7 +201,12 @@ class PurchasePassServiceTest {
   @Requirement("RIA-87")
   @Test
   void shouldTakeSummerTimeIntoAccountForTheEndOfTheStay() {
-    var summerStay = new ActiveGuest(GUEST, UUID.randomUUID(), LocalDate.of(2027, 7, 15));
+    var summerStay =
+        new ActiveGuest(
+            GUEST,
+            UUID.randomUUID(),
+            UUID.fromString("00000000-0000-0000-0000-000000000001"),
+            LocalDate.of(2027, 7, 15));
     when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.of(GUEST));
     when(ledger.findPurchase(SCOPED_KEY)).thenReturn(Optional.empty());
     when(guests.findActiveGuest(KEYCLOAK_ID)).thenReturn(Optional.of(summerStay));
@@ -207,6 +218,36 @@ class PurchasePassServiceTest {
     var pass = service.purchase(buy(PassType.STAY));
 
     assertThat(pass.getStayEndsAt()).isEqualTo(Instant.parse("2027-07-15T23:00:00Z"));
+  }
+
+  // Vila Ria's clocks change on the last Sunday of March (to UTC+1) and of October (back to UTC+0),
+  // so the midnight after a check-out day is never a fixed offset from UTC.
+  @Requirement("RIA-87")
+  @ParameterizedTest(name = "check-out {0} ends the stay at {1}")
+  @CsvSource({
+    "2027-03-27, 2027-03-28T00:00:00Z", // winter time
+    "2027-03-28, 2027-03-28T23:00:00Z", // the day the clocks go forward: 23 hours long
+    "2027-10-30, 2027-10-30T23:00:00Z", // still summer time
+    "2027-10-31, 2027-11-01T00:00:00Z" // the day the clocks go back: 25 hours long
+  })
+  void shouldEndTheStayAtMidnightAcrossTheClockChanges(String checkOut, String endsAt) {
+    var stay =
+        new ActiveGuest(
+            GUEST,
+            UUID.randomUUID(),
+            UUID.fromString("00000000-0000-0000-0000-000000000001"),
+            LocalDate.parse(checkOut));
+    when(guests.findGuestId(KEYCLOAK_ID)).thenReturn(Optional.of(GUEST));
+    when(ledger.findPurchase(SCOPED_KEY)).thenReturn(Optional.empty());
+    when(guests.findActiveGuest(KEYCLOAK_ID)).thenReturn(Optional.of(stay));
+    when(prices.findById(PassType.STAY))
+        .thenReturn(Optional.of(new PassPrice(PassType.STAY, 4000, 5000)));
+    when(passes.existsByGuestIdAndStatusIn(GUEST, PassStatus.OPEN)).thenReturn(false);
+    when(gateway.purchase(any())).thenReturn(PAID);
+
+    var pass = service.purchase(buy(PassType.STAY));
+
+    assertThat(pass.getStayEndsAt()).isEqualTo(Instant.parse(endsAt));
   }
 
   @Requirement("RIA-52")

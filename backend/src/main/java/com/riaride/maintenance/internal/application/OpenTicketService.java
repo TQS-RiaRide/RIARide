@@ -1,8 +1,10 @@
 package com.riaride.maintenance.internal.application;
 
 import com.riaride.fleet.VehicleMaintenance;
+import com.riaride.maintenance.GuestProblemReports;
 import com.riaride.maintenance.internal.domain.InvalidTicketException;
 import com.riaride.maintenance.internal.domain.MaintenanceTicket;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
  * is opened.
  */
 @Service
-public class OpenTicketService {
+public class OpenTicketService implements GuestProblemReports {
 
   private final VehicleMaintenance fleet;
   private final TicketOpener opener;
@@ -41,14 +43,56 @@ public class OpenTicketService {
    */
   @Transactional
   public OpenedTicket open(String vehicleCode, String description) {
+    return open(vehicleCode, description, null);
+  }
+
+  /**
+   * Opens a ticket for the bike with this code, optionally marked as a battery ticket (RIA-3822).
+   *
+   * @param vehicleCode the bike's code, as the operator typed it
+   * @param description the fault, 1 to {@link MaintenanceTicket#MAX_DESCRIPTION_LENGTH} characters
+   *     once stripped
+   * @param faultCode optional fault code ({@code null}, blank, or {@code "BATTERY"})
+   * @return the stored ticket, with the bike's code and what the fleet did with the bike
+   * @throws InvalidTicketException when any field is invalid
+   * @throws com.riaride.fleet.VehicleNotFoundException when no bike has this code
+   * @throws com.riaride.fleet.VehicleRetiredException when the bike is retired
+   */
+  @Transactional
+  public OpenedTicket open(String vehicleCode, String description, String faultCode) {
     if (vehicleCode == null || vehicleCode.isBlank()) {
       throw new InvalidTicketException("vehicleCode", "A ticket needs the code of the bike.");
     }
     MaintenanceTicket.validDescription(description);
+    var validCode = MaintenanceTicket.validOperatorFaultCode(faultCode);
     // The operator may copy the code with spaces around it; codes never contain spaces.
     var vehicle = fleet.reportFault(vehicleCode.strip());
     return opener.open(
         vehicle,
-        (now, sla) -> MaintenanceTicket.openByOperator(vehicle.vehicleId(), description, now, sla));
+        (now, sla) ->
+            MaintenanceTicket.openByOperator(
+                vehicle.vehicleId(), description, validCode, now, sla));
+  }
+
+  /**
+   * Opens a ticket for a problem a guest reports with the bike of their trip (RIA-133).
+   *
+   * <p>Like {@link #open}, the description is checked before the bike is touched.
+   *
+   * @throws InvalidTicketException when the description is empty or too long once stripped
+   * @throws com.riaride.fleet.VehicleNotFoundException when no bike has this code
+   * @throws com.riaride.fleet.VehicleRetiredException when the bike is retired
+   */
+  @Override
+  @Transactional
+  public UUID reportByGuest(String vehicleCode, String description) {
+    MaintenanceTicket.validDescription(description);
+    var vehicle = fleet.reportFault(vehicleCode.strip());
+    return opener
+        .open(
+            vehicle,
+            (now, sla) -> MaintenanceTicket.openByGuest(vehicle.vehicleId(), description, now, sla))
+        .ticket()
+        .getId();
   }
 }

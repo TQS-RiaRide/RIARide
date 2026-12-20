@@ -1,0 +1,7 @@
+# Pairwise model for BR14 (per-hotel allowed vehicle types) interacting with BR12 (battery) and
+# vehicle availability when booking (RIA-90) or starting a trip now (RIA-54).
+VehicleType: E_BIKE, E_SCOOTER
+HotelRule: E_BIKE_ONLY, E_SCOOTER_ONLY, BOTH
+VehicleStatus: AVAILABLE, RESERVED, MAINTENANCE
+BatteryPct: 19, 20, 80
+Action: BOOK, START_NOW

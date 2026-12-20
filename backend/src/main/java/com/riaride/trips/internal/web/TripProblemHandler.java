@@ -7,10 +7,13 @@ import com.riaride.fleet.VehicleNotBookableException;
 import com.riaride.fleet.VehicleNotFoundException;
 import com.riaride.trips.internal.application.NoActiveStayException;
 import com.riaride.trips.internal.application.NoUsablePassException;
+import com.riaride.trips.internal.application.ProblemAlreadyReportedException;
+import com.riaride.trips.internal.application.ProblemNotReportableException;
 import com.riaride.trips.internal.application.ReservationAlreadyHeldException;
 import com.riaride.trips.internal.application.ReservationHeldForAnotherBikeException;
 import com.riaride.trips.internal.application.TripAlreadyInProgressException;
 import com.riaride.trips.internal.application.TripNotInProgressException;
+import com.riaride.trips.internal.application.VehicleTypeNotAllowedException;
 import com.riaride.trips.internal.persistence.ViolatedConstraint;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,6 +62,12 @@ class TripProblemHandler {
     return problem(HttpStatus.CONFLICT, "Battery too low", exception.getMessage());
   }
 
+  // BR14: the guest's hotel does not allow this vehicle type.
+  @ExceptionHandler(VehicleTypeNotAllowedException.class)
+  ProblemDetail vehicleTypeNotAllowed(VehicleTypeNotAllowedException exception) {
+    return problem(HttpStatus.CONFLICT, "Vehicle type not allowed", exception.getMessage());
+  }
+
   @ExceptionHandler(VehicleNotFoundException.class)
   ProblemDetail bikeNotFound(VehicleNotFoundException exception) {
     return problem(HttpStatus.NOT_FOUND, "Bike not found", exception.getMessage());
@@ -102,6 +111,16 @@ class TripProblemHandler {
   @ExceptionHandler(ReservationNotFoundException.class)
   ProblemDetail reservationNotFound(ReservationNotFoundException exception) {
     return problem(HttpStatus.NOT_FOUND, "Booking not found", exception.getMessage());
+  }
+
+  @ExceptionHandler(ProblemNotReportableException.class)
+  ProblemDetail problemNotReportable(ProblemNotReportableException exception) {
+    return problem(HttpStatus.CONFLICT, "Problem not reportable", exception.getMessage());
+  }
+
+  @ExceptionHandler(ProblemAlreadyReportedException.class)
+  ProblemDetail problemAlreadyReported(ProblemAlreadyReportedException exception) {
+    return problem(HttpStatus.CONFLICT, "Problem already reported", exception.getMessage());
   }
 
   @ExceptionHandler(TripNotFoundException.class)

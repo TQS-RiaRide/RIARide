@@ -79,6 +79,16 @@ class DepositSettlementService implements PassDeposits {
         : record(passId, Pass::depositRefundFailed, DepositSettlement.REFUND_FAILED);
   }
 
+  // The technician blamed the guest for damage (RIA-114): the deposit is withheld when settled. It
+  // runs in the close's transaction, so the close and the withholding stand or fall together.
+  void recordDamage(UUID passId) {
+    transactions.executeWithoutResult(status ->
+        passes
+            .findByIdForUpdate(passId)
+            .orElseThrow(() -> new IllegalArgumentException("No pass"))
+            .damageAttributed());
+  }
+
   // Kept in its own transaction before the provider is called, so a failed call still counts.
   private boolean firstRequested(UUID passId) {
     return Boolean.TRUE.equals(

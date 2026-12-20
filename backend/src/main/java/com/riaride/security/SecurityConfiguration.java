@@ -105,7 +105,7 @@ class SecurityConfiguration {
                 // maximum trip duration.
                 .requestMatchers(HttpMethod.PUT, "/api/v1/hubs/*/capacity")
                 .hasAnyRole("HOTEL_MANAGER", "ADMIN")
-                .requestMatchers("/api/v1/usage-rules")
+                .requestMatchers("/api/v1/usage-rules", "/api/v1/usage-rules/**")
                 .hasAnyRole("HOTEL_MANAGER", "ADMIN")
                 // The base pass prices (RIA-121): public, as the landing page shows them before
                 // login; hotel managers and admins change them.
@@ -140,9 +140,12 @@ class SecurityConfiguration {
                 // Assigning a ticket to a technician (RIA-93): operators and admins only.
                 .requestMatchers(HttpMethod.PUT, "/api/v1/tickets/*/technician")
                 .hasAnyRole("OPERATOR", "ADMIN")
-                // Closing a ticket after the repair (RIA-94): technicians only; the service checks
-                // that the caller is the ticket's technician.
+                // Closing a ticket after the repair (RIA-94) or recording a battery swap
+                // (RIA-3822): technicians only; the service checks that the caller is the
+                // ticket's technician.
                 .requestMatchers(HttpMethod.POST, "/api/v1/tickets/*/close")
+                .hasRole("TECHNICIAN")
+                .requestMatchers(HttpMethod.POST, "/api/v1/tickets/*/battery-swap")
                 .hasRole("TECHNICIAN")
                 // The tickets page's list of open tickets with their out-of-SLA mark (RIA-95):
                 // operators and admins only. An exact path, so it never matches
@@ -180,6 +183,9 @@ class SecurityConfiguration {
                 // Activating, deactivating or retiring a bike (RIA-91): operators and admins only.
                 .requestMatchers(HttpMethod.PUT, "/api/v1/vehicles/*/status")
                 .hasAnyRole("OPERATOR", "ADMIN")
+                // Moving a docked bike to another hub (RIA-133): operators and admins only.
+                .requestMatchers(HttpMethod.PUT, "/api/v1/vehicles/*/hub")
+                .hasAnyRole("OPERATOR", "ADMIN")
                 // Starting a trip and reading it (RIA-54): guests only.
                 .requestMatchers(HttpMethod.POST, "/api/v1/trips")
                 .hasRole("GUEST")
@@ -187,6 +193,9 @@ class SecurityConfiguration {
                 .hasRole("GUEST")
                 // Ending a trip at a hub (RIA-55): guests only.
                 .requestMatchers(HttpMethod.POST, "/api/v1/trips/*/end")
+                .hasRole("GUEST")
+                // Reporting a problem with the bike of a trip (RIA-133): guests only.
+                .requestMatchers(HttpMethod.POST, "/api/v1/trips/*/problem")
                 .hasRole("GUEST")
                 // Booking a bike in advance and reading the booking (RIA-90): guests only.
                 .requestMatchers(HttpMethod.POST, "/api/v1/reservations")

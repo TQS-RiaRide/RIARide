@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Drawer } from 'vaul';
 import { useBackToClose, useMediaQuery } from '../../lib/hooks';
@@ -12,6 +12,8 @@ interface SheetProps {
   description?: string;
   children: ReactNode;
   footer?: ReactNode;
+  /** Element to focus when the sheet opens instead of the close button. */
+  initialFocusRef?: RefObject<HTMLElement | null>;
 }
 
 /**
@@ -25,6 +27,7 @@ export default function Sheet({
   description,
   children,
   footer,
+  initialFocusRef,
 }: SheetProps) {
   const { t } = useTranslation('ui');
   const wide = useMediaQuery('(min-width: 768px)');
@@ -43,6 +46,7 @@ export default function Sheet({
 
   return (
     <Drawer.Root
+      key={wide ? 'side' : 'bottom'}
       open={open}
       onOpenChange={onOpenChange}
       direction={wide ? 'right' : 'bottom'}
@@ -54,6 +58,13 @@ export default function Sheet({
         <Drawer.Content
           className={`sheet sq ${wide ? 'sheet-side' : 'sheet-bottom'}`}
           aria-describedby={undefined}
+          onOpenAutoFocus={(event) => {
+            const target = initialFocusRef?.current;
+            if (target && !target.matches(':disabled')) {
+              event.preventDefault();
+              target.focus();
+            }
+          }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             const target = opener.current;

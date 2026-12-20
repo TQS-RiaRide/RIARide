@@ -62,7 +62,7 @@ A member does not explore their own story when another charter is available, so 
 | Member | Charter | Status |
 |---|---|---|
 | Inês | [The hotel backoffice, its rules and its KPIs](charters/i4-ines-hotel-backoffice.md) | Agent run (about 15 min), not the member's 60-minute session, which was not run: RIA-1130, RIA-1131, RIA-1132, RIA-1133 |
-| Maria | [Faults from telemetry, tickets and the SLA](charters/i4-maria-faults-tickets-and-sla.md) | Not run: the member did not run the session |
+| Maria | [Faults from telemetry, tickets and the SLA](charters/i4-maria-faults-tickets-and-sla.md) | Done by the member on 19 December (42 min, AI-assisted notes): RIA-3831, RIA-3832, RIA-3833 (medium), RIA-3834 (low), three questions |
 | Martim | [The guest's pass, trips and charges with a screen reader](charters/i4-martim-guest-money-with-a-screen-reader.md) | Not run: the member did not run the session |
 | Tomás | [Booking and riding with the keyboard only, in Portuguese](charters/i4-tomas-keyboard-only-booking-in-portuguese.md) (this iteration's keyboard-only guest session) | Agent run in Playwright (about 15 min), not the member's 60-minute session, which was not run: two medium findings (radio and tab lists without arrow keys, the end-of-trip dialog when a hub fills), four low |
 
@@ -71,6 +71,6 @@ A member does not explore their own story when another charter is available, so 
 | Member | Charter | Status |
 |---|---|---|
 | Inês | [The bike's state from telemetry](charters/i5-ines-telemetry-state-from-the-simulator.md) | Agent run (about 10 min) and a session conducted by Inês with AI (about 22 min), not the member's 60-minute session, which was not run: RIA-1134, RIA-1135, RIA-1136, RIA-1137, RIA-1158, RIA-1159 |
-| Maria | [Suggested routes and a full hub, with the keyboard only](charters/i5-maria-keyboard-only-routes-and-full-hubs.md) (this iteration's keyboard-only guest session) | Agent run in Playwright at 195 px (about 10 min), not the member's 60-minute session, which was not run: one low finding, one question |
+| Maria | [Suggested routes and a full hub, with the keyboard only](charters/i5-maria-keyboard-only-routes-and-full-hubs.md) (this iteration's keyboard-only guest session) | Agent run in Playwright at 195 px (about 10 min), then done by the member on 19 December (31 min, AI-assisted notes): RIA-3880 (medium), RIA-3881, RIA-3882, RIA-3883 (low), four questions |
 | Martim | [A whole stay on staging](charters/i5-martim-a-whole-stay-on-staging.md) | Not run: the member did not run the session |
 | Tomás | [Account administration and live sessions](charters/i5-tomas-account-administration-and-roles.md) | Not run: the member did not run the session |

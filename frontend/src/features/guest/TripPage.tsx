@@ -11,9 +11,19 @@ import { Button, EmptyState, Icon, Skeleton } from '../../components/ui/ui';
 import { formatClock, formatDuration, formatMoney, formatTime } from '../../lib/format';
 import { useNow } from '../../lib/hooks';
 import EndTripSheet from './EndTripSheet';
+import ProblemSheet from './ProblemSheet';
 import './guest.css';
 
 export const INCLUDED_SECONDS = 3 * 3600; // BR7
+
+// Matches backend ReportProblemService.REPORT_WINDOW (Duration.ofMinutes(30)).
+export const PROBLEM_REPORT_WINDOW_MS = 30 * 60 * 1000;
+
+export function canReportProblem(trip: Trip, now: number): boolean {
+  if (trip.status === 'IN_USE') return true;
+  if (trip.status !== 'ENDED' || !trip.endedAt) return false;
+  return now <= Date.parse(trip.endedAt) + PROBLEM_REPORT_WINDOW_MS;
+}
 
 // The time included before overtime: up to when the backend says overtime starts (RIA-88), the
 // earliest of the rule of use, the pass expiry and the end of the stay; 3 h when it does not say.
@@ -37,6 +47,7 @@ export default function TripPage() {
   const hubs = useHubs();
   const now = useNow(1000);
   const [endOpen, setEndOpen] = useState(false);
+  const [problemOpen, setProblemOpen] = useState(false);
 
   if (trip.isPending) {
     return (
@@ -174,6 +185,19 @@ export default function TripPage() {
           {t('trip.end')}
         </Button>
       )}
+
+      {canReportProblem(current, now) && (
+        <Button variant="ghost" className="trip-problem-btn" onClick={() => setProblemOpen(true)}>
+          {t('trip.reportProblem')}
+        </Button>
+      )}
+
+      <ProblemSheet
+        open={problemOpen}
+        onOpenChange={setProblemOpen}
+        tripId={current.id}
+        onReported={() => toast.success(t('problem.done'))}
+      />
 
       <EndTripSheet
         open={endOpen}

@@ -39,6 +39,26 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
   Optional<Trip> findFirstByVehicleCodeOrderByRequestedAtDesc(String vehicleCode);
 
   /**
+   * Finds the trip on which a guest reported this maintenance ticket (RIA-3830, RIA-114), so a
+   * later trip by another guest cannot receive the link.
+   */
+  Optional<Trip> findByProblemTicketId(UUID problemTicketId);
+
+  /**
+   * Finds the latest trip of a bike in one of the given statuses, without locking it (RIA-114):
+   * skips {@code FAILED} unlocks and {@code STARTING} trips so they do not hide the guest who
+   * actually used the bike.
+   */
+  Optional<Trip> findFirstByVehicleIdAndStatusInOrderByRequestedAtDesc(
+      UUID vehicleId, Collection<TripStatus> statuses);
+
+  /**
+   * Finds the latest trip of a bike, without locking it (RIA-114): the guest a new maintenance
+   * ticket for the bike may concern.
+   */
+  Optional<Trip> findFirstByVehicleIdOrderByRequestedAtDesc(UUID vehicleId);
+
+  /**
    * Returns the ids of the trips in this status requested at or before {@code cutoff}.
    *
    * <p>Ids only: the timeout job then fails each trip in a transaction of its own.
@@ -72,6 +92,17 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
       "select t.status as status, t.vehicleId as vehicleId from Trip t"
           + " where t.id = :id and t.guestId = :guestId")
   Optional<TripState> findStateByIdAndGuestId(@Param("id") UUID id, @Param("guestId") UUID guestId);
+
+  /**
+   * Finds the guest's trip as a projection, read before the bike and trip rows are locked in order
+   * (ReportProblemService, RIA-3830).
+   */
+  @Query(
+      "select t.status as status, t.endedAt as endedAt, t.vehicleCode as vehicleCode,"
+          + " t.problemTicketId as problemTicketId from Trip t"
+          + " where t.id = :id and t.guestId = :guestId")
+  Optional<TripProblemTarget> findProblemTargetByIdAndGuestId(
+      @Param("id") UUID id, @Param("guestId") UUID guestId);
 
   /**
    * Returns the started trips that tell where each bike was in [from, to), in the order they

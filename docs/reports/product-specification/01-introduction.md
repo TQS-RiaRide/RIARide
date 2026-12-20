@@ -14,15 +14,15 @@ This is the iteration I4 version. The following questions are still open with th
 
 - Booking a vehicle for a period: a reservation currently holds a vehicle for 15 min only.
 - Restricting who may use which vehicles, as a rule of use.
-- Problem reports by guests.
+- Problem reports by guests: a guest reports a problem with the bike of their trip in progress or just ended (`POST /api/v1/trips/{id}/problem`, RIA-133); a report for a bike the guest has not ridden is not possible, by design, so nobody can take another guest's bike out of service.
 - The duration of the 3-day pass, whether 1-day and 3-day passes also end at check-out, the overtime grace period (configured as 0 until it is confirmed), the overtime price and the deposit amount.
 
 At the end of I4, these parts of the MVP are not delivered yet; they are planned for I5:
 
 - The fleet dashboard of the operator (6.4, RIA-120) and the Prometheus and Grafana side of the technical metrics (8.4, RIA-123) were merged on 12 December, in I5.
-- The platform is not deployed yet: the deployment workflows are merged (RIA-98), but the university VM's runner is not running, so there is no staging or production environment for the teaching staff.
-- No SLO has been measured (section 4.2): the k6 load test of booking and starting a trip (RIA-126) is not written, and the SLO alerts (RIA-143) are not written yet; Prometheus and Grafana for the technical metrics run only in the local stack (RIA-123).
-- A deposit is not kept for damage, since the technician cannot attribute damage to a guest's trip yet (the `@wip` scenario of RIA-114).
+- Staging runs on the university VM and has been deployed by hand with the `Deploy` workflow; the automatic deploy after `Publish` failed in its first runs, and production has not been deployed yet (the `release` run of the tag `iter4` failed). QA Manual rows D3 to D5 hold the run links.
+- No SLO has been measured (section 4.2): the k6 load test of booking and starting a trip (RIA-126) is not written, and the SLO alerts (RIA-143) were merged in #282; Prometheus and Grafana for the technical metrics run only in the local stack (RIA-123).
+- A deposit is withheld when a technician attributes damage on a maintenance ticket linked to the guest's trip and pass (RIA-114); while a linked ticket is open, deposit settlement waits until the ticket closes.
 
 This section will be reviewed at the end of the project to list features that were planned but not delivered.
 

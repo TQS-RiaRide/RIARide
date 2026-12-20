@@ -104,6 +104,26 @@ class DatabaseUnavailableIT {
     assertThat(output.getOut())
         .containsPattern("(?s)" + traceId + ".*The database could not be reached.*Exception");
     // The answer and the log hold no personal data from the request (QA Manual 3.4).
-    assertThat(output.getOut()).doesNotContain("rita.sousa@example.test", "MRS7Q2KP");
+    assertThat(output.getOut())
+        .doesNotContain("rita.sousa@example.test", "synthetic-pass-42", "MRS7Q2KP");
+  }
+
+  @Requirement("RIA-175")
+  @Test
+  void shouldNeverLogABearerTokenWhenTheDatabaseIsUnavailable(CapturedOutput output) {
+    var syntheticToken = "eyJhbGciOiJSUzI1NiJ9.synthetic-token-payload.synthetic-signature";
+
+    given()
+        .port(port)
+        .header("Authorization", "Bearer " + syntheticToken)
+        .when()
+        .get("/api/v1/me")
+        .then()
+        .statusCode(401)
+        .contentType("application/problem+json")
+        .body("traceId", matchesPattern(ObservabilityIT.TRACE_ID));
+
+    assertThat(output.getOut())
+        .doesNotContain(syntheticToken, "synthetic-token-payload", "synthetic-signature");
   }
 }

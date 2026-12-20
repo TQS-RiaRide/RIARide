@@ -11,6 +11,7 @@ import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.FixedClockConfiguration;
 import com.riaride.accounts.GuestDirectory;
 import com.riaride.fleet.ReservedVehicle;
+import com.riaride.fleet.VehicleType;
 import com.riaride.passes.PassUsage;
 import com.riaride.passes.UsablePass;
 import com.riaride.trips.internal.domain.Reservation;
@@ -41,6 +42,7 @@ class ReservationQueryServiceTest {
       new ReservedVehicle(
           UUID.fromString("00000000-0000-0000-0000-0000000e0701"),
           "EB-701",
+          VehicleType.E_BIKE,
           UUID.fromString("00000000-0000-0000-0000-00000000a001"));
 
   @Mock private GuestDirectory guests;

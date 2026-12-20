@@ -1,6 +1,7 @@
 export interface OpenTicketRequest {
   vehicleCode: string;
   description: string;
+  faultCode?: 'BATTERY';
 }
 
 export type BikeState = 'MAINTENANCE' | 'IN_USE';
@@ -17,7 +18,7 @@ export interface OpenedTicket {
   maintenancePending: boolean;
 }
 
-export type TicketField = keyof OpenTicketRequest;
+export type TicketField = 'vehicleCode' | 'description';
 
 export type TicketErrorKind =
   'invalid' | 'notFound' | 'retired' | 'forbidden' | 'sessionExpired' | 'unexpected';

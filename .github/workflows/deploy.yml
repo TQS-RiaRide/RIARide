@@ -18,7 +18,7 @@ on:
         required: true
         type: string
       image_tag:
-        description: Image tag in GHCR (sha-<commit> or an iteration tag)
+        description: Image tag in GHCR (sha-<commit>, iteration tag, or v<major>.<minor>.<patch>)
         required: true
         type: string
       ref:
@@ -34,7 +34,7 @@ on:
         type: choice
         options: [staging, production]
       image_tag:
-        description: Image tag in GHCR (sha-<full commit> or an iteration tag such as iter3)
+        description: Image tag in GHCR (sha-<full commit>, iter3, final_v1, or v1.0.0)
         required: true
         type: string
 
@@ -87,8 +87,8 @@ jobs:
     steps:
       - name: Check the image tag
         run: |
-          if [[ ! "$IMAGE_TAG" =~ ^(sha-[0-9a-f]{40}|iter[0-9]+|final_v[0-9]+)$ ]]; then
-            echo "::error::'$IMAGE_TAG' is not an image tag: use sha-<full commit>, iter<n> or final_v<n>."
+          if [[ ! "$IMAGE_TAG" =~ ^(sha-[0-9a-f]{40}|iter[0-9]+|final_v[0-9]+|v[0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::'$IMAGE_TAG' is not an image tag: use sha-<full commit>, iter<n>, final_v<n> or v<major>.<minor>.<patch>."
             exit 1
           fi
 

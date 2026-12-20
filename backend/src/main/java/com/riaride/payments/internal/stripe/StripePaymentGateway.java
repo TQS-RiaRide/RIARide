@@ -83,7 +83,7 @@ class StripePaymentGateway implements PaymentGateway {
               .create(
                   PaymentIntentCreateParams.builder()
                       .setAmount(request.amount().cents())
-                      .setCurrency(request.amount().currency())
+                      .setCurrency(request.amount().currencyCode())
                       .setCustomer(customer.getId())
                       .setPaymentMethod(request.paymentMethod())
                       .setDescription("RiaRide " + request.reference())
@@ -110,7 +110,7 @@ class StripePaymentGateway implements PaymentGateway {
               .create(
                   PaymentIntentCreateParams.builder()
                       .setAmount(charge.amount().cents())
-                      .setCurrency(charge.amount().currency())
+                      .setCurrency(charge.amount().currencyCode())
                       .setCustomer(charge.customerRef())
                       .setPaymentMethod(charge.paymentMethodRef())
                       .setConfirm(true)

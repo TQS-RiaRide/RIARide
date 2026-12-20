@@ -1,23 +1,19 @@
 package com.riaride.backoffice.internal.domain;
 
+import com.riaride.UuidEntity;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OrderColumn;
-import jakarta.persistence.PostLoad;
-import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
-import jakarta.persistence.Transient;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import org.hibernate.annotations.SQLRestriction;
-import org.springframework.data.domain.Persistable;
 
 /**
  * A route the hotel group suggests to guests (RIA-115): an ordered list of hubs that starts at a
@@ -30,15 +26,13 @@ import org.springframework.data.domain.Persistable;
 @Entity
 @Table(name = "suggested_route")
 @SQLRestriction("removed_at is null")
-public class SuggestedRoute implements Persistable<UUID> {
+public class SuggestedRoute extends UuidEntity {
 
   public static final int MIN_STOPS = 3;
   public static final int MAX_STOPS = 12;
   public static final int MAX_NAME_LENGTH = 80;
 
   private static final String HUB_IDS = "hubIds";
-
-  @Id private UUID id;
 
   @Column(nullable = false, length = MAX_NAME_LENGTH)
   private String name;
@@ -59,21 +53,17 @@ public class SuggestedRoute implements Persistable<UUID> {
   @Column(name = "removed_at")
   private Instant removedAt;
 
-  // The id is assigned in the domain, so JPA cannot tell a new route from an existing one.
-  @Transient private boolean isNew;
-
   /** Creates an empty route for JPA. */
   protected SuggestedRoute() {
     // for JPA
   }
 
   private SuggestedRoute(String name, UUID hotelId, List<UUID> hubIds, Instant publishedAt) {
-    this.id = UUID.randomUUID();
+    super(UUID.randomUUID());
     this.name = name;
     this.hotelId = hotelId;
     this.hubIds = new ArrayList<>(hubIds);
     this.publishedAt = publishedAt;
-    this.isNew = true;
   }
 
   /**
@@ -132,22 +122,6 @@ public class SuggestedRoute implements Persistable<UUID> {
         throw new InvalidRouteException(HUB_IDS, "Two stops in a row cannot be the same hub.");
       }
     }
-  }
-
-  @Override
-  public UUID getId() {
-    return id;
-  }
-
-  @Override
-  public boolean isNew() {
-    return isNew;
-  }
-
-  @PostLoad
-  @PostPersist
-  void markNotNew() {
-    this.isNew = false;
   }
 
   public String getName() {
