@@ -293,4 +293,18 @@ class ListTripsApiIT {
         .andExpect(jsonPath("$.overtime.amountCents").value(0))
         .andExpect(jsonPath("$.overtime.status").value("NONE"));
   }
+
+  // RIA-1126: the amount recorded when the trip ended, not the 4.00 EUR today's settings give.
+  @Requirement("RIA-114")
+  @Test
+  void shouldShowTheOvertimeRecordedWhenTheTripEnded() throws Exception {
+    var rita = guestWithPass(RITA_SUBJECT, "OVT114A1", "rita@example.test");
+    var trip = tripOf3Hours20Minutes(rita[0], rita[1]);
+    jdbc.update("update trip set overtime_cents = 600 where id = ?", trip);
+
+    mvc.perform(get("/api/v1/trips/" + trip).header(HttpHeaders.AUTHORIZATION, "Bearer " + RITA))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.overtime.amountCents").value(600))
+        .andExpect(jsonPath("$.overtime.status").value("PENDING"));
+  }
 }
