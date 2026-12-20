@@ -84,9 +84,7 @@ export default function PassCard({ pass, loading, onBuy, fromPrice }: PassCardPr
       </svg>
       <div className="pass-head">
         <p className="pass-kind">{t(`passTypes.${pass.passType}.name`)}</p>
-        <h2 id="pass-title" className="pass-name display">
-          {t(`pass.status.${pass.status}.title`)}
-        </h2>
+        <h2 className="pass-name display">{t(`pass.status.${pass.status}.title`)}</h2>
       </div>
       <p className="pass-rule">
         {t(`pass.status.${pass.status}.body`, { rule: t(`passTypes.${pass.passType}.rule`) })}

@@ -10,7 +10,12 @@ import {
   vehiclesAt,
   type Hub,
 } from '../support/guests';
-import { expectNoSeriousAccessibilityViolations, logIn, switchLanguage } from '../support/pages';
+import {
+  expectNoSeriousAccessibilityViolations,
+  logIn,
+  pageListing,
+  switchLanguage,
+} from '../support/pages';
 
 // RIA-120: the operator opens the fleet dashboard and sees each hub's occupancy and the open
 // tickets by SLA deadline. Acceptance criterion (Jira): "Given a full hub, an almost empty hub
@@ -59,11 +64,12 @@ test.describe('Fleet dashboard @RIA-120', { annotation: STORY }, () => {
     await expect(hubOccupancy(page, almostEmpty.hub)).toHaveAccessibleName(
       `${almostEmpty.hub.name} Almost empty 1 of 10 slots taken`,
     );
-    // The dashboard lists every open ticket in a scrollable group, so the two new ones are there
-    // even though other tests open tickets on the same stack.
-    const tickets = page.getByRole('region', { name: 'Tickets by SLA deadline' });
-    await expect(tickets).toContainText(full.codes[0]);
-    await expect(tickets).toContainText(almostEmpty.codes[0]);
+    // The dashboard caps the SLA summary at the 10 nearest deadlines, so new tickets (with the
+    // latest 24 h deadline) may be cut once more than 10 are open; look them up in All tickets.
+    await page.getByRole('link', { name: 'All tickets' }).click();
+    const tickets = page.getByRole('region', { name: 'Open tickets' });
+    await expect(await pageListing(tickets, full.codes[0])).toBeVisible();
+    await expect(await pageListing(tickets, almostEmpty.codes[0])).toBeVisible();
   });
 
   test('the operator registers a hub with 10 slots @BR10', async ({ page }) => {
