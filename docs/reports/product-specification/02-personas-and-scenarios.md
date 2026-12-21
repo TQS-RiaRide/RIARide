@@ -29,13 +29,13 @@ There is one persona for each main actor (guest, operator, hotel manager) and on
 
 Sophie checks in at Marés Praia and gets a stay code at the front desk. On her phone, she switches RiaRide to English and creates an account with her email, a password and the stay code. She chooses the stay pass instead of the 1-day or 3-day pass, and the deposit is charged to her card.
 
-The next morning, she opens the suggested route “Marés Praia → Historic centre → Salinas → Marés Praia” and sees that there are three bikes at the hotel hub. When she starts her first trip, the pass becomes active. She rides to the historic centre and returns the bike at a hub with a free slot. After lunch, she picks up another bike and rides on to the salt pans.
+The next morning, she opens the suggested route “Marés Praia → Historic center → Salinas → Marés Praia” and sees that there are three bikes at the hotel hub. When she starts her first trip, the pass becomes active. She rides to the historic center and returns the bike at a hub with a free slot. After lunch, she picks up another bike and rides on to the salt pans.
 
 On her last day, she returns the bike before check-out. The pass ends at check-out and the deposit is refunded. On the dashboard, Sophie sees all her trips and the total she paid, with no extra costs.
 
 ## Scenario 2: Rui fixes a fault before the rush hour
 
-At 8:00, Rui opens the operator dashboard. He sees that a bike at the Historic centre hub reported a brake fault overnight. From the bikes’ positions, the dashboard also shows that the Marés Centro hub is full and the Salinas hub is almost empty.
+At 8:00, Rui opens the operator dashboard. He sees that a bike at the Historic center hub reported a brake fault overnight. From the bikes’ positions, the dashboard also shows that the Marés Centro hub is full and the Salinas hub is almost empty.
 
 Overnight, the fault automatically opened a maintenance ticket with an SLA deadline, and the bike changed to maintenance, so that no guest can book it. Rui assigns the ticket to a technician. Then he arranges with the team to take four bikes from Marés Centro to Salinas in a van. This task is done outside RiaRide.
 

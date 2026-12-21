@@ -9,22 +9,22 @@
 - Payments: a payment sandbox behind an adapter, covered by integration tests.
 - Delivery: production is described as code, and main deploys automatically, with representative data, to an environment the teaching staff can reach.
 - Evidence of quality: module boundaries, adapters and flows must be testable in isolation, and the quality gate must block merges.
-- Team size: four people and five one-week iterations after a kick-off week call for one deployable and few moving parts.
+- Team size: four people and five one-week iterations after a kick-off week call for a single deployable application and a small number of services.
 
-The traceability table in the architecture proposal (docs/architecture/README.md) maps each requirement of the assignment guidelines to where the architecture answers it. Of the three open questions in the proposal, two have an answer in the product: the allowed vehicle types per hotel (BR14), and problem reports by the guest. Booking for a period remains open.
+The traceability table in the architecture proposal (docs/architecture/README.md) maps each requirement of the assignment guidelines to where the architecture answers it.
 
 ## 4.2 Non-functional requirements and SLOs
 
 The SLOs cover what a guest notices first (booking speed and failures), what the fleet depends on (fresh telemetry) and whether the service is up.
 
-| ID | Objective | Target | Status |
-|---|---|---|---|
-| SLO1 | Booking and starting a trip is fast at peak load | p95 < 500 ms with 50 concurrent virtual users | Met |
-| SLO2 | The API rarely fails | Server errors (5xx) < 1 % of requests | Met |
-| SLO3 | Telemetry is processed promptly | p95 of telemetry lag < 5 s at 10 readings per second | Not measured |
-| SLO4 | The service is available | 99 % of health checks succeed per week | Monitored |
+| ID | Objective | Target |
+|---|---|---|
+| SLO1 | Booking and starting a trip is fast at peak load | p95 < 500 ms with 50 concurrent virtual users |
+| SLO2 | The API rarely fails | Server errors (5xx) < 1 % of requests |
+| SLO3 | Telemetry is processed promptly | p95 of telemetry lag < 5 s at 10 readings per second |
+| SLO4 | The service is available | 99 % of health checks succeed per week |
 
-SLO1 and SLO2 were measured on staging on 20 December, with the k6 load test at 50 virtual users. The alert rules for each SLO are in the QA Manual, section 4.3.
+SLO1 and SLO2 are measured on staging with the k6 load test at 50 virtual users. The alert rules for each SLO are in the QA Manual, section 4.3.
 
 Accessibility has no serious or critical axe violations on the core pages, in both languages. Security has no unresolved HIGH or CRITICAL dependency findings, and the SonarQube quality gate blocks merges that fall below the maintainability target.
 
@@ -118,4 +118,4 @@ PaymentGateway offers charges and refunds, each with an idempotency key. The pur
 
 ![Deployment](../../architecture/diagrams/09-deployment.drawio.svg)
 
-A merge to main builds and tests the code in GitHub Actions, scans the images with Trivy, pushes them to GHCR and deploys them to a staging Compose stack on the university VM through a self-hosted runner. A release tag promotes the same images to production after a manual approval (ADR 0011). Staging is served at https://deti-tqs-10.ua.pt:8443 and production at https://deti-tqs-10.ua.pt (port 443); one monitoring stack watches staging and will watch production from its next release. Secrets come from GitHub environment secrets, never from files in the repository or on the VM. The links to the workflow runs are in the compliance table of the QA Manual (D3 to D5); the hosts and ports of each container are in infra/deploy/README.md.
+A merge to main builds and tests the code in GitHub Actions, scans the images with Trivy, pushes them to GHCR and deploys them to a staging Compose stack on the university VM through a self-hosted runner. A release tag promotes the same images to production after a manual approval (ADR 0011). Staging is served at https://deti-tqs-10.ua.pt:8443 and production at https://deti-tqs-10.ua.pt (port 443); one monitoring stack watches staging. Secrets come from GitHub environment secrets, never from files in the repository or on the VM. The links to the workflow runs are in the compliance table of the QA Manual (D3 to D5); the hosts and ports of each container are in infra/deploy/README.md.

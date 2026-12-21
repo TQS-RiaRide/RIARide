@@ -37,7 +37,7 @@ The rules below are the constraints and calculations the product enforces, whate
 | ID | Rule | Parameters and boundaries |
 |---|---|---|
 | BR1 | Only a guest with an active stay can register and book | The stay code is accepted from check-in until check-out; refused before check-in and after check-out |
-| BR2 | There are three pass types: 1-day, 3-day and stay | 1-day pass: valid for 24 h after activation; 3-day pass: 72 h after activation (to confirm); stay pass: valid until check-out |
+| BR2 | There are three pass types: 1-day, 3-day and stay | 1-day pass: valid for 24 h after activation; 3-day pass: 72 h after activation; stay pass: valid until check-out |
 | BR3 | One base price per pass type is used by all the hotels in the chain | A price change applies only to new purchases; a pass keeps the price it was bought at |
 | BR4 | A pass is activated on its first trip, not at purchase | Validity starts when the unlock of the first trip is confirmed; if the unlock is not confirmed within 30 s, the trip fails and the pass stays inactive |
 | BR5 | The deposit is charged at purchase and refunded at the end of the pass if there are no problems | Not refunded while a trip is in progress or a maintenance ticket linked to the pass is open. Unpaid overtime is taken from it. Withheld in full when the technician attributes the damage on a linked ticket to the guest; a deposit already settled cannot be withheld (409) |
@@ -65,7 +65,7 @@ All payments (pass, deposit and overtime) are made by the guest. Invoicing the h
 | in use | available | The trip ends at a hub with a free slot |
 | in use | maintenance | The trip ends after a fault was reported during it |
 | available | maintenance | A fault is reported, or the operator deactivates the vehicle |
-| reserved | maintenance | A fault is reported; the reservation is cancelled |
+| reserved | maintenance | A fault is reported; the reservation is canceled |
 | maintenance | available | The ticket is resolved, unless the operator deactivated the vehicle, or the operator activates it |
 | available or maintenance | retired | The operator retires the vehicle; it never returns to service |
 
