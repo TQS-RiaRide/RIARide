@@ -120,7 +120,9 @@ export default function TicketList({
                     {!compact && ticket.maintenancePending && (
                       <span className="ticket-sub">{t('pending')}</span>
                     )}
-                    {ticket.outOfSla && <OutOfSlaBadge outOfSlaAt={ticket.outOfSlaAt} />}
+                    {ticket.outOfSla && (
+                      <OutOfSlaBadge since={ticket.outOfSla ? ticket.slaDueAt : undefined} />
+                    )}
                   </span>
                 )}
               </span>
@@ -156,15 +158,16 @@ export default function TicketList({
 }
 
 // The mark the platform stored once the ticket went past its SLA deadline (RIA-95). Only the stored
-// mark counts, never the browser's clock. Screen readers hear when it was marked.
-function OutOfSlaBadge({ outOfSlaAt }: { outOfSlaAt: string | undefined }) {
+// mark counts, never the browser's clock. The breach starts at the deadline, not at the moment the
+// SLA job marked it (RIA-3831); screen readers hear that time.
+function OutOfSlaBadge({ since }: { since: string | undefined }) {
   const { t, i18n } = useTranslation('maintenance');
   return (
     <span className="ticket-out-of-sla">
-      <span aria-hidden={outOfSlaAt ? true : undefined}>{t('list.outOfSla')}</span>
-      {outOfSlaAt && (
+      <span aria-hidden={since ? true : undefined}>{t('list.outOfSla')}</span>
+      {since && (
         <span className="visually-hidden">
-          {t('list.outOfSlaSince', { time: formatDateTime(outOfSlaAt, i18n.language) })}
+          {t('list.outOfSlaSince', { time: formatDateTime(since, i18n.language) })}
         </span>
       )}
     </span>

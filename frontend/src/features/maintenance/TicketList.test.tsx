@@ -166,13 +166,16 @@ describe('TicketList out of SLA (RIA-95)', () => {
     ];
   }
 
-  it('marks a ticket the platform marked as out of SLA, with the time it was marked', () => {
-    render(<TicketList tickets={oneMarked()} loading={false} />);
+  // RIA-3831: the breach starts at the deadline, not when the SLA job got to mark the ticket.
+  it('marks a ticket the platform marked as out of SLA, since its deadline', () => {
+    const list = oneMarked();
+    const deadline = list[0]?.slaDueAt ?? '';
+    render(<TicketList tickets={list} loading={false} />);
 
     const row = rowOf('EB-301');
     expect(within(row).getByText('Out of SLA')).toBeInTheDocument();
     expect(
-      within(row).getByText(`Out of SLA since ${formatDateTime(MARKED_AT, 'en')}`),
+      within(row).getByText(`Out of SLA since ${formatDateTime(deadline, 'en')}`),
     ).toBeInTheDocument();
     expect(within(rowOf('EB-302')).queryByText('Out of SLA')).not.toBeInTheDocument();
   });
