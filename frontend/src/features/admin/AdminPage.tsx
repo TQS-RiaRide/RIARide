@@ -1,7 +1,7 @@
 import { useDeferredValue, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
-import { isProblem } from '../../backend/problem';
+import { isProblem, ProblemError } from '../../backend/problem';
 import { useAccounts, useChangeAccountRoles, useChangeAccountStatus } from '../../backend/queries';
 import { ASSIGNABLE_ROLES, type Account, type AccountRole } from '../../backend/types';
 import Pagination from '../../components/ui/Pagination';
@@ -13,10 +13,21 @@ import NewAccountSheet from './NewAccountSheet';
 import './admin.css';
 
 type ChangeError =
-  'selfLockout' | 'notFound' | 'notAssignable' | 'unavailable' | 'sessionExpired' | 'unexpected';
+  | 'selfLockout'
+  | 'guestAccount'
+  | 'notAdmin'
+  | 'notFound'
+  | 'notAssignable'
+  | 'unavailable'
+  | 'sessionExpired'
+  | 'unexpected';
 
 function changeErrorOf(error: unknown): ChangeError {
+  if (error instanceof ProblemError && error.status === 409 && error.title === 'Guest account') {
+    return 'guestAccount';
+  }
   if (isProblem(error, 409)) return 'selfLockout';
+  if (isProblem(error, 403)) return 'notAdmin';
   if (isProblem(error, 404)) return 'notFound';
   if (isProblem(error, 400)) return 'notAssignable';
   if (isProblem(error, 503)) return 'unavailable';
