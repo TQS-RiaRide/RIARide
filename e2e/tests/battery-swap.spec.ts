@@ -8,7 +8,12 @@ import {
   tokenFor,
 } from '../support/api';
 import { OPERATOR, TECHNICIAN } from '../support/env';
-import { expectNoSeriousAccessibilityViolations, logIn, testData } from '../support/pages';
+import {
+  expectNoSeriousAccessibilityViolations,
+  logIn,
+  pageListing,
+  testData,
+} from '../support/pages';
 
 // RIA-3822: the technician records a battery swap from an assigned battery maintenance ticket,
 // setting the bike's battery to 100 % and returning the bike to available.
@@ -18,7 +23,7 @@ test.describe('Record a battery swap @RIA-3822', { annotation: STORY }, () => {
   test('the technician records a battery swap and the bike returns to available at 100 %', async ({
     page,
   }) => {
-    const { toRepair, hubId } = testData();
+    const { toSwap: toRepair, hubId } = testData();
     const operator = await tokenFor(OPERATOR);
     const technician = await tokenFor(TECHNICIAN);
     await batteryTicketAssignedTo(operator, toRepair, subjectOf(technician));
@@ -27,7 +32,7 @@ test.describe('Record a battery swap @RIA-3822', { annotation: STORY }, () => {
     await logIn(page, TECHNICIAN);
     await page.getByRole('link', { name: 'Maintenance tickets' }).click();
     const mine = page.getByRole('region', { name: 'My open tickets' });
-    await expect(mine.getByText(toRepair)).toBeVisible();
+    await expect(await pageListing(mine, toRepair)).toBeVisible();
     await mine.getByRole('button', { name: `Record battery swap for ${toRepair}` }).click();
     const dialog = page.getByRole('dialog', { name: `Record battery swap for ${toRepair}?` });
     await expectNoSeriousAccessibilityViolations(page);
@@ -52,13 +57,14 @@ test.describe('Record a battery swap @RIA-3822', { annotation: STORY }, () => {
   test('the battery swap action has no serious accessibility violation in English and Portuguese', async ({
     page,
   }) => {
-    const { toList } = testData();
+    const { toSwapList: toList } = testData();
     const operator = await tokenFor(OPERATOR);
     const technician = await tokenFor(TECHNICIAN);
     const ticketId = await batteryTicketAssignedTo(operator, toList, subjectOf(technician));
     try {
       await logIn(page, TECHNICIAN);
       await page.getByRole('link', { name: 'Maintenance tickets' }).click();
+      await pageListing(page.getByRole('region', { name: 'My open tickets' }), toList);
       await expect(
         page.getByRole('button', { name: `Record battery swap for ${toList}` }),
       ).toBeVisible();

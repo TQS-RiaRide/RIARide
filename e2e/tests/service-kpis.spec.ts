@@ -100,6 +100,9 @@ function monthInVilaRia(monthsBack: number): string {
 
 test.describe('Choosing the month @RIA-1151', { annotation: MONTH }, () => {
   test('the manager chooses the month with the keyboard', async ({ page }) => {
+    // Chromium on macOS shows a select as a native menu, which ignores the keys Playwright sends;
+    // CI and the containers run on Linux, where the arrow key changes the value.
+    test.skip(process.platform === 'darwin', 'a native select ignores keyboard events on macOS');
     await logIn(page, MANAGER_PRAIA);
     await page
       .getByRole('navigation', { name: 'Sections' })

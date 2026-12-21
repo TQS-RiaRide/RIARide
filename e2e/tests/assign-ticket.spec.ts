@@ -2,7 +2,12 @@ import { expect, test, type Page } from '@playwright/test';
 import { openTicket, tokenFor } from '../support/api';
 import { OPERATOR, TECHNICIAN } from '../support/env';
 import { newHub, registerBike, unique, uniqueBikeCode } from '../support/guests';
-import { expectNoSeriousAccessibilityViolations, logIn, switchLanguage } from '../support/pages';
+import {
+  expectNoSeriousAccessibilityViolations,
+  logIn,
+  pageListing,
+  switchLanguage,
+} from '../support/pages';
 
 // RIA-93: the operator gives an open ticket to a technician in the maintenance workspace, and the
 // ticket appears in the technician's list. Mirrors RIA-93-assign-ticket.feature ("Assigned
@@ -44,17 +49,16 @@ test.describe('Assign a ticket to a technician @RIA-93', { annotation: STORY }, 
     await page.getByRole('link', { name: 'Maintenance tickets' }).click();
     await openTicketInUi(page, code);
 
-    await openTickets(page)
-      .getByLabel(`Technician for ${code}`)
-      .selectOption({ label: TECHNICIAN_NAME });
+    // The list pages by deadline, so the new ticket may be on a later page.
+    const row = await pageListing(openTickets(page), code);
+    await row.getByLabel(`Technician for ${code}`).selectOption({ label: TECHNICIAN_NAME });
 
     await expect(page.getByText(`${code} assigned to ${TECHNICIAN_NAME}.`)).toBeVisible();
     const context = await browser.newContext();
     const technicianPage = await context.newPage();
     await logIn(technicianPage, TECHNICIAN);
-    await expect(
-      technicianPage.getByRole('region', { name: 'My open tickets' }).getByText(code),
-    ).toBeVisible();
+    const mine = technicianPage.getByRole('region', { name: 'My open tickets' });
+    await expect(await pageListing(mine, code)).toBeVisible();
     // Closing asks for confirmation (RIA-1145); the context closes only once the platform answered.
     await technicianPage.getByRole('button', { name: `Close ticket for ${code}` }).click();
     await technicianPage.getByRole('button', { name: 'Confirm close' }).click();
@@ -69,7 +73,8 @@ test.describe('Assign a ticket to a technician @RIA-93', { annotation: STORY }, 
     await logIn(page, OPERATOR);
     await page.getByRole('link', { name: 'Maintenance tickets' }).click();
 
-    await expect(openTickets(page).getByLabel(`Technician for ${code}`)).toBeVisible();
+    const row = await pageListing(openTickets(page), code);
+    await expect(row.getByLabel(`Technician for ${code}`)).toBeVisible();
   });
 
   test('the operator sees the technicians that tickets can be given to', async ({ page }) => {
@@ -81,10 +86,9 @@ test.describe('Assign a ticket to a technician @RIA-93', { annotation: STORY }, 
     await expect(
       page.getByText('The technicians cannot be listed right now, so tickets cannot be assigned.'),
     ).toHaveCount(0);
+    const row = await pageListing(openTickets(page), code);
     await expect(
-      openTickets(page).getByLabel(`Technician for ${code}`).getByRole('option', {
-        name: TECHNICIAN_NAME,
-      }),
+      row.getByLabel(`Technician for ${code}`).getByRole('option', { name: TECHNICIAN_NAME }),
     ).toHaveCount(1);
   });
 
