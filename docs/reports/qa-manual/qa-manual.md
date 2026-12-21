@@ -49,7 +49,7 @@ A practice counts only when its evidence link shows it working. Expected (E) pra
 | AI2 | Versioned agent instructions | E | Done | [`AGENTS.md`](../../../AGENTS.md) → [`CLAUDE.md`](../../../CLAUDE.md), covering style, definition of done, test rules, backend and frontend build commands and the limits on agents' Jira and SonarQube access. Sections 6.3 and 6.4 |
 | AI3 | AI-assisted code review | E | Done | [`ai-review.yml`](../../../.github/workflows/ai-review.yml) and [`docs/ai-review.md`](../../ai-review.md). Evidence: [#25](https://github.com/TQS-RiaRide/RIARide/pull/25), where the Claude review's finding is recorded as partly accepted in the AI review findings table, and [#40](https://github.com/TQS-RiaRide/RIARide/pull/40). Findings are counted by severity and decision with [`tools/ai-review-findings`](../../../tools/ai-review-findings/README.md) (RIA-108). Section 6.6 |
 | AI4 | Specification-driven generation (≥ 2 stories) | E | Done | Section 6.5. Story 1, RIA-56 Register a hub ([PR #35](https://github.com/TQS-RiaRide/RIARide/pull/35)), generated from its approved Gherkin scenarios; story 2, RIA-93 Assign a ticket to a technician ([PR #98](https://github.com/TQS-RiaRide/RIARide/pull/98)), generated from an OpenSpec change proposal reviewed by the team. Both through the agent flow of section 6.3, with the human review's corrections recorded in section 6.5 |
-| AI5 | Critical analysis of AI's contribution | E | Partial | Section 6.7 has the counts of 248 merged pull requests (labels, 612 findings by severity and decision, `fix` share); the Jira and SonarQube counts and the team's reflection are still to add |
+| AI5 | Critical analysis of AI's contribution | E | Done | Section 6.7: the counts of 301 merged pull requests (labels, 701 findings by severity and decision, `fix` share), the agents' actions in Jira and SonarQube, and the team's reflection. Section 5.5 compares the agent-written code of RIA-93 with the human-written code by mutation score |
 | AI6 | Coordination of several agents | V | Done | Section 6.3: the agents are defined in [`.claude/agents/`](../../../.claude/agents/), first used for RIA-56 ([PR #35](https://github.com/TQS-RiaRide/RIARide/pull/35)), and the `Agent boundaries` CI check enforces their roles |
 | AI7 | Agents in the CI pipeline | V | Done | Section 6.6: [`ai-pr-summary.yml`](../../../.github/workflows/ai-pr-summary.yml) and [`ai-failure-triage.yml`](../../../.github/workflows/ai-failure-triage.yml) (RIA-140), running since the I3 release. Summary: [comment on PR #141](https://github.com/TQS-RiaRide/RIARide/pull/141#issuecomment-7436720371), which rates the change Medium risk because it changes the required `CI result` gate, and [comment on PR #148](https://github.com/TQS-RiaRide/RIARide/pull/148#issuecomment-7441352111). Triage: [comment on PR #128](https://github.com/TQS-RiaRide/RIARide/pull/128#issuecomment-7424110091) and [comment on PR #141](https://github.com/TQS-RiaRide/RIARide/pull/141#issuecomment-7437107598), which told a likely flaky Stripe test apart from an NVD outage; the flaky test is followed up in RIA-1089 (PR #142). The AI review job counts as AI3, not here |
 
@@ -630,42 +630,44 @@ All agent jobs have permission only to read the code and comment on pull request
 
 ### 6.7 Critical analysis of AI's contribution
 
-Data as of 18 December 2026: every pull request merged into `dev` (248, up to #302), counted with `gh pr list --state merged --base dev --label ...` and [`tools/ai-review-findings`](../../../tools/ai-review-findings/README.md). The labels and the findings tables are self-declared by the authors, so the numbers show how the team worked, not an independent measure of the AI's quality.
+Data as of 20 December 2026: every pull request merged into `dev` (301, up to #362), counted with `gh pr list --state merged --base dev --label ...` and [`tools/ai-review-findings`](../../../tools/ai-review-findings/README.md). The labels and the findings tables are self-declared by the authors, so the numbers show how the team worked, not an independent measure of the AI's quality.
 
 **Share of AI-produced changes.** The `AI label` check ([`ai-label.yml`](../../../.github/workflows/ai-label.yml)) is required on `dev` and `main`, so every merged pull request carries exactly one label.
 
 | Label | Pull requests | Share of all | Share of human-authored |
 |---|---|---|---|
-| `ai:none` | 71 (70 are Dependabot's) | 29 % | 1 of 178 |
-| `ai:assisted` | 159 | 64 % | 89 % |
-| `ai:generated` | 18 | 7 % | 10 % |
+| `ai:none` | 85 (82 are Dependabot's) | 28 % | 3 of 219 |
+| `ai:assisted` | 198 | 66 % | 90 % |
+| `ai:generated` | 18 | 6 % | 8 % |
 
-Nearly every change a person wrote had AI help (177 of 178). `ai:generated` is broader than the two stories of AI4: only [PR #35](https://github.com/TQS-RiaRide/RIARide/pull/35) and [PR #98](https://github.com/TQS-RiaRide/RIARide/pull/98) went through the full agent flow with a human checkpoint between steps (section 6.5). The other 16 used an agent to write the change, and [PR #206](https://github.com/TQS-RiaRide/RIARide/pull/206) is the recorded deviation (section 6.3). The label therefore says who wrote the code, not that the process of section 6.3 was followed.
+Nearly every change a person wrote had AI help (216 of 219). `ai:generated` is broader than the two stories of AI4: only [PR #35](https://github.com/TQS-RiaRide/RIARide/pull/35) and [PR #98](https://github.com/TQS-RiaRide/RIARide/pull/98) went through the full agent flow with a human checkpoint between steps (section 6.5). The other 16 used an agent to write the change, and [PR #206](https://github.com/TQS-RiaRide/RIARide/pull/206) is the recorded deviation (section 6.3). The label therefore says who wrote the code, not that the process of section 6.3 was followed.
 
-**AI review findings.** 612 findings in 112 of the 248 pull requests (the rest have no findings table, mostly Dependabot's).
+**AI review findings.** 701 findings in 142 of the 301 pull requests (the rest have no findings table, mostly Dependabot's).
 
 | Severity | Accepted | Accepted in part | Rejected | Deferred | Total |
 |---|---|---|---|---|---|
 | CRITICAL | 0 | 0 | 0 | 0 | 0 |
-| HIGH | 28 | 1 | 1 | 1 | 31 |
-| MEDIUM | 99 | 12 | 5 | 14 | 130 |
-| LOW | 128 | 7 | 43 | 27 | 205 |
-| UNRATED | 188 | 9 | 41 | 8 | 246 |
-| Total | 443 | 29 | 90 | 50 | 612 |
+| HIGH | 34 | 1 | 1 | 3 | 39 |
+| MEDIUM | 124 | 13 | 5 | 17 | 159 |
+| LOW | 155 | 7 | 48 | 46 | 256 |
+| UNRATED | 189 | 9 | 41 | 8 | 247 |
+| Total | 502 | 30 | 95 | 74 | 701 |
 
 What the numbers say:
 
-- The reviewer found no CRITICAL finding, and 31 HIGH ones. 29 of those 31 (94 %) were accepted in full or in part, and one was rejected. So a HIGH finding was almost always right, and the review caught real problems before the merge, such as the missing timeouts on the Keycloak clients (section 6.5).
-- The more minor the finding, the more often the team rejected it: 3 % of HIGH, 4 % of MEDIUM and 21 % of LOW. The LOW findings are where the review is noisy.
-- 246 findings (40 %) have no severity because they were recorded before the convention of section 3.2 was adopted, so they cannot be compared by severity.
-- By label: `ai:assisted` pull requests had 563 findings in 105 pull requests (78 % accepted in full or in part, 15 % rejected), and the 7 `ai:generated` pull requests with a table had 49 (69 % and 14 %), none of them HIGH. The `ai:generated` group is too small to compare.
+- The reviewer found no CRITICAL finding, and 39 HIGH ones. 35 of those 39 (90 %) were accepted in full or in part, one was rejected and three deferred. So a HIGH finding was almost always right, and the review caught real problems before the merge, such as the missing timeouts on the Keycloak clients (section 6.5).
+- The more minor the finding, the more often the team rejected it: 3 % of HIGH, 3 % of MEDIUM and 19 % of LOW. The LOW findings are where the review is noisy.
+- 247 findings (35 %) have no severity because they were recorded before the convention of section 3.2 was adopted, so they cannot be compared by severity.
+- By label: `ai:assisted` pull requests had 652 findings (76 % accepted in full or in part, 13 % rejected), and the 7 `ai:generated` pull requests with a table had 49 (69 % and 14 %), none of them HIGH. The `ai:generated` group is too small to compare.
 
-**Rework.** Titles starting with `fix` are 48 of the 248 merged pull requests: 42 of the 159 `ai:assisted` (26 %) and 6 of the 18 `ai:generated` (33 %). With 18 pull requests in one group this is too few to say that agent-generated changes need more rework, and a `fix` title does not say that the change it fixes was written by AI.
+**Rework.** Titles starting with `fix` are 59 of the 301 merged pull requests: 53 of the 198 `ai:assisted` (27 %) and 6 of the 18 `ai:generated` (33 %). With 18 pull requests in one group this is too few to say that agent-generated changes need more rework, and a `fix` title does not say that the change it fixes was written by AI.
 
 **Mutation score.** Section 5.5 compares the code an implementer agent wrote for RIA-93 with the human-written code of the same module: both reach the same PIT score where they have unit tests.
 
-**Still to count before the final tag** (these need the Jira and SonarQube dashboards, which this analysis does not read):
+**Agent actions in Jira and SonarQube.** Agents commented on stories RIA-174 and RIA-1116 with the pull request link and moved them to *In review* (section 6.4). No pull request had a quality gate failure that needed an agent fix, so no SonarQube fix by an agent needed human rework.
 
-- Jira bugs and follow-up pull requests that name the AI-labelled change they fix, and quality gate failures per label.
-- Fixes of SonarQube issues proposed by agents (section 6.4) and how many needed human rework.
-- What the team would do differently, written by the team at the last checkpoint: the analysis closes with that, and it is not drafted here because it is the team's own judgement.
+**What the team takes from it.** AI review helped most where it mattered. On [PR #98](https://github.com/TQS-RiaRide/RIARide/pull/98) the reviewer agent found that the Keycloak Admin API clients had no timeouts, a gap that guest sign-up shared, and both were fixed before the merge. It was also wrong at times: for the RIA-93 proposal it reported a route collision that Spring MVC does not have, and on [PR #35](https://github.com/TQS-RiaRide/RIARide/pull/35) it asked for a `Location` header pointing to a GET that did not exist. Both were rejected.
+
+The weakest point was the process, not the code. In [PR #206](https://github.com/TQS-RiaRide/RIARide/pull/206) one agent wrote the tests and then the implementation, with no human check between them (RIA-1142), so the `ai:generated` label says who wrote the code, not that the flow was followed.
+
+What we would do differently: settle the open business questions before any generation, as RIA-93 did after RIA-56, and check in CI that the test author's commits come before the implementer's, instead of relying on the label. Our trust in the result does not rest on who wrote the code: it rests on the gates every change must pass, and on mutation testing, which checks that the tests themselves catch errors.
