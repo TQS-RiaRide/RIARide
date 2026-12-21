@@ -64,9 +64,10 @@ public class FaultTicketService {
       vehicle = fleet.reportFault(vehicleCode);
     } catch (VehicleNotFoundException | VehicleRetiredException refused) {
       log.warn(
-          "Fault message {} for vehicle {} ignored: the vehicle is unknown or retired",
+          "Fault message {} for vehicle {} ignored: the vehicle is unknown or retired ({})",
           faultMessageId,
-          vehicleCode);
+          vehicleCode,
+          refused.getClass().getSimpleName());
       return Optional.empty();
     }
     // Another instance may have stored this message's ticket while this one waited for the bike's

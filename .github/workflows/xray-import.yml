@@ -132,18 +132,21 @@ jobs:
       # One JSON per report kind: the fields of the Test Execution it creates.
       # Xray Cloud takes the test environment only as a custom field, so the
       # branch is a label (ci-dev or ci-main) and part of the summary. The
-      # script adds the run label and the Test Plan.
+      # script adds the run label and the Test Plan. On main, XRAY_FIX_VERSION (the Jira version
+      # of the release, for example final_v1) becomes the fix version; it must exist in Jira, or
+      # Xray rejects the import. Empty or unset: no fix version.
       - name: Describe the Test Executions
         env:
           BRANCH: ${{ steps.run.outputs.branch }}
           SHA: ${{ steps.run.outputs.sha }}
           NUMBER: ${{ steps.run.outputs.number }}
           URL: ${{ steps.run.outputs.url }}
+          FIX_VERSION: ${{ vars.XRAY_FIX_VERSION }}
         run: |
           mkdir -p xray
           for kind in backend frontend simulator cucumber; do
             jq -n --arg kind "$kind" --arg branch "$BRANCH" --arg sha "$SHA" \
-              --arg number "$NUMBER" --arg url "$URL" '{
+              --arg number "$NUMBER" --arg url "$URL" --arg version "$FIX_VERSION" '{
                 fields: {
                   project: { key: "RIA" },
                   summary: "CI \($branch) #\($number), \($kind) (\($sha[0:7]))",
@@ -151,7 +154,9 @@ jobs:
                   issuetype: { name: "Test Execution" },
                   labels: ["ci-\($branch)", "ci-\($kind)"]
                 }
-              }' > "xray/$kind.json"
+              }
+              | if $branch == "main" and $version != ""
+                then .fields.fixVersions = [{ name: $version }] else . end' > "xray/$kind.json"
           done
 
       # Each import step runs even if an earlier one failed (!cancelled()), so

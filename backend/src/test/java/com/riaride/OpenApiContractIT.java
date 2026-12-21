@@ -35,7 +35,7 @@ class OpenApiContractIT {
   void shouldMatchTheCommittedContract() throws Exception {
     var served =
         JSON.readTree(
-            mvc.perform(get("/v3/api-docs"))
+            mvc.perform(get("/api/v1/docs"))
                 .andExpect(status().isOk())
                 .andReturn()
                 .getResponse()

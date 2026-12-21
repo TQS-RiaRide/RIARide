@@ -1,5 +1,12 @@
 {
   "title": "Backoffice do hotel",
+  "tabs": {
+    "tablist": "Secções",
+    "stays": "Estadias",
+    "kpis": "Indicadores",
+    "routes": "Rotas",
+    "settings": "Configurações"
+  },
   "stay": {
     "title": "Registar uma estadia",
     "guestName": "Nome do hóspede",

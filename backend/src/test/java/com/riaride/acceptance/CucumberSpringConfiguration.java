@@ -9,6 +9,7 @@ import dasniko.testcontainers.keycloak.KeycloakContainer;
 import io.cucumber.java.Before;
 import io.cucumber.spring.CucumberContextConfiguration;
 import io.restassured.RestAssured;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -27,6 +28,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @CucumberContextConfiguration
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import({TestClock.class, TechnicianDirectoryCalls.class})
+@AutoConfigureMetrics
 public class CucumberSpringConfiguration {
 
   static final String REALM = TestKeycloak.REALM;

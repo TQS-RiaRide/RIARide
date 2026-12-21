@@ -20,12 +20,12 @@ afterEach(() => {
 });
 
 async function rulesOfUse(backend?: Backend) {
-  await renderApp({ path: '/hotel', user: 'manager', backend });
+  await renderApp({ path: '/hotel?tab=settings', user: 'manager', backend });
   return screen.findByRole('region', { name: 'Rules of use' });
 }
 
 async function hubCapacity(user: CurrentUser | 'admin', backend?: Backend) {
-  await renderApp({ path: '/hotel', user, backend });
+  await renderApp({ path: '/hotel?tab=settings', user, backend });
   return screen.findByRole('region', { name: 'Hub capacity' });
 }
 

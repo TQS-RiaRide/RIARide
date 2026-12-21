@@ -34,7 +34,7 @@ function withKpis(kpis: Kpis | null, techMetrics: Backend['techMetrics'] | null 
 }
 
 async function kpiPanel(backend?: Backend) {
-  await renderApp({ path: '/hotel', user: 'manager', backend });
+  await renderApp({ path: '/hotel?tab=kpis', user: 'manager', backend });
   return screen.findByRole('region', { name: 'Service indicators' });
 }
 
@@ -152,7 +152,7 @@ describe('KpiPanel month', () => {
 
   async function panelWith(kpis: Backend['kpis'], name = 'Service indicators') {
     const backend = { ...createDemoBackend({ latencyMs: 0 }), kpis };
-    await renderApp({ path: '/hotel', user: 'manager', backend });
+    await renderApp({ path: '/hotel?tab=kpis', user: 'manager', backend });
     return screen.findByRole('region', { name });
   }
 

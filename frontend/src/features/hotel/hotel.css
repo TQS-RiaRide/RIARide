@@ -8,6 +8,16 @@
   margin-bottom: 0;
 }
 
+.hotel-section {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.hotel-settings-grid {
+  display: grid;
+  gap: var(--space-6);
+}
+
 .hotel-layout {
   display: grid;
   grid-template-columns: minmax(320px, 1fr) minmax(0, 1.3fr);

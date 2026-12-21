@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Toaster } from 'sonner';
 
 const TOAST = '[data-sonner-toast]';
@@ -17,6 +18,8 @@ function takeInformationToastsOutOfTabOrder(): void {
 
 /** The app's toasts: bottom centre, six seconds, with no Tab stop for a toast that has no action. */
 export default function AppToaster() {
+  const { t } = useTranslation('shell');
+
   useEffect(() => {
     takeInformationToastsOutOfTabOrder();
     const observer = new MutationObserver(takeInformationToastsOutOfTabOrder);
@@ -29,6 +32,7 @@ export default function AppToaster() {
   return (
     <Toaster
       position="bottom-center"
+      containerAriaLabel={t('notifications')}
       offset={{ bottom: 'calc(24px + env(safe-area-inset-bottom))' }}
       mobileOffset={{ bottom: 'calc(88px + env(safe-area-inset-bottom))' }}
       toastOptions={{ className: 'toast sq', duration: 6000 }}

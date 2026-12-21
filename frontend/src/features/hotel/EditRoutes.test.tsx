@@ -29,7 +29,7 @@ function demoWith(overrides: Partial<Backend>): Backend {
 }
 
 async function panelFor(user: 'manager' | 'admin', backend: Backend) {
-  await renderApp({ path: '/hotel', user, backend });
+  await renderApp({ path: '/hotel?tab=routes', user, backend });
   const panel = await screen.findByRole('region', { name: 'Suggested routes' });
   await within(panel).findAllByRole('option', { name: 'Marés Centro' });
   await within(panel).findByText(OWN);

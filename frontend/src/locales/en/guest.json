@@ -56,7 +56,8 @@
         "title": "Pass ended"
       }
     },
-    "loadError": "We could not load your pass."
+    "loadError": "We could not load your pass.",
+    "closedBody": "Your pass has ended. Buy a new one to ride again."
   },
   "buy": {
     "title": "Choose your pass",
@@ -93,6 +94,8 @@
     "bikes": "Bikes",
     "haveCode": "Use a bike code",
     "hubs": "Hubs",
+    "hubDocked_one": "{{count}} bike docked",
+    "hubDocked_other": "{{count}} bikes docked",
     "hubsError": "We could not load the hubs."
   },
   "start": {
@@ -204,7 +207,7 @@
     "depositStatus": {
       "HELD": "Held",
       "REFUNDED": "Refunded {{amount}}",
-      "WITHHELD": "Withheld",
+      "WITHHELD": "Withheld. Ask the front desk for the reason.",
       "REFUND_FAILED": "Refund failed"
     },
     "chargesError": "We could not load your charges.",
@@ -216,7 +219,9 @@
       "PENDING": "Being charged",
       "UNPAID": "Could not be charged to your card"
     },
-    "loadError": "We could not load your trips."
+    "loadError": "We could not load your trips.",
+    "overtimeBlocks_one": "{{count}} block of 15 minutes",
+    "overtimeBlocks_other": "{{count}} blocks of 15 minutes"
   },
   "map": {
     "title": "Map",
@@ -234,6 +239,8 @@
     "slots_one": "{{count}} free slot",
     "slots_other": "{{count}} free slots",
     "item": "{{name}} {{short}}",
+    "short_one": "{{bikes}} bike · {{slots}} free",
+    "short_other": "{{bikes}} bikes · {{slots}} free",
     "short": "{{bikes}} bikes · {{slots}} free",
     "kind": {
       "HOTEL": "Hotel",
@@ -253,7 +260,9 @@
     "noBikes": "No bikes to book at {{hub}} right now",
     "seeBikes": "See the bikes at {{hub}}",
     "notFound": "This route no longer exists.",
-    "loadError": "We could not load this route."
+    "loadError": "We could not load this route.",
+    "mapStop": "{{name}} #{{order}}",
+    "mapIncomplete": "Some stations on this route could not be shown on the map."
   },
   "problem": {
     "title": "Report a problem",

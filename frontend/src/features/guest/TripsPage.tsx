@@ -2,10 +2,10 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { PATHS } from '../../app/paths';
 import { useHubs, useMyPasses, useMyTrips } from '../../backend/queries';
-import type { OvertimeStatus, Trip, TripOvertime } from '../../backend/types';
+import type { OvertimeStatus, PassRecord, Trip, TripOvertime } from '../../backend/types';
 import LoadError from '../../components/ui/LoadError';
 import { EmptyState, Icon, Skeleton } from '../../components/ui/ui';
-import { formatClock, formatDateTime, formatMoney } from '../../lib/format';
+import { formatDateTime, formatDuration, formatMoney } from '../../lib/format';
 import './guest.css';
 import Pagination from '../../components/ui/Pagination';
 import PassCharges from './PassCharges';
@@ -32,6 +32,11 @@ const DEFAULT_CURRENCY = 'EUR';
 // trip that went over (RIA-88), and each pass bought with its deposit, closed passes included
 // (RIA-1140).
 export const TRIPS_PAGE_SIZE = 8;
+export const CHARGES_PAGE_SIZE = 6;
+
+type ChargeEntry =
+  | { kind: 'overtime'; key: string; trip: Trip; overtime: OwedOvertime }
+  | { kind: 'pass'; key: string; pass: PassRecord };
 
 export default function TripsPage() {
   const { t, i18n } = useTranslation('guest');
@@ -46,6 +51,20 @@ export default function TripsPage() {
     const overtime = overtimeOf(trip);
     return overtime ? [{ trip, overtime }] : [];
   });
+  const chargeEntries: ChargeEntry[] = [
+    ...overtimeCharges.map(({ trip, overtime }) => ({
+      kind: 'overtime' as const,
+      key: `overtime-${trip.id}`,
+      trip,
+      overtime,
+    })),
+    ...(passes.data ?? []).map((pass) => ({
+      kind: 'pass' as const,
+      key: `pass-${pass.id}`,
+      pass,
+    })),
+  ];
+  const chargesPage = usePagination(chargeEntries, CHARGES_PAGE_SIZE);
   const money = (cents: number) => formatMoney(cents, currency, i18n.language);
 
   return (
@@ -100,7 +119,7 @@ export default function TripsPage() {
                     </span>
                   </span>
                   <span className="num history-value">
-                    {seconds === null ? '—' : formatClock(seconds)}
+                    {seconds === null ? '—' : formatDuration(seconds / 60, i18n.language)}
                   </span>
                   <Icon name="chevron" size={16} />
                 </Link>
@@ -126,23 +145,25 @@ export default function TripsPage() {
           <LoadError message={t('trips.chargesError')} onRetry={() => void passes.refetch()} />
         )}
         <ul className="history sq">
-          {overtimeCharges.map(({ trip, overtime }) => (
-            <li key={`overtime-${trip.id}`} className="history-row">
-              <span className="history-main">
-                <span className="history-title">
-                  {t('trips.overtimeCharge', { vehicle: trip.vehicleCode })}
+          {chargesPage.items.map((entry) =>
+            entry.kind === 'overtime' ? (
+              <li key={entry.key} className="history-row">
+                <span className="history-main">
+                  <span className="history-title">
+                    {t('trips.overtimeCharge', { vehicle: entry.trip.vehicleCode })}
+                  </span>
+                  <span className="history-sub">
+                    {formatDateTime(entry.trip.endedAt ?? entry.trip.requestedAt, i18n.language)} ·{' '}
+                    {t(`trips.overtimeStatus.${entry.overtime.status}`)} ·{' '}
+                    {t('trips.overtimeBlocks', { count: entry.overtime.blocks })}
+                  </span>
                 </span>
-                <span className="history-sub">
-                  {formatDateTime(trip.endedAt ?? trip.requestedAt, i18n.language)} ·{' '}
-                  {t(`trips.overtimeStatus.${overtime.status}`)}
-                </span>
-              </span>
-              <span className="num history-value">{money(overtime.amountCents)}</span>
-            </li>
-          ))}
-          {passes.data?.map((pass) => (
-            <PassCharges key={pass.id} pass={pass} />
-          ))}
+                <span className="num history-value">{money(entry.overtime.amountCents)}</span>
+              </li>
+            ) : (
+              <PassCharges key={entry.key} pass={entry.pass} />
+            ),
+          )}
           {trips.isSuccess &&
             passes.isSuccess &&
             passes.data.length === 0 &&
@@ -152,6 +173,13 @@ export default function TripsPage() {
               </li>
             )}
         </ul>
+        <Pagination
+          page={chargesPage.page}
+          total={chargesPage.total}
+          pageSize={CHARGES_PAGE_SIZE}
+          onChange={chargesPage.setPage}
+          label={t('trips.charges')}
+        />
       </section>
     </div>
   );

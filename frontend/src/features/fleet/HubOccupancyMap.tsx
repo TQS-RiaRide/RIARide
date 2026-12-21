@@ -43,10 +43,12 @@ export default function HubOccupancyMap({
           capacity: hub.capacity,
         }),
         content: (
-          <span className="hubmap-text">
-            {hub.name} <br />
-            {hub.dockedBikes}/{hub.capacity}
-          </span>
+          <>
+            <span className="hubmap-text">{hub.name}</span>{' '}
+            <span className="hubmap-meta">
+              {hub.dockedBikes}/{hub.capacity}
+            </span>
+          </>
         ),
       },
     ];

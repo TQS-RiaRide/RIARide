@@ -1,6 +1,7 @@
 # 5. API for developers
 
 This chapter is for developers who want to call the RiaRide API. All endpoints are under /api/v1 and are organized around resources: stays, guests, passes, hubs, vehicles, reservations, trips, tickets, routes and KPIs.
+The API is versioned under `/api/v1` and organized around resources (stays, guests, passes, hubs, vehicles, reservations, trips, tickets, routes, KPIs). Its OpenAPI document is served by the backend at `/api/v1/docs` (YAML at `/api/v1/docs.yaml`), and Swagger UI at `/api/v1/swagger-ui.html` (locally, `http://localhost:8080/api/v1/swagger-ui.html`); both are public, and calling an endpoint from Swagger UI needs a Keycloak access token (Authorize), except guest sign-up. `API_DOCS_ENABLED=false` turns both off. `OpenApiDocumentationIT` fails when an endpoint is missing from the document. Errors use RFC 9457 Problem Details, and a 400 names each invalid field in `invalid-params`. Before the check-in day of the guest's stay, sign-up, pass purchase, booking and trip start answer 422 `Stay not started`, with the date in `checkIn` (BR1).
 
 The full OpenAPI document is served at /api/v1/docs (YAML at /api/v1/docs.yaml) and Swagger UI at /api/v1/swagger-ui.html. Both are public. The document describes the behaviour, fields and error answers of each endpoint; this chapter only lists the endpoints.
 

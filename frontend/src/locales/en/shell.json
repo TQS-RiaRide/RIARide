@@ -1,5 +1,6 @@
 {
   "skip": "Skip to content",
+  "notifications": "Notifications",
   "search": "Search or run a command",
   "logOut": "Log out",
   "account": "Your account",
@@ -33,5 +34,6 @@
     "body": "The link may be old, or the address has a typo.",
     "home": "Go to the start"
   },
-  "demo": "Demo"
+  "demo": "Demo",
+  "staging": "Staging"
 }

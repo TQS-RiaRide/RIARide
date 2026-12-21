@@ -193,15 +193,11 @@ services:
     # never pass and blocked every staging deploy. Alloy retries its pushes until Loki is ready.
 
   alloy:
-    # Reads the logs of this Compose project's containers from Docker and sends them to Loki,
-    # labelled with their service (RIA-175).
+    # Reads the logs of the RiaRide Compose projects' containers from Docker and sends them to
+    # Loki, labelled with their service and environment (RIA-175).
     profiles: [monitoring]
     image: grafana/alloy:v1.23.0
     command: ["run", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
-    environment:
-      # The Compose project whose containers' logs are collected: the deployed stacks are
-      # riaride-staging and riaride-production (infra/deploy/lib.sh).
-      COMPOSE_PROJECT: ${COMPOSE_PROJECT:-riaride}
     volumes:
       - ./monitoring/alloy.alloy:/etc/alloy/config.alloy:ro
     depends_on:

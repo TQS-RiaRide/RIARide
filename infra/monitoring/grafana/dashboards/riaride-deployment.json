@@ -17,6 +17,25 @@
   "templating": {
     "list": [
       {
+        "name": "environment",
+        "label": "Environment",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": {
+          "query": "label_values(up{job=\"riaride-backend\"}, environment)",
+          "refId": "environment"
+        },
+        "definition": "label_values(up{job=\"riaride-backend\"}, environment)",
+        "refresh": 1,
+        "sort": 1,
+        "multi": false,
+        "includeAll": false,
+        "options": []
+      },
+      {
         "name": "level",
         "label": "Level",
         "type": "custom",
@@ -96,7 +115,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(up{job=\"riaride-backend\"})",
+          "expr": "max(up{job=\"riaride-backend\", environment=\"$environment\"})",
           "legendFormat": "backend",
           "instant": true
         }
@@ -184,7 +203,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (component) (riaride_health_up{job=\"riaride-backend\"})",
+          "expr": "max by (component) (riaride_health_up{job=\"riaride-backend\", environment=\"$environment\"})",
           "legendFormat": "{{component}}",
           "instant": true
         }
@@ -285,7 +304,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (uri) (rate(http_server_requests_seconds_count{job=\"riaride-backend\", uri!~\"/actuator.*\"}[1m]))",
+          "expr": "sum by (uri) (rate(http_server_requests_seconds_count{job=\"riaride-backend\", uri!~\"/actuator.*\", environment=\"$environment\"}[1m]))",
           "legendFormat": "{{uri}}"
         },
         {
@@ -294,7 +313,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(http_server_requests_seconds_count{job=\"riaride-backend\", uri!~\"/actuator.*\"}[1m]))",
+          "expr": "sum(rate(http_server_requests_seconds_count{job=\"riaride-backend\", uri!~\"/actuator.*\", environment=\"$environment\"}[1m]))",
           "legendFormat": "total"
         }
       ],
@@ -340,7 +359,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job=\"riaride-backend\", uri!~\"/actuator.*\"}[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job=\"riaride-backend\", uri!~\"/actuator.*\", environment=\"$environment\"}[5m])))",
           "legendFormat": "all endpoints"
         },
         {
@@ -349,7 +368,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, method, uri) (rate(http_server_requests_seconds_bucket{job=\"riaride-backend\", uri!~\"/actuator.*\"}[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le, method, uri) (rate(http_server_requests_seconds_bucket{job=\"riaride-backend\", uri!~\"/actuator.*\", environment=\"$environment\"}[5m])))",
           "legendFormat": "{{method}} {{uri}}"
         }
       ],
@@ -395,7 +414,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(http_server_requests_seconds_count{job=\"riaride-backend\", uri!~\"/actuator.*\", status=~\"5..\"}[1m])) / sum(rate(http_server_requests_seconds_count{job=\"riaride-backend\", uri!~\"/actuator.*\"}[1m]))",
+          "expr": "sum(rate(http_server_requests_seconds_count{job=\"riaride-backend\", uri!~\"/actuator.*\", status=~\"5..\", environment=\"$environment\"}[1m])) / sum(rate(http_server_requests_seconds_count{job=\"riaride-backend\", uri!~\"/actuator.*\", environment=\"$environment\"}[1m]))",
           "legendFormat": "5xx share"
         }
       ],
@@ -458,7 +477,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (method, uri, status) (rate(http_server_requests_seconds_count{job=\"riaride-backend\", uri!~\"/actuator.*\", status=~\"5..\"}[1m]))",
+          "expr": "sum by (method, uri, status) (rate(http_server_requests_seconds_count{job=\"riaride-backend\", uri!~\"/actuator.*\", status=~\"5..\", environment=\"$environment\"}[1m]))",
           "legendFormat": "{{status}} {{method}} {{uri}}"
         }
       ],
@@ -517,7 +536,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(jvm_memory_used_bytes{job=\"riaride-backend\", area=\"heap\"})",
+          "expr": "sum(jvm_memory_used_bytes{job=\"riaride-backend\", area=\"heap\", environment=\"$environment\"})",
           "legendFormat": "heap used"
         },
         {
@@ -526,7 +545,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(jvm_memory_max_bytes{job=\"riaride-backend\", area=\"heap\"})",
+          "expr": "sum(jvm_memory_max_bytes{job=\"riaride-backend\", area=\"heap\", environment=\"$environment\"})",
           "legendFormat": "heap max"
         },
         {
@@ -535,7 +554,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(jvm_memory_used_bytes{job=\"riaride-backend\", area=\"nonheap\"})",
+          "expr": "sum(jvm_memory_used_bytes{job=\"riaride-backend\", area=\"nonheap\", environment=\"$environment\"})",
           "legendFormat": "non-heap used"
         }
       ],
@@ -581,7 +600,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(process_cpu_usage{job=\"riaride-backend\"})",
+          "expr": "max(process_cpu_usage{job=\"riaride-backend\", environment=\"$environment\"})",
           "legendFormat": "backend process"
         },
         {
@@ -590,7 +609,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(system_cpu_usage{job=\"riaride-backend\"})",
+          "expr": "max(system_cpu_usage{job=\"riaride-backend\", environment=\"$environment\"})",
           "legendFormat": "container"
         }
       ],
@@ -638,7 +657,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(hikaricp_connections_active{job=\"riaride-backend\"})",
+          "expr": "sum(hikaricp_connections_active{job=\"riaride-backend\", environment=\"$environment\"})",
           "legendFormat": "active"
         },
         {
@@ -647,7 +666,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(hikaricp_connections_idle{job=\"riaride-backend\"})",
+          "expr": "sum(hikaricp_connections_idle{job=\"riaride-backend\", environment=\"$environment\"})",
           "legendFormat": "idle"
         },
         {
@@ -656,7 +675,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(hikaricp_connections_pending{job=\"riaride-backend\"})",
+          "expr": "sum(hikaricp_connections_pending{job=\"riaride-backend\", environment=\"$environment\"})",
           "legendFormat": "waiting for a connection"
         }
       ],
@@ -702,7 +721,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(jvm_threads_live_threads{job=\"riaride-backend\"})",
+          "expr": "sum(jvm_threads_live_threads{job=\"riaride-backend\", environment=\"$environment\"})",
           "legendFormat": "live threads"
         },
         {
@@ -711,7 +730,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(jvm_gc_pause_seconds_sum{job=\"riaride-backend\"}[1m]))",
+          "expr": "sum(rate(jvm_gc_pause_seconds_sum{job=\"riaride-backend\", environment=\"$environment\"}[1m]))",
           "legendFormat": "GC pause (s per s)"
         }
       ],
@@ -757,7 +776,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(process_uptime_seconds{job=\"riaride-backend\"})",
+          "expr": "max(process_uptime_seconds{job=\"riaride-backend\", environment=\"$environment\"})",
           "legendFormat": "uptime"
         }
       ],
@@ -816,7 +835,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{service=\"backend\", level=~\"$level\"} | traceId=~\"${traceId:raw}.*\""
+          "expr": "{service=\"backend\", environment=\"$environment\", level=~\"$level\"} | traceId=~\"${traceId:raw}.*\""
         }
       ],
       "options": {

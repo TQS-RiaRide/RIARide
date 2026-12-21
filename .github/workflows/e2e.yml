@@ -195,16 +195,20 @@ jobs:
           XRAY_CLIENT_ID: ${{ secrets.XRAY_CLIENT_ID }}
           XRAY_CLIENT_SECRET: ${{ secrets.XRAY_CLIENT_SECRET }}
           XRAY_TEST_PLAN_KEY: ${{ vars.XRAY_TEST_PLAN_KEY }}
+          FIX_VERSION: ${{ vars.XRAY_FIX_VERSION }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        # Sent once, labelled with this run and attempt, as in the Xray import workflow.
+        # Sent once, labelled with this run and attempt, and with the release's fix version
+        # (XRAY_FIX_VERSION, if set), as in the Xray import workflow.
         run: |
-          jq -n --arg number "$GITHUB_RUN_NUMBER" --arg sha "$GITHUB_SHA" --arg url "$RUN_URL" '{
+          jq -n --arg number "$GITHUB_RUN_NUMBER" --arg sha "$GITHUB_SHA" --arg url "$RUN_URL" \
+            --arg version "$FIX_VERSION" '{
             fields: {
               summary: "E2E main #\($number) (\($sha[0:7]))",
               description: "Results of the Playwright tests of run #\($number) on main, commit \($sha): \($url)",
               labels: ["ci-main", "ci-e2e"]
             }
-          }' > "$RUNNER_TEMP/xray-e2e.json"
+          }
+          | if $version != "" then .fields.fixVersions = [{ name: $version }] else . end' > "$RUNNER_TEMP/xray-e2e.json"
           python3 tools/xray-import/xray_import.py --format junit \
             --results 'e2e/test-results/junit-*.xml' --info "$RUNNER_TEMP/xray-e2e.json" \
             --project RIA --test-plan "$XRAY_TEST_PLAN_KEY" \
