@@ -53,6 +53,8 @@ test.describe('Ticket cycle from fault to a bookable bike @RIA-92', { annotation
       const technicianContext = await browser.newContext();
       const technicianPage = await technicianContext.newPage();
       await logIn(technicianPage, TECHNICIAN);
+      await technicianPage.getByRole('link', { name: 'Maintenance tickets' }).click();
+      await pageListing(technicianPage.getByRole('region', { name: 'My open tickets' }), code);
       await technicianPage.getByRole('button', { name: `Close ticket for ${code}` }).click();
       await technicianPage.getByRole('button', { name: 'Confirm close' }).click();
       await expect(technicianPage.getByRole('status').filter({ hasText: 'closed' })).toContainText(
