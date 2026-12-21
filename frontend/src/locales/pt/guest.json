@@ -56,7 +56,8 @@
         "title": "Passe terminado"
       }
     },
-    "loadError": "Não foi possível carregar o seu passe."
+    "loadError": "Não foi possível carregar o seu passe.",
+    "closedBody": "O seu passe terminou. Compre um novo para voltar a andar."
   },
   "buy": {
     "title": "Escolha o seu passe",
@@ -206,7 +207,7 @@
     "depositStatus": {
       "HELD": "Retida",
       "REFUNDED": "Devolvida {{amount}}",
-      "WITHHELD": "Não devolvida",
+      "WITHHELD": "Não devolvida. Peça o motivo na receção.",
       "REFUND_FAILED": "A devolução falhou"
     },
     "chargesError": "Não foi possível carregar os seus pagamentos.",
@@ -218,7 +219,9 @@
       "PENDING": "A ser cobrado",
       "UNPAID": "Não foi possível cobrar ao cartão"
     },
-    "loadError": "Não foi possível carregar as suas viagens."
+    "loadError": "Não foi possível carregar as suas viagens.",
+    "overtimeBlocks_one": "{{count}} bloco de 15 minutos",
+    "overtimeBlocks_other": "{{count}} blocos de 15 minutos"
   },
   "map": {
     "title": "Mapa",

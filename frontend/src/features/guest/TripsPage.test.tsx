@@ -30,7 +30,9 @@ describe('TripsPage', () => {
     const links = await within(section('Trips')).findAllByRole('link');
     expect(links).toHaveLength(2);
     expect(links[0]).toHaveTextContent('EB-520 → Marés Praia');
-    expect(links[0]).toHaveTextContent('1:24:00');
+    // A screen reader reads a bare clock as a number, so the duration carries its units.
+    expect(links[0]).toHaveTextContent('1h 24m');
+    expect(links[0]).not.toHaveTextContent('1:24:00');
     expect(links[0]).toHaveAttribute('href', '/guest/trips/trip-past-2');
     expect(links[1]).toHaveTextContent('EB-405 → Centro Histórico');
     expect(links[1]).not.toHaveTextContent('Ended');
@@ -114,7 +116,7 @@ describe('TripsPage', () => {
     expect(links[1]).not.toHaveTextContent('Overtime');
     const charges = section('Charges');
     expect(within(charges).getByText('Overtime, bike EB-302')).toBeInTheDocument();
-    expect(within(charges).getByText(/Charged$/)).toBeInTheDocument();
+    expect(within(charges).getByText(/Charged · 2 blocks of 15 minutes$/)).toBeInTheDocument();
     expect(within(charges).getByText('€4.00')).toBeInTheDocument();
     expect(within(charges).getByText('Stay pass')).toBeInTheDocument();
   });
@@ -134,8 +136,8 @@ describe('TripsPage', () => {
   });
 
   it.each([
-    ['PENDING', /Being charged$/],
-    ['UNPAID', /Could not be charged to your card$/],
+    ['PENDING', /Being charged · 2 blocks of 15 minutes$/],
+    ['UNPAID', /Could not be charged to your card · 2 blocks of 15 minutes$/],
   ] as const)('says when overtime is %s', async (status, label) => {
     const backend: Backend = {
       ...createDemoBackend({ latencyMs: 0 }),
@@ -349,7 +351,7 @@ describe('TripsPage closed passes', () => {
 
   it.each([
     ['HELD', 'Held'],
-    ['WITHHELD', 'Withheld'],
+    ['WITHHELD', 'Withheld. Ask the front desk for the reason.'],
     ['REFUND_FAILED', 'Refund failed'],
   ] as const)('says when the deposit of an ended pass is %s', async (depositStatus, label) => {
     const charges = await renderWithPasses([
