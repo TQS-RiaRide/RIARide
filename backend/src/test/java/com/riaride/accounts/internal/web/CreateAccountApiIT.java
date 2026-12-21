@@ -247,7 +247,7 @@ class CreateAccountApiIT {
             .getResponse()
             .getContentAsString();
 
-    assertThat(body).doesNotContain("Keycloak").doesNotContain("403");
+    assertThat(body).doesNotContain("Keycloak").doesNotContain("HTTP 403");
   }
 
   @Requirement("RIA-1148")

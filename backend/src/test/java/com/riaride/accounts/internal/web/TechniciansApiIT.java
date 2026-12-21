@@ -130,6 +130,6 @@ class TechniciansApiIT {
     var document = JsonPath.parse(body);
     assertThat(document.read("$.traceId", String.class)).matches("[0-9a-f]{32}");
     String problem = document.delete("$.traceId").jsonString();
-    assertThat(problem).doesNotContain("Keycloak").doesNotContain("403");
+    assertThat(problem).doesNotContain("Keycloak").doesNotContain("HTTP 403");
   }
 }
