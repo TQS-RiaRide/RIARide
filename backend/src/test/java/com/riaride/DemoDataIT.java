@@ -488,6 +488,32 @@ class DemoDataIT {
     });
   }
 
+  // RIA-3832: a stack loaded before the ids carried the month holds last month's tickets and guests
+  // under the older ids; applying the seed must not add them a second time.
+  @Test
+  void shouldNotAddLastMonthAgainWhenItWasLoadedUnderOlderIds() {
+    rollingBack(() -> {
+      jdbc.execute("set local session_replication_role = replica");
+      jdbc.update(
+          """
+          update maintenance_ticket set id = md5('legacy-ticket:' || id)::uuid
+          where status = 'CLOSED' and opened_at >= %s and opened_at < %s
+          """
+              .formatted(LAST_MONTH, THIS_MONTH));
+      jdbc.update(
+          """
+          update guest set id = md5('riaride-demo:guest:' || substring(email from 'past(\\d+)\\.'))::uuid
+          where email like 'guest.past%'
+          """);
+      jdbc.execute("set local session_replication_role = origin");
+      Map<String, Integer> before = rowCounts();
+
+      new DemoDataRefresher(jdbc).refresh();
+
+      assertThat(rowCounts()).isEqualTo(before);
+    });
+  }
+
   // Runs the steps in a transaction that is rolled back, so the other tests see the loaded data.
   private void rollingBack(ThrowingCallable steps) {
     new TransactionTemplate(new DataSourceTransactionManager(dataSource))
