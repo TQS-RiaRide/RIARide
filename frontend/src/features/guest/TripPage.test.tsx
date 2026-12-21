@@ -290,12 +290,12 @@ describe('TripPage', () => {
       expect(await screen.findByText('Not started')).toBeInTheDocument();
 
       fireEvent.click(await screen.findByRole('button', { name: 'Unlock EB-101' }));
-      expect(await screen.findByRole('heading', { level: 1, name: /Unlocking/ })).toBeInTheDocument();
+      expect(
+        await screen.findByRole('heading', { level: 1, name: /Unlocking/ }),
+      ).toBeInTheDocument();
       riding = true;
       await vi.advanceTimersByTimeAsync(1100);
-      expect(
-        await screen.findByRole('heading', { level: 1, name: /Riding/ }),
-      ).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { level: 1, name: /Riding/ })).toBeInTheDocument();
       fireEvent.click(screen.getByRole('link', { name: 'Back to bikes' }));
 
       expect(await screen.findByText('Active')).toBeInTheDocument();
