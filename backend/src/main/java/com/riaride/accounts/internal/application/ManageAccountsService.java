@@ -2,7 +2,9 @@ package com.riaride.accounts.internal.application;
 
 import com.riaride.accounts.HotelDirectory;
 import com.riaride.accounts.internal.domain.AccountAdministrationPolicy;
+import com.riaride.accounts.internal.domain.GuestCannotBeStaffException;
 import com.riaride.accounts.internal.domain.InvalidManagedHotelException;
+import com.riaride.accounts.internal.domain.NotActiveAdminException;
 import com.riaride.accounts.internal.domain.Role;
 import com.riaride.accounts.internal.domain.TemporaryPasswordGenerator;
 import java.util.EnumSet;
@@ -39,6 +41,7 @@ public class ManageAccountsService {
 
   /** Creates an account with a new temporary password, which is returned here and kept nowhere. */
   public CreatedAccount create(String actorId, NewAccountCommand command) {
+    requireActiveAdmin(actorId);
     AccountAdministrationPolicy.checkNewAccount(command.role(), command.hotelId());
     requireKnownHotel(command.hotelId());
     var password = passwords.next();
@@ -62,17 +65,42 @@ public class ManageAccountsService {
     }
   }
 
+  // The token says who the caller was when it was issued; the identity provider says what they are
+  // now. A demoted or deactivated admin is refused at once, not when the token expires (RIA-4181).
+  // Because the caller is an active admin and never the target of a removal (the policy refuses
+  // that), sequential calls cannot remove the last active admin (concurrent demotions are not
+  // serialized).
+  private void requireActiveAdmin(String actorId) {
+    var isActiveAdmin =
+        directory
+            .find(actorId)
+            .filter(actor -> actor.active() && actor.roles().contains(Role.ADMIN))
+            .isPresent();
+    if (!isActiveAdmin) {
+      throw new NotActiveAdminException();
+    }
+  }
+
   /** Lists the accounts that match the search text, in pages of max from first. */
-  public List<Account> list(String search, int first, int max) {
+  public List<Account> list(String actorId, String search, int first, int max) {
+    requireActiveAdmin(actorId);
     return directory.search(search, first, max);
   }
 
   /** Sets the staff roles of an account as requested and returns the account as it is now. */
   public Account changeRoles(String actorId, String targetId, Set<Role> requestedRoles) {
+    requireActiveAdmin(actorId);
     var account = directory.find(targetId).orElseThrow(AccountNotFoundException::new);
     var change =
         AccountAdministrationPolicy.planRoleChange(
             actorId, targetId, account.roles(), requestedRoles);
+    if (account.roles().contains(Role.GUEST)) {
+      change.toAdd().stream()
+          .findFirst()
+          .ifPresent(role -> {
+            throw new GuestCannotBeStaffException(role);
+          });
+    }
     if (change.isEmpty()) {
       return account;
     }
@@ -86,6 +114,7 @@ public class ManageAccountsService {
 
   /** Deactivates or reactivates an account and returns the account as it is now. */
   public Account changeStatus(String actorId, String targetId, boolean active) {
+    requireActiveAdmin(actorId);
     AccountAdministrationPolicy.checkStatusChange(actorId, targetId, active);
     var account = directory.find(targetId).orElseThrow(AccountNotFoundException::new);
     directory.setActive(targetId, active);

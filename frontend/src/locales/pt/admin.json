@@ -28,7 +28,10 @@
     "deactivate": "Desativar",
     "confirmDeactivate": "Confirmar desativação",
     "cancel": "Cancelar",
-    "reactivate": "Reativar"
+    "reactivate": "Reativar",
+    "deactivateNamed": "Desativar {{name}}",
+    "reactivateNamed": "Reativar {{name}}",
+    "confirmAdmin": "Confirmar atribuição de administrador"
   },
   "saved": {
     "roles": "Perfis de {{name}} guardados. Aplicam-se no próximo início de sessão.",
@@ -49,7 +52,9 @@
     "notAssignable": "Este perfil não pode ser atribuído aqui.",
     "unavailable": "Não é possível alterar as contas agora. Tente novamente daqui a pouco.",
     "sessionExpired": "A sua sessão expirou. Inicie sessão novamente.",
-    "unexpected": "Não foi possível guardar a alteração. Tente novamente."
+    "unexpected": "Não foi possível guardar a alteração. Tente novamente.",
+    "guestAccount": "Uma conta de hóspede não pode ter um perfil de staff.",
+    "notAdmin": "Já não é administrador ativo. Inicie sessão novamente."
   },
   "create": {
     "open": "Nova conta",
@@ -71,5 +76,6 @@
       "duplicate": "Já existe uma conta com este email.",
       "invalid": "Verifique o nome e o email e tente novamente."
     }
-  }
+  },
+  "guestNoStaff": "Uma conta de hóspede não pode ter um perfil de staff."
 }

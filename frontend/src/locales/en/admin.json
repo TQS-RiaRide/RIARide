@@ -28,7 +28,10 @@
     "deactivate": "Deactivate",
     "confirmDeactivate": "Confirm deactivation",
     "cancel": "Cancel",
-    "reactivate": "Reactivate"
+    "reactivate": "Reactivate",
+    "deactivateNamed": "Deactivate {{name}}",
+    "reactivateNamed": "Reactivate {{name}}",
+    "confirmAdmin": "Confirm giving admin"
   },
   "saved": {
     "roles": "Roles of {{name}} saved. They apply at their next login.",
@@ -49,7 +52,9 @@
     "notAssignable": "This role cannot be given here.",
     "unavailable": "Accounts cannot be changed right now. Try again in a moment.",
     "sessionExpired": "Your session has expired. Log in again.",
-    "unexpected": "The change could not be saved. Try again."
+    "unexpected": "The change could not be saved. Try again.",
+    "guestAccount": "A guest account cannot be given a staff role.",
+    "notAdmin": "You are no longer an active admin. Log in again."
   },
   "create": {
     "open": "New account",
@@ -71,5 +76,6 @@
       "duplicate": "An account with this email already exists.",
       "invalid": "Check the name and the email, then try again."
     }
-  }
+  },
+  "guestNoStaff": "A guest account cannot be given a staff role."
 }

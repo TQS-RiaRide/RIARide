@@ -3,8 +3,9 @@ package com.riaride.accounts.internal.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
@@ -16,6 +17,7 @@ import com.riaride.accounts.internal.domain.RoleNotAssignableException;
 import com.riaride.accounts.internal.domain.TemporaryPasswordGenerator;
 import java.security.SecureRandom;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -36,6 +38,10 @@ class CreateAccountServiceTest {
   @Mock private HotelDirectory hotels;
 
   private ManageAccountsService service() {
+    lenient()
+        .when(directory.find(ADMIN_ID))
+        .thenReturn(
+            Optional.of(new Account(ADMIN_ID, "ana", "Ana Admin", null, true, Set.of(Role.ADMIN))));
     return new ManageAccountsService(
         directory, hotels, new TemporaryPasswordGenerator(new SecureRandom()));
   }
@@ -111,7 +117,8 @@ class CreateAccountServiceTest {
 
     assertThatThrownBy(() -> service().create(ADMIN_ID, command))
         .isInstanceOf(InvalidManagedHotelException.class);
-    verifyNoInteractions(directory);
+    verify(directory).find(ADMIN_ID);
+    verifyNoMoreInteractions(directory);
   }
 
   @Requirement("RIA-1148")
@@ -121,6 +128,7 @@ class CreateAccountServiceTest {
 
     assertThatThrownBy(() -> service().create(ADMIN_ID, command))
         .isInstanceOf(RoleNotAssignableException.class);
-    verifyNoInteractions(directory);
+    verify(directory).find(ADMIN_ID);
+    verifyNoMoreInteractions(directory);
   }
 }

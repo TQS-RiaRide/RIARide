@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ASSIGNABLE_ROLES, type Account, type AccountRole } from '../../backend/types';
 import { Button, Skeleton } from '../../components/ui/ui';
 
 // 'status': the status button shown once the platform has answered a status change.
-type FocusTarget = 'deactivate' | 'confirm' | 'status';
+type FocusTarget = 'deactivate' | 'confirm' | 'status' | 'adminBox' | 'adminConfirm';
 
 interface AccountRowProps {
   account: Account;
@@ -27,7 +27,12 @@ export default function AccountRow({
   onSetActive,
 }: AccountRowProps) {
   const { t } = useTranslation('admin');
+  const guestNoteId = useId();
   const [confirming, setConfirming] = useState(false);
+  // Giving the admin role is asked to be confirmed, as deactivation is (RIA-4186).
+  const [confirmingAdmin, setConfirmingAdmin] = useState(false);
+  const adminBox = useRef<HTMLInputElement>(null);
+  const adminConfirm = useRef<HTMLButtonElement>(null);
   // Pressing a status button unmounts it, so the button that replaces it takes the keyboard focus
   // (WCAG 2.4.3). After a status change the focus goes, once the platform has answered, to the
   // status button then shown: "Reactivate" on success, "Deactivate" again on failure. Nothing
@@ -42,9 +47,16 @@ export default function AccountRow({
   useEffect(() => {
     const target = focusNext.current;
     if (!target) return;
-    const button = (
-      target === 'status' ? buttons[account.active ? 'deactivate' : 'reactivate'] : buttons[target]
-    ).current;
+    let button: HTMLElement | null;
+    if (target === 'adminBox') button = adminBox.current;
+    else if (target === 'adminConfirm') button = adminConfirm.current;
+    else {
+      button = (
+        target === 'status'
+          ? buttons[account.active ? 'deactivate' : 'reactivate']
+          : buttons[target]
+      ).current;
+    }
     if (button) {
       focusNext.current = null;
       button.focus();
@@ -54,6 +66,21 @@ export default function AccountRow({
     focusNext.current = next;
     setConfirming(show);
   };
+  const showAdminConfirmation = (show: boolean, next: FocusTarget | null) => {
+    focusNext.current = next;
+    setConfirmingAdmin(show);
+  };
+  const changeRole = (role: AccountRole, checked: boolean) => {
+    // While a change is saved the boxes stay enabled, so the keyboard focus is not lost; a second
+    // change waits for the answer (RIA-4185).
+    if (pending) return;
+    if (role === 'ADMIN' && checked) {
+      showAdminConfirmation(true, 'adminConfirm');
+      return;
+    }
+    onToggleRole(account, role, checked);
+  };
+  const isGuest = account.roles.includes('GUEST');
   const setActive = (active: boolean) => {
     onSetActive(account, active, () => {
       focusNext.current = 'status';
@@ -76,19 +103,50 @@ export default function AccountRow({
         </span>
       </th>
       <td>
-        <fieldset className="account-roles" disabled={pending}>
+        <fieldset className="account-roles">
           <legend className="visually-hidden">{t('rolesOf', { name: account.name })}</legend>
           {ASSIGNABLE_ROLES.map((role) => (
             <label key={role} className="account-role">
               <input
                 type="checkbox"
+                ref={role === 'ADMIN' ? adminBox : undefined}
                 checked={account.roles.includes(role)}
-                disabled={isSelf && role === 'ADMIN'}
-                onChange={(event) => onToggleRole(account, role, event.target.checked)}
+                disabled={
+                  (isSelf && role === 'ADMIN') || (isGuest && !account.roles.includes(role))
+                }
+                aria-describedby={isGuest ? guestNoteId : undefined}
+                onChange={(event) => changeRole(role, event.target.checked)}
               />
               {t(`roles.${role}`)}
             </label>
           ))}
+          {isGuest && (
+            <span id={guestNoteId} className="visually-hidden">
+              {t('guestNoStaff')}
+            </span>
+          )}
+          {confirmingAdmin && (
+            <>
+              <Button
+                size="sm"
+                variant="primary"
+                ref={adminConfirm}
+                onClick={() => {
+                  showAdminConfirmation(false, 'adminBox');
+                  onToggleRole(account, 'ADMIN', true);
+                }}
+              >
+                {t('actions.confirmAdmin')}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => showAdminConfirmation(false, 'adminBox')}
+              >
+                {t('actions.cancel')}
+              </Button>
+            </>
+          )}
         </fieldset>
       </td>
       <td>
@@ -111,6 +169,7 @@ export default function AccountRow({
               variant="ghost"
               disabled={pending}
               ref={buttons.deactivate}
+              aria-label={t('actions.deactivateNamed', { name: account.name })}
               onClick={() => showConfirmation(true, 'confirm')}
             >
               {t('actions.deactivate')}
@@ -145,6 +204,7 @@ export default function AccountRow({
               busy={pending}
               disabled={pending}
               ref={buttons.reactivate}
+              aria-label={t('actions.reactivateNamed', { name: account.name })}
               onClick={() => {
                 setActive(true);
               }}

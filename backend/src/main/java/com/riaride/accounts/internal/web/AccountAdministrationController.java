@@ -38,10 +38,13 @@ class AccountAdministrationController {
 
   @GetMapping
   List<AccountResponse> list(
+      JwtAuthenticationToken authentication,
       @RequestParam(defaultValue = "") String search,
       @RequestParam(defaultValue = "0") @Min(0) int first,
       @RequestParam(defaultValue = "50") @Min(1) @Max(MAX_PAGE) int max) {
-    return accounts.list(search, first, max).stream().map(AccountResponse::from).toList();
+    return accounts.list(authentication.getName(), search, first, max).stream()
+        .map(AccountResponse::from)
+        .toList();
   }
 
   // The only answer that holds the temporary password; Spring Security's default headers mark it

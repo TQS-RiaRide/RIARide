@@ -4,7 +4,9 @@ import com.riaride.accounts.internal.application.AccountNotFoundException;
 import com.riaride.accounts.internal.application.EmailAlreadyRegisteredException;
 import com.riaride.accounts.internal.application.IdentityProviderUnavailableException;
 import com.riaride.accounts.internal.application.IdentityRejectedException;
+import com.riaride.accounts.internal.domain.GuestCannotBeStaffException;
 import com.riaride.accounts.internal.domain.InvalidManagedHotelException;
+import com.riaride.accounts.internal.domain.NotActiveAdminException;
 import com.riaride.accounts.internal.domain.RoleNotAssignableException;
 import com.riaride.accounts.internal.domain.SelfLockoutException;
 import org.slf4j.Logger;
@@ -56,6 +58,16 @@ class AccountAdministrationProblemHandler {
   @ExceptionHandler(SelfLockoutException.class)
   ProblemDetail selfLockout(SelfLockoutException exception) {
     return problem(HttpStatus.CONFLICT, "Admin self-lockout", exception.getMessage());
+  }
+
+  @ExceptionHandler(NotActiveAdminException.class)
+  ProblemDetail notActiveAdmin(NotActiveAdminException exception) {
+    return problem(HttpStatus.FORBIDDEN, "Not an active admin", exception.getMessage());
+  }
+
+  @ExceptionHandler(GuestCannotBeStaffException.class)
+  ProblemDetail guestCannotBeStaff(GuestCannotBeStaffException exception) {
+    return problem(HttpStatus.CONFLICT, "Guest account", exception.getMessage());
   }
 
   @ExceptionHandler(IdentityProviderUnavailableException.class)

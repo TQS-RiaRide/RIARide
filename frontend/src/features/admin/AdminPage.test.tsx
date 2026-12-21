@@ -75,7 +75,7 @@ describe('AdminPage', () => {
 
     const self = await rowOf('Ana Teixeira');
     expect(within(self).getByRole('checkbox', { name: 'Admin' })).toBeDisabled();
-    expect(within(self).queryByRole('button', { name: 'Deactivate' })).not.toBeInTheDocument();
+    expect(within(self).queryByRole('button', { name: /^Deactivate / })).not.toBeInTheDocument();
     expect(within(self).getByText('You')).toBeInTheDocument();
   });
 
@@ -84,7 +84,7 @@ describe('AdminPage', () => {
     const rui = await rowOf('Rui Matos');
 
     await act(async () => {
-      fireEvent.click(within(rui).getByRole('button', { name: 'Deactivate' }));
+      fireEvent.click(within(rui).getByRole('button', { name: /^Deactivate / }));
     });
     await act(async () => {
       fireEvent.click(within(rui).getByRole('button', { name: 'Confirm deactivation' }));
@@ -93,7 +93,7 @@ describe('AdminPage', () => {
     expect(await within(rui).findByText('Deactivated')).toBeInTheDocument();
 
     await act(async () => {
-      fireEvent.click(within(rui).getByRole('button', { name: 'Reactivate' }));
+      fireEvent.click(within(rui).getByRole('button', { name: /^Reactivate / }));
     });
 
     expect(await within(rui).findByText('Active')).toBeInTheDocument();
@@ -104,14 +104,14 @@ describe('AdminPage', () => {
     const rui = await rowOf('Rui Matos');
 
     await act(async () => {
-      fireEvent.click(within(rui).getByRole('button', { name: 'Deactivate' }));
+      fireEvent.click(within(rui).getByRole('button', { name: /^Deactivate / }));
     });
     await act(async () => {
       fireEvent.click(within(rui).getByRole('button', { name: 'Cancel' }));
     });
 
     expect(within(rui).getByText('Active')).toBeInTheDocument();
-    expect(within(rui).getByRole('button', { name: 'Deactivate' })).toBeInTheDocument();
+    expect(within(rui).getByRole('button', { name: /^Deactivate / })).toBeInTheDocument();
   });
 
   it('keeps the keyboard focus in the row while a deactivation is confirmed', async () => {
@@ -119,7 +119,7 @@ describe('AdminPage', () => {
     const rui = await rowOf('Rui Matos');
 
     await act(async () => {
-      fireEvent.click(within(rui).getByRole('button', { name: 'Deactivate' }));
+      fireEvent.click(within(rui).getByRole('button', { name: /^Deactivate / }));
     });
 
     expect(within(rui).getByRole('button', { name: 'Confirm deactivation' })).toHaveFocus();
@@ -129,7 +129,7 @@ describe('AdminPage', () => {
     });
 
     await waitFor(() =>
-      expect(within(rui).getByRole('button', { name: 'Reactivate' })).toHaveFocus(),
+      expect(within(rui).getByRole('button', { name: /^Reactivate / })).toHaveFocus(),
     );
   });
 
@@ -142,7 +142,7 @@ describe('AdminPage', () => {
     await openAccounts(backend);
     const rui = await rowOf('Rui Matos');
     await act(async () => {
-      fireEvent.click(within(rui).getByRole('button', { name: 'Deactivate' }));
+      fireEvent.click(within(rui).getByRole('button', { name: /^Deactivate / }));
     });
 
     await act(async () => {
@@ -150,7 +150,7 @@ describe('AdminPage', () => {
     });
 
     await waitFor(() =>
-      expect(within(rui).getByRole('button', { name: 'Deactivate' })).toHaveFocus(),
+      expect(within(rui).getByRole('button', { name: /^Deactivate / })).toHaveFocus(),
     );
     expect(within(rui).getByText('Active')).toBeInTheDocument();
   });
@@ -160,13 +160,13 @@ describe('AdminPage', () => {
     const rui = await rowOf('Rui Matos');
 
     await act(async () => {
-      fireEvent.click(within(rui).getByRole('button', { name: 'Deactivate' }));
+      fireEvent.click(within(rui).getByRole('button', { name: /^Deactivate / }));
     });
     await act(async () => {
       fireEvent.click(within(rui).getByRole('button', { name: 'Cancel' }));
     });
 
-    expect(within(rui).getByRole('button', { name: 'Deactivate' })).toHaveFocus();
+    expect(within(rui).getByRole('button', { name: /^Deactivate / })).toHaveFocus();
   });
 
   it('finds accounts by name', async () => {
@@ -206,6 +206,9 @@ describe('AdminPage', () => {
 
     await act(async () => {
       fireEvent.click(within(rui).getByRole('checkbox', { name: 'Admin' }));
+    });
+    await act(async () => {
+      fireEvent.click(within(rui).getByRole('button', { name: 'Confirm giving admin' }));
     });
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -280,5 +283,64 @@ describe('AdminPage pagination', () => {
 
     expect(await within(table).findByText('User 01')).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Accounts, pages' })).not.toBeInTheDocument();
+  });
+
+  // RIA-4186: giving the admin role is confirmed, as deactivation is.
+  it('asks for a confirmation before giving the admin role, and not when cancelled', async () => {
+    const changeAccountRoles = vi.fn();
+    const demo = createDemoBackend({ latencyMs: 0 });
+    await openAccounts({ ...demo, changeAccountRoles });
+    const rui = await rowOf('Rui Matos');
+
+    fireEvent.click(within(rui).getByRole('checkbox', { name: 'Admin' }));
+    expect(changeAccountRoles).not.toHaveBeenCalled();
+    fireEvent.click(within(rui).getByRole('button', { name: 'Cancel' }));
+
+    expect(changeAccountRoles).not.toHaveBeenCalled();
+    expect(within(rui).getByRole('checkbox', { name: 'Admin' })).toHaveFocus();
+  });
+
+  it('gives the admin role once the confirmation is pressed', async () => {
+    await openAccounts();
+    const rui = await rowOf('Rui Matos');
+
+    fireEvent.click(within(rui).getByRole('checkbox', { name: 'Admin' }));
+    await act(async () => {
+      fireEvent.click(within(rui).getByRole('button', { name: 'Confirm giving admin' }));
+    });
+
+    await waitFor(() => expect(within(rui).getByRole('checkbox', { name: 'Admin' })).toBeChecked());
+  });
+
+  // RIA-4185: the focus stays on the role box while the role saves, and the buttons name the person.
+  it('keeps the focus on the role box while the role is saved', async () => {
+    await openAccounts();
+    const rui = await rowOf('Rui Matos');
+    const box = within(rui).getByRole('checkbox', { name: 'Technician' });
+    box.focus();
+
+    fireEvent.click(box);
+
+    expect(box).toHaveFocus();
+    await waitFor(() => expect(box).toBeChecked());
+    expect(box).toHaveFocus();
+  });
+
+  it('names the account in each deactivate button', async () => {
+    await openAccounts();
+
+    const rui = await rowOf('Rui Matos');
+
+    expect(within(rui).getByRole('button', { name: 'Deactivate Rui Matos' })).toBeInTheDocument();
+  });
+
+  // RIA-4183: a guest is never staff.
+  it('does not let a staff role be ticked on a guest account', async () => {
+    await openAccounts();
+    const sophie = await rowOf('Sophie Laurent');
+
+    for (const name of ['Operator', 'Technician', 'Admin']) {
+      expect(within(sophie).getByRole('checkbox', { name })).toBeDisabled();
+    }
   });
 });
