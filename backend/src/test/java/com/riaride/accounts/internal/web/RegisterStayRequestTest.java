@@ -40,23 +40,23 @@ class RegisterStayRequestTest {
   }
 
   @Requirement("RIA-50")
-  @ParameterizedTest(name = "U+{0}")
+  @ParameterizedTest(name = "code point {0}")
   @ValueSource(
-      strings = {
-        "0000", // NUL
-        "001F", // last C0 control
-        "007F", // DEL
-        "0085", // NEL, a C1 control
-        "009F", // last C1 control
-        "2028", // line separator
-        "2029", // paragraph separator
-        "202A", // left-to-right embedding
-        "202E", // right-to-left override
-        "2066", // left-to-right isolate
-        "2069" // pop directional isolate
+      ints = {
+        0x0000, // NUL
+        0x001F, // last C0 control
+        0x007F, // DEL
+        0x0085, // NEL, a C1 control
+        0x009F, // last C1 control
+        0x2028, // line separator
+        0x2029, // paragraph separator
+        0x202A, // left-to-right embedding
+        0x202E, // right-to-left override
+        0x2066, // left-to-right isolate
+        0x2069 // pop directional isolate
       })
-  void shouldRejectGuestNameWithControlSeparatorOrBidiCharacter(String codePoint) {
-    var name = "Rita" + Character.toString(Integer.parseInt(codePoint, 16)) + "Almeida";
+  void shouldRejectGuestNameWithControlSeparatorOrBidiCharacter(int codePoint) {
+    var name = "Rita" + Character.toString(codePoint) + "Almeida";
 
     var violations = validator.validate(withName(name));
 

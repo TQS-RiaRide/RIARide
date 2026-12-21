@@ -46,12 +46,12 @@ class ChangeVehicleStatusProblemHandler {
   }
 
   @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-  ProblemDetail invalidVehicleId(MethodArgumentTypeMismatchException exception) {
+  ProblemDetail invalidVehicleId() {
     return problem(HttpStatus.BAD_REQUEST, "Invalid vehicle id", "The vehicle id must be a UUID.");
   }
 
   @ExceptionHandler(VehicleNotFoundException.class)
-  ProblemDetail vehicleNotFound(VehicleNotFoundException exception) {
+  ProblemDetail vehicleNotFound() {
     return problem(HttpStatus.NOT_FOUND, "Vehicle not found", "No bike has this id.");
   }
 
