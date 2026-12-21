@@ -114,6 +114,27 @@ describe('TicketList pagination', () => {
     expect(shownCodes()).toHaveLength(20);
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });
+
+  it('caps the compact list when limit is provided', () => {
+    const list = tickets(20);
+    render(<TicketList tickets={list} loading={false} compact limit={5} />);
+
+    expect(shownCodes()).toEqual(list.slice(0, 5).map((ticket) => ticket.vehicleCode));
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+
+  it('separates the battery badge from the ticket description with a space', () => {
+    const [first] = tickets(1);
+    render(
+      <TicketList
+        tickets={[{ ...first, description: 'BATTERY: Battery fault', faultCode: 'BATTERY' }]}
+        loading={false}
+      />,
+    );
+
+    const row = screen.getByText('EB-301').closest('li');
+    expect(row?.querySelector('.ticket-desc')?.textContent).toBe('BATTERY: Battery fault Battery');
+  });
 });
 
 describe('TicketList out of SLA (RIA-95)', () => {
@@ -145,13 +166,16 @@ describe('TicketList out of SLA (RIA-95)', () => {
     ];
   }
 
-  it('marks a ticket the platform marked as out of SLA, with the time it was marked', () => {
-    render(<TicketList tickets={oneMarked()} loading={false} />);
+  // RIA-3831: the breach starts at the deadline, not when the SLA job got to mark the ticket.
+  it('marks a ticket the platform marked as out of SLA, since its deadline', () => {
+    const list = oneMarked();
+    const deadline = list[0]?.slaDueAt ?? '';
+    render(<TicketList tickets={list} loading={false} />);
 
     const row = rowOf('EB-301');
     expect(within(row).getByText('Out of SLA')).toBeInTheDocument();
     expect(
-      within(row).getByText(`Out of SLA since ${formatDateTime(MARKED_AT, 'en')}`),
+      within(row).getByText(`Out of SLA since ${formatDateTime(deadline, 'en')}`),
     ).toBeInTheDocument();
     expect(within(rowOf('EB-302')).queryByText('Out of SLA')).not.toBeInTheDocument();
   });

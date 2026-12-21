@@ -157,7 +157,7 @@ export default function SignUpPage() {
 
   return (
     <main className="auth-page">
-      <Link to={PATHS.home} className="auth-back" viewTransition>
+      <Link to={PATHS.home} className="auth-back">
         <Wordmark />
       </Link>
       <section className="auth-card sq" aria-labelledby="sign-up-title">

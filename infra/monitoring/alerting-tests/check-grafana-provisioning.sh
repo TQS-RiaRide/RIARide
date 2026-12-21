@@ -97,3 +97,32 @@ for value in "$SMTP_HOST" "$SMTP_USER" "$SMTP_PASSWORD" "$SMTP_FROM" "$ALERT_EMA
   fi
 done
 echo "Grafana's log shows none of the email settings"
+
+# RIA-175: verify that both dashboards load in Grafana with every panel, query and datasource.
+datasource_uids="$(api /api/datasources | jq -c '[.[].uid] | sort')"
+for dashboard_file in \
+  "$INFRA_DIR/monitoring/grafana/dashboards/technical-metrics.json" \
+  "$INFRA_DIR/monitoring/grafana/dashboards/riaride-deployment.json"; do
+  uid="$(jq -r '.uid' "$dashboard_file")"
+  expected_count="$(jq '.panels | length' "$dashboard_file")"
+  loaded_dash="$(api "/api/dashboards/uid/$uid")"
+  loaded_count="$(jq '.dashboard.panels | length' <<<"$loaded_dash")"
+  if [[ "$loaded_count" != "$expected_count" ]]; then
+    fail "Dashboard '$uid' loaded $loaded_count panels, expected $expected_count"
+  fi
+  bad_panels="$(jq -c '[.dashboard.panels[] | select(.type != "row") |
+    select((.title // "") == "" or ((.targets // []) | length == 0) or
+           any((.targets // [])[]; (.expr // "") == ""))] | map(.title // .id)' <<<"$loaded_dash")"
+  if [[ "$bad_panels" != "[]" ]]; then
+    fail "Dashboard '$uid' has panels missing title or query expr: $bad_panels"
+  fi
+  missing_ds="$(jq -c --argjson valid "$datasource_uids" '
+    [.dashboard.panels[] | select(.type != "row") | .datasource.uid? // empty] +
+    [.dashboard.panels[] | select(.type != "row") | .targets[]? | .datasource.uid? // empty] |
+    map(select(startswith("$") | not)) | unique |
+    map(select(. as $d | ($valid | index($d)) == null))' <<<"$loaded_dash")"
+  if [[ "$missing_ds" != "[]" ]]; then
+    fail "Dashboard '$uid' references unknown datasource UIDs: $missing_ds (known: $datasource_uids)"
+  fi
+  echo "Dashboard '$uid' loaded with $loaded_count panels, valid queries and datasources"
+done

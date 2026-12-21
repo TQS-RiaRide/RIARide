@@ -28,7 +28,8 @@
   },
   "tickets": {
     "title": "Pedidos por prazo SLA",
-    "all": "Todos os pedidos"
+    "all": "Todos os pedidos",
+    "showing": "A mostrar {{shown}} de {{total}} pedidos em aberto."
   },
   "table": {
     "title": "Bicicletas",

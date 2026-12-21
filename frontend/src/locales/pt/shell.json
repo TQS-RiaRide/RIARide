@@ -1,5 +1,6 @@
 {
   "skip": "Saltar para o conteúdo",
+  "notifications": "Notificações",
   "search": "Procurar ou executar um comando",
   "logOut": "Sair",
   "account": "A sua conta",
@@ -33,5 +34,6 @@
     "body": "A ligação pode estar desatualizada, ou o endereço tem um erro.",
     "home": "Ir para o início"
   },
-  "demo": "Demo"
+  "demo": "Demo",
+  "staging": "Staging"
 }

@@ -117,7 +117,8 @@ async function waitForFiniteAnimations(page: Page): Promise<void> {
  * pages by deadline, and other tests and runs leave older open tickets before a new one.
  */
 export async function pageListing(list: Locator, code: string): Promise<Locator> {
-  const next = list.page().getByRole('button', { name: 'Next page' });
+  // Scoped to the list's region: the closed-tickets list on the same page has its own "Next page".
+  const next = list.getByRole('button', { name: 'Next page' });
   // The list is busy until the platform answers; only then can a missing row be told apart.
   await expect(list.getByRole('list')).toHaveAttribute('aria-busy', 'false');
   for (;;) {

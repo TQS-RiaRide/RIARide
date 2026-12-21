@@ -2,6 +2,7 @@
   "intro": "Crie contas da equipa e de gestores de hotel, atribua ou retire os perfis da equipa e desative contas. Uma alteração de perfil aplica-se no próximo início de sessão do utilizador.",
   "search": "Pesquisar contas",
   "searchPlaceholder": "Nome, utilizador ou email",
+  "firstHundredNote": "A mostrar as primeiras 100 contas. Pesquise para encontrar outras.",
   "table": "Contas",
   "columns": {
     "account": "Conta",

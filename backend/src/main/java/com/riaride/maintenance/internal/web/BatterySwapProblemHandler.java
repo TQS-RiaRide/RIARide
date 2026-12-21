@@ -26,7 +26,7 @@ class BatterySwapProblemHandler {
   static final String INVALID_SWAP = "Invalid battery swap";
 
   @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-  ProblemDetail invalidTicketId(MethodArgumentTypeMismatchException exception) {
+  ProblemDetail invalidTicketId() {
     return problem(HttpStatus.BAD_REQUEST, "Invalid ticket id", "The ticket id must be a UUID.");
   }
 
@@ -41,7 +41,7 @@ class BatterySwapProblemHandler {
   }
 
   @ExceptionHandler(HttpMessageNotReadableException.class)
-  ProblemDetail unreadableBody(HttpMessageNotReadableException exception) {
+  ProblemDetail unreadableBody() {
     return problem(HttpStatus.BAD_REQUEST, INVALID_SWAP, "The request body is not valid JSON.");
   }
 

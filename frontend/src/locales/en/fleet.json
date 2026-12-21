@@ -28,7 +28,8 @@
   },
   "tickets": {
     "title": "Tickets by SLA deadline",
-    "all": "All tickets"
+    "all": "All tickets",
+    "showing": "Showing {{shown}} of {{total}} open tickets."
   },
   "table": {
     "title": "Bikes",

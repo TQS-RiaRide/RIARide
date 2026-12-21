@@ -200,7 +200,7 @@ const SCREENS: ScreenCase[] = [
   },
   {
     name: 'service indicators',
-    path: '/hotel',
+    path: '/hotel?tab=kpis',
     user: 'manager',
     reads: ['kpis'],
     message: 'We could not load the indicators.',
@@ -208,14 +208,14 @@ const SCREENS: ScreenCase[] = [
   },
   {
     name: 'technical metrics',
-    path: '/hotel',
+    path: '/hotel?tab=kpis',
     user: 'manager',
     reads: ['techMetrics'],
     message: 'We could not load the technical metrics.',
   },
   {
     name: 'published routes',
-    path: '/hotel',
+    path: '/hotel?tab=routes',
     user: 'manager',
     reads: ['routes'],
     message: 'We could not load the routes.',
@@ -223,7 +223,7 @@ const SCREENS: ScreenCase[] = [
   },
   {
     name: 'rules of use',
-    path: '/hotel',
+    path: '/hotel?tab=settings',
     user: 'manager',
     reads: ['usageRule'],
     message: 'The rules of use could not be loaded. Try again in a moment.',

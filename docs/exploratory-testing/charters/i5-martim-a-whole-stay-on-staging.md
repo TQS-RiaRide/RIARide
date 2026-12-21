@@ -47,13 +47,13 @@ Questions for the Product Owner:
 
 ## Debrief
 
-Filled in after the session, with another member or at the iteration review.
+**Conducted with AI.** Martim ran this session on staging with AI assistance (`ai:assisted`, Playwright MCP) using three isolated browser contexts (`manager.centro`, guest, `operator.rodaleve`) plus a second `manager.centro` context for RIA-1106. Session date: 20 December 2026, `main` at `c2881487` (`Publish` #50566767125), `https://deti-tqs-10.ua.pt:8443`.
 
 | Field | Value |
 |---|---|
-| Session notes | <link to the Jira comment> |
-| Time spent on the charter / off it / on setup | <for example, 40 / 5 / 15 min> |
-| Bugs | RIA-<n> (<one line>) |
-| New automated tests | <test class or PR> |
-| Open questions | <for the Product Owner, or "none"> |
-| Next charter | <area worth exploring next iteration, or "none"> |
+| Session notes | [RIA-142, comment of 20 December](https://riaride.atlassian.net/browse/RIA-142?focusedCommentId=10241) |
+| Time spent on the charter / off it / on setup | About 15 / 0 / 5 min (AI-assisted run, shorter than the 60 min timebox) |
+| Bugs | [RIA-4129](https://riaride.atlassian.net/browse/RIA-4129) (**High / demo risk**, mitigated only): staging simulator continuously emits faults without closing tickets, leaving 10/12 bikes on page 1 of `/fleet` in `Maintenance` and accumulating ~74 overdue tickets rendered unbounded on `/fleet`; branch `fix/RIA-142-staging-exploratory-fixes` only caps the displayed list at 10 and does not fix the simulator root cause or close existing tickets. [RIA-4130](https://riaride.atlassian.net/browse/RIA-4130) (**Medium / UX**, mitigated only): guest hub tabs show total `dockedBikes` instead of available bikes; this branch adds a `title`/`aria-label` clarifying docked bikes without changing the OpenAPI contract. Smaller display/header findings fixed directly in this PR (no separate Jira bugs opened because they are small single-line tweaks bundled here): (3) **Low / UI:** ticket fault badge concatenated without spacing on `/fleet` (`BATTERY: Battery faultBattery`); (4) **Low / console (not confirmed fixed):** aborted ViewTransition error on full-page redirect from `/sign-up` to `/auth` — removing `viewTransition` on the SPA `<Link>` elements only affects in-app navigation, while `@view-transition { navigation: auto; }` in `frontend/src/styles/base.css` still applies to cross-page loads to Keycloak; (5) **Low / headers:** duplicate `X-Content-Type-Options: nosniff` header on `/grafana/login` |
+| New automated tests | Unit tests added with the changes on `fix/RIA-142-staging-exploratory-fixes`: `TicketList.test.tsx` (compact `limit` cap, battery badge spacing), `FleetPage.test.tsx` (capped SLA summary footer), `AppToaster.test.tsx` (localized PT `Notificações` landmark), and `GuestHome.test.tsx` (hub tab `dockedBikes` `aria-label`/`title`) |
+| Open questions | For the Product Owner: (1) On early check-out, should the Stay pass remain Active until the end of the check-out day (holding the €50 deposit until midnight), or end immediately upon front-desk check-out? (2) Should the staging simulator reset/cap fault tickets (or stop sending faults while unattended) before the demo so the fleet stays rideable? |
+| Next charter | Re-check post-midnight check-out expiry (BR9) and end-to-end 1-day/3-day pass purchases on staging once the fixes deploy |

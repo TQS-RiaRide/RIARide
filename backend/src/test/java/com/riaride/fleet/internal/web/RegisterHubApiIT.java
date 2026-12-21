@@ -87,6 +87,9 @@ class RegisterHubApiIT {
   // The hub of the acceptance scenario, with fields replaced by raw JSON values given as
   // field, value pairs; a null value removes the field.
   private static String hotelHubWith(String... fieldValuePairs) {
+    if (fieldValuePairs.length % 2 != 0) {
+      throw new IllegalArgumentException("Expected field, value pairs");
+    }
     var fields = new LinkedHashMap<String, String>();
     fields.put("name", "\"" + NAME + "\"");
     fields.put("kind", "\"HOTEL\"");
@@ -94,7 +97,7 @@ class RegisterHubApiIT {
     fields.put("latitude", "40.6405");
     fields.put("longitude", "-8.7538");
     fields.put("capacity", "10");
-    for (int i = 0; i < fieldValuePairs.length; i += 2) {
+    for (int i = 0; i + 1 < fieldValuePairs.length; i += 2) {
       if (fieldValuePairs[i + 1] == null) {
         fields.remove(fieldValuePairs[i]);
       } else {

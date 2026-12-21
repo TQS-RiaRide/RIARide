@@ -28,8 +28,9 @@ class TelemetryMessageHandler {
   }
 
   void handle(String topic, byte[] payload) {
+    var isFault = topic != null && topic.endsWith(EVENTS_SUFFIX);
     try {
-      if (topic != null && topic.endsWith(EVENTS_SUFFIX)) {
+      if (isFault) {
         receiveFault(topic, faultMapper.map(topic, payload));
       } else {
         receiver.receive(mapper.map(topic, payload));
@@ -37,7 +38,8 @@ class TelemetryMessageHandler {
     } catch (InvalidTelemetryMessageException invalid) {
       // The payload is not logged: it is not ours to trust or to keep.
       log.warn(
-          "Invalid telemetry message on {} dropped: {}",
+          "Invalid {} on {} dropped: {}",
+          isFault ? "fault event" : "telemetry message",
           LogSafeTopic.of(topic),
           invalid.getMessage());
     }

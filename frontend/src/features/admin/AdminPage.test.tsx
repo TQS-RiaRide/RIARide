@@ -5,7 +5,9 @@ import type { Backend } from '../../backend/Backend';
 import { createDemoBackend } from '../../backend/demoBackend';
 import { ProblemError } from '../../backend/problem';
 import i18n from '../../i18n';
+import type { Account } from '../../backend/types';
 import { renderApp } from '../../testing/renderApp';
+import { ACCOUNTS_PAGE_SIZE } from './AdminPage';
 
 // An admin manages accounts and roles (RIA-113): gives or takes away the staff roles, and
 // deactivates or reactivates accounts, but never locks themself out.
@@ -227,5 +229,56 @@ describe('AdminPage', () => {
 
     expect(screen.getByText('This area is not part of your role')).toBeInTheDocument();
     expect(screen.queryByRole('table', { name: 'Accounts' })).not.toBeInTheDocument();
+  });
+});
+
+function manyAccounts(count: number): Account[] {
+  return Array.from({ length: count }, (_, i) => {
+    const n = String(i + 1).padStart(2, '0');
+    return {
+      id: `acc-${n}`,
+      username: `user.${n}`,
+      name: `User ${n}`,
+      email: `user.${n}@example.test`,
+      roles: ['OPERATOR'],
+      active: true,
+    };
+  });
+}
+
+describe('AdminPage pagination', () => {
+  it('pages accounts and moves between pages', async () => {
+    const backend: Backend = {
+      ...createDemoBackend({ latencyMs: 0 }),
+      accounts: () => Promise.resolve(manyAccounts(12)),
+    };
+    const table = await openAccounts(backend);
+
+    expect(ACCOUNTS_PAGE_SIZE).toBe(10);
+    expect(await within(table).findByText('User 01')).toBeInTheDocument();
+    expect(within(table).getByText('User 10')).toBeInTheDocument();
+    expect(within(table).queryByText('User 11')).not.toBeInTheDocument();
+
+    const nav = screen.getByRole('navigation', { name: 'Accounts, pages' });
+    expect(nav).toHaveTextContent('1–10 of 12');
+
+    fireEvent.click(within(nav).getByRole('button', { name: 'Next page' }));
+
+    expect(within(table).getByText('User 11')).toBeInTheDocument();
+    expect(within(table).getByText('User 12')).toBeInTheDocument();
+    expect(within(table).queryByText('User 01')).not.toBeInTheDocument();
+    expect(nav).toHaveTextContent('11–12 of 12');
+    expect(within(nav).getByRole('button', { name: 'Next page' })).toBeDisabled();
+  });
+
+  it('draws no pagination when accounts fit on one page', async () => {
+    const backend: Backend = {
+      ...createDemoBackend({ latencyMs: 0 }),
+      accounts: () => Promise.resolve(manyAccounts(ACCOUNTS_PAGE_SIZE)),
+    };
+    const table = await openAccounts(backend);
+
+    expect(await within(table).findByText('User 01')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Accounts, pages' })).not.toBeInTheDocument();
   });
 });

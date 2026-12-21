@@ -5,8 +5,11 @@
 #
 # Grafana replaces $NAME and ${NAME} in provisioning files with environment variables: never write
 # a dollar sign here (a "math" expression on $A would lose its $A), use threshold expressions.
-# Prometheus scrapes two backend targets and one of them is always down (prometheus.yml), so every
-# query aggregates with max() or sum() over the job.
+# One Prometheus scrapes the backends of every environment (the label environment: staging or
+# production) and, locally, one target that may be down (prometheus.yml), so every query aggregates
+# with max() or sum() by (environment): one alert instance per environment, which carries the label
+# (the notification lists the labels, so it names the environment). The summaries carry no template, because a dollar
+# sign cannot be written here (not even as $$, which arrives in the rule unchanged and breaks it).
 apiVersion: 1
 
 groups:
@@ -27,7 +30,7 @@ groups:
             model:
               refId: A
               instant: true
-              expr: histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri=~"/api/v1/reservations|/api/v1/trips"}[5m])))
+              expr: histogram_quantile(0.95, sum by (environment, le) (rate(http_server_requests_seconds_bucket{job="riaride-backend", method="POST", uri=~"/api/v1/reservations|/api/v1/trips"}[5m])))
           - refId: C
             datasourceUid: __expr__
             model:
@@ -59,7 +62,7 @@ groups:
             model:
               refId: A
               instant: true
-              expr: sum(rate(http_server_requests_seconds_count{job="riaride-backend", uri!~"/actuator.*", status=~"5.."}[5m])) / sum(rate(http_server_requests_seconds_count{job="riaride-backend", uri!~"/actuator.*"}[5m]))
+              expr: sum by (environment) (rate(http_server_requests_seconds_count{job="riaride-backend", uri!~"/actuator.*", status=~"5.."}[5m])) / sum by (environment) (rate(http_server_requests_seconds_count{job="riaride-backend", uri!~"/actuator.*"}[5m]))
           - refId: C
             datasourceUid: __expr__
             model:
@@ -91,7 +94,7 @@ groups:
             model:
               refId: A
               instant: true
-              expr: histogram_quantile(0.95, sum by (le) (rate(riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend"}[5m])))
+              expr: histogram_quantile(0.95, sum by (environment, le) (rate(riaride_telemetry_reading_lag_seconds_bucket{job="riaride-backend"}[5m])))
           - refId: C
             datasourceUid: __expr__
             model:
@@ -123,7 +126,7 @@ groups:
             model:
               refId: A
               instant: true
-              expr: sum(increase(riaride_telemetry_reading_lag_seconds_count{job="riaride-backend"}[2m]))
+              expr: sum by (environment) (increase(riaride_telemetry_reading_lag_seconds_count{job="riaride-backend"}[2m]))
           - refId: C
             datasourceUid: __expr__
             model:
@@ -155,7 +158,7 @@ groups:
             model:
               refId: A
               instant: true
-              expr: max(up{job="riaride-backend"}) * on() (max(riaride_health_up{job="riaride-backend", component="backend"}) or on() vector(0))
+              expr: max by (environment) (up{job="riaride-backend"}) * on(environment) (max by (environment) (riaride_health_up{job="riaride-backend", component="backend"}) or 0 * max by (environment) (up{job="riaride-backend"}))
           - refId: C
             datasourceUid: __expr__
             model:

@@ -59,7 +59,7 @@ class TicketAssignmentProblemHandler {
   }
 
   @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-  ProblemDetail invalidTicketId(MethodArgumentTypeMismatchException exception) {
+  ProblemDetail invalidTicketId() {
     return problem(HttpStatus.BAD_REQUEST, "Invalid ticket id", "The ticket id must be a UUID.");
   }
 

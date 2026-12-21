@@ -56,7 +56,8 @@
         "title": "Passe terminado"
       }
     },
-    "loadError": "Não foi possível carregar o seu passe."
+    "loadError": "Não foi possível carregar o seu passe.",
+    "closedBody": "O seu passe terminou. Compre um novo para voltar a andar."
   },
   "buy": {
     "title": "Escolha o seu passe",
@@ -93,6 +94,8 @@
     "bikes": "Bicicletas",
     "haveCode": "Usar código da bicicleta",
     "hubs": "Estações",
+    "hubDocked_one": "{{count}} bicicleta estacionada",
+    "hubDocked_other": "{{count}} bicicletas estacionadas",
     "hubsError": "Não foi possível carregar os pontos."
   },
   "start": {
@@ -204,7 +207,7 @@
     "depositStatus": {
       "HELD": "Retida",
       "REFUNDED": "Devolvida {{amount}}",
-      "WITHHELD": "Não devolvida",
+      "WITHHELD": "Não devolvida. Peça o motivo na receção.",
       "REFUND_FAILED": "A devolução falhou"
     },
     "chargesError": "Não foi possível carregar os seus pagamentos.",
@@ -216,7 +219,9 @@
       "PENDING": "A ser cobrado",
       "UNPAID": "Não foi possível cobrar ao cartão"
     },
-    "loadError": "Não foi possível carregar as suas viagens."
+    "loadError": "Não foi possível carregar as suas viagens.",
+    "overtimeBlocks_one": "{{count}} bloco de 15 minutos",
+    "overtimeBlocks_other": "{{count}} blocos de 15 minutos"
   },
   "map": {
     "title": "Mapa",
@@ -234,6 +239,8 @@
     "slots_one": "{{count}} lugar livre",
     "slots_other": "{{count}} lugares livres",
     "item": "{{name}} {{short}}",
+    "short_one": "{{bikes}} bic. · {{slots}} livres",
+    "short_other": "{{bikes}} bic. · {{slots}} livres",
     "short": "{{bikes}} bic. · {{slots}} livres",
     "kind": {
       "HOTEL": "Hotel",
@@ -253,7 +260,9 @@
     "noBikes": "Não há bicicletas para reservar em {{hub}} neste momento",
     "seeBikes": "Ver as bicicletas em {{hub}}",
     "notFound": "Esta rota já não existe.",
-    "loadError": "Não foi possível carregar este percurso."
+    "loadError": "Não foi possível carregar este percurso.",
+    "mapStop": "{{name}} #{{order}}",
+    "mapIncomplete": "Nem todas as estações desta rota estão disponíveis no mapa."
   },
   "problem": {
     "title": "Comunicar um problema",

@@ -649,3 +649,31 @@ describe('FleetPage: bikes without a hub', () => {
     );
   });
 });
+
+describe('FleetPage: capped SLA ticket list', () => {
+  it('caps the tickets panel to 10 rows and shows how many are open', async () => {
+    const demo = createDemoBackend({ latencyMs: 0 });
+    const now = Date.now();
+    const openTickets = Array.from({ length: 12 }, (_, i) => ({
+      id: `t-cap-${i + 1}`,
+      vehicleCode: `EB-${601 + i}`,
+      status: 'OPEN' as const,
+      description: `Fault ${i + 1}`,
+      openedAt: new Date(now - 3_600_000).toISOString(),
+      slaDueAt: new Date(now + (i + 1) * 3_600_000).toISOString(),
+      vehicleStatus: 'MAINTENANCE' as const,
+      maintenancePending: false,
+      outOfSla: false,
+    }));
+    const backend: Backend = {
+      ...demo,
+      fleetDashboard: async () => ({ ...(await demo.fleetDashboard()), openTickets }),
+    };
+
+    await renderApp({ path: '/fleet', user: 'operator', backend });
+
+    const section = await screen.findByRole('region', { name: 'Tickets by SLA deadline' });
+    expect(await within(section).findByText('Showing 10 of 12 open tickets.')).toBeInTheDocument();
+    expect(within(section).getAllByRole('listitem')).toHaveLength(10);
+  });
+});

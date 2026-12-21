@@ -1,7 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { bikeStatus, closeTicket, subjectOf, ticketAssignedTo, tokenFor } from '../support/api';
 import { OPERATOR, TECHNICIAN } from '../support/env';
-import { expectNoSeriousAccessibilityViolations, logIn, testData } from '../support/pages';
+import {
+  expectNoSeriousAccessibilityViolations,
+  logIn,
+  pageListing,
+  testData,
+} from '../support/pages';
 
 // RIA-94: the technician closes their maintenance ticket after the repair, from the web UI, and
 // the bike is available again (core use case, QA Manual 5.3). The rules behind it are covered by
@@ -21,9 +26,9 @@ test.describe('Close a maintenance ticket @RIA-94', { annotation: STORY }, () =>
     await logIn(page, TECHNICIAN);
     await page.getByRole('link', { name: 'Maintenance tickets' }).click();
     const mine = page.getByRole('region', { name: 'My open tickets' });
-    await expect(mine.getByText(toRepair)).toBeVisible();
     // RIA-1145: the technician reads where the bike is, then confirms with a note.
-    const row = mine.getByRole('listitem').filter({ hasText: toRepair });
+    const row = await pageListing(mine, toRepair);
+    await expect(row).toBeVisible();
     await expect(row).toContainText('Hub: E2E hub');
     await mine.getByRole('button', { name: `Close ticket for ${toRepair}` }).click();
     const dialog = page.getByRole('dialog', { name: `Close ticket for ${toRepair}?` });
@@ -61,6 +66,7 @@ test.describe('Close a maintenance ticket @RIA-94', { annotation: STORY }, () =>
     try {
       await logIn(page, TECHNICIAN);
       await page.getByRole('link', { name: 'Maintenance tickets' }).click();
+      await pageListing(page.getByRole('region', { name: 'My open tickets' }), toList);
       await expect(page.getByRole('button', { name: `Close ticket for ${toList}` })).toBeVisible();
 
       await expectNoSeriousAccessibilityViolations(page);

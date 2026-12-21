@@ -30,23 +30,42 @@ export default function LanguageSwitcher({
       <label htmlFor={id} className={compact ? 'visually-hidden' : 'language-label'}>
         {t('language.label')}
       </label>
-      <select
-        id={id}
-        className="language-select sq"
-        value={current}
-        onChange={(event) => {
-          const language = event.target.value;
-          if (!isSupportedLanguage(language)) return;
-          if (onChange) onChange(language);
-          else void i18n.changeLanguage(language);
-        }}
-      >
-        {SUPPORTED_LANGUAGES.map((language) => (
-          <option key={language} value={language} lang={language}>
-            {compact ? language.toUpperCase() : LANGUAGE_NAMES[language]}
-          </option>
-        ))}
-      </select>
+      <div className="language-control">
+        <svg
+          className="language-icon"
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3 12h18" />
+          <path d="M12 3a14 14 0 0 1 0 18" />
+          <path d="M12 3a14 14 0 0 0 0 18" />
+        </svg>
+        <select
+          id={id}
+          className="language-select sq"
+          value={current}
+          onChange={(event) => {
+            const language = event.target.value;
+            if (!isSupportedLanguage(language)) return;
+            if (onChange) onChange(language);
+            else void i18n.changeLanguage(language);
+          }}
+        >
+          {SUPPORTED_LANGUAGES.map((language) => (
+            <option key={language} value={language} lang={language}>
+              {compact ? language.toUpperCase() : LANGUAGE_NAMES[language]}
+            </option>
+          ))}
+        </select>
+      </div>
     </div>
   );
 }

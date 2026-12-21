@@ -124,4 +124,24 @@ describe('App', () => {
 
     expect(screen.getByText('There is no page here')).toBeInTheDocument();
   });
+
+  describe('demo mode synthetic roles', () => {
+    requirement('RIA-189');
+
+    it.each([
+      ['guest', '/guest', 'heading', 'Bikes'],
+      ['operator', '/fleet', 'heading', 'Fleet'],
+      ['technician', '/maintenance', 'heading', 'Maintenance tickets'],
+      ['manager', '/hotel', 'heading', 'Hotel backoffice'],
+      ['admin', '/admin', 'heading', 'Accounts and roles'],
+    ] as const)(
+      'opens the %s workspace without Keycloak and shows the Demo badge',
+      async (role, path, itemRole, name) => {
+        await renderApp({ path, user: role });
+
+        expect(await screen.findByRole(itemRole, { name })).toBeInTheDocument();
+        expect(screen.getByText('Demo', { selector: '.demo-tag' })).toBeInTheDocument();
+      },
+    );
+  });
 });

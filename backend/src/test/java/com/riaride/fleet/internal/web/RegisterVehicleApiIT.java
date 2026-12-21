@@ -2,8 +2,10 @@ package com.riaride.fleet.internal.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -179,6 +181,12 @@ class RegisterVehicleApiIT {
         jdbc.queryForMap("select status, hub_id, battery_pct from vehicle where code = 'EB-401'");
     assertThat(stored).containsEntry("status", "AVAILABLE").containsEntry("hub_id", SALINAS);
     assertThat(stored.get("battery_pct")).isNull();
+
+    mvc.perform(get("/api/v1/hubs").header(HttpHeaders.AUTHORIZATION, "Bearer " + role))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[?(@.id == '" + SALINAS + "')].dockedBikes").value(hasItem(4)))
+        .andExpect(
+            jsonPath("$[?(@.id == '" + SALINAS + "')].freeSlots").value(hasItem(CAPACITY - 4)));
   }
 
   @Requirement("RIA-57")

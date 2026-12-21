@@ -183,4 +183,47 @@ class TripOvertimeReaderTest {
 
     assertThat(reader.overtimeCentsOf(trip)).isEqualTo(400);
   }
+
+  // RIA-1126: the guest sees the amount recorded when the trip ended, which is the one charged, not
+  // what today's price would give.
+  @Requirement("RIA-114")
+  @Test
+  void shouldShowTheRecordedAmountWhenThePriceChangedAfterTheTripEnded() {
+    endedAfter(Duration.ofMinutes(200));
+    trip.recordOvertime(600);
+    when(charges.resultOf(overtimeKey())).thenReturn(Optional.of(OvertimeChargeResult.CHARGED));
+
+    assertThat(reader.of(trip).orElseThrow().outcome())
+        .isEqualTo(new OvertimeOutcome(2, 600, OvertimeStatus.CHARGED));
+  }
+
+  // RIA-1126: today's grace would cover the whole overtime, but the trip was charged for it.
+  @Requirement("RIA-114")
+  @Test
+  void shouldShowTheRecordedAmountWhenALongerGraceWouldNowCoverTheTrip() {
+    var longerGrace = new OvertimeProperties(Duration.ofMinutes(30), 200, Duration.ofMinutes(1), 5);
+    reader = new TripOvertimeReader(passes, charges, rules, longerGrace);
+    endedAfter(Duration.ofMinutes(200));
+    trip.recordOvertime(400);
+    when(charges.resultOf(overtimeKey())).thenReturn(Optional.of(OvertimeChargeResult.CHARGED));
+
+    var outcome = reader.of(trip).orElseThrow().outcome();
+
+    assertThat(outcome.amountCents()).isEqualTo(400);
+    assertThat(outcome.status()).isEqualTo(OvertimeStatus.CHARGED);
+  }
+
+  // RIA-1126: nothing was due when the trip ended, so there is no charge to wait for.
+  @Requirement("RIA-114")
+  @Test
+  void shouldReportNoOvertimeWhenTheTripRecordedNone() {
+    endedAfter(Duration.ofMinutes(200));
+    trip.recordOvertime(0);
+
+    var outcome = reader.of(trip).orElseThrow().outcome();
+
+    assertThat(outcome.amountCents()).isZero();
+    assertThat(outcome.status()).isEqualTo(OvertimeStatus.NONE);
+    verifyNoInteractions(charges);
+  }
 }

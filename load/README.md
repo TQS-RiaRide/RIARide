@@ -62,6 +62,12 @@ docker run --rm --user "$(id -u):$(id -g)" --network host -e BASE_URL=http://loc
 
 The recorded run used the command without `--user`; this form was checked on 12 December with one iteration and no network, and wrote the summary. `--user` lets k6 write to `results/` (the image runs as another user, and the summary would fail with "permission denied"). `--network host` makes `localhost` the host. `results/` is mounted read-write: `--summary-export` makes k6 write `api-metrics-summary.json` there (git-ignored); the text summary goes to the terminal. The script imports only k6's built-in modules, so it runs offline with the pinned image.
 
+To compare the exported k6 summary with a saved `GET /api/v1/tech-metrics` response programmatically:
+
+```sh
+node load/compare-tech-metrics.mjs load/results/api-metrics-summary.json load/results/tech-metrics.json
+```
+
 ### Comparison procedure
 
 1. Start the stack with `--profile app --profile monitoring` (add `--profile sim` for the telemetry lag), or run the backend with `./mvnw spring-boot:run` and start `--profile monitoring`. **Restart the backend first**, so the meters "since startup" equal "during the run".

@@ -16,6 +16,8 @@ public interface VehicleDocking {
    *
    * <p>None of the exceptions changes the bike.
    *
+   * @throws IllegalStateException when no bike has this id; the trips module passes the bike of a
+   *     trip, which always exists, so this is a broken invariant, not a refusal
    * @throws VehicleNotInUseException when the bike is no longer in use (a concurrent end docked it
    *     first)
    * @throws UnknownHubException when no hub has this id

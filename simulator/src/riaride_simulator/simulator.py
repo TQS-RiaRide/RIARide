@@ -30,7 +30,8 @@ DEFAULT_MAX_COMMAND_AGE = timedelta(seconds=30)
 
 
 class Publisher(Protocol):
-    def publish(self, topic: str, payload: dict, retain: bool = False) -> None: ...
+    def publish(self, topic: str, payload: dict, retain: bool = False) -> None:
+        """Publishes the payload as JSON on the topic."""
 
 
 class _RecentIds:

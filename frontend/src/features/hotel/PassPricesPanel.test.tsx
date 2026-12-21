@@ -43,7 +43,7 @@ async function setPrice(panel: HTMLElement, pass: string, value: string) {
 
 describe('the base prices in the backoffice', () => {
   it('shows each price ready to change, and the deposit', async () => {
-    await renderApp({ path: '/hotel', user: 'manager' });
+    await renderApp({ path: '/hotel?tab=settings', user: 'manager' });
 
     const panel = await pricesPanel();
     expect(within(panel).getByRole('textbox', { name: 'Price of the 1-day pass (€)' })).toHaveValue(
@@ -68,7 +68,11 @@ describe('the base prices in the backoffice', () => {
         currency: 'EUR',
       }),
     );
-    await renderApp({ path: '/hotel', user: 'manager', backend: demoWith({ changePassPrice }) });
+    await renderApp({
+      path: '/hotel?tab=settings',
+      user: 'manager',
+      backend: demoWith({ changePassPrice }),
+    });
 
     const panel = await pricesPanel();
     await setPrice(panel, '1-day pass', '12');
@@ -80,7 +84,7 @@ describe('the base prices in the backoffice', () => {
   });
 
   it('shows the price the platform saved', async () => {
-    await renderApp({ path: '/hotel', user: 'admin' });
+    await renderApp({ path: '/hotel?tab=settings', user: 'admin' });
 
     const panel = await pricesPanel();
     await setPrice(panel, '3-day pass', '27.5');
@@ -99,7 +103,11 @@ describe('the base prices in the backoffice', () => {
       depositCents: 5000,
       currency: 'EUR',
     }));
-    await renderApp({ path: '/hotel', user: 'manager', backend: demoWith({ changePassPrice }) });
+    await renderApp({
+      path: '/hotel?tab=settings',
+      user: 'manager',
+      backend: demoWith({ changePassPrice }),
+    });
 
     await setPrice(await pricesPanel(), 'Stay pass', '45,90');
 
@@ -111,7 +119,11 @@ describe('the base prices in the backoffice', () => {
     'refuses %j before asking the platform',
     async (value) => {
       const changePassPrice = vi.fn();
-      await renderApp({ path: '/hotel', user: 'manager', backend: demoWith({ changePassPrice }) });
+      await renderApp({
+        path: '/hotel?tab=settings',
+        user: 'manager',
+        backend: demoWith({ changePassPrice }),
+      });
 
       const panel = await pricesPanel();
       const input = await setPrice(panel, '1-day pass', value);
@@ -131,7 +143,11 @@ describe('the base prices in the backoffice', () => {
       depositCents: 5000,
       currency: 'EUR',
     }));
-    await renderApp({ path: '/hotel', user: 'manager', backend: demoWith({ changePassPrice }) });
+    await renderApp({
+      path: '/hotel?tab=settings',
+      user: 'manager',
+      backend: demoWith({ changePassPrice }),
+    });
 
     await setPrice(await pricesPanel(), '1-day pass', value);
 
@@ -152,7 +168,7 @@ describe('the base prices in the backoffice', () => {
         throw error;
       },
     });
-    await renderApp({ path: '/hotel', user: 'manager', backend });
+    await renderApp({ path: '/hotel?tab=settings', user: 'manager', backend });
 
     const panel = await pricesPanel();
     await setPrice(panel, '1-day pass', '12');
@@ -163,7 +179,7 @@ describe('the base prices in the backoffice', () => {
 
   // Review of #128: a keyboard user saves with Enter and stays on the field.
   it('keeps the focus on the field after saving with Enter', async () => {
-    await renderApp({ path: '/hotel', user: 'manager' });
+    await renderApp({ path: '/hotel?tab=settings', user: 'manager' });
     const panel = await pricesPanel();
     const input = within(panel).getByRole('textbox', { name: 'Price of the Stay pass (€)' });
     input.focus();
@@ -181,7 +197,7 @@ describe('the base prices in the backoffice', () => {
 
   it('says the prices could not be loaded', async () => {
     await renderApp({
-      path: '/hotel',
+      path: '/hotel?tab=settings',
       user: 'manager',
       backend: demoWith({ passPrices: vi.fn().mockRejectedValue(new NetworkError()) }),
     });
