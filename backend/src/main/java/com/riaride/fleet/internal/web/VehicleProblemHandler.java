@@ -53,7 +53,7 @@ class VehicleProblemHandler {
   }
 
   @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-  ProblemDetail invalidHubId(MethodArgumentTypeMismatchException exception) {
+  ProblemDetail invalidHubId() {
     return problem(HttpStatus.BAD_REQUEST, "Invalid hub id", "The hub id must be a UUID.");
   }
 

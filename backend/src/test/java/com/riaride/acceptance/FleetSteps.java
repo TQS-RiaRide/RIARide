@@ -48,7 +48,15 @@ public class FleetSteps {
     for (var bike : bikes.asMaps()) {
       var status = bike.get("status").trim().toUpperCase(Locale.ROOT).replace(' ', '_');
       var dockedAt = "IN_USE".equals(status) ? null : hubId;
-      insertBike(bike.get("code"), status, Integer.valueOf(bike.get("battery")), dockedAt);
+      insertBike(bike.get("code"), status, batteryPercent(bike.get("battery")), dockedAt);
+    }
+  }
+
+  private static int batteryPercent(String cell) {
+    try {
+      return Integer.parseInt(cell.trim());
+    } catch (NumberFormatException e) {
+      throw new IllegalArgumentException("Battery must be a whole number, got: " + cell, e);
     }
   }
 

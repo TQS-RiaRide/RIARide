@@ -60,7 +60,7 @@ class VehicleRegistrationTest {
         "EB#1",
         "EB_401",
         "EB-4Ø1",
-        "EB​401"
+        "EB\u200B401" // zero width space
       })
   void shouldRejectCodesThatCannotBeAnMqttTopicLevel(String code) {
     assertRejectsField(() -> Vehicle.register(code, VehicleType.E_BIKE, HUB), "code");
