@@ -73,6 +73,10 @@ class AccountAdministrationApiIT {
 
   @BeforeEach
   void tokens() {
+    when(directory.find(ADMIN_ID))
+        .thenReturn(
+            Optional.of(
+                new Account(ADMIN_ID, "ana", "Ana Admin", null, true, EnumSet.of(Role.ADMIN))));
     for (var role : List.of("GUEST", "OPERATOR", "ADMIN", "HOTEL_MANAGER", "TECHNICIAN")) {
       when(jwtDecoder.decode(role)).thenReturn(jwt(role));
     }
@@ -313,5 +317,61 @@ class AccountAdministrationApiIT {
     assertThat(document.read("$.traceId", String.class)).matches("[0-9a-f]{32}");
     String problem = document.delete("$.traceId").jsonString();
     assertThat(problem).doesNotContain("Keycloak").doesNotContain("403");
+  }
+
+  @Requirement("RIA-4181")
+  @Test
+  void shouldAnswer403WhenTheTokenBelongsToAnAdminWhoWasDemoted() throws Exception {
+    when(directory.find(ADMIN_ID))
+        .thenReturn(
+            Optional.of(
+                new Account(ADMIN_ID, "ana", "Ana", null, true, EnumSet.of(Role.OPERATOR))));
+
+    mvc.perform(
+            put(ACCOUNTS + "/" + BRUNO_ID + "/roles")
+                .header(HttpHeaders.AUTHORIZATION, bearer("ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"roles\": [\"ADMIN\"]}"))
+        .andExpect(status().isForbidden())
+        .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON))
+        .andExpect(jsonPath("$.title").value("Not an active admin"));
+    mvc.perform(get(ACCOUNTS).header(HttpHeaders.AUTHORIZATION, bearer("ADMIN")))
+        .andExpect(status().isForbidden());
+
+    verify(directory, never()).changeRoles(any(), any());
+  }
+
+  @Requirement("RIA-4181")
+  @Test
+  void shouldAnswer403WhenTheTokenBelongsToAnAdminWhoWasDeactivated() throws Exception {
+    when(directory.find(ADMIN_ID))
+        .thenReturn(
+            Optional.of(new Account(ADMIN_ID, "ana", "Ana", null, false, EnumSet.of(Role.ADMIN))));
+
+    mvc.perform(
+            put(ACCOUNTS + "/" + BRUNO_ID + "/status")
+                .header(HttpHeaders.AUTHORIZATION, bearer("ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"active\": false}"))
+        .andExpect(status().isForbidden());
+
+    verify(directory, never()).setActive(any(), anyBoolean());
+  }
+
+  @Requirement("RIA-4183")
+  @Test
+  void shouldAnswer409WhenAGuestAccountIsGivenAStaffRole() throws Exception {
+    var guest = new Account(BRUNO_ID, "guest.demo", "Guest", null, true, EnumSet.of(Role.GUEST));
+    when(directory.find(BRUNO_ID)).thenReturn(Optional.of(guest));
+
+    mvc.perform(
+            put(ACCOUNTS + "/" + BRUNO_ID + "/roles")
+                .header(HttpHeaders.AUTHORIZATION, bearer("ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"roles\": [\"OPERATOR\"]}"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.title").value("Guest account"));
+
+    verify(directory, never()).changeRoles(any(), any());
   }
 }

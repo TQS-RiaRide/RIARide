@@ -24,6 +24,7 @@ import com.riaride.accounts.internal.domain.Role;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -71,6 +72,9 @@ class CreateAccountApiIT {
 
   @BeforeEach
   void tokens() {
+    when(directory.find(any()))
+        .thenReturn(
+            Optional.of(new Account(NEW_ID, "ana", "Ana Admin", null, true, Set.of(Role.ADMIN))));
     for (var role : List.of("GUEST", "OPERATOR", "ADMIN", "HOTEL_MANAGER", "TECHNICIAN")) {
       when(jwtDecoder.decode(role))
           .thenReturn(

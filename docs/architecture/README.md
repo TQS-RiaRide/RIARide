@@ -351,6 +351,7 @@ The message formats are the JSON Schemas in [`contracts/mqtt/`](../../contracts/
 ## 10. Security
 
 - The SPA uses Authorization Code with PKCE through keycloak-js and keeps tokens in memory. The backend validates JWTs against Keycloak's JWKS and authorizes by role.
+- A token is valid until it expires (5 minutes plus 60 s of clock skew), so a role change or a deactivation reaches the other endpoints only then; the refresh token and a new login are refused at once. Account administration does not wait: it reads the caller's current roles and status from Keycloak on every request and refuses a caller who is no longer an active admin (RIA-4181). The delay on the other endpoints is accepted pending the Product Owner's decision (RIA-4182).
 - The only public port is 443. Mosquitto, PostgreSQL, Prometheus and the backend are reachable only inside the Compose network, and Mosquitto requires credentials. Grafana is reached only through nginx, with its own login.
 - The Stripe test key, Keycloak client secret, and database and MQTT credentials live in GitHub Secrets and a host-only `.env` file.
 - The password in the registration request is never stored by the backend or written to logs.
