@@ -35,7 +35,8 @@ test.describe('Log in and see only the features of my role @RIA-86', { annotatio
     test(`the ${role} sees only their workspaces`, async ({ page }) => {
       await logIn(page, user);
 
-      const links = page.getByRole('navigation', { name: 'Workspaces' }).getByRole('link');
+      // Top-level entries only: the hotel backoffice nests its own "Sections" links under its entry.
+      const links = page.getByRole('navigation', { name: 'Workspaces' }).locator('> ul > li > a');
       await expect(links).toHaveText([...menu]);
     });
   }

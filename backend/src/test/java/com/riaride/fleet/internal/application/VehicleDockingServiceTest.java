@@ -187,4 +187,18 @@ class VehicleDockingServiceTest {
         .isInstanceOf(UnknownHubException.class);
     assertThat(bike.getStatus()).isEqualTo(VehicleStatus.IN_USE);
   }
+
+  // The trips module docks the bike of a trip, which a foreign key keeps in the vehicle table, so
+  // an unknown id is a broken invariant (VehicleDocking), found before the hub is locked.
+  @Requirement("RIA-55")
+  @Test
+  void shouldFailWithoutLookingAtTheHubWhenNoBikeHasTheId() {
+    var unknown = UUID.randomUUID();
+    when(vehicles.findByIdForUpdate(unknown)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> service.dock(unknown, UUID.randomUUID()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("The trip's bike does not exist");
+    verifyNoInteractions(hubs);
+  }
 }

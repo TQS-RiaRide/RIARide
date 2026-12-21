@@ -61,7 +61,7 @@ export default function PassCard({ pass, loading, onBuy, fromPrice }: PassCardPr
         <h2 id="pass-empty-title" className="pass-name display">
           {pass ? t('pass.status.CLOSED.title') : t('pass.noneTitle')}
         </h2>
-        <p className="pass-rule">{t('pass.noneBody')}</p>
+        <p className="pass-rule">{pass ? t('pass.closedBody') : t('pass.noneBody')}</p>
         <Button variant="inverse" size="lg" onClick={onBuy}>
           {fromPrice ? t('pass.buyFrom', { price: fromPrice }) : t('pass.buy')}
         </Button>

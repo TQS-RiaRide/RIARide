@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { PATHS } from '../../app/paths';
 import { isProblem } from '../../backend/problem';
-import { useHubs, useTrip } from '../../backend/queries';
+import { useHubs, useMyPasses, useTrip } from '../../backend/queries';
 import type { Trip } from '../../backend/types';
 import LoadError from '../../components/ui/LoadError';
 import { Button, EmptyState, Icon, Skeleton } from '../../components/ui/ui';
@@ -15,6 +15,9 @@ import ProblemSheet from './ProblemSheet';
 import './guest.css';
 
 export const INCLUDED_SECONDS = 3 * 3600; // BR7
+
+// The backend charges in euros; the guest's passes name the currency when there is one.
+const DEFAULT_CURRENCY = 'EUR';
 
 // Matches backend ReportProblemService.REPORT_WINDOW (Duration.ofMinutes(30)).
 export const PROBLEM_REPORT_WINDOW_MS = 30 * 60 * 1000;
@@ -45,6 +48,7 @@ export default function TripPage() {
   const { t, i18n } = useTranslation('guest');
   const trip = useTrip(tripId);
   const hubs = useHubs();
+  const currency = useMyPasses().data?.[0]?.currency ?? DEFAULT_CURRENCY;
   const now = useNow(1000);
   const [endOpen, setEndOpen] = useState(false);
   const [problemOpen, setProblemOpen] = useState(false);
@@ -159,7 +163,7 @@ export default function TripPage() {
         {current.status === 'ENDED' && current.overtime && current.overtime.status !== 'NONE' && (
           <p className="trip-overtime-charge">
             {t(`trip.overtimeCharge.${current.overtime.status}`, {
-              amount: formatMoney(current.overtime.amountCents, 'EUR', i18n.language),
+              amount: formatMoney(current.overtime.amountCents, currency, i18n.language),
               count: current.overtime.blocks,
             })}
           </p>

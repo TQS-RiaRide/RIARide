@@ -132,6 +132,38 @@ describe('TripPage', () => {
     },
   );
 
+  // The amount is written in the currency of the guest's pass, as on the trips page.
+  it("shows the overtime charge in the currency of the guest's pass", async () => {
+    const riding = ridingTrip(4 * HOUR_MS);
+    const startedAt = Date.parse(riding.startedAt ?? '');
+    const backend: Backend = {
+      ...tripReturning({
+        ...riding,
+        status: 'ENDED',
+        endedAt: new Date(startedAt + 3 * HOUR_MS + 20 * 60_000).toISOString(),
+        overtimeStartsAt: new Date(startedAt + 3 * HOUR_MS).toISOString(),
+        overtime: { blocks: 2, amountCents: 400, status: 'CHARGED' },
+      }),
+      myPasses: () =>
+        Promise.resolve([
+          {
+            id: 'pass-gbp',
+            passType: 'ONE_DAY',
+            status: 'ACTIVE',
+            priceCents: 1000,
+            depositCents: 5000,
+            currency: 'GBP',
+            depositStatus: 'HELD',
+          },
+        ]),
+    };
+    await renderApp({ path: '/guest/trips/trip-1', user: 'guest', backend });
+
+    expect(
+      await screen.findByText('Overtime charged: £4.00 for 2 blocks of 15 minutes.'),
+    ).toBeInTheDocument();
+  });
+
   it('says nothing about a charge for an ended trip without overtime', async () => {
     const riding = ridingTrip(2 * HOUR_MS);
     const startedAt = Date.parse(riding.startedAt ?? '');

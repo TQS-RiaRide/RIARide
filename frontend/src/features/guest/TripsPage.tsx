@@ -5,7 +5,7 @@ import { useHubs, useMyPasses, useMyTrips } from '../../backend/queries';
 import type { OvertimeStatus, PassRecord, Trip, TripOvertime } from '../../backend/types';
 import LoadError from '../../components/ui/LoadError';
 import { EmptyState, Icon, Skeleton } from '../../components/ui/ui';
-import { formatClock, formatDateTime, formatMoney } from '../../lib/format';
+import { formatDateTime, formatDuration, formatMoney } from '../../lib/format';
 import './guest.css';
 import Pagination from '../../components/ui/Pagination';
 import PassCharges from './PassCharges';
@@ -119,7 +119,7 @@ export default function TripsPage() {
                     </span>
                   </span>
                   <span className="num history-value">
-                    {seconds === null ? '—' : formatClock(seconds)}
+                    {seconds === null ? '—' : formatDuration(seconds / 60, i18n.language)}
                   </span>
                   <Icon name="chevron" size={16} />
                 </Link>
@@ -154,7 +154,8 @@ export default function TripsPage() {
                   </span>
                   <span className="history-sub">
                     {formatDateTime(entry.trip.endedAt ?? entry.trip.requestedAt, i18n.language)} ·{' '}
-                    {t(`trips.overtimeStatus.${entry.overtime.status}`)}
+                    {t(`trips.overtimeStatus.${entry.overtime.status}`)} ·{' '}
+                    {t('trips.overtimeBlocks', { count: entry.overtime.blocks })}
                   </span>
                 </span>
                 <span className="num history-value">{money(entry.overtime.amountCents)}</span>
