@@ -14,6 +14,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 // Checks a technician against the Keycloak Admin API (RIA-93), with the backend's service client,
 // whose view-users role is enough to read users and their roles. Two calls: the user, where a 404
@@ -66,11 +67,8 @@ class KeycloakTechnicianDirectory implements TechnicianDirectory {
         return false;
       }
       return effectiveRealmRoles(token, userId).contains(TECHNICIAN_ROLE);
-    } catch (TechnicianDirectoryUnavailableException unavailable) {
-      throw unavailable;
-    } catch (RuntimeException failure) {
-      // Any failure talking to Keycloak, including a client bug seen while a timed-out read is
-      // torn down. No cause: the public exception must not carry the Keycloak response (L4).
+    } catch (RestClientException failure) {
+      // No cause: the public exception must not carry the Keycloak response (L4).
       throw new TechnicianDirectoryUnavailableException(
           KeycloakAdminClients.describe(failure), null);
     }
@@ -104,11 +102,8 @@ class KeycloakTechnicianDirectory implements TechnicianDirectory {
               Comparator.comparing(Technician::name, String.CASE_INSENSITIVE_ORDER)
                   .thenComparing(Technician::id))
           .toList();
-    } catch (TechnicianDirectoryUnavailableException unavailable) {
-      throw unavailable;
-    } catch (RuntimeException failure) {
-      // Any failure talking to Keycloak, including a client bug seen while a timed-out read is
-      // torn down. No cause: the public exception must not carry the Keycloak response (L4).
+    } catch (RestClientException failure) {
+      // No cause: the public exception must not carry the Keycloak response (L4).
       throw new TechnicianDirectoryUnavailableException(
           KeycloakAdminClients.describe(failure), null);
     }

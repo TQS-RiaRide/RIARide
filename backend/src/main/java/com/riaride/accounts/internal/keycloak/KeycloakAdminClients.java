@@ -4,6 +4,7 @@ import java.net.http.HttpClient;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
 // The HTTP client of the Keycloak Admin API adapters (ADR 0010). Every call is bounded by the
@@ -24,7 +25,7 @@ final class KeycloakAdminClients {
   // What went wrong, for an exception message that goes to the logs. The client's exception is
   // never kept as a cause: its message can hold the response body or the request URI, with a user
   // id. Only the HTTP status, or the class names that tell a timeout from a refused connection.
-  static String describe(RuntimeException failure) {
+  static String describe(RestClientException failure) {
     if (failure instanceof RestClientResponseException response) {
       return "The Keycloak Admin API answered HTTP " + response.getStatusCode().value();
     }
