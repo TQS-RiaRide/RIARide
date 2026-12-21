@@ -56,7 +56,8 @@
         "title": "Pass ended"
       }
     },
-    "loadError": "We could not load your pass."
+    "loadError": "We could not load your pass.",
+    "closedBody": "Your pass has ended. Buy a new one to ride again."
   },
   "buy": {
     "title": "Choose your pass",
@@ -206,7 +207,7 @@
     "depositStatus": {
       "HELD": "Held",
       "REFUNDED": "Refunded {{amount}}",
-      "WITHHELD": "Withheld",
+      "WITHHELD": "Withheld. Ask the front desk for the reason.",
       "REFUND_FAILED": "Refund failed"
     },
     "chargesError": "We could not load your charges.",
@@ -218,7 +219,9 @@
       "PENDING": "Being charged",
       "UNPAID": "Could not be charged to your card"
     },
-    "loadError": "We could not load your trips."
+    "loadError": "We could not load your trips.",
+    "overtimeBlocks_one": "{{count}} block of 15 minutes",
+    "overtimeBlocks_other": "{{count}} blocks of 15 minutes"
   },
   "map": {
     "title": "Map",

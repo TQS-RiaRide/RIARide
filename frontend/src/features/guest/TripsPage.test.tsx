@@ -136,8 +136,8 @@ describe('TripsPage', () => {
   });
 
   it.each([
-    ['PENDING', /Being charged$/],
-    ['UNPAID', /Could not be charged to your card$/],
+    ['PENDING', /Being charged · 2 blocks of 15 minutes$/],
+    ['UNPAID', /Could not be charged to your card · 2 blocks of 15 minutes$/],
   ] as const)('says when overtime is %s', async (status, label) => {
     const backend: Backend = {
       ...createDemoBackend({ latencyMs: 0 }),
