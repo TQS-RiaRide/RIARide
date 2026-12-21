@@ -502,7 +502,8 @@ class DemoDataIT {
               .formatted(LAST_MONTH, THIS_MONTH));
       jdbc.update(
           """
-          update guest set id = md5('riaride-demo:guest:' || substring(email from 'past(\\d+)\\.'))::uuid
+          update guest
+          set id = md5('riaride-demo:guest:' || substring(email from 'past(\\d+)\\.'))::uuid
           where email like 'guest.past%'
           """);
       jdbc.execute("set local session_replication_role = origin");

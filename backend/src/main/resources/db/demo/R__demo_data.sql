@@ -190,6 +190,10 @@ join (select v.id, row_number() over (partition by h.hotel_id order by v.code) a
       from vehicle v join hub h on h.id = v.hub_id
       where h.kind = 'HOTEL' and v.code like 'EB-1%') b
   on b.hotel = (n - 1) % 3 + 1 and b.nth = (n - 1) / 3 % 2 + 1
+-- A stack loaded before the ids carried the month (RIA-1144) holds these tickets under older ids:
+-- the same bike and the same opening time mean the same ticket (RIA-3832).
+where not exists (select 1 from maintenance_ticket old
+                  where old.vehicle_id = b.id and old.opened_at = t.opened_at)
 on conflict do nothing;
 
 -- Last month's guests: 45 stays of three nights, 15 per hotel, now checked out. Their guests have
@@ -208,7 +212,12 @@ select i,
        (array['STAY', 'ONE_DAY', 'THREE_DAY'])[i % 3 + 1] as pass_type,
        p.first_day + ((i - 1) * 7) % (p.days - 3) as check_in
 from generate_series(1, 45) as i
-cross join demo_period p;
+cross join demo_period p
+-- A stack loaded before the ids carried the month (RIA-1144) already holds this month's guests
+-- under the older ids: they, their passes, trips and payments are not added again (RIA-3832).
+where not exists (select 1 from guest g join stay st on st.id = g.stay_id
+                  where g.id = md5('riaride-demo:guest:' || i)::uuid
+                    and st.check_in >= p.first_day and st.check_in < p.first_day + p.days);
 
 -- Their stay codes use the domain's alphabet (StayCode): DH, the month, P and the guest, in base 32.
 insert into stay (id, hotel_id, guest_name, stay_code, check_in, check_out, status)
