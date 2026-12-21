@@ -1,77 +1,81 @@
 # 5. API for developers
 
-The API is versioned under `/api/v1` and organized around resources (stays, guests, passes, hubs, vehicles, reservations, trips, tickets, routes, KPIs). Its OpenAPI document is served by the backend at `/api/v1/docs` (YAML at `/api/v1/docs.yaml`), and Swagger UI at `/api/v1/swagger-ui.html` (locally, `http://localhost:8080/api/v1/swagger-ui.html`); both are public, and calling an endpoint from Swagger UI needs a Keycloak access token (Authorize), except guest sign-up. `API_DOCS_ENABLED=false` turns both off. `OpenApiDocumentationIT` fails when an endpoint is missing from the document. Errors use RFC 9457 Problem Details, and a 400 names each invalid field in `invalid-params`. Before the check-in day of the guest's stay, sign-up, pass purchase, booking and trip start answer 422 `Stay not started`, with the date in `checkIn` (BR1).
+This chapter is for developers who want to call the RiaRide API. All endpoints are under /api/v1 and are organized around resources: stays, guests, passes, hubs, vehicles, reservations, trips, tickets, routes and KPIs.
 
-Implemented so far, on `dev`:
+The full OpenAPI document is served at /api/v1/docs (YAML at /api/v1/docs.yaml) and Swagger UI at /api/v1/swagger-ui.html. Both are public. The document describes the behavior, fields and error answers of each endpoint; this chapter only lists the endpoints.
+
+Every endpoint needs a Keycloak access token, except guest sign-up, the pass prices and the GBFS feed. Without a valid token the answer is 401, and a role that may not call the endpoint gets 403.
+
+Errors are returned as RFC 9457 problem details, and a 400 lists each invalid field. Before the check-in day of the guest’s stay, sign-up, pass purchase, booking and trip start are refused with 422 (BR1).
+
+The table lists each endpoint, the roles that may call it and the story it comes from.
 
 | Method and path | Role | What it does | Story |
 |---|---|---|---|
 | `POST /api/v1/stays` | Hotel manager, admin | Registers a stay and returns its stay code | 1.1 (RIA-50) |
-| `GET /api/v1/stays` | Hotel manager, admin | Lists the stays that have not ended, with their codes, newest check-in first: the manager's hotel's, every hotel's for an admin; a manager without a hotel gets none | 1.1 (RIA-50, RIA-1106) |
-| `POST /api/v1/stays/{id}/check-out` | Hotel manager, admin | Makes today the check-out day of a stay in progress, so any pass of the guest ends at the end of today (BR2, BR9); `409` when the stay is not in progress, `403` for another hotel | RIA-1147 |
-| `POST /api/v1/stays/{id}/cancel` | Hotel manager, admin | Cancels a stay before its check-in day, so its code stops working; `409` once the check-in day has come, or when the guest bought a pass (a pass price cannot be refunded), `403` for another hotel | RIA-1147 |
+| `GET /api/v1/stays` | Hotel manager, admin | Lists the stays that have not ended, with their codes | 1.1 (RIA-1106) |
+| `POST /api/v1/stays/{id}/check-out` | Hotel manager, admin | Checks a guest out early; the stay pass ends that day | 1.7 (RIA-1147) |
+| `POST /api/v1/stays/{id}/cancel` | Hotel manager, admin | Cancels a stay that has not started | 1.7 (RIA-1147) |
 | `POST /api/v1/guests` | Public | Signs a guest up with an email, a password and a stay code | 1.2 (RIA-51) |
-| `GET /api/v1/guests/me/stay` | Guest | Reads the stay the caller's account is linked to: `checkIn`, `checkOut` and `ended` (past the check-out day in Vila Ria, or checked out). 404 `Guest account not found` for a user who never signed up with a stay code | RIA-1142 |
-| `POST /api/v1/guests/me/stays` | Guest | A returning guest adds the stay of a new visit with its `stayCode`; the account, with its passes, trips and charges, is then linked to that stay (201). 409 `Current stay not ended` while the account's stay has not ended, checked before the code is looked at; then as sign-up: 422 `Invalid stay code` (malformed, unknown or used by an account, with one answer for all three), `Stay already ended` or `Stay not started`. As at sign-up there is no rate limit: codes are random, 8 characters out of 32 | RIA-1142 |
-| `POST /api/v1/passes` | Guest | Buys a pass, charging its price and the deposit | 2.1 (RIA-52) |
-| `GET /api/v1/hubs` | Any platform role | Lists every hub by name, with its hotel, capacity, docked bikes and free slots | RIA-107 |
-| `POST /api/v1/hubs` | Operator, admin | Registers a hub with its capacity, 1 to 50 slots (RIA-1154) | 6.1 (RIA-56) |
-| `PUT /api/v1/hubs/{hubId}` | Operator, admin | Renames and moves a hub (`name`, `latitude`, `longitude`); its kind, hotel and capacity stay. 409 for the name of another hub | RIA-1149 |
-| `DELETE /api/v1/hubs/{hubId}` | Operator, admin | Removes a hub with no bikes docked and on no suggested route (409 *Hub has bikes* or *Hub on a route* otherwise). 204. The hub is marked as removed, so past trips and KPIs keep it; it is then unknown to every endpoint and its name can be used again | RIA-1149 |
+| `GET /api/v1/guests/me/stay` | Guest | Reads the stay the guest’s account is linked to | 1.5 (RIA-1142) |
+| `POST /api/v1/guests/me/stays` | Guest | Links a returning guest to the stay of a new visit | 1.5 (RIA-1142) |
+| `POST /api/v1/passes` | Guest | Buys a pass and charges its price and deposit | 2.1 (RIA-52) |
+| `GET /api/v1/hubs` | Any platform role | Lists the hubs with capacity, docked bikes and free slots | 6.1 (RIA-56) |
+| `POST /api/v1/hubs` | Operator, admin | Registers a hub with its capacity | 6.1 (RIA-56) |
+| `PUT /api/v1/hubs/{hubId}` | Operator, admin | Renames and moves a hub | 6.5 (RIA-1149) |
+| `DELETE /api/v1/hubs/{hubId}` | Operator, admin | Removes a hub that has no bikes and is on no route | 6.5 (RIA-1149) |
 | `POST /api/v1/hubs/{hubId}/vehicles` | Operator, admin | Registers a bike at a hub with a free slot | 6.2 (RIA-57) |
-| `GET /api/v1/hubs/{hubId}/vehicles?type=` | Guest, operator, admin | Lists the vehicles at a hub, optionally of one type, each with its `id`, code, type, state and battery, and marked bookable; the operator changes a vehicle's state by its `id` | 3.1 and 9.2 (RIA-53, RIA-59), RIA-91 |
-| `GET /api/v1/vehicles` | Operator, admin | Lists every registered bike by code, each with its `id`, type, state, battery, whether it is bookable, its `hubId`, which is absent for a bike in use or retired, and the lock state, reported hub and time of its latest reading (RIA-1135); the fleet dashboard reads it | RIA-120 (RIA-1139) |
-| `PUT /api/v1/hubs/{hubId}/capacity` | Hotel manager, admin | Sets how many bikes a hub takes, 1 to 50 (RIA-1154); a hotel manager changes the hubs of their hotel and the tourist spots, and a capacity below the bikes docked is a 409 | 8.2 (RIA-96) |
-| `GET /api/v1/pass-prices` | Anyone, no login | Lists the base price and deposit of each pass type, the same at every hotel (BR3), shortest pass first | 8.2 (RIA-121) |
-| `PUT /api/v1/pass-prices/{passType}` | Hotel manager, admin | Changes the price of a pass type (0.01 EUR to 500.00 EUR) for new purchases at every hotel; passes already bought keep theirs, and the deposit is not changed. 404 for an unknown pass type | 8.2 (RIA-121) |
-| `POST /api/v1/routes` | Hotel manager, admin | Publishes a suggested route: a name (up to 80 characters) and 3 to 12 hub ids in order, starting at a hotel's hub and ending at the same hotel, never the same hub twice in a row. A hotel manager publishes from their own hotel only (403 otherwise). 201 with `Location` | 4.1 (RIA-115) |
-| `GET /api/v1/routes` | Guest, hotel manager, admin | Lists the suggested routes, each with its hubs in order and the bikes a guest can book at the first hub now (available, battery ≥ 20 %); for a guest, the routes from the hotel of their stay come first, then by name | 4.2 (RIA-116) |
-| `GET /api/v1/routes/{id}` | Guest, hotel manager, admin | Opens one route, as listed above. 400 for an id that is not a UUID, 404 for an unknown route | 4.2 (RIA-116) |
-| `PUT /api/v1/routes/{id}` | Hotel manager, admin | Replaces a route's name and stops, under the rules of publishing; a hotel manager changes only their hotel's routes and cannot move one to another hotel (403) | RIA-1149 |
-| `DELETE /api/v1/routes/{id}` | Hotel manager, admin | Deletes a route, of their own hotel for a hotel manager (403 otherwise). 204 | RIA-1149 |
-| `GET /api/v1/usage-rules` | Hotel manager, admin | Reads the rules of use in force: the maximum trip duration and when it took effect | 8.2 (RIA-96) |
-| `PUT /api/v1/usage-rules` | Hotel manager, admin | Changes the maximum trip duration (15 min to 24 h), for trips that start from then on | 8.2 (RIA-96) |
-| `PUT /api/v1/vehicles/{id}/status` | Operator, admin | Activates (`AVAILABLE`), deactivates (`MAINTENANCE`) or retires (`RETIRED`) a bike; a retired bike leaves its hub, and a change the lifecycle does not allow, such as retiring a bike in use, is a 409 | 6.3 (RIA-91) |
-| `PUT /api/v1/vehicles/{id}/hub` | Operator, admin | Moves a docked bike (`AVAILABLE` or `MAINTENANCE`) to another hub, to redistribute the fleet; the hub's capacity is checked under a lock (BR10), the bike is sent `LOCK` at the new hub once the move commits, and a full hub, or a bike that is reserved, in use or retired, is a 409 | RIA-133 |
-| `GET /api/v1/passes` | Guest | Lists the guest's own passes, closed ones included, newest first (at most 100), each with its price, deposit, deposit state (`HELD`, `REFUNDED`, `WITHHELD`, `REFUND_FAILED`) and, once settled, the amount refunded (BR5) | RIA-1140 |
-| `GET /api/v1/passes/current` | Guest | Reads the guest's open pass, with its activation, expiry and the end of the stay; 404 when the guest holds none | RIA-107 |
-| `POST /api/v1/tickets` | Operator, admin | Opens a maintenance ticket for a bike, given its code, the fault and an optional `faultCode` (`"BATTERY"` for a battery ticket, RIA-3822), due 24 hours later. An available or reserved bike moves to maintenance (its reservation is cancelled); a bike in use stays in use, flagged `maintenancePending`, and moves to maintenance when its trip ends. Invalid field 400, unknown bike 404, retired bike 409 | 7.1 (RIA-92), RIA-3822 |
-| `PUT /api/v1/tickets/{id}/technician` | Operator, admin | Assigns an open ticket to a technician, given their Keycloak user id (`technicianId`, a lowercase UUID), or reassigns it to another one; the ticket stays `OPEN`. Answers the ticket as `POST /api/v1/tickets` does, plus `technicianId`, `assignedAt`, `resolvedAt` (null while the ticket is open), `outOfSla` and `outOfSlaAt` (RIA-95, as in `GET /api/v1/tickets`), `hubName`, the hub the bike is docked at now (null for a bike with no hub, as on a trip or once retired), and `resolutionNote` (RIA-1145). Assigning the technician the ticket already has changes nothing and keeps `assignedAt`. The technician is checked in Keycloak at that moment: an enabled user with the `TECHNICIAN` realm role, given directly, through a group or a composite role. Checked in this order: malformed body, `technicianId` or ticket id 400, unknown ticket 404, not a technician (no such user, disabled, or without the role) 422 naming `technicianId`, Keycloak unavailable 503, ticket no longer open 409 | 7.2 (RIA-93) |
-| `GET /api/v1/tickets/assigned-to-me` | Technician | Lists the caller's own open tickets, earliest SLA deadline first, then by ticket id; each with its bike's code and state, its status, description, opening time, deadline and assignment, its out-of-SLA mark (`outOfSla`, `outOfSlaAt`, RIA-95) and its bike's hub (`hubName`, RIA-1145) | 7.2 (RIA-93) |
-| `POST /api/v1/tickets/{id}/close` | Technician | The technician the ticket is assigned to closes it after the repair, optionally with what was repaired (`{"resolutionNote": "..."}`, at most 500 characters; blank is no note, RIA-1145) and, when the ticket is linked to a guest (`linkedToGuest: true`), whether damage is attributed to that guest (`"damageAttributedToGuest": true`, RIA-114); the ticket becomes `CLOSED` with `resolvedAt`, the time to repair's end. Its bike returns to service: a bike in maintenance becomes `AVAILABLE`, a bike still on its trip is no longer flagged `maintenancePending`, and a bike that another open ticket keeps out of service, or that an operator deactivated, stays in maintenance until the operator activates it. Answers the ticket as `PUT /api/v1/tickets/{id}/technician` does, with `linkedToGuest`, `damageAttributedToGuest`, and the bike's state after the close. Checked in this order: malformed ticket id, malformed body, too long a note (naming `resolutionNote`) or `damageAttributedToGuest: true` on an unlinked ticket (naming `damageAttributedToGuest`) 400, unknown ticket 404, caller not the ticket's technician (a ticket assigned to nobody included) 403, ticket already closed 409 (which keeps the first `resolvedAt`), or guest's deposit already settled / refund requested 409 (`Deposit already settled`, rolling back the close). A ticket closed at or after its deadline answers `outOfSla: true` | 7.3 (RIA-94), RIA-114 |
-| `POST /api/v1/tickets/{id}/battery-swap` | Technician | The technician assigned to an open battery ticket (`faultCode = "BATTERY"`, opened from telemetry or by an operator) records a battery swap, optionally with a `resolutionNote` (up to 500 characters). Sets the bike's battery to 100 %, publishes `SWAP_BATTERY` over MQTT after commit so the simulator resets to 100 %, closes the ticket with `batterySwapped: true`, and returns the bike to `AVAILABLE` when no other open ticket keeps it out. Invalid id/body/note 400, unknown ticket 404, caller not assigned technician 403, non-battery ticket / already closed / retired bike 409 | RIA-3822 |
-| `GET /api/v1/tickets` | Operator, admin | The tickets page's list of open tickets, earliest SLA deadline first, then by ticket id, each answered as `PUT /api/v1/tickets/{id}/technician` does. `outOfSla` is true once a scheduled job has marked the ticket, from the exact moment of its 24-hour deadline (within a minute of it), and `outOfSlaAt` is when; both stay set. Tickets are listed assigned or not, so one opened elsewhere can still be assigned; closed tickets are not listed | 7.4 (RIA-95), RIA-1090 |
-| `GET /api/v1/fleet-dashboard` | Operator, admin | The operator's fleet dashboard (RIA-120): each hub with its `hotel`, `capacity`, `dockedBikes`, `freeSlots` and `occupancy` (`FULL`, `ALMOST_EMPTY` or `NORMAL`, a `fleet` rule), and every open ticket, earliest SLA deadline first, then by ticket id, as in `GET /api/v1/tickets` | 6.4 (RIA-120) |
-| `GET /api/v1/tickets/closed` | Operator, admin | Lists every closed ticket, the last one closed first, then by ticket id, each answered as `PUT /api/v1/tickets/{id}/technician` does, with `resolvedAt` and `resolutionNote` (null if none) | 7.3 (RIA-1145) |
-| `GET /api/v1/tickets/assigned-to-me/closed` | Technician | Lists the caller's own closed tickets, in the same order and form | 7.3 (RIA-1145) |
-| `GET /api/v1/technicians` | Operator, admin | Lists the technicians a ticket can be given to: the enabled Keycloak users with the `TECHNICIAN` role, given directly or through a group, each with their user id and name, ordered by name. 503 when Keycloak cannot answer | 7.2 (RIA-93) |
-| `POST /api/v1/reservations` | Guest | Books a bike in advance, given its code: the bike is held for the guest's pass for 15 minutes (BR11). The same refusals as starting a trip (409 *No valid pass*, 409 *Bike not available*); 201 with `Location` | 3.3 (RIA-90) |
-| `GET /api/v1/reservations/{id}` | Guest | Reads one of the guest's own bookings; 404 for another guest's | 3.3 (RIA-90) |
-| `GET /api/v1/reservations/current` | Guest | Reads the booking that holds a bike for the guest now, with its bike's code, hub and `expiresAt`, so the web app shows it on any device; 404 when there is none, a hold already over included | 3.3 (RIA-90, RIA-1098) |
-| `POST /api/v1/trips` | Guest | Starts a trip on a bike now; the trip starts when telemetry confirms the unlock. A guest without a valid pass gets 409 *No valid pass*, a bike that another guest holds gets 409 *Bike not available*, and one with battery below 20 % gets 409 *Battery too low* (RIA-1156; the same answers as booking), also when it is the guest's booked bike, whose battery fell while it was held: the booking then ends (RIA-1155) | 3.2 (RIA-54) |
-| `GET /api/v1/trips` | Guest | Lists the guest's own trips, active and past, newest first (at most 100). Each trip in use or ended has `overtimeStartsAt`, the earliest of the maximum duration, the pass expiry and the end of the stay (RIA-88, RIA-89); an ended trip has `overtime` with its blocks, amount and status: `NONE`, `PENDING` (being charged or retried), `CHARGED` or `UNPAID`. The same fields are in every trip answer | RIA-107, RIA-88 |
-| `GET /api/v1/trips/{id}` | Guest | Reads one of the guest's own trips | 3.2 (RIA-54) |
-| `POST /api/v1/trips/{id}/end` | Guest | Ends the guest's trip at a hub with a free slot | 3.4 (RIA-55) |
-| `POST /api/v1/trips/{id}/problem` | Guest | Reports a problem with the bike of the guest's trip, in use or just ended, once per trip; opens a maintenance ticket with the source `GUEST` | 3.4 (RIA-133) |
-| `GET /api/v1/usage-rules/hotels` | Hotel manager, admin | Lists the per-hotel allowed vehicle types (`E_BIKE`, `E_SCOOTER`; draft BR14, pending PO approval). A hotel manager sees their own hotel; an admin sees every hotel, sorted by name | RIA-3823 |
-| `PUT /api/v1/usage-rules/hotels/{hotelId}` | Hotel manager, admin | Updates the allowed vehicle types for a hotel (at least one type required). Authorization runs before existence lookup: a hotel manager editing another hotel gets 403; an unknown hotel for an admin gets 404; empty/invalid set gets 400 | RIA-3823 |
-| `GET /api/v1/kpis` | Hotel manager, admin | Shows the service KPIs of a month per hotel, as the Product Owner defined them (RIA-127): the trips that started at the hotel's hubs (`trips`), utilization (trip time over the time the bikes spent at its hubs, from where each bike was at each moment, RIA-1130), availability against the SLA (share of the tickets closed in the month before their 24-hour deadline; one closed at the deadline itself is late, RIA-95), trips per day and average time to repair, each to one decimal. `month` (`YYYY-MM`) defaults to last month in Lisbon time; a month not over yet, or not written as `YYYY-MM`, answers 400 naming `month`. A hotel manager sees their own hotel; a manager whose token has no valid `hotel_id` sees none; an admin sees every hotel, by name. An empty month gives zeros, except availability against the SLA, which is 100 % when no ticket was closed (RIA-1131) | 8.3 (RIA-122) |
-| `GET /api/v1/tech-metrics` | Hotel manager, admin | Shows the technical metrics of the whole platform: `apiP95Ms`, the 95th percentile of the API latency over Micrometer's recent window; `errorRatePct` and `serverErrors`, the share and number of API requests answered with a server error since startup; `telemetryLagSeconds`, from emission to arrival of the latest telemetry reading; after more than 30 s with no reading, the age of the latest reading, so it grows while telemetry is stopped (RIA-1136). Every `/api/v1` request counts, including calls to this endpoint | RIA-123 |
-| `GET /api/v1/gbfs/gbfs.json` and `system_information.json`, `vehicle_types.json`, `station_information.json`, `station_status.json` under the same path | Anyone, no login | The network as a public [GBFS v3.0](https://github.com/MobilityData/gbfs/blob/v3.0/gbfs.md) feed for trip planners: each hub is a station; available bikes are the ones a guest could book now (BR12), the other docked bikes are disabled, and the free docks are the hub's free slots (BR10). `GBFS_PUBLIC_URL` sets the address of the links in `gbfs.json` | RIA-1116 |
-| `GET /api/v1/me` | Any logged-in user | Returns the user, their roles, the workspaces of the web app their roles may open and `hotelId`, the hotel a hotel manager manages (from the `hotel_id` token claim; null for other roles) | 1.3 (RIA-86), RIA-50 (RIA-1092) |
-| `GET /api/v1/admin/accounts?search=&first=&max=` | Admin | Lists the Keycloak accounts whose username, name or email contains `search` (all when blank), in pages of `max` (1 to 100, default 50) from `first`; each with its id, username, name, email, whether it is active, and its direct platform roles. A page out of bounds is 400, Keycloak unavailable 503 | RIA-113 |
-| `POST /api/v1/admin/accounts` | Admin | Creates an account from `firstName`, `lastName`, `email`, `role` (`OPERATOR`, `TECHNICIAN` or `HOTEL_MANAGER` only) and, for a hotel manager only, `hotelId`; any other field is ignored. Answers 201 with the account and `temporaryPassword`, shown only in this answer, which the user must change at the first login. Invalid details, another role or a hotel that does not fit the role are 400, an email already registered 409, details Keycloak refuses 422, Keycloak unavailable 503 | RIA-1148 |
-| `PUT /api/v1/admin/accounts/{id}/roles` | Admin | Sets the staff roles (`OPERATOR`, `TECHNICIAN`, `ADMIN`) the account has, given as `roles`; `GUEST` and `HOTEL_MANAGER` are kept as they are and cannot be given here (400). The change counts at the user's next login. An admin removing their own `ADMIN` role is a 409; unknown account 404, Keycloak unavailable 503 | RIA-113 |
-| `PUT /api/v1/admin/accounts/{id}/status` | Admin | Deactivates (`active: false`) or reactivates an account: a deactivated account is disabled in Keycloak and its sessions are ended, so it can no longer log in; an access token it already holds is accepted until it expires (at most 5 minutes, the realm's token lifespan), as is the role set it was issued with. An admin deactivating their own account is a 409; unknown account 404, Keycloak unavailable 503 | RIA-113 |
+| `GET /api/v1/hubs/{hubId}/vehicles?type=` | Guest, operator, admin | Lists the vehicles at a hub, optionally of one type | 3.1 (RIA-53) |
+| `GET /api/v1/vehicles` | Operator, admin | Lists every registered bike with its state and battery | 6.4 (RIA-120) |
+| `PUT /api/v1/hubs/{hubId}/capacity` | Hotel manager, admin | Sets a hub’s capacity | 8.2 (RIA-96) |
+| `GET /api/v1/pass-prices` | Anyone, no login | Lists the base price and deposit of each pass type | 8.1 (RIA-121) |
+| `PUT /api/v1/pass-prices/{passType}` | Hotel manager, admin | Changes the price of a pass type for new purchases | 8.1 (RIA-121) |
+| `POST /api/v1/routes` | Hotel manager, admin | Publishes a suggested route that starts and ends at a hotel | 4.1 (RIA-115) |
+| `GET /api/v1/routes` | Guest, hotel manager, admin | Lists the suggested routes with the bikes available at the first hub | 4.2 (RIA-116) |
+| `GET /api/v1/routes/{id}` | Guest, hotel manager, admin | Opens one suggested route | 4.2 (RIA-116) |
+| `PUT /api/v1/routes/{id}` | Hotel manager, admin | Replaces a route’s name and stops | 6.5 (RIA-1149) |
+| `DELETE /api/v1/routes/{id}` | Hotel manager, admin | Deletes a route | 6.5 (RIA-1149) |
+| `GET /api/v1/usage-rules` | Hotel manager, admin | Reads the rules of use in force | 8.2 (RIA-96) |
+| `PUT /api/v1/usage-rules` | Hotel manager, admin | Changes the maximum trip duration | 8.2 (RIA-96) |
+| `PUT /api/v1/vehicles/{id}/status` | Operator, admin | Activates, deactivates or retires a bike | 6.3 (RIA-91) |
+| `PUT /api/v1/vehicles/{id}/hub` | Operator, admin | Moves a docked bike to another hub | 6.6 (RIA-133) |
+| `GET /api/v1/passes` | Guest | Lists the guest’s passes, with the deposit state | 5.1 (RIA-1140) |
+| `GET /api/v1/passes/current` | Guest | Reads the guest’s open pass | 5.1 (RIA-107) |
+| `POST /api/v1/tickets` | Operator, admin | Opens a maintenance ticket for a bike | 7.1 (RIA-92) |
+| `PUT /api/v1/tickets/{id}/technician` | Operator, admin | Assigns an open ticket to a technician | 7.2 (RIA-93) |
+| `GET /api/v1/tickets/assigned-to-me` | Technician | Lists the technician’s own open tickets | 7.2 (RIA-93) |
+| `POST /api/v1/tickets/{id}/close` | Technician | Closes a ticket after the repair, optionally attributing damage to the guest | 7.3 (RIA-94) |
+| `POST /api/v1/tickets/{id}/battery-swap` | Technician | Records a battery swap and closes a battery ticket | 7.6 (RIA-3822) |
+| `GET /api/v1/tickets` | Operator, admin | Lists the open tickets, with the ones outside the SLA flagged | 7.4 (RIA-95) |
+| `GET /api/v1/fleet-dashboard` | Operator, admin | Shows hub occupancy and the open tickets | 6.4 (RIA-120) |
+| `GET /api/v1/tickets/closed` | Operator, admin | Lists the closed tickets | 7.5 (RIA-1145) |
+| `GET /api/v1/tickets/assigned-to-me/closed` | Technician | Lists the technician’s own closed tickets | 7.5 (RIA-1145) |
+| `GET /api/v1/technicians` | Operator, admin | Lists the technicians a ticket can be assigned to | 7.2 (RIA-93) |
+| `POST /api/v1/reservations` | Guest | Books a bike in advance and holds it for 15 minutes | 3.3 (RIA-90) |
+| `GET /api/v1/reservations/{id}` | Guest | Reads one of the guest’s bookings | 3.3 (RIA-90) |
+| `GET /api/v1/reservations/current` | Guest | Reads the guest’s current booking | 3.3 (RIA-1098) |
+| `POST /api/v1/trips` | Guest | Starts a trip on a bike now | 3.2 (RIA-54) |
+| `GET /api/v1/trips` | Guest | Lists the guest’s trips and their overtime | 5.2 (RIA-88) |
+| `GET /api/v1/trips/{id}` | Guest | Reads one of the guest’s trips | 3.2 (RIA-54) |
+| `POST /api/v1/trips/{id}/end` | Guest | Ends the guest’s trip at a hub with a free slot | 3.4 (RIA-55) |
+| `POST /api/v1/trips/{id}/problem` | Guest | Reports a problem with the trip’s bike and opens a ticket | 3.6 (RIA-3830) |
+| `GET /api/v1/usage-rules/hotels` | Hotel manager, admin | Lists the vehicle types each hotel allows | 8.6 (RIA-3823) |
+| `PUT /api/v1/usage-rules/hotels/{hotelId}` | Hotel manager, admin | Sets the vehicle types a hotel allows | 8.6 (RIA-3823) |
+| `GET /api/v1/kpis` | Hotel manager, admin | Shows the four service KPIs of a month, per hotel | 8.3 (RIA-122) |
+| `GET /api/v1/tech-metrics` | Hotel manager, admin | Shows API latency, error rate and telemetry lag | 8.4 (RIA-123) |
+| `GET /api/v1/gbfs/gbfs.json and system_information.json, vehicle_types.json, station_information.json, station_status.json under the same path` | Anyone, no login | The network as a public GBFS v3.0 feed, with no personal data | 9.4 (RIA-1116) |
+| `GET /api/v1/me` | Any logged-in user | Returns the user, their roles and the workspaces they can open | 1.3 (RIA-86) |
+| `GET /api/v1/admin/accounts?search=&first=&max=` | Admin | Lists user accounts, in pages | 1.4 (RIA-113) |
+| `POST /api/v1/admin/accounts` | Admin | Creates a staff account | 1.6 (RIA-1148) |
+| `PUT /api/v1/admin/accounts/{id}/roles` | Admin | Sets an account’s staff roles | 1.4 (RIA-113) |
+| `PUT /api/v1/admin/accounts/{id}/status` | Admin | Deactivates or reactivates an account | 1.4 (RIA-113) |
 
-Every endpoint except guest sign-up needs an access token from Keycloak. A request without a valid token gets 401, and a role that may not call an endpoint gets 403, before the request body is read; both are problem details. `RoleAccessMatrixIT` checks every endpoint against every role with real Keycloak tokens, and fails when a new endpoint is not in its matrix.
+After login, the frontend calls GET /api/v1/me (RIA-86) to know which workspaces to show. Each role gets these, in menu order:
 
-Workspaces per role (`GET /api/v1/me`, RIA-86):
-
-| Role          | Workspaces, in menu order                                                                 |
-| ------------- | ----------------------------------------------------------------------------------------- |
-| Guest         | `GUEST_DASHBOARD`                                                                         |
-| Operator      | `OPERATOR_DASHBOARD`, `MAINTENANCE_TICKETS`                                               |
-| Technician    | `MAINTENANCE_TICKETS`                                                                     |
-| Hotel manager | `HOTEL_BACKOFFICE`                                                                        |
-| Admin         | `OPERATOR_DASHBOARD`, `MAINTENANCE_TICKETS`, `HOTEL_BACKOFFICE`, `ACCOUNT_ADMINISTRATION` |
+| Role | Workspaces, in menu order |
+|---|---|
+| Guest | GUEST_DASHBOARD |
+| Operator | OPERATOR_DASHBOARD, MAINTENANCE_TICKETS |
+| Technician | MAINTENANCE_TICKETS |
+| Hotel manager | HOTEL_BACKOFFICE |
+| Admin | OPERATOR_DASHBOARD, MAINTENANCE_TICKETS, HOTEL_BACKOFFICE, ACCOUNT_ADMINISTRATION |
