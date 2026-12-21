@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBackend } from './BackendContext';
 import { isProblem } from './problem';
@@ -185,7 +186,8 @@ export function useMyTrips() {
 /** Polls every second until telemetry confirms the unlock (BR13), then while the trip runs. */
 export function useTrip(id: string | undefined) {
   const backend = useBackend();
-  return useQuery({
+  const client = useQueryClient();
+  const query = useQuery({
     queryKey: keys.trip(id ?? ''),
     queryFn: () => backend.trip(id ?? ''),
     enabled: id !== undefined,
@@ -196,6 +198,13 @@ export function useTrip(id: string | undefined) {
       return false;
     },
   });
+  // The first trip activates the pass when telemetry confirms the unlock (BR4), after the read made
+  // when the trip was requested: read the pass again so its card does not say "not started".
+  const status = query.data?.status;
+  useEffect(() => {
+    if (status === 'IN_USE') void client.invalidateQueries({ queryKey: keys.pass });
+  }, [status, client]);
+  return query;
 }
 
 export function useFleet(enabled = true) {

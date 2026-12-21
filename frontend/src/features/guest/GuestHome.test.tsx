@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Backend } from '../../backend/Backend';
 import { createDemoBackend } from '../../backend/demoBackend';
@@ -402,6 +402,77 @@ describe('GuestHome: booking a bike', () => {
   });
 
   // A guest whose pass is no longer valid is refused with 409 (Product Owner answer on RIA-142).
+  // WCAG 2.4.3 (RIA-4189): the focus moves to the held bike after booking, and stays on the
+  // control after a refusal.
+  it('moves the focus to the held bike after booking', async () => {
+    await homeWithPass();
+    const book = await screen.findByRole('button', { name: 'Book EB-101' });
+    book.focus();
+
+    fireEvent.click(book);
+
+    const held = await screen.findByRole('region', { name: 'Your booking' });
+    await waitFor(() =>
+      expect(within(held).getByRole('button', { name: 'Unlock EB-101' })).toHaveFocus(),
+    );
+  });
+
+  it('keeps the focus on the Book button when the booking is refused', async () => {
+    await homeWithPass({
+      bookBike: vi.fn().mockRejectedValue(new ProblemError(404, 'Vehicle not found', null, [])),
+    });
+    const book = await screen.findByRole('button', { name: 'Book EB-101' });
+    book.focus();
+
+    fireEvent.click(book);
+
+    await screen.findByText('No bike has this code. Check the code on the frame.');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Book EB-101' })).toHaveFocus());
+  });
+
+  // BR11 (RIA-4190): a booking that ends is announced, and the list of bikes is read again.
+  it('announces a booking that expired', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(new Date('2026-12-21T12:00:00Z'));
+      const demo = createDemoBackend({ latencyMs: 0 });
+      await demo.buyPass('STAY', 'pm_card_visa', 'key-1');
+      const createdAt = new Date(Date.now() - 14 * 60_000).toISOString();
+      const expiresAt = new Date(Date.now() + 400).toISOString();
+      const hubVehicles = vi.fn(demo.hubVehicles);
+      const backend: Backend = {
+        ...demo,
+        hubVehicles,
+        currentReservation: () =>
+          Promise.resolve(
+            Date.now() < Date.parse(expiresAt)
+              ? {
+                  id: 'r1',
+                  status: 'ACTIVE',
+                  vehicleCode: 'EB-101',
+                  hubId: 'h-centro',
+                  createdAt,
+                  expiresAt,
+                }
+              : null,
+          ),
+      };
+      await renderApp({ path: '/guest', user: 'guest', backend });
+      await screen.findByRole('region', { name: 'Your booking' });
+      const readsBefore = hubVehicles.mock.calls.length;
+
+      await vi.advanceTimersByTimeAsync(700);
+
+      expect(
+        await screen.findByText('Your booking ended. The bike can be booked again.'),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'Your booking' })).not.toBeInTheDocument();
+      await waitFor(() => expect(hubVehicles.mock.calls.length).toBeGreaterThan(readsBefore));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('says to buy a pass when the platform refuses a booking for no valid pass', async () => {
     await homeWithPass({
       bookBike: vi.fn().mockRejectedValue(new ProblemError(409, 'No valid pass', null, [])),
