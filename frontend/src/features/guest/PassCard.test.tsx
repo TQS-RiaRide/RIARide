@@ -53,6 +53,10 @@ describe('PassCard', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Pass ended' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Your pass has ended. Buy a new one to ride again.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('It starts on your first ride.')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Buy a pass from €10.00' })).toBeInTheDocument();
   });
 
