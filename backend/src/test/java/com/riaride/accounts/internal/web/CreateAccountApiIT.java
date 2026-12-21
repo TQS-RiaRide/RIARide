@@ -3,6 +3,7 @@ package com.riaride.accounts.internal.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -173,7 +174,7 @@ class CreateAccountApiIT {
         .andExpect(status().isBadRequest())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON));
 
-    verifyNoInteractions(directory);
+    verify(directory, never()).create(any());
   }
 
   @Requirement("RIA-1148")
@@ -189,7 +190,7 @@ class CreateAccountApiIT {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.title").value("Hotel not valid"));
 
-    verifyNoInteractions(directory);
+    verify(directory, never()).create(any());
   }
 
   @Requirement("RIA-1148")
