@@ -63,7 +63,7 @@ A member does not explore their own story when another charter is available, so 
 |---|---|---|
 | Inês | [The hotel backoffice, its rules and its KPIs](charters/i4-ines-hotel-backoffice.md) | Agent run (about 15 min), not the member's 60-minute session, which was not run: RIA-1130, RIA-1131, RIA-1132, RIA-1133 |
 | Maria | [Faults from telemetry, tickets and the SLA](charters/i4-maria-faults-tickets-and-sla.md) | Done by the member on 19 December (42 min, AI-assisted notes): RIA-3831, RIA-3832, RIA-3833 (medium), RIA-3834 (low), three questions |
-| Martim | [The guest's pass, trips and charges with a screen reader](charters/i4-martim-guest-money-with-a-screen-reader.md) | Not run: the member did not run the session |
+| Martim | [The guest's pass, trips and charges with a screen reader](charters/i4-martim-guest-money-with-a-screen-reader.md) | Agent run on 21 December (about 15 min, no VoiceOver, no Keycloak login: demo mode, code and API), not the member's 60-minute session, which was not run: one medium (closed pass card says "It starts on your first ride"), four low |
 | Tomás | [Booking and riding with the keyboard only, in Portuguese](charters/i4-tomas-keyboard-only-booking-in-portuguese.md) (this iteration's keyboard-only guest session) | Agent run in Playwright (about 15 min), not the member's 60-minute session, which was not run: two medium findings (radio and tab lists without arrow keys, the end-of-trip dialog when a hub fills), four low |
 
 ### I5
