@@ -139,6 +139,13 @@ export default function HubVehicles({
             </span>
           </li>
         ))}
+        {vehicles.isSuccess && all.length > 0 && bookable.length === 0 && (
+          <li>
+            <EmptyState title={t('bikes.noneBookableTitle')}>
+              {t('bikes.noneBookableBody')}
+            </EmptyState>
+          </li>
+        )}
         {unavailable > 0 && (
           <li className="bike-row bike-row-off bike-unavailable">
             {t('bikes.unavailable', { count: unavailable })}

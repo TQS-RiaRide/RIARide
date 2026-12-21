@@ -121,6 +121,8 @@
     "unavailable_other": "+{{count}} unavailable",
     "loadError": "We could not load the bikes. Showing the last list we had.",
     "emptyTitle": "No bikes here right now",
+    "noneBookableTitle": "Nothing to book here right now",
+    "noneBookableBody": "No bike can be booked here right now: they are booked, low on battery or being repaired. Try another hub.",
     "emptyBody": "Try another hub. Bikes come back all day.",
     "noHubsTitle": "No hubs to show yet",
     "noHubsBody": "Standing next to a bike? Start with the code on its frame.",
@@ -142,6 +144,7 @@
     "errors": {
       "alreadyHeld": "You already have a booking. Use it or let it end first."
     },
+    "ended": "Your booking ended. The bike can be booked again.",
     "loadError": "We could not load your booking."
   },
   "code": {

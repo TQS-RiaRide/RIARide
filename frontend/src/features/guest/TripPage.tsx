@@ -149,14 +149,19 @@ export default function TripPage() {
                 }}
               />
             </div>
-            <p className="trip-note">
-              {overtime > 0
-                ? t('trip.overtime', { time: formatDuration(overtime / 60, i18n.language) })
-                : t('trip.included', {
-                    time: formatDuration((included - seconds) / 60, i18n.language),
-                    total: formatDuration(included / 60, i18n.language),
-                  })}
-            </p>
+            {overtime > 0 && (
+              <p className="trip-note">
+                {t('trip.overtime', { time: formatDuration(overtime / 60, i18n.language) })}
+              </p>
+            )}
+            {current.status === 'IN_USE' && overtime === 0 && (
+              <p className="trip-note">
+                {t('trip.included', {
+                  time: formatDuration((included - seconds) / 60, i18n.language),
+                  total: formatDuration(included / 60, i18n.language),
+                })}
+              </p>
+            )}
           </>
         )}
 

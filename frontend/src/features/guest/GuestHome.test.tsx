@@ -419,14 +419,14 @@ describe('GuestHome: booking a bike', () => {
 
   it('keeps the focus on the Book button when the booking is refused', async () => {
     await homeWithPass({
-      bookBike: vi.fn().mockRejectedValue(new ProblemError(409, 'Battery too low', null, [])),
+      bookBike: vi.fn().mockRejectedValue(new ProblemError(404, 'Vehicle not found', null, [])),
     });
     const book = await screen.findByRole('button', { name: 'Book EB-101' });
     book.focus();
 
     fireEvent.click(book);
 
-    await screen.findByText(/below 20 %|battery/i);
+    await screen.findByText('No bike has this code. Check the code on the frame.');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Book EB-101' })).toHaveFocus());
   });
 

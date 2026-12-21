@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { PATHS } from '../../app/paths';
 import { isActiveTrip } from '../../backend/liveBackend';
@@ -14,6 +15,7 @@ import {
   useCurrentReservation,
   useMyPasses,
   useStartTrip,
+  keys,
 } from '../../backend/queries';
 import { VEHICLE_TYPES, type VehicleType } from '../../backend/types';
 import LoadError from '../../components/ui/LoadError';
@@ -30,6 +32,14 @@ import NewStayCard from './NewStayCard';
 import PassCard from './PassCard';
 import { cheapestPrice } from './prices';
 import './guest.css';
+
+const EXPIRY_GRACE_MS = 250;
+
+function focusedControl(): HTMLElement | null {
+  return document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+    ? document.activeElement
+    : null;
+}
 
 function greetingKey(hour: number): 'morning' | 'afternoon' | 'evening' {
   if (hour < 12) return 'morning';
@@ -73,6 +83,13 @@ export default function GuestHome() {
   const errorText = useErrorText();
   const [buyOpen, setBuyOpen] = useState(false);
   const [codeOpen, setCodeOpen] = useState(false);
+  const client = useQueryClient();
+  // The control that had the focus when a request started: a button is disabled while its request
+  // runs, which drops the focus to the page, so it gets the focus back after a refusal (WCAG 2.4.3).
+  const refocus = useRef<HTMLElement | null>(null);
+  const [focusHeld, setFocusHeld] = useState(false);
+  const [bookingEnded, setBookingEnded] = useState(false);
+  const previousHeld = useRef<typeof held>(null);
   // A button is disabled only once React has drawn the pending request, so a double tap can reach
   // the handler twice first. The second request would be refused (409) and its error shown over a
   // trip that did start, so a tap is ignored while a request of its kind is in flight.
@@ -113,6 +130,34 @@ export default function GuestHome() {
     ? formatMoney(cheapest.priceCents, cheapest.currency, i18n.language)
     : undefined;
 
+  useEffect(() => {
+    if (start.isPending || book.isPending || !refocus.current) return;
+    refocus.current.focus();
+    refocus.current = null;
+  });
+
+  // A booking ends at expiresAt (BR11): read it then, instead of up to a refresh later.
+  const heldExpiresAt = held?.expiresAt;
+  useEffect(() => {
+    if (!heldExpiresAt) return;
+    const wait = Math.max(0, Date.parse(heldExpiresAt) - Date.now()) + EXPIRY_GRACE_MS;
+    const timer = window.setTimeout(() => void reservation.refetch(), wait);
+    return () => window.clearTimeout(timer);
+    // the refetch function is stable
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [heldExpiresAt]);
+
+  // A booking that vanishes after its time is announced, and the bikes it held are read again.
+  useEffect(() => {
+    const before = previousHeld.current;
+    previousHeld.current = held;
+    if (before && !held && !activeTrip && Date.now() >= Date.parse(before.expiresAt)) {
+      setBookingEnded(true);
+      void client.invalidateQueries({ queryKey: keys.hubs });
+    }
+    if (held) setBookingEnded(false);
+  }, [held, activeTrip, client]);
+
   const startTrip = (vehicleCode: string) => {
     if (needsPass) {
       setCodeOpen(false);
@@ -121,6 +166,7 @@ export default function GuestHome() {
     }
     if (startInFlight.current) return;
     startInFlight.current = true;
+    refocus.current = focusedControl();
     start.mutate(vehicleCode, {
       onSettled: () => {
         startInFlight.current = false;
@@ -160,11 +206,17 @@ export default function GuestHome() {
     }
     if (bookInFlight.current) return;
     bookInFlight.current = true;
+    refocus.current = focusedControl();
     book.mutate(vehicleCode, {
       onSettled: () => {
         bookInFlight.current = false;
       },
-      onSuccess: (booking) => toast.success(t('booking.booked', { code: booking.vehicleCode })),
+      onSuccess: (booking) => {
+        // The bike is now held, and its Unlock button is the next stop (WCAG 2.4.3).
+        refocus.current = null;
+        setFocusHeld(true);
+        toast.success(t('booking.booked', { code: booking.vehicleCode }));
+      },
       onError: (error) =>
         toast.error(
           errorText(
@@ -312,8 +364,16 @@ export default function GuestHome() {
           <LoadError message={t('booking.loadError')} onRetry={() => void reservation.refetch()} />
         )}
 
+        <p role="status" className="visually-hidden">
+          {bookingEnded ? t('booking.ended') : ''}
+        </p>
         {held && !activeTrip && (
-          <HeldBike booking={held} starting={starting === held.vehicleCode} onStart={startTrip} />
+          <HeldBike
+            booking={held}
+            starting={starting === held.vehicleCode}
+            onStart={startTrip}
+            focusOnMount={focusHeld}
+          />
         )}
 
         {!noHubToShow && (

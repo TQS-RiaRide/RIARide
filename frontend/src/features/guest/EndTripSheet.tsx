@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { nearbyHubsOf } from '../../backend/problem';
 import { useEndTrip, useHubs } from '../../backend/queries';
@@ -7,6 +7,7 @@ import Sheet from '../../components/ui/Sheet';
 import { Button, Icon, Skeleton } from '../../components/ui/ui';
 import { useErrorText } from '../../lib/errors';
 import { formatDistance } from '../../lib/format';
+import { onRadioKeyDown } from '../../lib/radioGroup';
 
 interface EndTripSheetProps {
   open: boolean;
@@ -30,6 +31,9 @@ export default function EndTripSheet({ open, onOpenChange, tripId, onEnded }: En
     (a, b) => Number(b.freeSlots > 0) - Number(a.freeSlots > 0) || a.name.localeCompare(b.name),
   );
   const chosen = ordered.find((h) => h.id === hubId && h.freeSlots > 0);
+  // The hub chosen filled up before the guest confirmed: the list says so (BR10, WCAG 4.1.3).
+  const filledSinceChosen = hubId !== null && !chosen && ordered.some((h) => h.id === hubId);
+  const listRef = useRef<HTMLDivElement>(null);
   const nearby = end.isError ? nearbyHubsOf(end.error) : [];
 
   const choose = (id: string) => {
@@ -43,6 +47,13 @@ export default function EndTripSheet({ open, onOpenChange, tripId, onEnded }: En
     // reset only when the sheet opens
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // After a refusal the focus moves to the hubs, so the next choice is a keystroke away (WCAG 2.4.3).
+  useEffect(() => {
+    if (!filledSinceChosen && !end.isError) return;
+    const radios = listRef.current?.querySelectorAll<HTMLElement>('[role="radio"]:not(:disabled)');
+    radios?.[0]?.focus();
+  }, [filledSinceChosen, end.isError]);
 
   const submit = () => {
     if (!chosen) return;
@@ -79,7 +90,7 @@ export default function EndTripSheet({ open, onOpenChange, tripId, onEnded }: En
       {hubs.isError && (
         <LoadError message={t('home.hubsError')} onRetry={() => void hubs.refetch()} />
       )}
-      <div role="radiogroup" aria-label={t('end.pick')} className="choice-list">
+      <div ref={listRef} role="radiogroup" aria-label={t('end.pick')} className="choice-list">
         {hubs.isPending &&
           [0, 1, 2].map((i) => (
             <div key={i} className="choice" aria-hidden="true">
@@ -88,9 +99,12 @@ export default function EndTripSheet({ open, onOpenChange, tripId, onEnded }: En
               </span>
             </div>
           ))}
-        {ordered.map((hub) => {
+        {ordered.map((hub, index) => {
           const full = hub.freeSlots === 0;
           const selected = hub.id === chosen?.id;
+          // One Tab stop for the group: the chosen hub, or the first with room.
+          const firstFree = ordered.findIndex((h) => h.freeSlots > 0);
+          const isTabStop = chosen ? selected : index === firstFree;
           return (
             <button
               key={hub.id}
@@ -98,8 +112,17 @@ export default function EndTripSheet({ open, onOpenChange, tripId, onEnded }: En
               role="radio"
               aria-checked={selected}
               disabled={full}
+              tabIndex={isTabStop ? 0 : -1}
               className="choice sq"
               onClick={() => choose(hub.id)}
+              onKeyDown={(event) =>
+                onRadioKeyDown(
+                  event,
+                  index,
+                  ordered.map((h) => h.freeSlots > 0),
+                  (target) => choose(ordered[target].id),
+                )
+              }
             >
               <span className="choice-main">
                 <span className="choice-title">{hub.name}</span>
@@ -117,6 +140,11 @@ export default function EndTripSheet({ open, onOpenChange, tripId, onEnded }: En
         })}
         {hubs.isSuccess && ordered.length === 0 && <p className="field-hint">{t('end.noHubs')}</p>}
       </div>
+      {filledSinceChosen && !end.isError && (
+        <p role="alert" className="form-error end-error">
+          {t('end.errors.full')}
+        </p>
+      )}
       {end.isError && (
         <p role="alert" className="form-error end-error">
           {errorText(end.error, {

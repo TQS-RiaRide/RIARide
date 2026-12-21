@@ -121,6 +121,8 @@
     "unavailable_other": "+{{count}} indisponíveis",
     "loadError": "Não foi possível carregar as bicicletas. Mostramos a última lista.",
     "emptyTitle": "Sem bicicletas aqui agora",
+    "noneBookableTitle": "Nada para reservar aqui agora",
+    "noneBookableBody": "Nenhuma bicicleta pode ser reservada aqui agora: estão reservadas, com bateria baixa ou em reparação. Experimente outra estação.",
     "emptyBody": "Experimente outra estação. As bicicletas vão voltando ao longo do dia.",
     "noHubsTitle": "Ainda não há estações para mostrar",
     "noHubsBody": "Está ao lado de uma bicicleta? Comece com o código no quadro.",
@@ -142,6 +144,7 @@
     "errors": {
       "alreadyHeld": "Já tem uma reserva. Use-a ou espere que termine."
     },
+    "ended": "A sua reserva terminou. A bicicleta pode voltar a ser reservada.",
     "loadError": "Não foi possível carregar a sua reserva."
   },
   "code": {
