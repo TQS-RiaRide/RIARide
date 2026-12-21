@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import com.jayway.jsonpath.JsonPath;
 import com.riaride.TestcontainersConfiguration;
 import com.riaride.accounts.internal.application.Account;
 import com.riaride.accounts.internal.application.AccountDirectory;
@@ -247,7 +248,11 @@ class CreateAccountApiIT {
             .getResponse()
             .getContentAsString();
 
-    assertThat(body).doesNotContain("Keycloak").doesNotContain("HTTP 403");
+    // The trace id is random hex and can hold "403", so only that field is left out of the check.
+    var document = JsonPath.parse(body);
+    assertThat(document.read("$.traceId", String.class)).matches("[0-9a-f]{32}");
+    String problem = document.delete("$.traceId").jsonString();
+    assertThat(problem).doesNotContain("Keycloak").doesNotContain("403");
   }
 
   @Requirement("RIA-1148")
