@@ -270,4 +270,25 @@ describe('BuyPassSheet', () => {
       /^Your stay starts on .*Dec 30\. You can buy a pass from that day\.$/,
     );
   });
+
+  // WCAG 2.1.1 (RIA-4188): the pass types are one Tab stop, on the checked one, moved by the arrows.
+  it('is one tab stop on the checked pass type and the arrow keys move the choice', async () => {
+    await renderApp({ path: '/guest', user: 'guest', backend: stripeLikeBackend() });
+    const sheet = await openSheet();
+    const stay = await within(sheet).findByRole('radio', { name: /Stay pass/ });
+    const radios = within(sheet).getAllByRole('radio');
+
+    expect(radios.filter((radio) => radio.tabIndex === 0)).toEqual([stay]);
+
+    stay.focus();
+    fireEvent.keyDown(stay, { key: 'ArrowDown' });
+    const next = radios[(radios.indexOf(stay) + 1) % radios.length];
+    expect(next).toHaveAttribute('aria-checked', 'true');
+    expect(next).toHaveFocus();
+    expect(stay).toHaveAttribute('aria-checked', 'false');
+
+    fireEvent.keyDown(next, { key: 'ArrowUp' });
+    expect(stay).toHaveAttribute('aria-checked', 'true');
+    expect(stay).toHaveFocus();
+  });
 });
