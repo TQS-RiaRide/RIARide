@@ -36,6 +36,7 @@
 ## Project bookmarks
 
 - [Backlog (Jira)](https://riaride.atlassian.net/jira/software/projects/RIA/boards/1)
+- [Test coverage dashboard (Xray, in Jira)](https://riaride.atlassian.net/jira/dashboards/10001): coverage, stories per sprint, test plans and test executions; Jira login required
 - [Deployed application (staging)](https://deti-tqs-10.ua.pt:8443): university VM, reachable from the university network or the VPN; self-signed certificate (the browser warns once), see [infra/deploy/README.md](infra/deploy/README.md). Production is deployed from release tags (since `v0.4.2`)
 - [CI pipeline (GitHub Actions)](https://github.com/TQS-RiaRide/RIARide/actions/workflows/ci.yml)
 - [API documentation](docs/reports/product-specification/05-api.md): endpoints, roles and stories; Swagger UI at `/api/v1/swagger-ui.html` and the OpenAPI document at `/api/v1/docs` (also deployed, at the public address, since the frontend forwards `/api/v1/`) on a running backend
