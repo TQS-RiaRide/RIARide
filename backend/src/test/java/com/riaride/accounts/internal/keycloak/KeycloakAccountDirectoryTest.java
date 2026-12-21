@@ -103,7 +103,7 @@ class KeycloakAccountDirectoryTest {
   }
 
   // RIA-4187: accents and case are ignored, and the text may be anywhere in the name or email.
-  @Requirement("RIA-4187")
+  @Requirement("RIA-113")
   @ParameterizedTest
   @ValueSource(strings = {"simoes", "Simões", "rui", "example.test", "SIM"})
   void shouldMatchIgnoringAccentsAndInTheMiddleOfAWord(String search) {
@@ -133,6 +133,21 @@ class KeycloakAccountDirectoryTest {
         .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
 
     assertThat(directory.search("  ", 0, 20)).isEmpty();
+    keycloak.verify();
+  }
+
+  @Requirement("RIA-113")
+  @Test
+  void shouldStopScanningAfter1000Users() {
+    givenToken();
+    var page = "[" + String.join(",", java.util.Collections.nCopies(100, BRUNO_JSON)) + "]";
+    for (int offset = 0; offset < 1000; offset += 100) {
+      keycloak
+          .expect(requestTo(USERS + "?briefRepresentation=true&first=" + offset + "&max=100"))
+          .andRespond(withSuccess(page, MediaType.APPLICATION_JSON));
+    }
+
+    assertThat(directory.search("nobody", 0, 50)).isEmpty();
     keycloak.verify();
   }
 

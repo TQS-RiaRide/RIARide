@@ -41,9 +41,9 @@ public class ManageAccountsService {
 
   /** Creates an account with a new temporary password, which is returned here and kept nowhere. */
   public CreatedAccount create(String actorId, NewAccountCommand command) {
+    requireActiveAdmin(actorId);
     AccountAdministrationPolicy.checkNewAccount(command.role(), command.hotelId());
     requireKnownHotel(command.hotelId());
-    requireActiveAdmin(actorId);
     var password = passwords.next();
     var account =
         directory.create(
@@ -68,7 +68,8 @@ public class ManageAccountsService {
   // The token says who the caller was when it was issued; the identity provider says what they are
   // now. A demoted or deactivated admin is refused at once, not when the token expires (RIA-4181).
   // Because the caller is an active admin and never the target of a removal (the policy refuses
-  // that), another active admin always remains, so the last one cannot be demoted or deactivated.
+  // that), sequential calls cannot remove the last active admin (concurrent demotions are not
+  // serialized).
   private void requireActiveAdmin(String actorId) {
     var isActiveAdmin =
         directory
@@ -113,8 +114,8 @@ public class ManageAccountsService {
 
   /** Deactivates or reactivates an account and returns the account as it is now. */
   public Account changeStatus(String actorId, String targetId, boolean active) {
-    AccountAdministrationPolicy.checkStatusChange(actorId, targetId, active);
     requireActiveAdmin(actorId);
+    AccountAdministrationPolicy.checkStatusChange(actorId, targetId, active);
     var account = directory.find(targetId).orElseThrow(AccountNotFoundException::new);
     directory.setActive(targetId, active);
     return account.withActive(active);

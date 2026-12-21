@@ -319,7 +319,7 @@ class AccountAdministrationApiIT {
     assertThat(problem).doesNotContain("Keycloak").doesNotContain("403");
   }
 
-  @Requirement("RIA-4181")
+  @Requirement("RIA-113")
   @Test
   void shouldAnswer403WhenTheTokenBelongsToAnAdminWhoWasDemoted() throws Exception {
     when(directory.find(ADMIN_ID))
@@ -341,7 +341,7 @@ class AccountAdministrationApiIT {
     verify(directory, never()).changeRoles(any(), any());
   }
 
-  @Requirement("RIA-4181")
+  @Requirement("RIA-113")
   @Test
   void shouldAnswer403WhenTheTokenBelongsToAnAdminWhoWasDeactivated() throws Exception {
     when(directory.find(ADMIN_ID))
@@ -358,7 +358,7 @@ class AccountAdministrationApiIT {
     verify(directory, never()).setActive(any(), anyBoolean());
   }
 
-  @Requirement("RIA-4183")
+  @Requirement("RIA-113")
   @Test
   void shouldAnswer409WhenAGuestAccountIsGivenAStaffRole() throws Exception {
     var guest = new Account(BRUNO_ID, "guest.demo", "Guest", null, true, EnumSet.of(Role.GUEST));

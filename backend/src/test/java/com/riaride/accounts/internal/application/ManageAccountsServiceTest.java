@@ -161,7 +161,7 @@ class ManageAccountsServiceTest {
 
   // RIA-4181: the token may be older than a demotion or deactivation, so the identity provider's
   // current state of the caller decides.
-  @Requirement("RIA-4181")
+  @Requirement("RIA-113")
   @Test
   void shouldRefuseEveryOperationOfACallerWhoIsNoLongerAnAdmin() {
     var demoted = new Account(ADMIN_ID, "ana", "Ana", null, true, EnumSet.of(Role.OPERATOR));
@@ -178,7 +178,7 @@ class ManageAccountsServiceTest {
     verify(directory, never()).setActive(any(), anyBoolean());
   }
 
-  @Requirement("RIA-4181")
+  @Requirement("RIA-113")
   @Test
   void shouldRefuseACallerWhoIsDeactivatedOrUnknown() {
     var disabled = new Account(ADMIN_ID, "ana", "Ana", null, false, EnumSet.of(Role.ADMIN));
@@ -193,7 +193,7 @@ class ManageAccountsServiceTest {
         .isInstanceOf(NotActiveAdminException.class);
   }
 
-  @Requirement("RIA-4183")
+  @Requirement("RIA-113")
   @Test
   void shouldNotGiveAStaffRoleToAGuestAccount() {
     var guest = withRoles(EnumSet.of(Role.GUEST));
@@ -204,7 +204,7 @@ class ManageAccountsServiceTest {
     verify(directory, never()).changeRoles(any(), any());
   }
 
-  @Requirement("RIA-4183")
+  @Requirement("RIA-113")
   @Test
   void shouldStillTakeAStaffRoleAwayFromAGuestAccount() {
     var guest = withRoles(EnumSet.of(Role.GUEST, Role.OPERATOR));
