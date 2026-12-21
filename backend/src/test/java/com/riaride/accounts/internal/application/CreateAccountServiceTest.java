@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
@@ -117,7 +117,8 @@ class CreateAccountServiceTest {
 
     assertThatThrownBy(() -> service().create(ADMIN_ID, command))
         .isInstanceOf(InvalidManagedHotelException.class);
-    verifyNoInteractions(directory);
+    verify(directory).find(ADMIN_ID);
+    verifyNoMoreInteractions(directory);
   }
 
   @Requirement("RIA-1148")
@@ -127,6 +128,7 @@ class CreateAccountServiceTest {
 
     assertThatThrownBy(() -> service().create(ADMIN_ID, command))
         .isInstanceOf(RoleNotAssignableException.class);
-    verifyNoInteractions(directory);
+    verify(directory).find(ADMIN_ID);
+    verifyNoMoreInteractions(directory);
   }
 }
