@@ -20,7 +20,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
 
 // Adapter for the Keycloak Admin API (ADR 0010), authenticated with the backend's service client
 // (client credentials). It never logs request bodies, so passwords do not reach the logs.
@@ -64,7 +63,11 @@ class KeycloakIdentityProvider implements IdentityProvider {
         throw failure;
       }
       return new GuestUser(id, true);
-    } catch (RestClientException failure) {
+    } catch (EmailAlreadyRegisteredException
+        | IdentityRejectedException
+        | IdentityProviderUnavailableException domain) {
+      throw domain;
+    } catch (RuntimeException failure) {
       // No cause: the client's message can hold the response body or the request URI.
       throw new IdentityProviderUnavailableException(KeycloakAdminClients.describe(failure), null);
     }
@@ -74,7 +77,9 @@ class KeycloakIdentityProvider implements IdentityProvider {
   public void deleteUser(String userId) {
     try {
       delete(accessToken(), userId);
-    } catch (RestClientException failure) {
+    } catch (IdentityProviderUnavailableException unavailable) {
+      throw unavailable;
+    } catch (RuntimeException failure) {
       throw new IdentityProviderUnavailableException(KeycloakAdminClients.describe(failure), null);
     }
   }

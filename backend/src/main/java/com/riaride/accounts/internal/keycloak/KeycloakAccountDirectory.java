@@ -23,7 +23,6 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpMethod;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
 
 // Account administration through the Keycloak Admin API (RIA-113, RIA-1148), with the backend's
 // service client, whose manage-users role covers creating and deleting users, role mappings,
@@ -161,7 +160,7 @@ class KeycloakAccountDirectory implements AccountDirectory {
           .headers(headers -> headers.setBearerAuth(token))
           .retrieve()
           .toBodilessEntity();
-    } catch (RestClientException failure) {
+    } catch (RuntimeException failure) {
       log.warn(
           "Could not delete the Keycloak user {} after a failed account creation ({})",
           id,
@@ -275,7 +274,12 @@ class KeycloakAccountDirectory implements AccountDirectory {
   private static <T> T call(Supplier<T> operation) {
     try {
       return operation.get();
-    } catch (RestClientException failure) {
+    } catch (AccountNotFoundException
+        | EmailAlreadyRegisteredException
+        | IdentityRejectedException
+        | IdentityProviderUnavailableException domain) {
+      throw domain;
+    } catch (RuntimeException failure) {
       throw new IdentityProviderUnavailableException(KeycloakAdminClients.describe(failure), null);
     }
   }
