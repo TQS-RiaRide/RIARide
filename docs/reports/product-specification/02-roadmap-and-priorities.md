@@ -64,7 +64,7 @@ I4 completes the MVP. Most of its stories are screens and dashboards over existi
 | 8.3 | **See the service KPIs.** As a hotel manager, I want to see utilization, availability against the SLA, trips per day and time to repair so that I can assess the operator. | Given last month’s data, when the manager opens the KPIs, then they see the four indicators, per hotel. | High |
 | 8.4 | **See the technical metrics.** As a hotel manager, I want to see API latency, error rate and telemetry lag so that I know whether the platform is working well. | Given the platform running, when the manager opens the technical metrics, then they see the three values, up to date. | High |
 
-## I5 (8–15 Dec, and up to the final tag): stabilize and deliver
+## I5 (8–15 Dec): stabilize and deliver
 
 I5 adds eleven stories and two Jira tasks (6.6 and 9.4), which come from reviews and exploratory sessions.
 

@@ -38,7 +38,7 @@ The table lists each endpoint, the roles that may call it and the story it comes
 | `GET /api/v1/usage-rules` | Hotel manager, admin | Reads the rules of use in force | 8.2 (RIA-96) |
 | `PUT /api/v1/usage-rules` | Hotel manager, admin | Changes the maximum trip duration | 8.2 (RIA-96) |
 | `PUT /api/v1/vehicles/{id}/status` | Operator, admin | Activates, deactivates or retires a bike | 6.3 (RIA-91) |
-| `PUT /api/v1/vehicles/{id}/hub` | Operator, admin | Moves a docked bike to another hub | 6.6 (RIA-91) |
+| `PUT /api/v1/vehicles/{id}/hub` | Operator, admin | Moves a docked bike to another hub | 6.6 (RIA-133) |
 | `GET /api/v1/passes` | Guest | Lists the guest’s passes, with the deposit state | 5.1 (RIA-1140) |
 | `GET /api/v1/passes/current` | Guest | Reads the guest’s open pass | 5.1 (RIA-107) |
 | `POST /api/v1/tickets` | Operator, admin | Opens a maintenance ticket for a bike | 7.1 (RIA-92) |
