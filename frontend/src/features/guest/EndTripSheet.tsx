@@ -51,8 +51,11 @@ export default function EndTripSheet({ open, onOpenChange, tripId, onEnded }: En
   // After a refusal the focus moves to the hubs, so the next choice is a keystroke away (WCAG 2.4.3).
   useEffect(() => {
     if (!filledSinceChosen && !end.isError) return;
-    const radios = listRef.current?.querySelectorAll<HTMLElement>('[role="radio"]:not(:disabled)');
-    radios?.[0]?.focus();
+    const target =
+      listRef.current?.querySelector<HTMLElement>(
+        '[role="radio"][aria-checked="true"]:not(:disabled)',
+      ) ?? listRef.current?.querySelector<HTMLElement>('[role="radio"]:not(:disabled)');
+    target?.focus();
   }, [filledSinceChosen, end.isError]);
 
   const submit = () => {

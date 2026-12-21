@@ -432,37 +432,45 @@ describe('GuestHome: booking a bike', () => {
 
   // BR11 (RIA-4190): a booking that ends is announced, and the list of bikes is read again.
   it('announces a booking that expired', async () => {
-    const demo = createDemoBackend({ latencyMs: 0 });
-    await demo.buyPass('STAY', 'pm_card_visa', 'key-1');
-    const createdAt = new Date(Date.now() - 14 * 60_000).toISOString();
-    const expiresAt = new Date(Date.now() + 400).toISOString();
-    const hubVehicles = vi.fn(demo.hubVehicles);
-    const backend: Backend = {
-      ...demo,
-      hubVehicles,
-      currentReservation: () =>
-        Promise.resolve(
-          Date.now() < Date.parse(expiresAt)
-            ? {
-                id: 'r1',
-                status: 'ACTIVE',
-                vehicleCode: 'EB-101',
-                hubId: 'h-centro',
-                createdAt,
-                expiresAt,
-              }
-            : null,
-        ),
-    };
-    await renderApp({ path: '/guest', user: 'guest', backend });
-    await screen.findByRole('region', { name: 'Your booking' });
-    const readsBefore = hubVehicles.mock.calls.length;
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(new Date('2026-12-21T12:00:00Z'));
+      const demo = createDemoBackend({ latencyMs: 0 });
+      await demo.buyPass('STAY', 'pm_card_visa', 'key-1');
+      const createdAt = new Date(Date.now() - 14 * 60_000).toISOString();
+      const expiresAt = new Date(Date.now() + 400).toISOString();
+      const hubVehicles = vi.fn(demo.hubVehicles);
+      const backend: Backend = {
+        ...demo,
+        hubVehicles,
+        currentReservation: () =>
+          Promise.resolve(
+            Date.now() < Date.parse(expiresAt)
+              ? {
+                  id: 'r1',
+                  status: 'ACTIVE',
+                  vehicleCode: 'EB-101',
+                  hubId: 'h-centro',
+                  createdAt,
+                  expiresAt,
+                }
+              : null,
+          ),
+      };
+      await renderApp({ path: '/guest', user: 'guest', backend });
+      await screen.findByRole('region', { name: 'Your booking' });
+      const readsBefore = hubVehicles.mock.calls.length;
 
-    expect(
-      await screen.findByText('Your booking ended. The bike can be booked again.'),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Your booking' })).not.toBeInTheDocument();
-    await waitFor(() => expect(hubVehicles.mock.calls.length).toBeGreaterThan(readsBefore));
+      await vi.advanceTimersByTimeAsync(700);
+
+      expect(
+        await screen.findByText('Your booking ended. The bike can be booked again.'),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'Your booking' })).not.toBeInTheDocument();
+      await waitFor(() => expect(hubVehicles.mock.calls.length).toBeGreaterThan(readsBefore));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('says to buy a pass when the platform refuses a booking for no valid pass', async () => {

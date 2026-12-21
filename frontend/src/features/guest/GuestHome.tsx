@@ -137,26 +137,42 @@ export default function GuestHome() {
   });
 
   // A booking ends at expiresAt (BR11): read it then, instead of up to a refresh later.
+  // If the device clock is ahead of the server and the refetch still returns the booking, re-arm.
   const heldExpiresAt = held?.expiresAt;
   useEffect(() => {
     if (!heldExpiresAt) return;
-    const wait = Math.max(0, Date.parse(heldExpiresAt) - Date.now()) + EXPIRY_GRACE_MS;
-    const timer = window.setTimeout(() => void reservation.refetch(), wait);
-    return () => window.clearTimeout(timer);
+    let cancelled = false;
+    let timer = 0;
+    const arm = (delay: number) => {
+      timer = window.setTimeout(() => {
+        void reservation.refetch().then((result) => {
+          if (!cancelled && result.data) arm(EXPIRY_GRACE_MS);
+        });
+      }, delay);
+    };
+    arm(Math.max(0, Date.parse(heldExpiresAt) - Date.now()) + EXPIRY_GRACE_MS);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
     // the refetch function is stable
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [heldExpiresAt]);
 
-  // A booking that vanishes after its time is announced, and the bikes it held are read again.
+  // A booking that vanishes without a trip starting is announced, and the bikes it held are read again.
   useEffect(() => {
     const before = previousHeld.current;
     previousHeld.current = held;
-    if (before && !held && !activeTrip && Date.now() >= Date.parse(before.expiresAt)) {
+    if (before && !held && !activeTrip) {
       setBookingEnded(true);
       void client.invalidateQueries({ queryKey: keys.hubs });
     }
     if (held) setBookingEnded(false);
   }, [held, activeTrip, client]);
+
+  useEffect(() => {
+    if (focusHeld) setFocusHeld(false);
+  }, [focusHeld]);
 
   const startTrip = (vehicleCode: string) => {
     if (needsPass) {
