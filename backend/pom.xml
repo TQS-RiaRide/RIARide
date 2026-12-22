@@ -24,7 +24,7 @@
 		<cucumber.version>8.1.0</cucumber.version>
 		<rest-assured.version>7.0.0</rest-assured.version>
 		<stripe-java.version>34.2.0</stripe-java.version>
-		<wiremock.version>3.13.2</wiremock.version>
+		<wiremock.version>3.13.3</wiremock.version>
 		<xray-junit-extensions.version>1.1.0</xray-junit-extensions.version>
 		<!-- Kept below 1.10: from 1.10 jqwik forbids use by AI coding agents and prints text aimed at
 		     them into the test output (RIA-1114, see .github/dependabot.yml). -->
