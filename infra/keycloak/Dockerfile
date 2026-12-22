@@ -16,7 +16,7 @@ FROM quay.io/keycloak/keycloak:26.8.3 AS keycloak-base
 # Keycloak's image has no package manager, so the OS fixes it does not carry yet (Trivy fails
 # Publish on a fixed HIGH) are applied to a copy of its root file system with Red Hat's UBI,
 # which has dnf. Only the files of the updated packages and the package database are copied back.
-FROM registry.access.redhat.com/ubi9/ubi@sha256:35c93b76060e80aa3c44d2581b35e8d8bc1273e49af5fcb26de3ddf0c8d2c61c AS os-fixes
+FROM registry.access.redhat.com/ubi9/ubi@sha256:a4b526ded4838f37fb5a3dc14ff242e61444b765ca261caf7ce8a40061f476d5 AS os-fixes
 COPY --from=keycloak-base / /mnt/kc
 RUN dnf -y --installroot=/mnt/kc --releasever=9 --setopt=install_weak_deps=false \
         --setopt=tsflags=nodocs update glibc glibc-common glibc-langpack-en \
