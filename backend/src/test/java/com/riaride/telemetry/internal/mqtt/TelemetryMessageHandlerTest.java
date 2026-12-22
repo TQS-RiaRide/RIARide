@@ -122,6 +122,17 @@ class TelemetryMessageHandlerTest {
     verify(receiver, never()).receiveFault(any());
   }
 
+  // RIA-3834: the log of a dropped fault event names a fault event, not telemetry.
+  @Test
+  void shouldNameAFaultEventInTheWarningOfADroppedFault(CapturedOutput output) {
+    handler.handle(EVENTS_TOPIC, TelemetryMessageMapperTest.payload("{not json"));
+    handler.handle(TOPIC, TelemetryMessageMapperTest.payload("{not json"));
+
+    assertThat(output.getAll())
+        .contains("Invalid fault event on riaride/vehicles/EB-601/events dropped")
+        .contains("Invalid telemetry message on riaride/vehicles/EB-601/telemetry dropped");
+  }
+
   @Requirement("RIA-97")
   @Test
   void shouldRetryFaultThatFailsOnceAndHandleItOnce() {

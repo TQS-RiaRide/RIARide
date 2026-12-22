@@ -8,8 +8,8 @@
 # One Prometheus scrapes the backends of every environment (the label environment: staging or
 # production) and, locally, one target that may be down (prometheus.yml), so every query aggregates
 # with max() or sum() by (environment): one alert instance per environment, which carries the label
-# and names it in its summary. The summaries write $$ for a dollar sign, which Grafana's provisioning
-# turns back into one for its own templates.
+# (the notification lists the labels, so it names the environment). The summaries carry no template, because a dollar
+# sign cannot be written here (not even as $$, which arrives in the rule unchanged and breaks it).
 apiVersion: 1
 
 groups:
@@ -47,7 +47,7 @@ groups:
         labels:
           slo: SLO1
         annotations:
-          summary: "SLO1: book and start p95 above 500 ms ({{ $$labels.environment }})"
+          summary: "SLO1: book and start p95 above 500 ms"
           description: The p95 latency of booking (POST /api/v1/reservations) and starting a trip (POST /api/v1/trips) over the last 5 minutes has been above the 500 ms target for 5 minutes. Open the RiaRide deployment dashboard for the latency per endpoint and the logs.
 
       - uid: slo2-server-error-rate
@@ -79,7 +79,7 @@ groups:
         labels:
           slo: SLO2
         annotations:
-          summary: "SLO2: server errors above 1 % of requests ({{ $$labels.environment }})"
+          summary: "SLO2: server errors above 1 % of requests"
           description: Server errors (5xx) have been above 1 % of the API requests over the last 5 minutes, for 5 minutes; business rejections (4xx) do not count. Open the RiaRide deployment dashboard for the failed requests per endpoint, and search the logs by trace id.
 
       - uid: slo3-telemetry-lag
@@ -111,7 +111,7 @@ groups:
         labels:
           slo: SLO3
         annotations:
-          summary: "SLO3: telemetry lag p95 above 5 s ({{ $$labels.environment }})"
+          summary: "SLO3: telemetry lag p95 above 5 s"
           description: The p95 of the time from a telemetry reading's emission to its processing has been above 5 s over the last 5 minutes, for 5 minutes. Open the RiaRide technical metrics dashboard, and check the MQTT broker and the backend's health.
 
       - uid: slo3-telemetry-stopped
@@ -143,7 +143,7 @@ groups:
         labels:
           slo: SLO3
         annotations:
-          summary: "SLO3: no telemetry reading for 2 minutes ({{ $$labels.environment }})"
+          summary: "SLO3: no telemetry reading for 2 minutes"
           description: The backend has received no telemetry reading for 2 minutes, for a minute; the simulator reports every 5 s, so the feed has stopped, or never started since the backend did. Check the simulator, the MQTT broker and the backend's MQTT health on the RiaRide deployment dashboard.
 
       - uid: slo4-backend-unavailable
@@ -175,5 +175,5 @@ groups:
         labels:
           slo: SLO4
         annotations:
-          summary: "SLO4: backend unreachable or unhealthy ({{ $$labels.environment }})"
+          summary: "SLO4: backend unreachable or unhealthy"
           description: For 2 minutes Prometheus could not scrape the backend, or the backend's overall health (database, Keycloak and MQTT) was not UP. Open the RiaRide deployment dashboard for the health of each component and the logs.

@@ -3,6 +3,7 @@ package com.riaride.accounts.internal.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -13,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import com.jayway.jsonpath.JsonPath;
 import com.riaride.TestcontainersConfiguration;
 import com.riaride.accounts.internal.application.Account;
 import com.riaride.accounts.internal.application.AccountDirectory;
@@ -24,6 +26,7 @@ import com.riaride.accounts.internal.domain.Role;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -71,6 +74,9 @@ class CreateAccountApiIT {
 
   @BeforeEach
   void tokens() {
+    when(directory.find(any()))
+        .thenReturn(
+            Optional.of(new Account(NEW_ID, "ana", "Ana Admin", null, true, Set.of(Role.ADMIN))));
     for (var role : List.of("GUEST", "OPERATOR", "ADMIN", "HOTEL_MANAGER", "TECHNICIAN")) {
       when(jwtDecoder.decode(role))
           .thenReturn(
@@ -169,7 +175,7 @@ class CreateAccountApiIT {
         .andExpect(status().isBadRequest())
         .andExpect(content().contentTypeCompatibleWith(PROBLEM_JSON));
 
-    verifyNoInteractions(directory);
+    verify(directory, never()).create(any());
   }
 
   @Requirement("RIA-1148")
@@ -185,7 +191,7 @@ class CreateAccountApiIT {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.title").value("Hotel not valid"));
 
-    verifyNoInteractions(directory);
+    verify(directory, never()).create(any());
   }
 
   @Requirement("RIA-1148")
@@ -247,7 +253,11 @@ class CreateAccountApiIT {
             .getResponse()
             .getContentAsString();
 
-    assertThat(body).doesNotContain("Keycloak").doesNotContain("403");
+    // The trace id is random hex and can hold "403", so only that field is left out of the check.
+    var document = JsonPath.parse(body);
+    assertThat(document.read("$.traceId", String.class)).matches("[0-9a-f]{32}");
+    String problem = document.delete("$.traceId").jsonString();
+    assertThat(problem).doesNotContain("Keycloak").doesNotContain("403");
   }
 
   @Requirement("RIA-1148")

@@ -10,6 +10,7 @@ import Sheet from '../../components/ui/Sheet';
 import { Button, Skeleton } from '../../components/ui/ui';
 import { useErrorText } from '../../lib/errors';
 import { formatMoney } from '../../lib/format';
+import { onRadioKeyDown } from '../../lib/radioGroup';
 import { stayStartOptions } from '../../lib/stayStart';
 
 // Stripe test mode payment methods (ADR 0008): no real card is ever charged.
@@ -123,14 +124,29 @@ export default function BuyPassSheet({ open, onOpenChange }: BuyPassSheetProps) 
               <Skeleton width={56} height={14} />
             </div>
           ))}
-        {prices.data?.map((price) => (
+        {prices.data?.map((price, index, all) => (
           <button
             key={price.passType}
             type="button"
             role="radio"
             aria-checked={price.passType === passType}
+            // One Tab stop for the group: the checked type, or the first if none matches.
+            tabIndex={
+              price.passType === passType ||
+              (!all.some((p) => p.passType === passType) && index === 0)
+                ? 0
+                : -1
+            }
             className="choice sq"
             onClick={() => setPassType(price.passType)}
+            onKeyDown={(event) =>
+              onRadioKeyDown(
+                event,
+                index,
+                all.map(() => true),
+                (target) => setPassType(all[target].passType),
+              )
+            }
           >
             <span className="choice-main">
               <span className="choice-title">{t(`passTypes.${price.passType}.name`)}</span>

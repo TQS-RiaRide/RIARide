@@ -9,9 +9,12 @@ import com.riaride.accounts.internal.application.IdentityRejectedException;
 import com.riaride.accounts.internal.application.NewStaffAccount;
 import com.riaride.accounts.internal.domain.Role;
 import com.riaride.accounts.internal.domain.RoleChange;
+import java.text.Normalizer;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -23,7 +26,6 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpMethod;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.client.RestClientException;
 
 // Account administration through the Keycloak Admin API (RIA-113, RIA-1148), with the backend's
 // service client, whose manage-users role covers creating and deleting users, role mappings,
@@ -43,6 +45,9 @@ class KeycloakAccountDirectory implements AccountDirectory {
 
   private static final ParameterizedTypeReference<List<Map<String, Object>>> LIST_OF_OBJECTS =
       new ParameterizedTypeReference<>() {};
+
+  private static final int SCAN_PAGE = 100;
+  private static final int SCAN_LIMIT = 1000;
 
   private static final Logger log = LoggerFactory.getLogger(KeycloakAccountDirectory.class);
 
@@ -161,7 +166,7 @@ class KeycloakAccountDirectory implements AccountDirectory {
           .headers(headers -> headers.setBearerAuth(token))
           .retrieve()
           .toBodilessEntity();
-    } catch (RestClientException failure) {
+    } catch (RuntimeException failure) {
       log.warn(
           "Could not delete the Keycloak user {} after a failed account creation ({})",
           id,
@@ -220,12 +225,36 @@ class KeycloakAccountDirectory implements AccountDirectory {
     });
   }
 
+  // Keycloak's own search is accent-sensitive and, without a wildcard, matches only the start of a
+  // word (RIA-4187). With a search text the users are read in pages of SCAN_PAGE, up to SCAN_LIMIT,
+  // and matched here, ignoring case and accents, anywhere in the username, name or email.
   private List<Map<String, Object>> searchUsers(String token, String search, int first, int max) {
     var template = usersPath() + "?briefRepresentation=true&first={first}&max={max}";
     if (search == null || search.isBlank()) {
       return get(token, template, LIST_OF_OBJECTS, first, max);
     }
-    return get(token, template + "&search={search}", LIST_OF_OBJECTS, first, max, search.strip());
+    var wanted = fold(search);
+    var matches = new ArrayList<Map<String, Object>>();
+    for (var offset = 0; offset < SCAN_LIMIT && matches.size() < first + max; offset += SCAN_PAGE) {
+      var users = get(token, template, LIST_OF_OBJECTS, offset, SCAN_PAGE);
+      users.stream().filter(user -> matches(user, wanted)).forEach(matches::add);
+      if (users.size() < SCAN_PAGE) {
+        break;
+      }
+    }
+    return matches.stream().skip(first).limit(max).toList();
+  }
+
+  private static boolean matches(Map<String, Object> user, String wanted) {
+    return fold(nameOf(user) + " " + text(user.get("username")) + " " + text(user.get("email")))
+        .contains(wanted);
+  }
+
+  // Lower case with the accents removed: "Simões" becomes "simoes".
+  private static String fold(String value) {
+    return Normalizer.normalize(value.strip(), Normalizer.Form.NFD)
+        .replaceAll("\\p{M}+", "")
+        .toLowerCase(Locale.ROOT);
   }
 
   private Set<Role> directRoles(String token, String id) {
@@ -275,7 +304,12 @@ class KeycloakAccountDirectory implements AccountDirectory {
   private static <T> T call(Supplier<T> operation) {
     try {
       return operation.get();
-    } catch (RestClientException failure) {
+    } catch (AccountNotFoundException
+        | EmailAlreadyRegisteredException
+        | IdentityRejectedException
+        | IdentityProviderUnavailableException domain) {
+      throw domain;
+    } catch (RuntimeException failure) {
       throw new IdentityProviderUnavailableException(KeycloakAdminClients.describe(failure), null);
     }
   }

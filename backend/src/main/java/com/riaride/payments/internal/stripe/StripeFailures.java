@@ -8,7 +8,6 @@ import com.stripe.exception.ApiException;
 import com.stripe.exception.AuthenticationException;
 import com.stripe.exception.CardException;
 import com.stripe.exception.IdempotencyException;
-import com.stripe.exception.PermissionException;
 import com.stripe.exception.RateLimitException;
 import com.stripe.exception.StripeException;
 import org.slf4j.Logger;
@@ -50,7 +49,7 @@ final class StripeFailures {
   }
 
   private static boolean isRefusedApiKey(StripeException error) {
-    return error instanceof AuthenticationException || error instanceof PermissionException;
+    return error instanceof AuthenticationException;
   }
 
   private static boolean isTransient(StripeException error) {

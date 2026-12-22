@@ -45,7 +45,7 @@ Test gaps (new tests): …
 Questions for the Product Owner:
 ```
 
-## Debrief
+## Debrief of the agent run (14 December)
 
 **Run by an agent.** This session was run by Claude (`ai:assisted`) on Tomás's charter, on 14 December 2026, with Playwright driving Chromium, with the keyboard only (Tab, Shift+Tab, Enter, Space, Escape and typing) and the Portuguese interface; text was typed into fields with Playwright's keyboard typing, and the page was inspected with the accessibility tree and script reads, never with a click. It is not the member's own 60-minute session, which is still to do: a person finds what an agent does not look for. Build: `dev` at `df7c280b` with the fix of [PR #254](https://github.com/TQS-RiaRide/RIARide/pull/254) applied locally (`e57565ba`), since Keycloak 26.8.2 refuses guest sign-up without it; local Compose stack with `--profile app --profile sim` and `SPRING_PROFILES_ACTIVE=demo`. Nothing was posted to Jira: the findings below are for the team to open as bugs.
 
@@ -89,3 +89,18 @@ Questions for the Product Owner:
 - Question for the Product Owner: where does the guest get the stay code, the room card or the front desk? The two texts differ.
 - Question for the Product Owner: does the hold need a countdown or only its end time?
 - Not covered: a bike below 20 % (BR12), a second bike while one is in use (BR6), a held bike expiring with the page open (BR11), an unlock the simulator never confirms (BR13), and the Portuguese texts of those refusals. They need the simulator stopped or the database edited, and were left to the person's session.
+
+## Debrief of Tomás's session (21 December)
+
+**Run by Tomás, AI-assisted.** An AI gave the step-by-step; Tomás ran every step in Brave, with the keyboard only and in Portuguese. Build: `main` at `61275173`; local Compose stack with `--profile app --profile sim` and `SPRING_PROFILES_ACTIVE=demo`. It was shorter than the 60 minutes of the charter.
+
+| Field | Value |
+|---|---|
+| Session notes | [RIA-142, comment of 21 December](https://riaride.atlassian.net/browse/RIA-142?focusedCommentId=10242) |
+| Time spent on the charter / off it / on setup | 18 minutes (01:04 to 01:22 UTC); setup not recorded |
+| Bugs | MEDIUM: [RIA-4188](https://riaride.atlassian.net/browse/RIA-4188) (F1, partly fixed: the hub tabs now follow the arrow keys, the pass types and the end-of-trip hubs do not) and [RIA-3880](https://riaride.atlassian.net/browse/RIA-3880) (F2, already open from Maria's I5 session). LOW: [RIA-4189](https://riaride.atlassian.net/browse/RIA-4189) (F3), [RIA-4190](https://riaride.atlassian.net/browse/RIA-4190) (an expired booking is not announced), [RIA-4191](https://riaride.atlassian.net/browse/RIA-4191) (F4), [RIA-4192](https://riaride.atlassian.net/browse/RIA-4192) (F5) and [RIA-4193](https://riaride.atlassian.net/browse/RIA-4193) (stale pass card). F6 was not reproduced |
+| New automated tests | None yet. The gaps are listed in the session notes and in the bugs |
+| Open questions | Five, for the Product Owner, in the session notes: cancelling a booking, the booking's end after BR13, showing a bike below 20 % with its reason, where the guest gets the stay code, and a confirmation on *Sair* |
+| Next charter | F1 and F2 with a screen reader |
+
+It covered what the agent run had left out: BR6, BR11, BR12 and BR13 and the Portuguese texts of their refusals. All were refused as the rules say, in Portuguese and announced; only the end of a booking (BR11) is silent.

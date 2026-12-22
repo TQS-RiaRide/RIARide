@@ -220,7 +220,7 @@ Pending team review. Full rationale, diagrams and ADRs are in [`docs/architectur
 - Branch names: `<type>/RIA-<n>-<short-description>`, for example `feat/RIA-31-book-vehicle`. The `PR rules` check (`.github/workflows/pr-rules.yml`) enforces the branch name and the Jira key in the pull request title, and is a required check on `dev` and `main`; Dependabot and the `dev` → `main` release pull request are exempt.
 - Commits: Conventional Commits with the key, for example `feat: RIA-31 add booking endpoint`. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `perf`.
 - Merge with a merge commit, never squash, so test-first (TDD) commits stay in the history of `dev` and `main`. For TDD components, commit the failing test before the implementation.
-- Tags at the end of each iteration: `iter1`, `iter2`, ..., `final_v1`, or semver release tags `v<major>.<minor>.<patch>`. At each tag, a PDF of each report goes in `docs/`.
+- Tags at the end of each iteration: `iter1`, `iter2`, ..., `final_v1`, or semver release tags `v<major>.<minor>.<patch>`. At the final tag, the PDF of each report goes in `docs/` (`qa-manual-final.pdf` and `product-specification-final.pdf`); the earlier iterations' PDFs stay in the history at their tags.
 
 ### Expected tests
 
@@ -235,7 +235,7 @@ Pending team review. Full rationale, diagrams and ADRs are in [`docs/architectur
 | Pairwise    | PICT models in the repo feed JUnit parameterized tests where inputs interact                                                                                          |
 | Exploratory | From I3, one 60-minute session per member per iteration, guided by a written charter (one keyboard-only guest flow); process and charters in `docs/exploratory-testing/`|
 
-Tests are linked to stories in Xray (scenario tag `@RIA-n`, JUnit `@Requirement("RIA-n")`, Vitest `requirement('RIA-n')`), and CI imports the results of every push to `dev` and `main` there, into the Test Plan named by the organization variable `XRAY_TEST_PLAN_KEY` (update it when an iteration starts). Link tests to stories only: Xray rejects the whole report if a key names a task or epic.
+Tests are linked to stories in Xray (scenario tag `@RIA-n`, JUnit `@Requirement("RIA-n")`, Vitest `requirement('RIA-n')`), and CI imports the results of every push to `dev` and `main` there, into the Test Plan named by the organization variable `XRAY_TEST_PLAN_KEY` (update it when an iteration starts). Imports of `main` also set the fix version named by the variable `XRAY_FIX_VERSION`, if set (the version must exist in Jira; update it before each release). Link tests to stories only: Xray rejects the whole report if a key names a task or epic.
 
 ### Quality and CI
 
@@ -271,7 +271,7 @@ A story is done when: acceptance criteria met (Gherkin + Cucumber for core stori
 
 ### Reports
 
-Product Specification report (draft after I1) and QA Manual (draft in I2). Sources are Markdown in `docs/reports/` (`product-specification/`, `qa-manual/`); the PDF is produced at each iteration tag.
+Product Specification report (draft after I1) and QA Manual (draft in I2). Sources are Markdown in `docs/reports/` (`product-specification/`, `qa-manual/`); the PDF is exported from the final text at the final tag.
 
 ## Schedule
 

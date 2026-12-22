@@ -215,6 +215,29 @@ function bikePages(): HTMLElement {
   return screen.getByRole('navigation', { name: 'Bikes, pages' });
 }
 
+// RIA-3883: a hub whose bikes are all unavailable says so, rather than only counting them.
+describe('HubVehicles with no bookable bike', () => {
+  it('says that no bike can be booked now when every bike is unavailable', async () => {
+    await renderApp({
+      path: '/guest',
+      user: 'guest',
+      backend: withVehicles(() =>
+        Promise.resolve([
+          bike('EB-1', { bookable: false, batteryPct: 12 }),
+          bike('EB-2', { bookable: false, status: 'MAINTENANCE' }),
+        ]),
+      ),
+    });
+
+    expect(
+      await screen.findByText(
+        'No bike can be booked here right now: they are booked, low on battery or being repaired. Try another hub.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('+2 unavailable')).toBeInTheDocument();
+  });
+});
+
 describe('HubVehicles pagination', () => {
   it('shows the first page of bookable bikes with the range and the unavailable count', async () => {
     await renderApp({ path: '/guest', user: 'guest', backend: pagedHubs() });

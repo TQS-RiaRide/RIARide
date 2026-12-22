@@ -162,10 +162,10 @@ class HubTest {
   // paragraph separators U+2028 and U+2029.
 
   @Requirement("RIA-56")
-  @ParameterizedTest(name = "U+{0}")
-  @ValueSource(strings = {"00A0", "2007", "202F", "3000", "2028", "2029"})
-  void shouldRejectHubNameMadeOnlyOfSeparators(String codePoint) {
-    var separator = Character.toString(Integer.parseInt(codePoint, 16));
+  @ParameterizedTest(name = "code point {0}")
+  @ValueSource(ints = {0x00A0, 0x2007, 0x202F, 0x3000, 0x2028, 0x2029})
+  void shouldRejectHubNameMadeOnlyOfSeparators(int codePoint) {
+    var separator = Character.toString(codePoint);
 
     assertRejectsField(
         () ->
@@ -175,10 +175,10 @@ class HubTest {
   }
 
   @Requirement("RIA-56")
-  @ParameterizedTest(name = "U+{0}")
-  @ValueSource(strings = {"00A0", "2007", "202F", "3000", "2028", "2029"})
-  void shouldStoreHubNameWithoutSurroundingSeparators(String codePoint) {
-    var separator = Character.toString(Integer.parseInt(codePoint, 16));
+  @ParameterizedTest(name = "code point {0}")
+  @ValueSource(ints = {0x00A0, 0x2007, 0x202F, 0x3000, 0x2028, 0x2029})
+  void shouldStoreHubNameWithoutSurroundingSeparators(int codePoint) {
+    var separator = Character.toString(codePoint);
 
     var hub =
         Hub.register(
@@ -216,13 +216,13 @@ class HubTest {
   // and no format character (category Cf), such as the right-to-left override U+202E.
 
   @Requirement("RIA-56")
-  @ParameterizedTest(name = "U+{0}")
+  @ParameterizedTest(name = "code point {0}")
   @ValueSource(
-      strings = {
-        "0000", "001F", "007F", "0080", "0085", "009F", "200B", "200D", "202E", "2066", "FEFF"
+      ints = {
+        0x0000, 0x001F, 0x007F, 0x0080, 0x0085, 0x009F, 0x200B, 0x200D, 0x202E, 0x2066, 0xFEFF
       })
-  void shouldRejectHubNameWithControlOrFormatCharacter(String codePoint) {
-    var character = Character.toString(Integer.parseInt(codePoint, 16));
+  void shouldRejectHubNameWithControlOrFormatCharacter(int codePoint) {
+    var character = Character.toString(codePoint);
 
     assertRejectsField(
         () ->

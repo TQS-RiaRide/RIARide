@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.web.client.RestClient;
 
 // Unit test (Surefire): the Keycloak Admin API client gives up on a Keycloak that does not answer
 // (review of RIA-93, M3), so an assignment or a guest sign-up fails with a 503 in bounded time
@@ -158,6 +159,52 @@ class KeycloakAdminTimeoutTest {
         () ->
             assertThatThrownBy(() -> directory.isTechnician(BRUNO))
                 .isInstanceOf(TechnicianDirectoryUnavailableException.class));
+  }
+
+  // The JDK client can fail with a plain runtime exception while a timed-out read is torn down
+  // (seen as "Inflater has been closed" in CI). Any such failure is still the Keycloak being
+  // unavailable, so it must come out as TechnicianDirectoryUnavailableException, not as is.
+  @Requirement("RIA-93")
+  @Test
+  void shouldReportAnUnexpectedClientFailureAsUnavailable() {
+    RestClient.Builder failingClient =
+        RestClient.builder()
+            .requestFactory((uri, method) -> {
+              throw new NullPointerException("Inflater has been closed");
+            });
+    var timeouts = shortTimeouts();
+    var directory = new KeycloakTechnicianDirectory(failingClient, timeouts);
+    var accounts = new KeycloakAccountDirectory(failingClient, timeouts);
+    var identity = new KeycloakIdentityProvider(failingClient, timeouts, Clock.systemUTC());
+    var health = new KeycloakHealthIndicator(failingClient, timeouts);
+    var guest = new NewGuestUser("marta.sousa@example.test", "Salt-Pans-2026", "Marta", "Sousa");
+
+    assertThatThrownBy(() -> directory.isTechnician(BRUNO))
+        .isInstanceOf(TechnicianDirectoryUnavailableException.class);
+    assertThatThrownBy(directory::technicians)
+        .isInstanceOf(TechnicianDirectoryUnavailableException.class);
+    assertThatThrownBy(() -> accounts.find(BRUNO))
+        .isInstanceOf(IdentityProviderUnavailableException.class);
+    assertThatThrownBy(() -> identity.createGuestUser(guest))
+        .isInstanceOf(IdentityProviderUnavailableException.class);
+    assertThatThrownBy(() -> identity.deleteUser(BRUNO))
+        .isInstanceOf(IdentityProviderUnavailableException.class);
+    assertThat(health.health().getStatus().getCode()).isEqualTo("DOWN");
+  }
+
+  @Requirement("RIA-93")
+  @Test
+  void shouldRethrowTechnicianDirectoryUnavailableExceptionAsIs() {
+    var original = new TechnicianDirectoryUnavailableException("already mapped", null);
+    RestClient.Builder failingClient =
+        RestClient.builder()
+            .requestFactory((uri, method) -> {
+              throw original;
+            });
+    var directory = new KeycloakTechnicianDirectory(failingClient, shortTimeouts());
+
+    assertThatThrownBy(() -> directory.isTechnician(BRUNO)).isSameAs(original);
+    assertThatThrownBy(directory::technicians).isSameAs(original);
   }
 
   // Guest sign-up (RIA-51) shares the token request (KeycloakAdminTokens) and the properties.

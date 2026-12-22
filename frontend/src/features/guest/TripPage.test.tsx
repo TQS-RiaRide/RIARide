@@ -132,6 +132,38 @@ describe('TripPage', () => {
     },
   );
 
+  // The amount is written in the currency of the guest's pass, as on the trips page.
+  it("shows the overtime charge in the currency of the guest's pass", async () => {
+    const riding = ridingTrip(4 * HOUR_MS);
+    const startedAt = Date.parse(riding.startedAt ?? '');
+    const backend: Backend = {
+      ...tripReturning({
+        ...riding,
+        status: 'ENDED',
+        endedAt: new Date(startedAt + 3 * HOUR_MS + 20 * 60_000).toISOString(),
+        overtimeStartsAt: new Date(startedAt + 3 * HOUR_MS).toISOString(),
+        overtime: { blocks: 2, amountCents: 400, status: 'CHARGED' },
+      }),
+      myPasses: () =>
+        Promise.resolve([
+          {
+            id: 'pass-gbp',
+            passType: 'ONE_DAY',
+            status: 'ACTIVE',
+            priceCents: 1000,
+            depositCents: 5000,
+            currency: 'GBP',
+            depositStatus: 'HELD',
+          },
+        ]),
+    };
+    await renderApp({ path: '/guest/trips/trip-1', user: 'guest', backend });
+
+    expect(
+      await screen.findByText('Overtime charged: £4.00 for 2 blocks of 15 minutes.'),
+    ).toBeInTheDocument();
+  });
+
   it('says nothing about a charge for an ended trip without overtime', async () => {
     const riding = ridingTrip(2 * HOUR_MS);
     const startedAt = Date.parse(riding.startedAt ?? '');
@@ -206,5 +238,70 @@ describe('TripPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'End trip' }));
 
     expect(await screen.findByRole('dialog', { name: 'End trip' })).toBeInTheDocument();
+  });
+
+  // RIA-4191: an ended trip has no time left to show.
+  it('shows no time left on an ended trip', async () => {
+    const startedAt = new Date(Date.now() - HOUR_MS).toISOString();
+    await renderApp({
+      path: '/guest/trips/trip-1',
+      user: 'guest',
+      backend: tripReturning({
+        ...ridingTrip(HOUR_MS),
+        status: 'ENDED',
+        startedAt,
+        endedAt: new Date(Date.now() - 60_000).toISOString(),
+        endHubId: 'h-praia',
+      }),
+    });
+
+    expect(await screen.findByRole('heading', { level: 1, name: /Ended/ })).toBeInTheDocument();
+    expect(screen.queryByText(/left of the/)).not.toBeInTheDocument();
+  });
+
+  // BR4, RIA-4193: the first trip activates the pass when telemetry confirms the unlock, and the
+  // pass card shows it on return to the bikes, not the answer read while the bike was unlocking.
+  it('refreshes the pass card once the first trip is under way', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(new Date('2026-12-21T12:00:00Z'));
+      const demo = createDemoBackend({ latencyMs: 0 });
+      await demo.buyPass('STAY', 'pm_card_visa', 'key-1');
+      const inactive = await demo.currentPass();
+      if (!inactive) throw new Error('No pass');
+      let riding = false;
+      const starting: Trip = { ...ridingTrip(0), status: 'STARTING', startedAt: null };
+      const backend: Backend = {
+        ...demo,
+        currentPass: () =>
+          Promise.resolve(
+            riding
+              ? {
+                  ...inactive,
+                  status: 'ACTIVE',
+                  expiresAt: new Date(Date.now() + HOUR_MS).toISOString(),
+                }
+              : inactive,
+          ),
+        startTrip: () => Promise.resolve(starting),
+        trip: () => Promise.resolve(riding ? ridingTrip(0) : starting),
+      };
+      await renderApp({ path: '/guest', user: 'guest', backend });
+      expect(await screen.findByText('Not started')).toBeInTheDocument();
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Unlock EB-101' }));
+      expect(
+        await screen.findByRole('heading', { level: 1, name: /Unlocking/ }),
+      ).toBeInTheDocument();
+      riding = true;
+      await vi.advanceTimersByTimeAsync(1100);
+      expect(await screen.findByRole('heading', { level: 1, name: /Riding/ })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('link', { name: 'Back to bikes' }));
+
+      expect(await screen.findByText('Active')).toBeInTheDocument();
+      expect(screen.queryByText('Not started')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

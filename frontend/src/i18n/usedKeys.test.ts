@@ -49,7 +49,7 @@ describe('translation keys used in the code', () => {
       const key = call[1];
       if (key.includes(':')) continue;
       if (!hasKey(resources.en[namespace], key)) {
-        missing.push(`${file.replace('../', '')}: ${namespace}:${key}`);
+        missing.push(`${file.replace(/^\.\.\//, '')}: ${namespace}:${key}`);
       }
     }
   }

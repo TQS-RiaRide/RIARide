@@ -4,12 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
 import com.riaride.accounts.HotelDirectory;
+import com.riaride.accounts.internal.domain.GuestCannotBeStaffException;
+import com.riaride.accounts.internal.domain.NotActiveAdminException;
 import com.riaride.accounts.internal.domain.Role;
 import com.riaride.accounts.internal.domain.RoleChange;
 import com.riaride.accounts.internal.domain.SelfLockoutException;
@@ -41,11 +44,15 @@ class ManageAccountsServiceTest {
           true,
           EnumSet.of(Role.OPERATOR));
 
+  private static final Account ADMIN =
+      new Account(ADMIN_ID, "admin.riaride", "Ana Admin", null, true, EnumSet.of(Role.ADMIN));
+
   @Mock private AccountDirectory directory;
 
   @Mock private HotelDirectory hotels;
 
   private ManageAccountsService service() {
+    lenient().when(directory.find(ADMIN_ID)).thenReturn(Optional.of(ADMIN));
     return new ManageAccountsService(
         directory, hotels, new TemporaryPasswordGenerator(new SecureRandom()));
   }
@@ -55,7 +62,7 @@ class ManageAccountsServiceTest {
   void shouldListTheAccountsThatMatchTheSearch() {
     when(directory.search("bruno", 0, 50)).thenReturn(List.of(BRUNO));
 
-    assertThat(service().list("bruno", 0, 50)).containsExactly(BRUNO);
+    assertThat(service().list(ADMIN_ID, "bruno", 0, 50)).containsExactly(BRUNO);
   }
 
   @Requirement("RIA-113")
@@ -150,6 +157,62 @@ class ManageAccountsServiceTest {
     assertThatThrownBy(() -> service().changeStatus(ADMIN_ID, BRUNO_ID, false))
         .isInstanceOf(AccountNotFoundException.class);
     verify(directory, never()).setActive(any(), anyBoolean());
+  }
+
+  // RIA-4181: the token may be older than a demotion or deactivation, so the identity provider's
+  // current state of the caller decides.
+  @Requirement("RIA-113")
+  @Test
+  void shouldRefuseEveryOperationOfACallerWhoIsNoLongerAnAdmin() {
+    var demoted = new Account(ADMIN_ID, "ana", "Ana", null, true, EnumSet.of(Role.OPERATOR));
+    var service = service();
+    when(directory.find(ADMIN_ID)).thenReturn(Optional.of(demoted));
+
+    assertThatThrownBy(() -> service.list(ADMIN_ID, "", 0, 50))
+        .isInstanceOf(NotActiveAdminException.class);
+    assertThatThrownBy(() -> service.changeRoles(ADMIN_ID, BRUNO_ID, Set.of(Role.ADMIN)))
+        .isInstanceOf(NotActiveAdminException.class);
+    assertThatThrownBy(() -> service.changeStatus(ADMIN_ID, BRUNO_ID, false))
+        .isInstanceOf(NotActiveAdminException.class);
+    verify(directory, never()).changeRoles(any(), any());
+    verify(directory, never()).setActive(any(), anyBoolean());
+  }
+
+  @Requirement("RIA-113")
+  @Test
+  void shouldRefuseACallerWhoIsDeactivatedOrUnknown() {
+    var disabled = new Account(ADMIN_ID, "ana", "Ana", null, false, EnumSet.of(Role.ADMIN));
+    var service = service();
+    when(directory.find(ADMIN_ID)).thenReturn(Optional.of(disabled));
+
+    assertThatThrownBy(() -> service.changeStatus(ADMIN_ID, BRUNO_ID, true))
+        .isInstanceOf(NotActiveAdminException.class);
+
+    when(directory.find(ADMIN_ID)).thenReturn(Optional.empty());
+    assertThatThrownBy(() -> service.list(ADMIN_ID, "", 0, 50))
+        .isInstanceOf(NotActiveAdminException.class);
+  }
+
+  @Requirement("RIA-113")
+  @Test
+  void shouldNotGiveAStaffRoleToAGuestAccount() {
+    var guest = withRoles(EnumSet.of(Role.GUEST));
+    when(directory.find(BRUNO_ID)).thenReturn(Optional.of(guest));
+
+    assertThatThrownBy(() -> service().changeRoles(ADMIN_ID, BRUNO_ID, EnumSet.of(Role.OPERATOR)))
+        .isInstanceOf(GuestCannotBeStaffException.class);
+    verify(directory, never()).changeRoles(any(), any());
+  }
+
+  @Requirement("RIA-113")
+  @Test
+  void shouldStillTakeAStaffRoleAwayFromAGuestAccount() {
+    var guest = withRoles(EnumSet.of(Role.GUEST, Role.OPERATOR));
+    when(directory.find(BRUNO_ID)).thenReturn(Optional.of(guest));
+
+    var updated = service().changeRoles(ADMIN_ID, BRUNO_ID, Set.of());
+
+    assertThat(updated.roles()).containsExactly(Role.GUEST);
   }
 
   private static Account withRoles(Set<Role> roles) {

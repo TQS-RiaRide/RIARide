@@ -12,6 +12,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import app.getxray.xray.junit.customjunitxml.annotations.Requirement;
+import com.riaride.accounts.internal.application.Account;
 import com.riaride.accounts.internal.application.AccountNotFoundException;
 import com.riaride.accounts.internal.application.IdentityProviderUnavailableException;
 import com.riaride.accounts.internal.domain.Role;
@@ -19,6 +20,8 @@ import com.riaride.accounts.internal.domain.RoleChange;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -77,7 +80,7 @@ class KeycloakAccountDirectoryTest {
   void shouldListTheMatchingUsersWithTheirPlatformRoles() {
     givenToken();
     keycloak
-        .expect(requestTo(USERS + "?briefRepresentation=true&first=0&max=50&search=bruno"))
+        .expect(requestTo(USERS + "?briefRepresentation=true&first=0&max=100"))
         .andExpect(method(HttpMethod.GET))
         .andExpect(header("Authorization", "Bearer token"))
         .andRespond(withSuccess("[" + BRUNO_JSON + "]", MediaType.APPLICATION_JSON));
@@ -99,6 +102,28 @@ class KeycloakAccountDirectoryTest {
     keycloak.verify();
   }
 
+  // RIA-4187: accents and case are ignored, and the text may be anywhere in the name or email.
+  @Requirement("RIA-113")
+  @ParameterizedTest
+  @ValueSource(strings = {"simoes", "Simões", "rui", "example.test", "SIM"})
+  void shouldMatchIgnoringAccentsAndInTheMiddleOfAWord(String search) {
+    givenToken();
+    var rui =
+        "{\"id\": \""
+            + BRUNO
+            + "\", \"username\": \"rui.simoes\", \"firstName\": \"Rui\","
+            + " \"lastName\": \"Simões\", \"email\": \"rui@example.test\", \"enabled\": true}";
+    keycloak
+        .expect(requestTo(USERS + "?briefRepresentation=true&first=0&max=100"))
+        .andRespond(withSuccess("[" + rui + "," + BRUNO_JSON + "]", MediaType.APPLICATION_JSON));
+    givenDirectRealmRoles(BRUNO, "[]");
+
+    assertThat(directory.search(search, 0, 50))
+        .extracting(Account::username)
+        .containsExactly("rui.simoes");
+    keycloak.verify();
+  }
+
   @Requirement("RIA-113")
   @Test
   void shouldListEveryUserWhenTheSearchIsBlank() {
@@ -108,6 +133,21 @@ class KeycloakAccountDirectoryTest {
         .andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
 
     assertThat(directory.search("  ", 0, 20)).isEmpty();
+    keycloak.verify();
+  }
+
+  @Requirement("RIA-113")
+  @Test
+  void shouldStopScanningAfter1000Users() {
+    givenToken();
+    var page = "[" + String.join(",", java.util.Collections.nCopies(100, BRUNO_JSON)) + "]";
+    for (int offset = 0; offset < 1000; offset += 100) {
+      keycloak
+          .expect(requestTo(USERS + "?briefRepresentation=true&first=" + offset + "&max=100"))
+          .andRespond(withSuccess(page, MediaType.APPLICATION_JSON));
+    }
+
+    assertThat(directory.search("nobody", 0, 50)).isEmpty();
     keycloak.verify();
   }
 
