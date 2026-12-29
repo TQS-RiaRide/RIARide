@@ -7,4 +7,4 @@ pytest-cov==7.1.0
 jsonschema==4.26.0
 ruff==0.17.7
 pip-audit==2.10.1
-testcontainers==4.15.0
+testcontainers==4.16.0
