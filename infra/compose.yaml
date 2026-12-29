@@ -231,7 +231,7 @@ services:
     # their data sources, and the alert rules on the SLOs with their email contact point (RIA-143),
     # provisioned from files; anonymous viewers, local stack only.
     profiles: [monitoring]
-    image: grafana/grafana:13.4@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
+    image: grafana/grafana:13.4@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me}
       GF_AUTH_ANONYMOUS_ENABLED: "true"
