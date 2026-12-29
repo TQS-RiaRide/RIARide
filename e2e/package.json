@@ -25,7 +25,7 @@
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "lighthouse": "^13.8.0",
-    "mqtt": "5.18.0",
+    "mqtt": "5.18.1",
     "prettier": "^3.10.3",
     "typescript": "^7.0.2"
   }
